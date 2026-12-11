@@ -1,0 +1,14 @@
+/* ---- 내보내기·가져오기 대화상자 ---- */
+.x-form{display:flex;flex-direction:column;gap:10px;font-size:14px}
+.x-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.x-row select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;max-width:64%}
+.x-row input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--accent)}
+.modal .x-note{margin:2px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+.modal ul.x-note{padding-left:18px;margin:0 0 4px}
+.x-bar{height:6px;border-radius:3px;background:var(--hover);overflow:hidden;margin-top:14px}
+.x-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.x-skip{font-size:13px;color:var(--muted);margin-top:8px}
+.x-skip summary{cursor:pointer}
+.x-skip ul{max-height:180px;overflow:auto;padding-left:18px;margin:6px 0 0}
+.x-skip li{word-break:break-all}
+.print-root{display:none}

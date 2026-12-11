@@ -1,0 +1,157 @@
+// ---- 렌더링 -------------------------------------------------------------------
+const DBUI = { view: new Map(), query: new Map(), month: new Map() }
+function activeView(dbp, lk = '') { const vs = dbViews(dbp, lk), id = DBUI.view.get(lk || dbp.id); return vs.find((v) => v.id === id) || vs[0] }
+function dbCommit(fn) { closeMenu(); commit(fn) }
+
+function renderDb(dbp, opts = {}) {
+  const edit = S.mode === 'edit', view = activeView(dbp, opts.lk)
+  const root = h('div', { class: 'db' + (opts.inline ? ' inline' : ''), dataset: { db: dbp.id } })
+  root._opts = opts
+  if (viewLocked(dbp.id, view.id)) root.classList.add('locked')
+  tagDbRoot(root, opts, view)
+  if (opts.inline) {
+    const head = h('div', { class: 'db-head' })
+    if (opts.lk) head.append(linkedTitle(dbp))
+    else if (edit && !dbLocked(dbp.id)) {
+      const ti = h('input', { class: 'db-title', type: 'text', value: dbp.title, placeholder: '제목 없음', spellcheck: 'false', 'aria-label': '데이터베이스 이름' })
+      ti.addEventListener('keydown', (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); ti.blur() } else if (e.key === 'Escape') { ti.value = dbp.title; ti.blur() } })
+      ti.addEventListener('change', () => { const v = ti.value, d0 = dbPageOf(dbp.id); if (d0 && v !== d0.title) dbCommit(() => { const d = dbPageOf(dbp.id); if (d) d.title = v }) })
+      head.append(ti)
+    } else head.append(h('span', { class: 'db-title' }, dbp.title || '제목 없음'))
+    head.append(h('a', { class: 'db-full', href: '#p/' + dbp.id, title: '전체 페이지로 열기' }, '↗'))
+    root.append(head)
+  }
+  root.append(renderDbBar(dbp, view, edit, opts.lk), renderDbChips(dbp, view, edit), renderDbBody(dbp, view, edit))
+  return root
+}
+function renderDbBody(dbp, view, edit) {
+  const rows = viewRows(dbp, view, DBUI.query.get(dbp.id) || '')
+  return keepBodyScroll(decorateDbBody(VIEW_RENDER[view.type](dbp, view, rows, edit), dbp, view, edit), view.id)
+}
+/** 가로로 스크롤되는 본문(표·보드)은 다시 그려도 보던 가로 위치를 지킨다(오른쪽 끝 칸을 고칠 때마다 왼쪽으로 튀지 않게). 화면 상태라 문서에 넣지 않는다. */
+const DB_SCROLL = new Map() // 보기 id → scrollLeft
+function keepBodyScroll(body, viewId) {
+  if (!body.classList.contains('db-table') && !body.classList.contains('db-board')) return body
+  const left = DB_SCROLL.get(viewId)
+  if (left) queueMicrotask(() => { if (body.isConnected) body.scrollLeft = left; else requestAnimationFrame(() => { if (body.isConnected) body.scrollLeft = left }) })
+  body.addEventListener('scroll', () => { if (body.isConnected) DB_SCROLL.set(viewId, body.scrollLeft) }, { passive: true })
+  return body
+}
+function refreshDb(dbId, bodyOnly = false) {
+  const dbp = dbPageOf(dbId)
+  for (const el of document.querySelectorAll(`.db[data-db="${CSS.escape(dbId)}"]`)) {
+    if (!dbp) continue
+    if (bodyOnly) { const b = el.querySelector(':scope > .db-body'); if (b) b.replaceWith(renderDbBody(dbp, activeView(dbp, (el._opts || {}).lk), S.mode === 'edit')) }
+    else el.replaceWith(renderDb(dbp, el._opts || {}))
+  }
+}
+function renderDbBar(dbp, view, edit, lk = '') {
+  const tabs = h('div', { class: 'db-tabs' })
+  for (const v of dbViews(dbp, lk)) {
+    tabs.append(h('button', { class: 'db-tab' + (v === view ? ' on' : ''), dataset: { view: v.id }, onclick: (e) => {
+      if (v !== view) { DBUI.view.set(lk || dbp.id, v.id); refreshDb(dbp.id) } else if (edit) openViewSettings(dbp.id, v.id, e.currentTarget)
+    } }, h('span', { class: 'vi' }, VIEW_TYPES[v.type].icon), v.name))
+  }
+  if (edit) tabs.append(h('button', { class: 'db-tab add', title: '보기 추가', onclick: (e) => openAddView(dbp.id, e.currentTarget) }, '+'))
+  keepTabScroll(tabs, lk || dbp.id)
+  const tools = h('div', { class: 'db-tools' },
+    edit && h('button', { class: 'db-filter' + (view.filters.length ? ' on' : ''), onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, '필터'),
+    edit && h('button', { class: 'db-sort' + (view.sorts.length ? ' on' : ''), onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, '정렬'),
+    edit && GROUP_VIEWS.has(view.type) && h('button', { class: 'db-group' + (view.group ? ' on' : ''), onclick: (e) => openGroupPop(dbp.id, view.id, e.currentTarget) }, '그룹'),
+    searchBox(dbp),
+    h('button', { class: 'db-more', title: '보기 설정', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, '⋯'),
+    edit && h('button', { class: 'db-new', onclick: () => newRowFromBar(dbp.id, view.id) }, '새로 만들기'),
+    edit && h('button', { class: 'db-new-more', title: '템플릿', 'aria-label': '템플릿', onclick: (e) => openTemplateMenu(dbp.id, view.id, e.currentTarget) }, '▾'))
+  return h('div', { class: 'db-bar' }, tabs, tools)
+}
+/** 보기 탭이 넘칠 때: 다시 그려도 보던 가로 위치를 지키고, 지금 보기의 탭이 가려져 있으면 보이는 곳으로 민다. 화면 상태라 문서에 넣지 않는다. */
+const DB_TAB_SCROLL = new Map() // 보기 묶음 열쇠(링크된 블록 id 또는 DB id) → scrollLeft
+function keepTabScroll(tabs, key) {
+  const place = () => {
+    if (!tabs.isConnected) return false
+    if (tabs.scrollWidth > tabs.clientWidth + 1) {
+      tabs.scrollLeft = DB_TAB_SCROLL.get(key) || 0
+      const on = tabs.querySelector('.db-tab.on')
+      if (on) {
+        const t = tabs.getBoundingClientRect(), o = on.getBoundingClientRect()
+        if (o.left < t.left) tabs.scrollLeft -= t.left - o.left + 8
+        else if (o.right > t.right) tabs.scrollLeft += o.right - t.right + 8
+      }
+      DB_TAB_SCROLL.set(key, tabs.scrollLeft)
+    }
+    tabs.addEventListener('scroll', () => { if (tabs.isConnected) DB_TAB_SCROLL.set(key, tabs.scrollLeft) }, { passive: true })
+    return true
+  }
+  queueMicrotask(() => { if (!place()) requestAnimationFrame(place) })
+}
+function searchBox(dbp) {
+  const q = DBUI.query.get(dbp.id) || ''
+  const input = h('input', { class: 'db-search' + (q ? ' on' : ''), type: 'text', placeholder: '검색…', value: q, 'aria-label': '데이터베이스 검색' })
+  input.addEventListener('input', () => { if (input.value) DBUI.query.set(dbp.id, input.value); else DBUI.query.delete(dbp.id); input.classList.toggle('on', !!input.value); refreshDb(dbp.id, true) })
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); input.value = ''; DBUI.query.delete(dbp.id); refreshDb(dbp.id, true); input.blur() } })
+  return h('label', { class: 'db-sbox', title: '검색' }, h('span', null, '🔍'), input)
+}
+function renderDbChips(dbp, view, edit) {
+  const box = h('div', { class: 'db-chips' })
+  for (const s of view.sorts) {
+    const p = propById(dbp, s.prop)
+    if (p) box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, `${s.desc ? '↓' : '↑'} ${p.name}`))
+  }
+  for (const f of view.filters) {
+    const p = propById(dbp, f.prop)
+    if (!p) continue
+    let val = ''
+    if (!NO_VALUE_OPS.has(f.op)) {
+      if (OPTION_TYPES.has(p.type)) val = str(f.value).startsWith('g:') ? `그룹 ${STATUS_GROUPS[f.value.slice(2)] || ''}` : (optOf(p, f.value) || {}).name || ''
+      else if (opKind(p) === 'date') val = f.value === 'today' ? '오늘' : fmtDate(f.value)
+      else val = String(f.value ?? '')
+    }
+    box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, `${p.name}: ${opLabel(p, f.op)}${val ? ' ' + val : ''}`))
+  }
+  filterGroupChips(dbp, view, edit, box)
+  if (!box.children.length) box.hidden = true
+  return box
+}
+
+/** 속성 값 하나를 그린다(읽기용) */
+function renderValue(row, p) {
+  const v = propVal(row, p)
+  switch (effType(p)) {
+    case 'relation': return h('span', { class: 'pills' }, relRows(row, p).map((r) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: '이 행 열기', onclick: (e) => relChipClick(e, r.id) }, r.icon ? iconNode(r.icon) : '📄', ' ', r.title || '제목 없음')))
+    case 'files': return v.length ? h('span', { class: 'db-files' }, v.map((f) => fileChip(f))) : ''
+    case 'button': return h('button', { class: 'db-btn', type: 'button', title: buttonHint(p, dbPageOf(row.parent)), onclick: (e) => { e.stopPropagation(); runDbButton(row.parent, row.id, p.id) } }, str(p.label) || p.name)
+    case 'unique_id': return h('span', { class: 'faint' }, valText(row, p))
+    case 'date': return v ? h('span', { class: 'db-date' }, valText(row, p)) : ''
+    case 'text': if (p.type === 'rollup') { const el = rollupPills(row, p); if (el) return el } return valText(row, p)
+    case 'title': return h('span', { class: 'tv' }, row.icon ? [iconNode(row.icon), ' '] : '', row.title || '', hierMarks(row))
+    case 'select': case 'status': { const o = optOf(p, v); return o ? pill(o, p.type === 'status') : '' }
+    case 'multi_select': return h('span', { class: 'pills' }, (Array.isArray(v) ? v : []).map((id) => optOf(p, id)).filter(Boolean).map((o) => pill(o)))
+    case 'checkbox': { const c = h('input', { type: 'checkbox', tabindex: '-1', 'aria-label': p.name, onclick: (e) => e.preventDefault() }); c.checked = !!v; return c }
+    case 'number': return h('span', { class: 'num' }, valText(row, p))
+    case 'url': { const s = str(v); return s ? h('a', { href: /^(https?:|mailto:)/i.test(s) ? s : 'https://' + s, target: '_blank', rel: 'noopener' }, s) : '' }
+    case 'email': { const s = str(v); return s ? h('a', { href: 'mailto:' + s }, s) : '' }
+    case 'phone': { const s = str(v); return s ? h('a', { href: 'tel:' + s.replace(/[^\d+]/g, '') }, s) : '' }
+    case 'created_time': case 'last_edited_time': return h('span', { class: 'faint' }, valText(row, p))
+    default: return valText(row, p)
+  }
+}
+/** 상태 알약은 점이 붙고, 완료 그룹은 점 대신 ✓ */
+const pillCls = (o, status) => 'pill' + (status ? ' st' + (statusGroup(o) === 'done' ? ' done' : '') : '')
+function pill(o, status = false) { return h('span', { class: pillCls(o, status), dataset: { c: o.color } }, o.name || ' ') }
+const isEmptyVal = (row, p) => { if (p.type === 'button') return false; const v = propVal(row, p); return v == null || v === '' || v === false || (Array.isArray(v) && !v.length) }
+
+/** 값 칸의 클릭: 보기 모드는 제목만 페이지 열기, 편집 모드는 유형별 편집기 */
+function bindValueCell(cell, dbId, rowId, propId, { openOnTitle = false } = {}) {
+  cell.dataset.row = rowId
+  cell.dataset.prop = propId
+  cell.addEventListener('click', (e) => {
+    if (e.target.closest('a,button') || cell.querySelector('.db-cell-input')) return
+    const dbp = dbPageOf(dbId), p = dbp && propById(dbp, propId)
+    if (!p) return
+    if (S.mode !== 'edit') { if (p.type === 'title' || openOnTitle) openRow(rowId, cell); return }
+    if (rowId === S.pageId && pageLocked()) return
+    e.stopPropagation()
+    editCell(dbId, rowId, propId, cell)
+  })
+}
+

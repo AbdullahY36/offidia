@@ -1,0 +1,44 @@
+/* 팝오버 */
+.dbpop{position:fixed;z-index:55;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:340px;max-height:70vh;overflow:auto;padding:8px;font-size:14px}
+.dbpop.wide{min-width:300px;max-width:470px}
+.dbpop .sec{padding:8px 4px 4px;font-size:12px;color:var(--faint);font-weight:600}
+.dbpop input[type=text],.dbpop input[type=date],.dbpop input[type=datetime-local],.dbpop select{font:inherit;font-size:14px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:4px 8px;outline:none;min-width:0}
+.dbpop input:focus,.dbpop select:focus{border-color:var(--accent)}
+.dbpop .pname,.dbpop .vname,.dbpop .oq,.dbpop .pq,.dbpop .dq{width:100%;margin-bottom:4px}
+.dbpop .row{display:flex;align-items:center;gap:6px;padding:3px 0}
+.dbpop .row .lb{width:72px;flex:none;color:var(--muted)}
+.dbpop .row select{flex:1}
+.dbpop .acts{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+.dbpop .pb{border:0;background:none;text-align:left;padding:5px 6px;border-radius:5px;cursor:pointer;font-size:14px}
+.dbpop .pb:hover{background:var(--hover)}
+.dbpop .pb.danger{color:var(--danger)}
+.dbpop .pb.x{color:var(--faint);padding:2px 7px;flex:none}
+.dbpop .pb.wide{width:100%;color:var(--muted);margin-top:2px}
+.dbpop .pad{padding:6px 4px}
+.dbpop .oedit .row input{flex:1}
+.dbpop .sw-btn{border:0;background:none;padding:2px;cursor:pointer;border-radius:4px;line-height:0}
+.dbpop .sw-btn:hover{background:var(--hover)}
+.dbpop .cur{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.dbpop .cur:empty{display:none}
+.dbpop .cur .x{margin-left:4px;cursor:pointer;color:var(--muted);font-weight:400}
+.dbpop .olist{margin-top:2px}
+.dbpop .oi{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer}
+.dbpop .oi.active{background:var(--hover)}
+.dbpop .oi .ck{color:var(--accent);margin-left:auto}
+.dbpop .oi .oe{margin-left:auto;border:0;background:none;color:var(--faint);border-radius:4px;cursor:pointer;opacity:0;padding:0 6px}
+.dbpop .oi .ck+.oe{margin-left:0}
+.dbpop .oi.active .oe{opacity:1}
+.dbpop .oi .oe:hover{background:var(--press)}
+.dbpop .frow{flex-wrap:wrap;border-bottom:1px dashed var(--line);padding:6px 0}
+.dbpop .frow .fv{flex:1;width:90px}
+.dbpop .layouts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:4px}
+.dbpop .lay{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted)}
+.dbpop .lay span{font-size:16px}
+.dbpop .lay:hover{background:var(--hover)}
+.dbpop .lay.on{border-color:var(--accent);color:var(--accent)}
+.dbpop .ptog{cursor:pointer;border-radius:4px;padding:3px 4px}
+.dbpop .ptog:hover{background:var(--hover)}
+.dbpop .cur-date{padding:4px 2px 6px;font-weight:500}
+.db-ghost{position:fixed;left:0;top:0;z-index:70;pointer-events:none;background:var(--bg);box-shadow:var(--shadow);border-radius:6px;padding:4px 10px;font-size:14px;opacity:.88;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-drop-line{position:fixed;z-index:60;height:3px;background:var(--accent);opacity:.7;border-radius:2px;pointer-events:none}
+body.db-dragging,body.db-dragging *{cursor:grabbing!important;user-select:none!important}

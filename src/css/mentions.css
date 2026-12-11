@@ -1,0 +1,32 @@
+/* ---- 페이지 멘션 ---- */
+.txt a.mention{font-weight:500;text-decoration-color:var(--line);border-radius:3px;cursor:pointer}
+.txt a.mention::before{content:attr(data-icon);margin-right:3px;font-weight:400;text-decoration:none;display:inline-block}
+.txt a.mention:hover{background:var(--hover)}
+.editing .txt a.mention{cursor:pointer}
+.txt a.mention.missing{color:var(--faint);text-decoration:line-through}
+.txt time[data-date]{color:var(--muted);border-radius:3px;padding:0 2px;white-space:nowrap}
+.txt time[data-date]::before{content:'@';opacity:.55}
+.editing .txt time[data-date][contenteditable]{cursor:pointer}
+.editing .txt time[data-date][contenteditable]:hover{background:var(--hover)}
+.txt time[data-date].remind{color:var(--accent)}
+.txt time[data-date].remind::after{content:' ⏰';font-size:.8em}
+.txt time[data-date].due{color:var(--danger)}
+.dbpop.datepop{min-width:256px}
+.dpop .cur-date{padding:4px 4px 6px;font-weight:600}
+.dpop .cur-date small{font-weight:400;color:var(--muted)}
+.dc-head{display:flex;align-items:center;justify-content:space-between;padding:0 0 2px}
+.dc-head span{font-weight:500;font-size:13px}
+.dc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;margin:2px 0 6px}
+.dc-w{font-size:11px;color:var(--faint);text-align:center;padding:3px 0}
+.dc-day{border:0;background:none;height:30px;padding:0;border-radius:5px;cursor:pointer;font-size:13px;color:var(--fg)}
+.dc-day:hover{background:var(--hover)}
+.dc-day.out{color:var(--faint)}
+.dc-day.today{box-shadow:inset 0 0 0 1px var(--accent)}
+.dc-day.on{background:var(--accent);color:#fff}
+.dpop .dc-time{margin-left:auto;font:inherit;font-size:13px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.dpop label.row{cursor:default}
+.banner.remind-banner{background:rgba(35,131,226,.1);border-bottom-color:rgba(35,131,226,.3)}
+.remind-btn .remind-count{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;display:grid;place-items:center}
+.remind-btn .remind-next{margin-left:auto;font-size:12px;color:var(--faint)}
+.tnode.has-remind .tt::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--danger);vertical-align:middle}
+@media print{.txt time[data-date]::before,.txt time[data-date].remind::after{content:none}}

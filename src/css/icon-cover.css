@@ -1,0 +1,43 @@
+/* 아이콘·커버 고르기 */
+.menu.epick{width:356px;min-width:0;max-width:calc(100vw - 16px);max-height:none;overflow:visible;padding:0}
+.epick .ep-tabs{display:flex;align-items:center;gap:2px;padding:4px 8px 0;border-bottom:1px solid var(--line)}
+.epick .ep-tab{border:0;background:none;padding:6px 8px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.epick .ep-tab.on{color:var(--fg);border-bottom-color:var(--fg)}
+.epick .ep-tabs .sp{flex:1}
+.epick .ep-x{border:0;background:none;padding:4px 8px;border-radius:5px;cursor:pointer;color:var(--muted)}
+.epick .ep-x:hover,.epick .ep-rand:hover{background:var(--hover)}
+.epick .ep-search{display:flex;gap:6px;padding:8px 8px 6px}
+.epick input[type=text]{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:4px 8px;outline:none}
+.epick input[type=text]:focus{border-color:var(--accent)}
+.epick .ep-rand{border:1px solid var(--line);background:var(--bg);border-radius:5px;cursor:pointer;padding:0 8px;font-size:16px}
+.epick .ep-cats{display:flex;gap:1px;padding:0 8px 4px}
+.epick .ep-cats button{flex:1;border:0;background:none;height:28px;border-radius:5px;cursor:pointer;font-size:16px;padding:0;filter:grayscale(.6);opacity:.7}
+.epick .ep-cats button:hover,.epick .ep-cats button.on{background:var(--hover);filter:none;opacity:1}
+.epick .ep-scroll{height:264px;overflow:auto;padding:0 8px 8px;position:relative}
+.epick .ep-sec{font-size:12px;color:var(--faint);font-weight:600;padding:8px 2px 4px}
+.epick .ep-none{padding:24px 8px;color:var(--faint);text-align:center}
+.emoji-grid{display:grid;grid-template-columns:repeat(10,1fr)}
+.emoji-grid button{border:0;background:none;font-size:20px;height:32px;border-radius:5px;cursor:pointer;padding:0;line-height:1}
+.emoji-grid button:hover,.emoji-grid button.kb{background:var(--hover)}
+.epick .ep-up{padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.epick .ep-up .row{display:flex;gap:6px}
+.epick .ep-up button{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:5px 12px;cursor:pointer}
+.epick .ep-up button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.epick .ep-up small{color:var(--faint);font-size:12px;line-height:1.5}
+.epick .cv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.epick .cv-grid button{border:0;height:52px;border-radius:5px;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(128,128,128,.25)}
+.epick .cv-grid button:hover{box-shadow:0 0 0 2px var(--accent)}
+.modal-back{position:fixed;inset:0;z-index:80;background:rgba(15,15,15,.45);display:grid;place-items:center;padding:20px}
+.modal{background:var(--bg);border-radius:12px;box-shadow:var(--shadow);width:min(520px,100%);max-width:calc(100% - 48px);min-width:0;padding:22px 24px 18px}
+.modal h2{margin:0 0 10px;font-size:18px}
+.modal p{margin:0 0 10px;color:var(--muted);font-size:14px;line-height:1.6}
+.modal .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}
+.modal .acts button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 14px;cursor:pointer}
+.modal .acts button:hover{background:var(--hover)}
+.modal .acts button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.modal .acts button.danger{color:var(--danger)}
+.search input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:none}
+.search .results{margin-top:8px;max-height:50vh;overflow:auto}
+.search .res{padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;gap:8px}
+.search .res.active{background:var(--hover)}
+.search .res small{display:block;color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

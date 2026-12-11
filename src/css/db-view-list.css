@@ -1,0 +1,7 @@
+/* 목록 */
+.db-list{padding:4px 0}
+.db-li{display:flex;align-items:center;gap:8px;padding:6px;border-radius:4px;cursor:pointer}
+.db-li:hover{background:var(--hover)}
+.db-li .li-ic{flex:none}
+.db-li .lt{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-li .lp{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;color:var(--muted);font-size:13px;max-width:60%}

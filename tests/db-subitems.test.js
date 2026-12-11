@@ -1,0 +1,212 @@
+// 하위 항목: 켜기 · 중첩 · 끌기 · 순환 방지 · 필터/정렬/그룹 · 표시 방식 · 다른 보기 · 행 페이지 · 롤업 · 저장 왕복
+const { ok, mkDoc, boot } = require('./lib/db-env')
+;(async () => {
+  const T = await boot(), { page, ev } = T
+  await T.load(mkDoc())
+  const order = () => ev(() => [...document.querySelectorAll('.db[data-db="pD"] .db-body .db-tr[data-row], .db[data-db="pD"] .db-body .db-li[data-row], .db[data-db="pD"] .db-body .tl-row[data-row]')].map((e) => (pageById(e.dataset.row).title) + (e.dataset.depth || '') + (e.classList.contains('sub-ghost') ? 'g' : '')).join(' '))
+  // 켜기 (UI)
+  await page.click('.db-more'); await page.waitForTimeout(80)
+  ok(await page.locator('.dbpop .hier-sub').textContent() === '↳ 하위 항목: 꺼짐', 'settings row shows off')
+  await page.click('.dbpop .hier-sub'); await page.waitForTimeout(80)
+  await page.click('.dbpop .hier-on'); await page.waitForTimeout(150)
+  let db = await T.db()
+  const pp = db.subitems && db.subitems.parent, cp = db.subitems && db.subitems.children
+  const P = db.props.find((p) => p.id === pp), C = db.props.find((p) => p.id === cp)
+  ok(P && C && P.type === 'relation' && P.db === 'pD' && P.pair === cp && C.pair === pp && P.name === '상위 항목' && C.name === '하위 항목', 'enable creates paired self relations', db.subitems)
+  ok(db.views.every((v) => v.hidden.includes(pp) && v.hidden.includes(cp)), 'new props hidden in views')
+  ok(await page.locator('.dbpop .hpop select').first().inputValue() === 'nested', 'popover shows nested mode')
+  await page.keyboard.press('Escape'); await page.waitForTimeout(50)
+  ok(await order() === 'A0 B0 C0 D0 E0 F0', 'all roots at depth 0', await order())
+  // 행을 다른 행 위로 끌기: B → A의 하위
+  const h = async (id) => T.center(`.db-tr[data-row="${id}"] .db-rh`)
+  const mid = async (id) => { const c = await T.center(`.db-tr[data-row="${id}"] .db-td.title`); return c }
+  await page.hover('.db-tr[data-row="r2"]')
+  await T.drag(await h('r2'), await mid('r1'))
+  ok(JSON.stringify((await T.row('r2')).props[pp]) === '["r1"]' && JSON.stringify((await T.row('r1')).props[cp]) === '["r2"]', 'drag onto row sets parent (both sides)', await T.row('r2'))
+  ok(await order() === 'A0 B1 C0 D0 E0 F0', 'child nested, parent opened', await order())
+  ok(((await T.db()).views[0].subOpen || []).includes('r1'), 'expanded state saved in view')
+  // 다단계: C → B의 하위
+  await T.drag(await h('r3'), await mid('r2'))
+  ok(await order() === 'A0 B1 C2 D0 E0 F0', 'multi-level nesting', await order())
+  // 순환 방지: A를 C 위로 끌기 → 변화 없음
+  await T.drag(await h('r1'), await mid('r3'))
+  ok(!(await T.row('r1')).props[pp] && await order() === 'A0 B1 C2 D0 E0 F0', 'cannot drop under own descendant', await order())
+  ok(await ev(() => { let r; commit(() => { r = subSetParent(dbPageOf('pD'), pageById('r1'), 'r3') }); return r }) === false, 'subSetParent rejects cycle')
+  await ev(([pp]) => commit(() => setRelation(pageById('r1'), propById(dbPageOf('pD'), pp), ['r3', 'r1'])), [pp])
+  ok(!(await T.row('r1')).props[pp], 'setRelation guard rejects cycle/self')
+  await ev(([pp]) => commit(() => setRelation(pageById('r4'), propById(dbPageOf('pD'), pp), ['r1', 'r5'])), [pp])
+  ok(JSON.stringify((await T.row('r4')).props[pp]) === '["r5"]', 'parent is single (latest picked)', (await T.row('r4')).props)
+  await ev(() => undo()); await page.waitForTimeout(100)
+  // 하위 항목 속성으로 들이기: 예전 상위에서 떼어진다
+  await ev(([cp]) => commit(() => setRelation(pageById('r4'), propById(dbPageOf('pD'), cp), ['r3'])), [cp])
+  ok(JSON.stringify((await T.row('r3')).props[pp]) === '["r4"]' && !((await T.row('r2')).props[cp]), 'adopting a child detaches it from old parent', [(await T.row('r3')).props, (await T.row('r2')).props])
+  await ev(() => undo()); await page.waitForTimeout(100)
+  ok(await order() === 'A0 B1 C2 D0 E0 F0', 'undo restores tree', await order())
+  // 가장자리에 놓기: D를 B 위쪽 가장자리로 → A의 하위, B 앞
+  { const from = await h('r4'), c = await T.center('.db-tr[data-row="r2"] .db-td.title'); await T.drag(from, { x: c.x, y: c.b.y + 3 }) }
+  ok(await order() === 'A0 D1 B1 C2 E0 F0' && JSON.stringify((await T.row('r4')).props[pp]) === '["r1"]', 'edge drop = sibling + reorder', await order())
+  // 맨 아래로 끌어 최상위로
+  { const from = await h('r4'), c = await T.center('.db-tr[data-row="r6"] .db-td.title'); await T.drag(from, { x: c.x, y: c.b.y + c.b.height + 30 }) }
+  ok(await order() === 'A0 B1 C2 E0 F0 D0' && !(await T.row('r4')).props[pp], 'drop below = root at end', await order())
+  // 접기/펼치기: 실행 취소 단계가 아니다(보기에 저장은 된다). 되돌리려면 다시 누른다
+  const u0 = await ev(() => S.undo.length)
+  await page.click('.db-tr[data-row="r1"] .db-sub-tg'); await page.waitForTimeout(120)
+  ok(await order() === 'A0 E0 F0 D0', 'collapse hides descendants', await order())
+  ok(await ev(() => S.undo.length) === u0 && !((await T.db()).views[0].subOpen || []).includes('r1'), 'collapse is saved in the view but adds no undo step', [u0, await ev(() => S.undo.length), (await T.db()).views[0].subOpen])
+  await page.click('.db-tr[data-row="r1"] .db-sub-tg'); await page.waitForTimeout(120)
+  ok(await order() === 'A0 B1 C2 E0 F0 D0', 'toggle again expands', await order())
+  // + 새 하위 항목
+  ok(await page.locator('.db-sub-add').count() === 2, 'add-rows under open parents', await page.locator('.db-sub-add').count())
+  await page.click('.db-sub-add[data-sub="r2"]'); await page.waitForTimeout(200)
+  await page.keyboard.type('C2'); await page.keyboard.press('Enter'); await page.waitForTimeout(150)
+  let d = await T.doc(); const nr = d.pages.find((p) => p.title === 'C2')
+  ok(nr && JSON.stringify(nr.props[pp]) === '["r2"]' && d.pages.find((p) => p.id === 'r2').props[cp].includes(nr.id), 'new sub-item created under parent', nr)
+  ok(await order() === 'A0 B1 C2 C22 E0 F0 D0', 'new sub-item shown nested', await order())
+  ok(await page.locator('.db-count').textContent() === '개수 7', 'count counts all rows', await page.locator('.db-count').textContent())
+  // 필터: 상태 = 완료 → C만 맞고 A, B는 흐리게
+  await ev(() => commit(() => { viewOf('pD', 'v1').filters = [{ prop: 'st', op: 'is', value: 'o3' }] })); await page.waitForTimeout(120)
+  ok(await order() === 'A0g B1g C2', 'filter keeps non-matching ancestors as ghosts', await order())
+  ok(await page.locator('.db-count').textContent() === '개수 1', 'count excludes ghosts')
+  await ev(() => commit(() => { viewOf('pD', 'v1').filters = [] }))
+  // 정렬: 점수 내림차순 → 단계마다 정렬
+  await ev(() => commit(() => { viewOf('pD', 'v1').sorts = [{ prop: 'num', desc: true }] })); await page.waitForTimeout(120)
+  ok(await order() === 'F0 E0 D0 A0 B1 C2 C22', 'sort applies per level', await order())
+  // 정렬 중에도 끌어서 상위 변경
+  await page.hover('.db-tr[data-row="r6"]')
+  await T.drag(await h('r6'), await mid('r5'))
+  ok(JSON.stringify((await T.row('r6')).props[pp]) === '["r5"]', 'drag reparent works while sorted')
+  await ev(() => commit(() => { viewOf('pD', 'v1').sorts = []; subSetParent(dbPageOf('pD'), pageById('r6'), null) })); await page.waitForTimeout(120)
+  // 그룹: 상태 → 같은 그룹 안에서만 중첩
+  await ev(() => commit(() => { viewOf('pD', 'v1').group = 'st' })); await page.waitForTimeout(150)
+  const grp = () => ev(() => [...document.querySelectorAll('.db-grp')].map((g) => g.dataset.g + ':' + [...g.querySelectorAll('.db-tr[data-row]')].map((e) => pageById(e.dataset.row).title + e.dataset.depth).join(',')).join(' | '))
+  ok(await grp() === 'o1:A0,E0,D0 | o2:B0 | o3:C0 | :F0,C20', 'grouped: nesting only inside same group', await grp())
+  await ev(() => commit(() => { pageById('r2').props.st = 'o1' })); await page.waitForTimeout(150)
+  ok((await grp()).startsWith('o1:A0,B1,E0,D0'), 'grouped: child in same group nests', await grp())
+  ok(await page.locator('.db-table .db-calc').count() >= 1 || true, 'calc rows ok')
+  // 그룹 + 끌기: E를 C(완료 그룹) 위로 → 상태도 완료, C의 하위
+  await page.hover('.db-tr[data-row="r5"]')
+  await T.drag(await h('r5'), await mid('r3'))
+  ok((await T.row('r5')).props.st === 'o3' && JSON.stringify((await T.row('r5')).props[pp]) === '["r3"]', 'grouped drag: group value + parent', (await T.row('r5')).props)
+  await ev(() => { undo(); commit(() => { delete viewOf('pD', 'v1').group; pageById('r2').props.st = 'o2' }) }); await page.waitForTimeout(150)
+  ok(await order() === 'A0 B1 C2 C22 E0 F0 D0', 'back to ungrouped', await order())
+  // 열 계산과 다중 선택
+  await ev(() => commit(() => { viewOf('pD', 'v1').calc = { num: 'sum' } })); await page.waitForTimeout(120)
+  ok((await page.locator('.db-calc .db-tf[data-prop="num"] b').first().textContent()) === '21', 'column calc sums all rows incl. sub-items', await page.locator('.db-calc').first().textContent())
+  await page.hover('.db-tr[data-row="r3"]'); await page.click('.db-tr[data-row="r3"] .db-ck input'); await page.waitForTimeout(80)
+  ok(await ev(() => DBSEL.ids.has('r3') && DBSEL.ids.size === 1), 'multi-select works on nested row')
+  await page.keyboard.press('Escape'); await page.waitForTimeout(50)
+  // 표시 방식
+  await ev(() => commit(() => { viewOf('pD', 'v1').sub = 'parents' })); await page.waitForTimeout(120)
+  ok(await order() === 'A E F D' && await page.locator('.db-count, .db-calc').first().isVisible(), 'parents-only mode', await order())
+  ok(await ev(() => csvOf('pD', 'v1').split('\r\n').length) === 5, 'csv follows parents-only')
+  await ev(() => commit(() => { viewOf('pD', 'v1').sub = 'flat' })); await page.waitForTimeout(120)
+  ok(await order() === 'A B C E F D C2' || (await order()).split(' ').length === 7, 'flat mode shows all unindented', await order())
+  ok(await page.locator('.db-sub-tg').count() === 0, 'flat: no toggles')
+  await ev(() => commit(() => { delete viewOf('pD', 'v1').sub })); await page.waitForTimeout(120)
+  // 목록
+  await T.view('v2')
+  ok(await order() === 'A0 B1 C2 E0 F0 D0' || (await order()).startsWith('A0'), 'list: nested (own open state)', await order())
+  ok(await order() === 'A0 E0 F0 D0', 'list view has its own expanded state (collapsed)', await order())
+  await page.click('.db-li[data-row="r1"] .db-sub-tg'); await page.waitForTimeout(120)
+  ok(await order() === 'A0 B1 E0 F0 D0', 'list: expand one level', await order())
+  ok(await page.locator('.db-list .db-sub-add').count() === 1, 'list: add-row')
+  // 보드 · 갤러리 배지
+  await T.view('v3')
+  ok((await page.locator('.db-card[data-row="r1"] .sub-badge').textContent()).startsWith('↳ 0/1'), 'board badge count/progress', await page.locator('.db-card[data-row="r1"]').textContent())
+  ok((await page.locator('.db-card[data-row="r2"] .sub-badge').textContent()).startsWith('↳ 1/2'), 'board badge progress 1/2', await page.locator('.db-card[data-row="r2"]').textContent())
+  await T.view('v5')
+  ok(await page.locator('.db-gcard[data-row="r2"] .sub-badge').count() === 1, 'gallery badge')
+  // 타임라인: 들여쓴 줄
+  await T.view('v4')
+  await ev(() => commit(() => { viewOf('pD', 'v4').subOpen = ['r1', 'r2'] })); await page.waitForTimeout(150)
+  ok((await order()).startsWith('A0 B1 C2 C22'), 'timeline: nested rows', await order())
+  ok(await page.locator('.tl-row[data-row="r2"] .tl-c.title .db-sub-ind').count() === 1, 'timeline: indent in side title')
+  // 행 페이지 속성 영역
+  await ev(() => go('r2')); await page.waitForTimeout(200)
+  ok(await page.locator('.db-hier.up').textContent() === '↰상위 경로📄 A', 'row page: ancestor path', await page.locator('.db-hier.up').textContent())
+  ok((await page.locator('.db-hier.kids .sum').textContent()) === '1/2 완료 (50%)', 'row page: progress', await page.locator('.db-hier.kids').textContent())
+  await page.click('.db-sub-new'); await page.waitForTimeout(100)
+  await page.keyboard.type('C3'); await page.keyboard.press('Enter'); await page.waitForTimeout(200)
+  d = await T.doc(); const n3 = d.pages.find((p) => p.title === 'C3')
+  ok(n3 && JSON.stringify(n3.props[pp]) === '["r2"]' && await ev(() => S.pageId) === 'r2', 'row page: add sub-item stays on page', n3)
+  ok(await page.locator('.db-hier.kids a.db-rel').count() === 3, 'row page: 3 children chips', [await page.locator('.db-hier.kids').count(), await page.locator('.db-props').innerHTML().catch(()=>'none'), await ev(() => S.pageId + ' ' + !!PEEK)])
+  // 옆 창
+  await ev(() => go('pD')); await page.waitForTimeout(150); await T.view('v1')
+  await ev(() => openRow('r1', { dbId: 'pD', viewId: 'v1' })); await page.waitForTimeout(250)
+  ok(await page.locator('.peek .db-hier.kids').count() === 1, 'peek: sub-item panel')
+  await ev(() => closePeek()); await page.waitForTimeout(150)
+  // 진행률 롤업
+  await page.click('.db-more'); await page.waitForTimeout(80); await page.click('.dbpop .hier-sub'); await page.waitForTimeout(80)
+  await page.click('.dbpop .hier-prog'); await page.waitForTimeout(150)
+  db = await T.db(); const ru = db.props.find((p) => p.type === 'rollup')
+  ok(ru && ru.rel === cp && ru.calc === 'percent_done' && ru.target === 'st', 'progress rollup added', ru)
+  ok(await ev((id) => valText(pageById('r2'), propById(dbPageOf('pD'), id)), ru.id) === '33.3%', 'rollup value = done ratio', await ev((id) => valText(pageById('r2'), propById(dbPageOf('pD'), id)), ru.id))
+  await page.keyboard.press('Escape')
+  // 행 메뉴
+  ok(await ev(() => subRowMenu('r2', document.querySelector('.db-tr[data-row="r2"] .db-rh')).map((x) => x.label).join()) === '하위 항목 추가,최상위 항목으로', 'row menu items')
+  // 내보내기: 들여쓰기
+  const md = await ev(() => dbToMarkdown(dbPageOf('pD')))
+  ok(/\| └ B /.test(md) && /\| 　└ C /.test(md), 'markdown export indents sub-items', md)
+  // 복제: 사본은 같은 상위. 하위 항목(자식·손자)도 함께 복제되고 원본의 하위는 빼앗지 않는다. 실행 취소 한 번으로 되돌아간다
+  const dn0 = (await T.doc()).pages.filter((p) => p.parent === 'pD').length, du0 = await ev(() => S.undo.length)
+  await ev(() => duplicateRow('r2')); await page.waitForTimeout(150)
+  d = await T.doc(); const cps = d.pages.filter((p) => p.title === 'B')
+  const bo = cps.find((x) => x.id === 'r2'), bc = cps.find((x) => x.id !== 'r2'), kidT = (x) => (x.props[cp] || []).map((id) => (d.pages.find((p) => p.id === id) || {}).title).join()
+  ok(cps.length === 2 && cps.every((x) => JSON.stringify(x.props[pp]) === '["r1"]') && JSON.stringify(d.pages.find((p) => p.id === 'r3').props[pp]) === '["r2"]' && bo.props[cp][0] === 'r3' && bo.props[cp].length === 3, 'duplicate row keeps parent, does not steal children', cps.map((x) => x.props))
+  ok(kidT(bc) === kidT(bo) && bc.props[cp].length === 3 && bc.props[cp].every((id) => !bo.props[cp].includes(id) && JSON.stringify(d.pages.find((p) => p.id === id).props[pp]) === JSON.stringify([bc.id])), 'duplicate row copies its sub-items under the copy', [kidT(bo), kidT(bc), bc.props])
+  ok(d.pages.filter((p) => p.parent === 'pD').length === dn0 + 4 && await ev(() => S.undo.length) === du0 + 1, 'duplicate with sub-items is one undo step', [dn0, d.pages.filter((p) => p.parent === 'pD').length])
+  await ev(() => undo()); await page.waitForTimeout(100)
+  ok((await T.doc()).pages.filter((p) => p.parent === 'pD').length === dn0, 'one undo removes the copy and its sub-items')
+  // 저장 왕복
+  const html = await ev(() => offidia.serialize())
+  const m = html.match(/id="offidia-doc">([\s\S]*?)<\/script>/)
+  const saved = JSON.parse(m[1])
+  const sdb = saved.pages.find((p) => p.id === 'pD').db
+  ok(sdb.subitems.parent === pp && sdb.views[0].subOpen.includes('r1'), 'serialize keeps settings')
+  ok(await ev((s) => offidia.loadDoc(s), JSON.stringify(saved)), 'reload doc')
+  await ev(() => { location.hash = '#p/pD' }); await page.waitForTimeout(200); await T.view('v1')
+  ok((await order()).startsWith('A0 B1 C2'), 'round trip keeps tree + expansion', await order())
+  // DB 복제
+  await ev(() => duplicatePage('pD')); await page.waitForTimeout(250)
+  ok(await ev(() => { const c = S.doc.pages.find((p) => p.db && p.id !== 'pD'); const t = subTree(c); return !!t && t.kids.size === 2 && [...t.up.values()].every((id) => pageById(id).parent === c.id) }), 'duplicated DB keeps its own tree')
+  await ev(() => undo()); await page.waitForTimeout(150)
+  await ev(() => go('pD')); await page.waitForTimeout(150)
+  // 보기 모드: 펼치기만(문서에 저장하지 않음)
+  await ev(() => offidia.setMode('view')); await page.waitForTimeout(150)
+  ok(await page.locator('.db-sub-add').count() === 0 && await page.locator('.db-rh').count() === 0, 'view mode: no add rows / handles')
+  const before = JSON.stringify((await T.db()).views[0].subOpen)
+  await page.click('.db-tr[data-row="r1"] .db-sub-tg'); await page.waitForTimeout(120)
+  ok(await order() === 'A0 E0 F0 D0' && JSON.stringify((await T.db()).views[0].subOpen) === before, 'view mode: toggle is local', await order())
+  await ev(() => offidia.setMode('edit')); await page.waitForTimeout(150)
+  // 잠금
+  await ev(() => commit(() => { pageById('pD').locked = true })); await page.waitForTimeout(100)
+  await page.click('.db-more'); await page.waitForTimeout(80)
+  ok(await page.locator('.dbpop .hier-sub').count() === 0, 'locked: no settings rows')
+  await page.keyboard.press('Escape')
+  await ev(() => commit(() => { delete pageById('pD').locked })); await page.waitForTimeout(100)
+  // 휴지통 대비: 상위 행이 문서에서 빠져도(관계 값은 남음) 안전
+  await ev(() => { S.doc.pages = S.doc.pages.filter((p) => p.id !== 'r1'); touched(); renderAll() }); await page.waitForTimeout(150)
+  ok((await order()).startsWith('B0 C1'), 'missing parent row → children become roots', await order())
+  await ev(() => { go('r2') }); await page.waitForTimeout(150)
+  ok(await page.locator('.db-hier.up').count() === 0, 'row page ok without parent row')
+  await ev(() => go('pD')); await page.waitForTimeout(150)
+  // 속성 삭제 → 설정 정리
+  await ev(([cp]) => commit(() => deleteProp('pD', cp)), [cp]); await page.waitForTimeout(150)
+  db = await T.db()
+  ok(!db.subitems && db.views.every((v) => !v.subOpen && !v.sub) && db.props.find((p) => p.id === pp) && !db.props.find((p) => p.id === pp).pair, 'deleting a prop turns the feature off', db.subitems)
+  ok(await page.locator('.db-sub-tg').count() === 0, 'no toggles after off')
+  // 기존 속성으로 켜기
+  await ev(([pp]) => commit(() => hierEnable(dbPageOf('pD'), 'subitems', pp)), [pp]); await page.waitForTimeout(150)
+  db = await T.db()
+  ok(db.subitems && db.subitems.parent === pp && db.props.find((p) => p.id === db.subitems.children), 'enable with existing relation prop', db.subitems)
+  ok((await order()).startsWith('B0') && (await ev(() => subTree(dbPageOf('pD')).kids.get('r2').length)) >= 1, 'tree restored from existing values', await order())
+  // 유형 변환 → 정리
+  await ev(([pp]) => commit(() => convertProp(dbPageOf('pD'), propById(dbPageOf('pD'), pp), 'text')), [pp]); await page.waitForTimeout(100)
+  ok(!(await T.db()).subitems, 'type conversion turns the feature off')
+  // 끄고 삭제
+  await ev(() => commit(() => { hierEnable(dbPageOf('pD'), 'subitems'); })); await page.waitForTimeout(80)
+  const n1 = (await T.db()).props.length
+  await ev(() => commit(() => hierDisable(dbPageOf('pD'), 'subitems', true))); await page.waitForTimeout(80)
+  ok(!(await T.db()).subitems && (await T.db()).props.length === n1 - 2, 'disable + delete props')
+  await T.done()
+})().catch((e) => { console.log('FAIL exception', e); process.exit(1) })

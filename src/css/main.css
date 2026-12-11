@@ -1,0 +1,38 @@
+/* ---- main ---- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.topbar{height:46px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:14px}
+.tb-btn{border:0;background:none;border-radius:5px;padding:4px 8px;cursor:pointer;color:var(--fg);white-space:nowrap}
+.tb-btn:hover{background:var(--hover)}
+.crumbs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;overflow:hidden;white-space:nowrap}
+.crumbs a{color:var(--fg);text-decoration:none;padding:2px 6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.crumbs a:hover{background:var(--hover)}
+.crumbs .sep{color:var(--faint)}
+.status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;white-space:nowrap;padding:2px 8px;border-radius:5px}
+.status .dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--faint)}
+/* 좁은 창: 저장 상태 글이 먼저 줄고(…), 이동 경로와 단추는 남는다 */
+.status{flex:0 100 auto;min-width:22px;overflow:hidden}
+.status>span:not(.dot){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.topbar>.tb-btn,.topbar>.mode-btn{flex:none;white-space:nowrap}
+.status.ok .dot{background:var(--ok)}
+.status.busy .dot{background:var(--accent)}
+.status.warn .dot,.status.bad .dot{background:var(--warn)}
+.status.bad{color:var(--danger)}
+.mode-btn{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 12px;cursor:pointer;font-weight:500}
+.mode-btn:hover{background:var(--hover)}
+.editing .mode-btn{background:var(--accent);border-color:var(--accent);color:#fff}
+.banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;background:rgba(203,108,29,.12);border-bottom:1px solid rgba(203,108,29,.35);font-size:14px}
+.banner .grow{flex:1;min-width:200px}
+.banner button{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:3px 10px;cursor:pointer}
+.banner button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.scroller{flex:1;overflow:auto;position:relative}
+.page{max-width:780px;margin:0 auto;padding:64px 72px 40vh}
+.page-icon{font-size:64px;line-height:1.1;width:fit-content;border-radius:6px;cursor:default;margin-bottom:6px}
+.editing .page-icon{cursor:pointer}
+.editing .page-icon:hover{background:var(--hover)}
+.page-tools{height:28px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.page:hover .page-tools{opacity:1}
+.page-tools button{border:0;background:none;color:var(--faint);border-radius:4px;padding:2px 6px;cursor:pointer;font-size:14px}
+.page-tools button:hover{background:var(--hover)}
+.page-title{font-size:40px;font-weight:700;line-height:1.2;outline:none;margin:4px 0 14px;word-break:break-word}
+.page-title:empty::before{content:attr(data-ph);color:var(--faint)}
+.page-meta{font-size:12px;color:var(--faint);margin:-8px 0 18px}

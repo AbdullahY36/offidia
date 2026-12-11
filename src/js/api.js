@@ -1,0 +1,42 @@
+// ---- 스크립트 API: 에이전트와 도구용 ------------------------------------------------
+// doc()이 돌려주는 문서: { format, version, docId, title, home, modified, pages, assets, trash?, trashDays?, templates?, history? }
+//  - pages[]: { id, title, icon, parent, blocks, created?, updated?, cover?, coverPos?, font?, smallText?, fullWidth?, locked?, fav?, comments?, db?, props?, tpl?, tplEdit? }
+//  - trash · templates · history는 살아 있는 pages와 따로 담긴다(휴지통·템플릿의 페이지는 pages에 없다). 모양은 "휴지통 · 페이지 템플릿 · 버전 기록: 공통"의 머리 주석 참고.
+//  - 덧붙는 API(xApi): isTrashed(id) · livePages() · trash.{list, add, restore, purge, empty, days} ·
+//    templates.{list, saveFrom, create, apply, rename, remove} · history.{list, save, restore, remove, clear, bytes}
+window.offidia = Object.freeze({
+  version: '1.4.0',
+  doc: () => JSON.parse(JSON.stringify(S.doc)),
+  docText: () => docText(S.doc),
+  serialize: () => (F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc)),
+  /** 문서 전체를 바꾼다(실행 취소 가능). docId가 없으면 지금 것을 유지한다. 실패하면 false. */
+  loadDoc(json) {
+    let raw = json
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw) } catch { return false } }
+    const d = normalizeDoc(raw)
+    if (!d) return false
+    if (!(isObj(raw) && raw.docId)) d.docId = S.doc.docId
+    endRun(); checkpoint()
+    d.assets = { ...S.doc.assets, ...d.assets }
+    S.doc = d
+    if (!pageById(S.pageId)) S.pageId = d.home
+    touched(); renderAll()
+    return true
+  },
+  /** 이미 쓰기 권한이 있는 파일 핸들에 연결한다(묻지 않음). */
+  attachHandle: (handle) => adopt(handle, false),
+  flush: () => flush(),
+  /** 내보낼 파일 목록 [{name, data}] — o: { format: 'md'|'html', scope: 'page'|'subtree'|'all', images, csv } (내려받지 않는다) */
+  exportFiles: (o) => exportBuild(exportOpts(o)),
+  /** 내보내기 실행(내려받기 · PDF는 인쇄 창) */
+  export: (o) => runExport(o),
+  /** File 배열을 가져온다(실행 취소 한 번) → { pages, databases, rows, images, skipped } */
+  importFiles: (files, opt) => importFiles(files, opt),
+  zip: (files) => zipBuild(files),
+  ...xApi(), // isTrashed · livePages · trash · templates · history
+  setMode: (m) => (m === 'edit' ? enterEdit() : exitEdit()),
+  status: () => ({ mode: S.mode, connected: !!F.handle, file: F.handle ? F.handle.name : null, dirty: dirty(),
+    conflict: F.conflict ? F.conflict.kind : null, error: F.error ? String(F.error) : null, rev: S.rev, savedRev: S.savedRev }),
+})
+
+boot()

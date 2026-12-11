@@ -1,0 +1,170 @@
+// ---- 검색 (Ctrl+P) ----------------------------------------------------------
+// 검색어는 공백으로 나눈 낱말이 모두 들어 있어야 한다. 필터: 범위(제목+내용 / 제목만 / 지금 페이지 안),
+// 위치(어느 페이지 아래), 종류(페이지 / 데이터베이스 / 행), 날짜(수정일·생성일), 정렬. 검색어가 없으면 최근 페이지부터.
+const blockPlain = (b) => (BLOCK_DEFS[b.type] ? (BLOCK_DEFS[b.type].plain ? BLOCK_DEFS[b.type].plain(b) : '') : b.type === 'code' ? (b.text || '') + codeCapPlain(b) : MEDIA_TYPES.has(b.type) ? mediaPlain(b) : htmlToText(b.html || b.caption || b.label || ''))
+const pageKind = (p) => (p.db ? 'db' : isRowPage(p) ? 'row' : 'page')
+const dayStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+/** 글에서 낱말이 나온 곳을 <mark>로 감싼 조각들. */
+function markTerms(text, terms) {
+  if (!terms.length || !text) return [text]
+  const re = new RegExp('(' + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi')
+  return text.split(re).map((part, i) => (i % 2 ? h('mark', null, part) : part)).filter((x) => x !== '')
+}
+/** 검색 결과의 블록으로 가기: 블록 링크와 같은 동작(jumpToBlock). */
+const revealBlock = (id) => jumpToBlock(id)
+function openSearch() {
+  if ($('.modal-back')) return
+  closeMenu(); closePop(); hideFmt()
+  const st = { scope: 'all', under: null, kind: '', field: 'updated', range: '', from: '', to: '', sort: 'rel', picking: false, saved: '' }
+  const input = h('input', { spellcheck: 'false' })
+  const results = h('div', { class: 'results' })
+  const bar = h('div', { class: 'sf' })
+  const tplEd = tplEditIds()
+  const index = S.doc.pages.filter((p) => !p.tpl && !tplEd.has(p.id)).map((p) => ({ p, title: (p.title || '').toLowerCase(), blocks: null })) // 행 템플릿은 찾지 않는다
+  // 댓글도 찾는다: 블록 댓글은 그 블록으로, 페이지 토론은 페이지로 간다
+  const commentsOf = (p) => (Array.isArray(p.comments) ? p.comments.map((t) => ({ id: t.block && blockById(t.block, p) ? t.block : null, text: cmSearchText({ comments: [t] }).trim() })).map((c) => ({ id: c.id, text: c.text && '💬 ' + c.text })) : [])
+  const propsOf = (p) => (isRowPage(p) ? [{ id: null, text: rowSearchText(p).trim() }] : []) // 행의 속성 값(관계형·파일·수식 결과 포함)
+  const blocksOf = (it) => it.blocks || (it.blocks = [...it.p.blocks.map((b) => ({ id: b.id, text: blockPlain(b) })), ...commentsOf(it.p), ...propsOf(it.p)].filter((b) => b.text.trim()))
+  const recent = recentIds()
+  const stamp = (p, field) => Date.parse(field === 'created' ? p.created : p.updated || p.created) || 0
+  let list = [], rows = [], active = 0
+  const paint = () => rows.forEach((el, i) => el.classList.toggle('active', i === active))
+  const sel = (pairs, value, onchange, title) => {
+    const s = h('select', { title, class: value && value !== pairs[0][0] ? 'on' : null }, pairs.map(([v, l]) => h('option', { value: v }, l)))
+    s.value = value
+    s.addEventListener('change', () => { onchange(s.value); renderBar(); render(); input.focus() })
+    return s
+  }
+  const renderBar = () => {
+    const under = st.under && pageById(st.under)
+    const date = (key) => { const d = h('input', { type: 'date', title: key === 'from' ? '이 날부터' : '이 날까지' }); d.value = st[key]; d.addEventListener('change', () => { st[key] = d.value; render() }); return d }
+    bar.replaceChildren(...[
+      sel([['all', '제목 + 내용'], ['title', '제목만'], ['page', '지금 페이지 안']], st.scope, (v) => { st.scope = v }, '범위'),
+      st.scope === 'page' ? null : h('button', { type: 'button', class: under ? 'on' : null, title: '특정 페이지 아래에서만 찾기',
+        onclick: () => { if (under) st.under = null; else { st.picking = true; st.saved = input.value; input.value = '' } renderBar(); render(); input.focus() } },
+      under ? [pageIcon(under), ` ${under.title || '제목 없음'} 아래 ✕`] : '모든 위치 ▾'),
+      st.scope === 'page' ? null : sel([['', '모든 종류'], ['page', '페이지'], ['db', '데이터베이스'], ['row', '데이터베이스 행']], st.kind, (v) => { st.kind = v }, '종류'),
+      st.scope === 'page' ? null : sel([['', '모든 날짜'], ['today', '오늘'], ['7', '지난 7일'], ['30', '지난 30일'], ['custom', '직접 지정…']], st.range, (v) => { st.range = v }, '날짜'),
+      st.scope !== 'page' && st.range ? sel([['updated', '수정일 기준'], ['created', '생성일 기준']], st.field, (v) => { st.field = v }, '날짜 기준') : null,
+      ...(st.scope !== 'page' && st.range === 'custom' ? [date('from'), date('to')] : []),
+      st.scope === 'page' ? null : sel([['rel', '관련도순'], ['updated', '최근 수정순'], ['created', '최근 생성순'], ['name', '이름순']], st.sort, (v) => { st.sort = v }, '정렬')].filter(Boolean))
+    bar.hidden = st.picking
+    input.placeholder = st.picking ? '어느 페이지 아래에서 찾을까요? 페이지를 고르세요' : st.scope === 'page' ? '지금 페이지 안에서 찾기' : '페이지 제목이나 내용으로 검색'
+  }
+  const inRange = (p) => {
+    if (!st.range) return true
+    const t = stamp(p, st.field)
+    if (!t) return false
+    if (st.range === 'today') return t >= dayStart()
+    if (st.range === '7' || st.range === '30') return t >= Date.now() - Number(st.range) * 864e5
+    const a = st.from ? dayStart(new Date(st.from + 'T00:00')) : -Infinity, b = st.to ? dayStart(new Date(st.to + 'T00:00')) + 864e5 : Infinity
+    return t >= a && t < b
+  }
+  const snippet = (text, terms) => {
+    const low = text.toLowerCase()
+    const at = Math.max(0, Math.min(...terms.map((t) => low.indexOf(t)).filter((i) => i >= 0)))
+    const from = Math.max(0, at - 24)
+    return (from ? '…' : '') + text.slice(from, at + 90).replace(/\s+/g, ' ') + (text.length > at + 90 ? '…' : '')
+  }
+  const pathOf = (p) => ancestors(p).map((a) => a.title || '제목 없음').join(' / ')
+  const compute = () => {
+    const q = input.value.trim().toLowerCase(), terms = q.split(/\s+/).filter(Boolean)
+    if (st.picking) return { terms, hits: index.filter((it) => terms.every((t) => it.title.includes(t))).map((it) => ({ p: it.p, pick: true })) }
+    if (st.scope === 'page') {
+      const it = index.find((x) => x.p.id === S.pageId)
+      const hits = !it || !terms.length ? [] : blocksOf(it).filter((b) => { const low = b.text.toLowerCase(); return terms.every((t) => low.includes(t)) })
+        .map((b) => ({ p: it.p, block: b.id, text: b.text }))
+      return { terms, hits, inPage: true }
+    }
+    const hits = []
+    for (const it of index) {
+      const p = it.p
+      if (st.kind && pageKind(p) !== st.kind) continue
+      if (st.under && p.id !== st.under && !ancestors(p).some((a) => a.id === st.under)) continue
+      if (!inRange(p)) continue
+      const hit = { p, score: 0, block: null, text: '' }
+      if (terms.length) {
+        const inTitle = terms.filter((t) => it.title.includes(t)).length
+        let body = null
+        if (st.scope === 'all') {
+          const bl = blocksOf(it)
+          // 낱말이 모두 한 블록에 있으면 그 블록, 아니면 처음으로 하나라도 나온 블록을 보여 준다
+          body = bl.find((b) => { const low = b.text.toLowerCase(); return terms.every((t) => low.includes(t)) }) || bl.find((b) => { const low = b.text.toLowerCase(); return terms.some((t) => low.includes(t)) }) || null
+          if (inTitle < terms.length) {
+            const all = bl.map((b) => b.text.toLowerCase()).join('\n')
+            if (!terms.every((t) => it.title.includes(t) || all.includes(t))) continue
+          }
+        } else if (inTitle < terms.length) continue
+        hit.score = (it.title === q ? 100 : it.title.startsWith(q) ? 70 : it.title.includes(q) ? 50 : inTitle === terms.length ? 40 : inTitle * 5) + (body ? 10 : 0)
+        if (body) { hit.block = body.id; hit.text = body.text }
+      }
+      hits.push(hit)
+    }
+    const rank = (p) => { const i = recent.indexOf(p.id); return i < 0 ? 1e9 : i }
+    const by = {
+      rel: (a, b) => (terms.length ? b.score - a.score : rank(a.p) - rank(b.p)),
+      updated: (a, b) => stamp(b.p, 'updated') - stamp(a.p, 'updated'),
+      created: (a, b) => stamp(b.p, 'created') - stamp(a.p, 'created'),
+      name: (a, b) => (a.p.title || '제목 없음').localeCompare(b.p.title || '제목 없음', 'ko'),
+    }
+    hits.sort(by[st.sort]) // 안정 정렬: 같은 값이면 문서 순서
+    return { terms, hits }
+  }
+  const render = () => {
+    const { terms, hits, inPage } = compute()
+    list = hits.slice(0, 50)
+    active = 0
+    const out = []
+    rows = list.map((it, i) => {
+      const p = it.p, path = inPage ? '' : pathOf(p)
+      const dated = st.sort === 'updated' || st.sort === 'created'
+      const when = !it.pick && !inPage && (dated || st.range) ? stamp(p, dated ? st.sort : st.field) : 0
+      const row = h('div', { class: 'res', onclick: () => choose(i), onmousemove: () => { if (active !== i) { active = i; paint() } } },
+        h('span', null, inPage ? '¶' : pageIcon(p)),
+        h('div', { class: 'rb' }, inPage ? markTerms(snippet(it.text, terms), terms) : markTerms(p.title || '제목 없음', it.pick ? [] : terms),
+          path ? h('small', null, path) : null,
+          !inPage && it.text ? h('small', null, markTerms(snippet(it.text, terms), terms)) : null),
+        when ? h('span', { class: 'rd' }, new Date(when).toLocaleDateString()) : null)
+      // 검색어도 필터도 없을 때: 최근 연 페이지를 먼저 보여 준다
+      if (!inPage && !it.pick && !terms.length && st.sort === 'rel') {
+        const isRecent = recent.includes(p.id), prev = list[i - 1]
+        if (i === 0 && isRecent) out.push(h('div', { class: 'sec' }, '최근 페이지'))
+        else if (!isRecent && prev && recent.includes(prev.p.id)) out.push(h('div', { class: 'sec' }, '모든 페이지'))
+      }
+      out.push(row)
+      return row
+    })
+    if (!list.length) out.push(h('div', { class: 'res', style: 'color:var(--faint)' }, inPage && !terms.length ? '찾을 말을 입력하세요' : '결과 없음'))
+    else if (hits.length > list.length) out.push(h('div', { class: 'sec' }, `결과 ${hits.length}개 중 ${list.length}개를 보여 줍니다`))
+    results.replaceChildren(...out)
+    paint()
+  }
+  const close = () => back.remove()
+  const choose = (i) => {
+    const it = list[i]
+    if (!it) return
+    if (it.pick) { st.under = it.p.id; st.picking = false; input.value = st.saved; renderBar(); render(); input.focus(); return }
+    close()
+    if (it.p.id !== S.pageId || !it.block) go(it.p.id)
+    if (it.block) revealBlock(it.block)
+  }
+  const back = h('div', { class: 'modal-back', style: 'place-items:start center;padding-top:12vh', onmousedown: (e) => { if (e.target === back) close() } },
+    h('div', { class: 'modal search' }, input, bar, results))
+  input.addEventListener('input', render)
+  back.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (st.picking) { st.picking = false; input.value = st.saved; renderBar(); render(); input.focus() } else close()
+      return
+    }
+    if (e.target !== input) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.length) { active = (active + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length; paint(); rows[active].scrollIntoView({ block: 'nearest' }) } }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(active) }
+  })
+  document.body.append(back)
+  renderBar()
+  render()
+  input.focus()
+}
+

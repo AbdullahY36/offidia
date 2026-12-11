@@ -1,0 +1,14 @@
+/* ---- popups ---- */
+.menu{position:fixed;z-index:50;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:320px;max-height:340px;overflow:auto;padding:6px 0;font-size:14px}
+.menu .sec{padding:8px 14px 4px;font-size:12px;color:var(--faint);font-weight:600}
+.menu .item{display:flex;align-items:center;gap:10px;padding:5px 12px;margin:0 4px;border-radius:5px;cursor:pointer}
+.menu .item.active{background:var(--hover)}
+.menu .item .ic{width:28px;height:28px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;background:var(--bg);font-size:14px}
+.menu .item .lb small{display:block;font-size:12px;color:var(--faint)}
+.menu .item.danger{color:var(--danger)}
+.menu .empty{padding:8px 14px;color:var(--faint)}
+.fmtbar{position:fixed;z-index:50;display:flex;align-items:center;gap:1px;background:var(--bg);box-shadow:var(--shadow);border-radius:7px;padding:3px}
+.fmtbar button{border:0;background:none;min-width:30px;height:28px;border-radius:4px;cursor:pointer;padding:0 7px;font-size:14px}
+.fmtbar button:hover,.fmtbar button.on{background:var(--hover)}
+.fmtbar input{border:0;outline:none;background:transparent;width:240px;padding:0 8px;height:28px;font:inherit;font-size:14px}
+.fmtbar .sep{width:1px;align-self:stretch;margin:4px 2px;background:var(--line)}

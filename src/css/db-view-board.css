@@ -1,0 +1,11 @@
+/* 보드 */
+.db-board{display:flex;gap:12px;overflow-x:auto;padding:10px 0 8px;align-items:flex-start}
+.db-col{flex:none;width:260px;border-radius:6px;padding:4px;min-height:60px}
+.db-col.drop-on{background:var(--hover)}
+.db-col-h{display:flex;align-items:center;gap:8px;padding:4px 4px 8px}
+.db-col-h .cnt{color:var(--faint);font-size:13px}
+.db-card,.db-gcard{background:var(--bg);border-radius:6px;box-shadow:0 0 0 1px var(--line),0 2px 4px rgba(15,15,15,.06);cursor:pointer;user-select:none}
+.db-card{padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}
+.db-card:hover,.db-gcard:hover{background:var(--side)}
+.db-card .ct,.db-gcard .ct{font-weight:500;word-break:break-word}
+.db-card .cp,.db-gcard .cp{font-size:13px;color:var(--muted);word-break:break-word}

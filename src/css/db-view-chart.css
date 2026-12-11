@@ -1,0 +1,47 @@
+/* ---- 차트 · 양식 · 타임라인 보기 ---- */
+/* 차트 팔레트: 순서 고정(파랑 → 주황 → 청록 → 노랑 → 분홍 → 초록 → 보라 → 빨강). 다크는 같은 색상의 다크용 단계 */
+:root{--ch-1:#257de0;--ch-2:#f47230;--ch-3:#00b894;--ch-4:#f2a600;--ch-5:#ee7fac;--ch-6:#008a17;--ch-7:#6a4ce2;--ch-8:#ec4647}
+@media (prefers-color-scheme:dark){:root{--ch-1:#338ced;--ch-2:#e76624;--ch-3:#00a888;--ch-4:#d28e05;--ch-5:#e24d8b;--ch-6:#0aac23;--ch-7:#9887ef;--ch-8:#eb6263}}
+.dbpop .vpop .layouts{grid-template-columns:repeat(4,1fr)}
+.dbpop .xtog{cursor:pointer;border-radius:4px;padding:3px 4px}
+.dbpop .xtog:hover{background:var(--hover)}
+.dbpop .rowlink{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
+.db .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.db .seg button{border:0;background:none;padding:3px 12px;cursor:pointer;color:var(--muted);font-size:13px}
+.db .seg button+button{border-left:1px solid var(--line)}
+.db .seg button:hover{background:var(--hover)}
+.db .seg button.on{background:var(--sel);color:var(--fg);font-weight:600}
+.db .sp{flex:1}
+/* 차트 */
+.db-chart{padding:8px 0}
+.ch-head{display:flex;align-items:center;gap:8px;padding:2px 0 8px}
+.ch-title{font-weight:600;font-size:14px;flex:1;min-width:0}
+.ch-title .faint{font-weight:400}
+.ch-set{border:0;background:none;color:var(--muted);border-radius:4px;padding:2px 8px;cursor:pointer;font-size:13px;white-space:nowrap}
+.ch-set:hover{background:var(--hover)}
+.ch-plot{overflow-x:auto;overflow-y:hidden}
+.ch-svg{display:block;max-width:none;font-family:var(--font)}
+.ch-tick{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.ch-cat{font-size:12px;fill:var(--fg)}
+.ch-val{font-size:11px;fill:var(--fg);font-variant-numeric:tabular-nums}
+.ch-center{font-size:26px;font-weight:600;fill:var(--fg)}
+.ch-grid{stroke:var(--line);stroke-width:1;shape-rendering:crispEdges}
+.ch-base{stroke:var(--faint);stroke-width:1;shape-rendering:crispEdges}
+.ch-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ch-dot{stroke:var(--bg);stroke-width:2}
+.ch-hit{fill:transparent}
+.ch-slice{stroke:var(--bg);stroke-width:2;stroke-linejoin:round}
+.ch-mark{cursor:pointer;outline:none}
+.ch-mark:hover .ch-hit{fill:var(--hover)}
+path.ch-mark:hover,.ch-mark:hover .ch-dot{opacity:.8}
+.ch-mark:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ch-legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 0 2px;font-size:13px}
+.ch-legend .lg{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.ch-legend i,.ch-tip i{flex:none;width:10px;height:10px;border-radius:3px;display:inline-block}
+.ch-legend .ln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.ch-tip{position:fixed;z-index:80;pointer-events:none;background:var(--bg);color:var(--fg);box-shadow:var(--shadow);border-radius:6px;padding:6px 10px;font-size:13px;max-width:300px}
+.ch-tip .tt{font-weight:600;margin-bottom:2px}
+.ch-tip .tl{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.ch-tip .tl.on{color:var(--fg)}
+.ch-tip .tl b{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums;font-weight:600}
+.ch-tip .th{font-size:11px;color:var(--faint);margin-top:3px}

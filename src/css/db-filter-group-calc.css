@@ -1,0 +1,49 @@
+/* 필터 묶음 · 그룹 · 계산 */
+.db-chip.grp{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbpop.fwide{min-width:min(600px,94vw);max-width:680px}
+.dbpop .flist{display:flex;flex-direction:column}
+.dbpop .fnode{display:flex;align-items:flex-start;gap:6px;padding:4px 0}
+.dbpop .fj{flex:none;width:78px;color:var(--muted);font-size:13px;line-height:30px;text-align:right}
+.dbpop .fj select{width:100%;padding:3px 4px;font-size:13px}
+.dbpop .fcond{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1;min-width:0;min-height:30px}
+.dbpop .fcond .fv{flex:1;width:90px}
+.dbpop .fgrp{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--side);padding:2px 8px 4px}
+.dbpop .fgrp .fgrp{background:var(--bg)}
+.dbpop .fgrp input[type=text],.dbpop .fgrp input[type=date],.dbpop .fgrp select{background:var(--bg)}
+.dbpop .fnode>.pb.x{line-height:22px;margin-top:2px;white-space:nowrap}
+.dbpop .fadd{display:flex;gap:4px}
+.dbpop .glist{max-height:190px;overflow:auto}
+.dbpop .glist .row .faint:last-child{margin-left:auto;font-size:12px}
+.db-grp{width:fit-content;min-width:100%;border-radius:6px}
+.db-grp.drop-on{background:var(--hover)}
+.db-gh{display:flex;align-items:center;gap:6px;padding:12px 0 4px;position:sticky;left:0;width:fit-content;font-weight:500}
+.db-grp.sub>.db-gh,.db-lane>.db-gh{padding:6px 0 4px 18px;font-weight:400}
+.db-lane>.db-gh{padding-left:0}
+.db-table .db-gh{padding-left:26px}
+.db-table .db-grp.sub>.db-gh{padding-left:44px}
+.db-table .db-grp .db-add-row{margin-left:26px;position:sticky;left:26px;width:fit-content}
+.db-list .db-grp.sub,.db-gallery-g .db-grp.sub{padding-left:18px}
+.db-list .db-grp.sub>.db-gh,.db-gallery-g .db-grp.sub>.db-gh{padding-left:0}
+.db-gh .tg,.db-gh .ga{border:0;background:none;color:var(--faint);border-radius:4px;cursor:pointer;width:22px;height:22px;padding:0;font-size:12px;flex:none}
+.db-gh .tg:hover,.db-gh .ga:hover{background:var(--hover);color:var(--fg)}
+.db-gh .ga{opacity:0;font-size:15px}
+.db-gh:hover .ga,.db-gh .ga:focus-visible{opacity:1}
+.db-gh .cnt{color:var(--faint);font-size:13px;font-weight:400}
+.db-gitems:empty{min-height:6px}
+.editing .db-list.grouped .db-li,.editing .db-gallery-g .db-gcard{touch-action:none}
+.db-gallery-g{padding:4px 0}
+.db-gallery-g>.db-gcard.add{min-height:44px;margin-top:10px}
+.db-tf{flex:none;min-height:32px;padding:6px 8px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--muted);user-select:none}
+.db-tf .cl{color:var(--faint);font-size:11px;margin-right:6px}
+.db-tf b{font-weight:500;color:var(--fg);font-variant-numeric:tabular-nums}
+.db-tf .ch{color:var(--faint);opacity:0}
+.db-calc:hover .ch{opacity:1}
+.db-calc.grp .db-tf{min-height:28px;padding:3px 8px}
+.editing .db-tf.ed{cursor:pointer}
+.editing .db-tf.ed:hover{background:var(--hover)}
+.db-board.lanes{display:block}
+.db-lane-cols{display:flex;gap:12px;align-items:flex-start;width:fit-content}
+.db-lane{border-top:1px solid var(--line);width:fit-content;min-width:100%}
+.db-col.hd{min-height:0;padding-bottom:0}
+.db-col.hd .db-col-h{padding-bottom:4px}
+@media print{.db-gh .tg,.db-gh .ga,.db-tf .ch{display:none!important}}

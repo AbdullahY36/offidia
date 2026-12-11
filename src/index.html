@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="offidia">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%92%3C/text%3E%3C/svg%3E">
+<title>내 노트</title>
+<!--
+  offidia: 파일 하나에 담긴 노트 편집기 (문서 + 뷰어 + 편집기).
+
+  문서는 바로 아래 #offidia-doc 블록에 평문 JSON으로 들어 있다.
+  - 형식: {"format":"offidia/notes","version":1,"docId":…,"title":…,"home":…,"pages":[…],"assets":{…}}
+  - JSON 안의 모든 "<" 는 < 로 이스케이프되어 있어 블록이 스스로 닫힐 수 없다.
+  - 블록이 비어 있으면 시작 문서로 부팅한다.
+  - 데이터베이스는 "db" 필드({props, views})가 있는 페이지이고, 그 하위 페이지가 행이다(값은 행의 "props").
+    인라인 데이터베이스는 {"type":"database","db":페이지 id} 블록이 같은 페이지를 보여 준다.
+    속성 유형별 덧필드: 수식 {expr}, 관계형 {db, pair?}(값 = 행 id 배열), 롤업 {rel, target, calc}, 버튼 {label, action}, ID {prefix, next}(값 = 번호),
+    파일 값 = [{name, src, type?, size?}], 날짜 기간 값 = "시작/끝"(예: "2026-12-01/2026-12-05"), 상태 옵션의 group = "todo"|"doing"|"done".
+  - 글 안의 페이지 링크(멘션)는 <a href="#p/페이지 id" data-page="페이지 id">제목</a>. 보여 줄 때는 지금 제목을 쓴다.
+  - 블록 링크는 #p/페이지 id/b/블록 id. 글 안에서는 <a href="#p/P/b/B" data-page="P" data-block="B">블록 글</a>.
+  - 댓글은 페이지의 "comments": [{id, block?, inline?, quote?, resolved?, items: [{id, text, created, edited?}]}].
+    block이 없으면 페이지 토론, inline이면 글 안의 <span data-comment="스레드 id">가 자리를 표시한다(해결되면 data-resolved).
+  - 글 안의 수식은 <span data-tex="TeX">TeX</span>, 블록 수식은 {"type":"equation","tex":"TeX"}. 화면에서는 MathML로 바꿔 그린다.
+  - 단순 표는 {"type":"table","rows":[["칸 html",…],…],"hrow":true,"hcol":true,"bg":[["red_bg",…],…]} (hrow·hcol·bg는 선택).
+  - 다단은 들여쓰기로 표현한다: {"type":"columns"} 아래에 {"type":"column","indent":+1,"w":너비 비율}, 그 아래(+2)에 열의 블록들.
+  - 토글 제목은 {"type":"h1"~"h3","toggle":true,"open":true}, 목차는 {"type":"toc"}, 이동 경로는 {"type":"breadcrumb"}.
+  - 미디어 블록: {"type":"bookmark","url",…,"title","desc","thumb"}, {"type":"embed","url"}, {"type":"video"|"audio"|"file"|"pdf","src","name","size"} (모두 "caption" 선택).
+    버튼은 {"type":"button","label","icon","actions":[…]}, 동기화 블록은 {"type":"synced","sync":묶음 id,"orig":true} + 들여쓴 자식(내용은 원본 자리에만 저장).
+  - 글 안의 날짜는 <time data-date="YYYY-MM-DD[THH:MM]" data-remind="1d">…</time> (data-remind는 알림, 선택).
+  - 페이지 꾸미기(모두 선택): "cover"('preset:이름' | 'asset:키' | 주소), "coverPos", "font"('serif'|'mono'), "smallText", "fullWidth", "locked", "fav"(즐겨찾기 순서 번호).
+    "icon"은 이모지 또는 이미지('asset:키' | 주소).
+  - 문서 최상위의 선택 필드(1.4.0): "trash"(삭제한 페이지 묶음 [{id, at, root, from, pos, pages}]), "trashDays"(자동 정리 기한, 없으면 30일 · 0이면 끔),
+    "templates"(내 페이지 템플릿 [{id, name, icon, created, root, pages}]), "history"(페이지 버전 [{id, page, at, kind, title, icon, blocks, props?}]).
+    휴지통과 템플릿의 페이지는 "pages"에 들어 있지 않다. 템플릿을 고치는 동안에는 편집용 페이지("tplEdit": 템플릿 id)가 "pages"에 잠깐 나와 있다.
+  편집 모드에서는 File System Access API로 이 파일 자체의 #offidia-doc 블록만 다시 쓴다.
+  외부 프로그램(텍스트 편집기, AI 에이전트)이 이 블록을 고치면 열린 편집기가 감지해 다시 불러온다.
+  스크립트 API(window.offidia, 1.4.0): .version, .doc(), .docText(), .loadDoc(json), .serialize(), .setMode('edit'|'view'), .status(), .flush(),
+    .exportFiles(o) · .export(o) · .importFiles(files) · .zip(files), .isTrashed(id) · .livePages(), .trash.* · .templates.* · .history.*
+-->
+<script type="application/offidia+json" id="offidia-doc">
+<!--@build:doc-->
+</script>
+<style>
+<!--@build:css-->
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+(() => {
+<!--@build:js-->
+})();
+</script>
+</body>
+</html>

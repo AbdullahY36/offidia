@@ -1,0 +1,12 @@
+/* ---- 추가 블록: 토글 제목, 단순 표, 다단, 목차, 이동 경로, 수식 ---- */
+.blk[data-type=table]>.body,.blk[data-type=toc]>.body,.blk[data-type=breadcrumb]>.body,.blk[data-type=equation]>.body{flex:1;min-width:0}
+.blk.flash{animation:blk-flash 1.4s ease-out;border-radius:4px}
+@keyframes blk-flash{0%,35%{background:var(--sel)}100%{background:transparent}}
+.blk.bsel .blk.bsel::after{display:none}
+/* 토글 제목 */
+.blk[data-toggle]>.marker{cursor:pointer;border-radius:4px;font-size:12px;height:24px;padding-top:0;display:grid;place-items:center;transition:transform .12s}
+.blk[data-toggle]>.marker:hover{background:var(--hover)}
+.blk[data-toggle].open>.marker{transform:rotate(90deg)}
+.blk[data-toggle][data-type=h1]>.marker{margin-top:11px}
+.blk[data-toggle][data-type=h2]>.marker{margin-top:7px}
+.blk[data-toggle][data-type=h3]>.marker{margin-top:4px}

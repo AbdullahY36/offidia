@@ -1,0 +1,192 @@
+// ---- 여러 행 선택과 일괄 작업 ----------------------------------------------------------
+// 선택은 화면 상태다(문서에 넣지 않는다). 한 번에 한 DB의 행만 고른다.
+const DBSEL = { db: '', ids: new Set(), anchor: null }
+const ROW_EL = '.db-tr[data-row], .db-card[data-row], .db-gcard[data-row], .db-li[data-row], .ev[data-row], .tl-row[data-row]'
+let selBar = null, selBarQueued = false
+/** 보기 본문을 그린 뒤: 표에는 체크박스 칸을 끼우고, 고른 행을 칠한다. */
+function decorateDbBody(body, dbp, view, edit) {
+  if (edit && body.classList.contains('db-table')) {
+    body.classList.add('selable')
+    const head = body.querySelector('.db-thead')
+    if (head) {
+      const all = h('input', { type: 'checkbox', title: '모두 선택', 'aria-label': '모두 선택' })
+      all.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const ids = Array.from(body.querySelectorAll('.db-tr[data-row]')).map((r) => r.dataset.row)
+        if (DBSEL.db !== dbp.id) { DBSEL.db = dbp.id; DBSEL.ids.clear() }
+        const every = ids.length && ids.every((id) => DBSEL.ids.has(id))
+        for (const id of ids) { if (every) DBSEL.ids.delete(id); else DBSEL.ids.add(id) }
+        DBSEL.anchor = null
+        paintAllRowSel()
+      })
+      head.prepend(h('div', { class: 'db-gut db-ck' }, all))
+    }
+    for (const tr of body.querySelectorAll('.db-tr[data-row]')) {
+      const ck = h('input', { type: 'checkbox', title: '선택 (Shift+클릭: 범위)', 'aria-label': '행 선택' })
+      ck.addEventListener('click', (e) => { e.stopPropagation(); toggleRowSel(tr, tr.dataset.row, e.shiftKey) })
+      tr.prepend(h('div', { class: 'db-gut db-ck' }, ck))
+    }
+    for (const tr of body.querySelectorAll('.db-tr.db-calc')) tr.prepend(h('div', { class: 'db-gut db-ck' })) // 계산 줄도 같은 칸 수로
+  }
+  paintRowSel(body, dbp.id)
+  queueSelBar()
+  return body
+}
+function paintRowSel(body, dbId) {
+  const mine = DBSEL.db === dbId && S.mode === 'edit'
+  let n = 0, total = 0
+  for (const el of body.querySelectorAll(ROW_EL)) {
+    const on = mine && DBSEL.ids.has(el.dataset.row)
+    el.classList.toggle('sel', on)
+    if (el.classList.contains('db-tr')) { total++; if (on) n++; const ck = el.querySelector(':scope > .db-ck input'); if (ck) ck.checked = on }
+  }
+  const all = body.querySelector('.db-thead .db-ck input')
+  if (all) { all.checked = total > 0 && n === total; all.indeterminate = n > 0 && n < total }
+  body.classList.toggle('has-sel', mine && DBSEL.ids.size > 0)
+}
+function paintAllRowSel() {
+  for (const root of document.querySelectorAll('.db')) { const b = root.querySelector(':scope > .db-body'); if (b) paintRowSel(b, root.dataset.db) }
+  updateSelBar()
+}
+function queueSelBar() {
+  if (selBarQueued) return
+  selBarQueued = true
+  queueMicrotask(() => { selBarQueued = false; updateSelBar() })
+}
+function toggleRowSel(el, rowId, range) {
+  const root = el.closest('.db')
+  if (!root || S.mode !== 'edit') return
+  if (DBSEL.db !== root.dataset.db) { DBSEL.db = root.dataset.db; DBSEL.ids.clear(); DBSEL.anchor = null }
+  const order = [...new Set(Array.from(root.querySelectorAll(ROW_EL)).map((x) => x.dataset.row))]
+  const a = range && DBSEL.anchor ? order.indexOf(DBSEL.anchor) : -1, b = order.indexOf(rowId)
+  if (a >= 0 && b >= 0) { for (let i = Math.min(a, b); i <= Math.max(a, b); i++) DBSEL.ids.add(order[i]) }
+  else { if (DBSEL.ids.has(rowId)) DBSEL.ids.delete(rowId); else DBSEL.ids.add(rowId); DBSEL.anchor = rowId }
+  paintAllRowSel()
+}
+function clearRowSel() {
+  if (!DBSEL.ids.size) return false
+  DBSEL.ids.clear(); DBSEL.anchor = null
+  paintAllRowSel()
+  return true
+}
+const selRows = () => S.doc.pages.filter((p) => DBSEL.ids.has(p.id)) // 문서 순서
+/** 떠 있는 작업 막대: N개 선택됨 · 속성 편집 · 복제 · 삭제 · 선택 해제 */
+function updateSelBar() {
+  for (const id of [...DBSEL.ids]) if (!pageById(id)) DBSEL.ids.delete(id)
+  const on = DBSEL.ids.size && S.mode === 'edit' && document.querySelector(`.db[data-db="${CSS.escape(DBSEL.db)}"]`)
+  if (!on) {
+    if (DBSEL.ids.size) { DBSEL.ids.clear(); DBSEL.anchor = null; for (const el of document.querySelectorAll('.db .sel')) el.classList.remove('sel') }
+    if (selBar) { selBar.remove(); selBar = null }
+    return
+  }
+  if (!selBar) { selBar = h('div', { class: 'db-selbar', role: 'toolbar', 'aria-label': '선택한 행' }); document.body.append(selBar) }
+  const btn = (label, onclick, cls, title) => h('button', { class: cls || null, type: 'button', title: title || null, onmousedown: (e) => e.preventDefault(), onclick }, label)
+  selBar.replaceChildren(h('span', { class: 'n' }, `${DBSEL.ids.size}개 선택됨`),
+    btn('속성 편집', (e) => openBulkEdit(e.currentTarget)),
+    btn('복제', duplicateSelRows),
+    btn('삭제', deleteSelRows, 'danger', 'Delete'),
+    btn('✕', clearRowSel, 'x', '선택 해제 (Esc)'))
+}
+function deleteSelRows() {
+  const doomed = new Set()
+  let n = 0
+  for (const id of DBSEL.ids) { if (id === S.doc.home) continue; n++; doomed.add(id); for (const p of pageDescendants(id)) doomed.add(p.id) }
+  if (!n) return
+  const picked = selRows().filter((p) => p.id !== S.doc.home).map((p) => p.id)
+  DBSEL.ids.clear(); DBSEL.anchor = null
+  closePop()
+  trashRows(picked.reverse()) // 휴지통으로(알림의 "되돌리기"로 한꺼번에 복원). 뒤 행부터 넣어야 복원할 때 순서가 맞는다
+}
+function duplicateSelRows() {
+  const srcs = selRows(), copies = []
+  if (!srcs.length) return
+  closePop()
+  dbCommit(() => {
+    const picked = new Set(srcs.map((p) => p.id))
+    for (const src of srcs) {
+      const d = dbPageOf(src.parent)
+      if (d && subAncestors(d, src.id).some((id) => picked.has(id))) continue // 고른 상위 항목과 함께 복제된다
+      const id = dupRowTree(src.id)
+      if (id) copies.push(id)
+    }
+  })
+  DBSEL.ids = new Set(copies); DBSEL.anchor = null
+  paintAllRowSel()
+}
+/** 속성 일괄 편집: 속성을 고르고 → 값을 정하면 고른 행 전부에 적용(실행 취소 한 번) */
+function openBulkEdit(anchor) {
+  const dbp = dbPageOf(DBSEL.db)
+  if (!dbp) return
+  const rect = anchor.getBoundingClientRect()
+  closePop()
+  openMenu(rect, [{ section: `${DBSEL.ids.size}개 행의 속성 편집` }, ...dbp.db.props.filter(editableProp).map((p) => (
+    { label: p.name, icon: (DB_TYPES[p.type] || {}).icon, action: () => openBulkValue(p.id, rect) }))], { keyboard: true })
+}
+function openBulkValue(propId, rect) {
+  const dbId = DBSEL.db
+  const P = () => { const d = dbPageOf(dbId); return d && propById(d, propId) }
+  const apply = (fn, keep = false) => {
+    commit(() => { const p = P(); if (p) for (const row of selRows()) fn(row, p) })
+    if (keep) rebuildPop(); else closePop()
+  }
+  const textInput = (ph, done) => {
+    const input = h('input', { type: 'text', class: 'pq', placeholder: ph })
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return
+      if (e.key === 'Enter') { e.preventDefault(); done(input.value) }
+    })
+    return input
+  }
+  openPop({ getBoundingClientRect: () => rect }, () => {
+    const p = P(), rows = selRows()
+    if (!p || !rows.length) return null
+    const box = h('div', { class: 'bpop' }, h('div', { class: 'sec' }, `${p.name} — ${rows.length}개 행에 적용`))
+    if (OPTION_TYPES.has(p.type)) {
+      const multi = p.type === 'multi_select'
+      const has = (r, id) => { const v = propVal(r, p); return multi ? Array.isArray(v) && v.includes(id) : v === id }
+      const put = (row, q, id, off) => {
+        if (!multi) return setPropVal(row, q, id)
+        const cur = Array.isArray(propVal(row, q)) ? propVal(row, q) : []
+        setPropVal(row, q, off ? cur.filter((k) => k !== id) : cur.includes(id) ? cur : [...cur, id])
+      }
+      const list = h('div', { class: 'olist' })
+      for (const o of p.options || []) {
+        const n = rows.filter((r) => has(r, o.id)).length
+        list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => apply((row, q) => put(row, q, o.id, multi && n === rows.length), multi) },
+          pill(o, p.type === 'status'), n === rows.length ? h('span', { class: 'ck' }, '✓') : n ? h('span', { class: 'ck faint' }, '–') : null))
+      }
+      box.append(list, textInput('새 옵션 이름을 입력하고 Enter', (name) => { if (name.trim()) apply((row, q) => put(row, q, optionByName(q, name, true).id, false), multi) }))
+    } else if (p.type === 'checkbox') {
+      box.append(popBtn('☑ 체크', () => apply((row, q) => setPropVal(row, q, true))), popBtn('☐ 체크 해제', () => apply((row, q) => setPropVal(row, q, false))))
+    } else if (p.type === 'date') {
+      // 시작만 넣으면 하루, 끝도 넣으면 기간('시작/끝'). 끝을 쓰려면 끝을 먼저 넣고 시작을 고른다(시작을 고르는 순간 적용된다)
+      const inp = h('input', { type: 'date', class: 'dq', 'aria-label': '날짜(시작)' }), end = h('input', { type: 'date', class: 'dq dq-end', 'aria-label': '끝 날짜(선택)', title: '끝 날짜(선택) — 기간으로 넣으려면 먼저 고르세요' })
+      const put = () => { if (inp.value) apply((row, q) => setPropVal(row, q, inp.value + (end.value && end.value > inp.value ? '/' + end.value : ''))) }
+      inp.addEventListener('change', put)
+      box.append(inp, h('label', { class: 'row to' }, h('span', { class: 'lb' }, '끝(선택)'), end, popBtn('기간 적용', put)), popBtn('오늘', () => apply((row, q) => setPropVal(row, q, ymd(new Date())))))
+    } else {
+      box.append(textInput('값을 입력하고 Enter', (val) => apply((row, q) => setPropVal(row, q, q.type === 'title' ? val : fromText(q, val)))))
+    }
+    if (p.type !== 'checkbox') box.append(h('div', { class: 'acts' }, popBtn('값 비우기', () => apply((row, q) => setPropVal(row, q, q.type === 'title' ? '' : null)))))
+    return box
+  }, { focus: '.pq, .dq' })
+}
+/** 행(카드·목록 항목·일정) 클릭: 편집 모드에서 Ctrl/⌘/Shift+클릭은 선택, 아니면 열기 */
+function rowClick(e, rowId, el) {
+  if (e.target.closest && e.target.closest('a,input')) return
+  if (S.mode === 'edit' && (e.ctrlKey || e.metaKey || e.shiftKey)) { toggleRowSel(el, rowId, e.shiftKey); return }
+  openRow(rowId, el)
+}
+/** 전역 키(다른 처리가 다 끝난 뒤): Esc — 행 선택 해제 → 열린 창 닫기, Delete — 고른 행 삭제. 처리했으면 true. */
+function dbKeydown(e) {
+  const t = e.target
+  const typing = !!t && t !== sink && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))
+  if (e.key === 'Escape') {
+    if (clearRowSel()) { e.preventDefault(); return true }
+    if (PEEK) { e.preventDefault(); closePeek(); return true }
+    return false
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && DBSEL.ids.size && S.mode === 'edit' && !typing) { e.preventDefault(); deleteSelRows(); return true }
+  return false
+}
+

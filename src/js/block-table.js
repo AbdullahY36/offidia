@@ -1,0 +1,256 @@
+// ---- 단순 표 ---------------------------------------------------------------------
+// 모델: { type:'table', rows:[[칸 html, …], …], hrow?:true(머리글 행), hcol?:true(머리글 열), bg?:[[색 이름|'', …], …] }
+// bg는 rows와 같은 모양이고 색 이름은 블록 색과 같다('red'는 글자 색, 'red_bg'는 배경 색). 칸의 편집 키는 "블록id:c:행:열".
+const TBL_MAX_COLS = 60, TBL_MAX_ROWS = 1000
+const tblKey = (id, r, c) => `${id}:c:${r}:${c}`
+function tblBg(b) { return b.bg || (b.bg = b.rows.map((r) => r.map(() => ''))) }
+function tblInsertRow(b, at, copy = -1) {
+  if (b.rows.length >= TBL_MAX_ROWS) return
+  const n = b.rows[0].length
+  b.rows.splice(at, 0, copy >= 0 ? b.rows[copy].slice() : Array(n).fill(''))
+  if (b.bg) b.bg.splice(at, 0, copy >= 0 ? b.bg[copy].slice() : Array(n).fill(''))
+}
+function tblInsertCol(b, at, copy = -1) {
+  if (b.rows[0].length >= TBL_MAX_COLS) return
+  for (const r of b.rows) r.splice(at, 0, copy >= 0 ? r[copy] : '')
+  if (b.bg) for (const r of b.bg) r.splice(at, 0, copy >= 0 ? r[copy] : '')
+}
+function tblDeleteRow(b, r) { if (b.rows.length < 2) return; b.rows.splice(r, 1); if (b.bg) b.bg.splice(r, 1) }
+function tblDeleteCol(b, c) { if (b.rows[0].length < 2) return; for (const r of [...b.rows, ...(b.bg || [])]) r.splice(c, 1) }
+function tblMoveRow(b, from, to) { for (const a of [b.rows, ...(b.bg ? [b.bg] : [])]) a.splice(to, 0, a.splice(from, 1)[0]) }
+function tblMoveCol(b, from, to) { for (const r of [...b.rows, ...(b.bg || [])]) r.splice(to, 0, r.splice(from, 1)[0]) }
+/** 표를 고친다(실행 취소 한 번). focus: 고친 뒤 캐럿을 둘 [행, 열]. */
+function tblEdit(id, fn, focus = null) {
+  const b = blockById(id)
+  if (!b || b.type !== 'table') return
+  commit(() => {
+    fn(b)
+    if (b.bg && !b.bg.some((r) => r.some(Boolean))) delete b.bg
+  }, { focus: focus ? [tblKey(id, focus[0], focus[1]), 'end'] : null })
+}
+function openTblMenu(id, kind, r, c, rect) {
+  const b = blockById(id)
+  if (!b) return
+  const nR = b.rows.length, nC = b.rows[0].length
+  const paint = (cells) => () => openMenu(rect, colorItems((col) => tblEdit(id, (t) => { const bg = tblBg(t); for (const [y, x] of cells(t)) bg[y][x] = col || '' })), { keyboard: true })
+  const rowItems = [
+    { label: '위에 행 삽입', icon: '↑', action: () => tblEdit(id, (t) => tblInsertRow(t, r), [r, c]) },
+    { label: '아래에 행 삽입', icon: '↓', action: () => tblEdit(id, (t) => tblInsertRow(t, r + 1), [r + 1, c]) },
+    { label: '행 복제', icon: '⧉', action: () => tblEdit(id, (t) => tblInsertRow(t, r + 1, r)) },
+    r > 0 && { label: '행을 위로', icon: '⇡', action: () => tblEdit(id, (t) => tblMoveRow(t, r, r - 1), [r - 1, c]) },
+    r < nR - 1 && { label: '행을 아래로', icon: '⇣', action: () => tblEdit(id, (t) => tblMoveRow(t, r, r + 1), [r + 1, c]) },
+    { label: '행 색', icon: '🎨', action: paint((t) => t.rows[r].map((_, x) => [r, x])) },
+    { label: '행 내용 지우기', icon: '⌫', action: () => tblEdit(id, (t) => { t.rows[r] = t.rows[r].map(() => '') }) },
+    nR > 1 && { label: '행 삭제', icon: '🗑', danger: true, action: () => tblEdit(id, (t) => tblDeleteRow(t, r)) },
+  ]
+  const colItems = [
+    { label: '왼쪽에 열 삽입', icon: '←', action: () => tblEdit(id, (t) => tblInsertCol(t, c), [r, c]) },
+    { label: '오른쪽에 열 삽입', icon: '→', action: () => tblEdit(id, (t) => tblInsertCol(t, c + 1), [r, c + 1]) },
+    { label: '열 복제', icon: '⧉', action: () => tblEdit(id, (t) => tblInsertCol(t, c + 1, c)) },
+    c > 0 && { label: '열을 왼쪽으로', icon: '⇠', action: () => tblEdit(id, (t) => tblMoveCol(t, c, c - 1), [r, c - 1]) },
+    c < nC - 1 && { label: '열을 오른쪽으로', icon: '⇢', action: () => tblEdit(id, (t) => tblMoveCol(t, c, c + 1), [r, c + 1]) },
+    { label: '열 색', icon: '🎨', action: paint((t) => t.rows.map((_, y) => [y, c])) },
+    { label: '열 내용 지우기', icon: '⌫', action: () => tblEdit(id, (t) => { for (const row of t.rows) row[c] = '' }) },
+    nC > 1 && { label: '열 삭제', icon: '🗑', danger: true, action: () => tblEdit(id, (t) => tblDeleteCol(t, c)) },
+  ]
+  const items = kind === 'row' ? [{ section: `${r + 1}번째 행` }, ...rowItems]
+    : kind === 'col' ? [{ section: `${c + 1}번째 열` }, ...colItems]
+      : [{ section: '칸' }, { label: '칸 색', icon: '🎨', hint: '글자 색 · 배경 색', action: paint(() => [[r, c]]) }, { section: '행' }, ...rowItems, { section: '열' }, ...colItems]
+  openMenu(rect, [...items, { section: '표 옵션' }, ...tblOptionItems(id)].filter(Boolean), { keyboard: true })
+}
+function tblOptionItems(id) {
+  const b = blockById(id)
+  const flip = (k) => () => tblEdit(id, (t) => { if (t[k]) delete t[k]; else t[k] = true })
+  return [
+    { label: '머리글 행' + (b.hrow ? '  ✓' : ''), icon: '▔', hint: '첫 행을 머리글로', action: flip('hrow') },
+    { label: '머리글 열' + (b.hcol ? '  ✓' : ''), icon: '▏', hint: '첫 열을 머리글로', action: flip('hcol') },
+  ]
+}
+/** 편집 모드의 표 도구: 행·열 손잡이(누르면 메뉴, 끌면 순서 이동), 오른쪽·아래의 ＋ 막대, 칸 오른쪽 클릭 메뉴. */
+let tblDragging = false
+function tblControls(b, wrap, table) {
+  const id = b.id
+  const rh = h('div', { class: 'tbl-h tbl-rh', title: '클릭: 행 메뉴\n끌기: 행 옮기기', hidden: true }, '⋮⋮')
+  const ch = h('div', { class: 'tbl-h tbl-ch', title: '클릭: 열 메뉴\n끌기: 열 옮기기', hidden: true }, '⋯')
+  let cur = [0, 0] // 손잡이가 가리키는 [행, 열]
+  const place = (td) => {
+    const w = wrap.getBoundingClientRect(), q = td.getBoundingClientRect(), t = table.getBoundingClientRect()
+    cur = [+td.dataset.r, +td.dataset.c]
+    Object.assign(rh.style, { left: Math.max(0, t.left - w.left) - 7 + 'px', top: q.top - w.top + q.height / 2 - 11 + 'px' })
+    Object.assign(ch.style, { left: Math.max(0, Math.min(w.width - 28, q.left - w.left + q.width / 2 - 14)) + 'px', top: t.top - w.top - 7 + 'px' })
+    rh.hidden = ch.hidden = false
+  }
+  const cellOf = (e) => { const td = e.target.closest ? e.target.closest('th,td') : null; return td && table.contains(td) ? td : null }
+  wrap.addEventListener('mousemove', (e) => { const td = !tblDragging && cellOf(e); if (td) place(td) })
+  wrap.addEventListener('mouseleave', () => { if (!tblDragging && !wrap.contains(document.activeElement)) rh.hidden = ch.hidden = true })
+  table.addEventListener('focusin', (e) => { const td = cellOf(e); if (td) place(td) })
+  table.addEventListener('contextmenu', (e) => {
+    const td = cellOf(e)
+    if (!td) return
+    e.preventDefault()
+    openTblMenu(id, 'cell', +td.dataset.r, +td.dataset.c, { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY })
+  })
+  rh.addEventListener('pointerdown', (e) => tblHandleDown(e, id, 'row', cur, table, rh))
+  ch.addEventListener('pointerdown', (e) => tblHandleDown(e, id, 'col', cur, table, ch))
+  wrap.append(rh, ch,
+    h('button', { class: 'tbl-add tbl-add-col', title: '열 추가', tabindex: '-1', onclick: () => tblEdit(id, (t) => tblInsertCol(t, t.rows[0].length), [0, b.rows[0].length]) }, '+'),
+    h('button', { class: 'tbl-add tbl-add-row', title: '행 추가', tabindex: '-1', onclick: () => tblEdit(id, (t) => tblInsertRow(t, t.rows.length), [b.rows.length, 0]) }, '+'))
+}
+function tblHandleDown(e, id, kind, [r, c], table, handle) {
+  if (e.button !== 0) return
+  e.preventDefault()
+  const index = kind === 'row' ? r : c, x0 = e.clientX, y0 = e.clientY
+  let started = false, to = index, line = null
+  const move = (ev) => {
+    if (!started) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return
+      started = tblDragging = true
+      closeMenu()
+      line = h('div', { class: 'drop-line' })
+      document.body.append(line)
+      document.body.classList.add('block-dragging')
+    }
+    const rects = (kind === 'row' ? Array.from(table.rows) : Array.from(table.rows[0].cells)).map((x) => x.getBoundingClientRect())
+    const t = table.getBoundingClientRect(), pos = kind === 'row' ? ev.clientY : ev.clientX
+    let g = rects.length
+    for (let k = 0; k < rects.length; k++) { const q = rects[k]; if (pos < (kind === 'row' ? q.top + q.height / 2 : q.left + q.width / 2)) { g = k; break } }
+    to = g > index ? g - 1 : g
+    const edge = g < rects.length ? (kind === 'row' ? rects[g].top : rects[g].left) : (kind === 'row' ? rects[g - 1].bottom : rects[g - 1].right)
+    Object.assign(line.style, kind === 'row' ? { left: t.left + 'px', top: edge - 2 + 'px', width: t.width + 'px', height: '4px' }
+      : { left: edge - 2 + 'px', top: t.top + 'px', width: '4px', height: t.height + 'px' })
+  }
+  const done = (ok) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', cancel)
+    if (!started) { if (ok) openTblMenu(id, kind, r, c, handle.getBoundingClientRect()); return }
+    tblDragging = false
+    line.remove()
+    document.body.classList.remove('block-dragging')
+    if (ok && to !== index) tblEdit(id, (t) => (kind === 'row' ? tblMoveRow : tblMoveCol)(t, index, to))
+  }
+  const up = () => done(true)
+  const cancel = () => done(false)
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', cancel)
+}
+/** 칸 안의 키: Tab/Shift+Tab과 방향키로 칸 이동, Enter는 아래 칸(마지막 행이면 새 행), Shift+Enter는 칸 안 줄바꿈. */
+function tblKeydown(e, el, b, key) {
+  const parts = key.split(':'), r = +parts[2], c = +parts[3], nR = b.rows.length, nC = b.rows[0].length
+  const cell = (y, x) => editableEl(tblKey(b.id, y, x))
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    const k = e.key.toLowerCase()
+    if (e.shiftKey && k === 'e') { e.preventDefault(); inlineMathCommand() }
+    else if (k === 'e') { e.preventDefault(); toggleInline('code') }
+    else if (k === 'k' && !getSelection().isCollapsed) { e.preventDefault(); e.stopPropagation(); startLink() }
+    else if (e.shiftKey && (k === 's' || k === 'x')) { e.preventDefault(); document.execCommand('strikeThrough') }
+    else if (e.shiftKey && k === 'h') { e.preventDefault(); toggleInline('mark') }
+    else if (k === 'd') e.preventDefault()
+    return
+  }
+  /** 표 바깥의 이웃 편집 영역 */
+  const outside = (dir) => { const list = editables(); return dir < 0 ? list[list.indexOf(cell(0, 0)) - 1] : list[list.indexOf(cell(nR - 1, nC - 1)) + 1] }
+  switch (e.key) {
+    case 'Tab': {
+      e.preventDefault()
+      let y = r, x = c + (e.shiftKey ? -1 : 1)
+      if (x >= nC) { x = 0; y++ } else if (x < 0) { x = nC - 1; y-- }
+      if (y < 0) return
+      if (y >= nR) { commit(() => tblInsertRow(b, nR), { focus: [tblKey(b.id, nR, 0), 0] }); return } // 마지막 칸에서 Tab: 새 행
+      const t = cell(y, x)
+      if (t) setCaret(t, 'end')
+      return
+    }
+    case 'Enter': {
+      if (e.shiftKey) return // 칸 안 줄바꿈
+      e.preventDefault()
+      if (r + 1 >= nR) { commit(() => tblInsertRow(b, nR), { focus: [tblKey(b.id, nR, c), 0] }); return }
+      const t = cell(r + 1, c)
+      if (t) setCaret(t, 'end')
+      return
+    }
+    case 'ArrowUp': case 'ArrowDown': {
+      if (e.shiftKey || e.altKey) return
+      const up = e.key === 'ArrowUp'
+      if (!onEdgeLine(el, up ? -1 : 1)) return
+      const t = up ? (r > 0 ? cell(r - 1, c) : outside(-1)) : (r < nR - 1 ? cell(r + 1, c) : outside(1))
+      if (!t) return
+      e.preventDefault()
+      const cr = caretRect()
+      focusAtX(t, cr ? cr.left : null, up)
+      return
+    }
+    case 'ArrowLeft': case 'ArrowRight': return arrowLR(e, el)
+    case 'Escape': e.preventDefault(); selectBlocks([b.id]); return
+  }
+}
+defineBlock('table', {
+  fields: ['rows', 'hrow', 'hcol', 'bg'],
+  init(b) { b.rows = [['', ''], ['', ''], ['', '']] },
+  normalize(b, out) {
+    const src = (Array.isArray(b.rows) ? b.rows : []).filter(Array.isArray).slice(0, TBL_MAX_ROWS)
+    const n = Math.max(1, Math.min(TBL_MAX_COLS, src.reduce((m, r) => Math.max(m, r.length), 0)))
+    if (!src.length) src.push([])
+    out.rows = src.map((r) => Array.from({ length: n }, (_, c) => sanitizeInline(r[c] == null || typeof r[c] === 'object' ? '' : String(r[c]))))
+    const bg = Array.isArray(b.bg) ? out.rows.map((r, y) => r.map((_, x) => validColor(Array.isArray(b.bg[y]) ? b.bg[y][x] : '') || '')) : null
+    if (bg && bg.some((r) => r.some(Boolean))) out.bg = bg; else delete out.bg
+    if (b.hrow) out.hrow = true; else delete out.hrow
+    if (b.hcol) out.hcol = true; else delete out.hcol
+  },
+  render(b, el, { edit, text }) {
+    const paint = (y, x) => { const col = b.bg && b.bg[y] && b.bg[y][x]; return col ? (col.endsWith('_bg') ? `background:var(--b-${col.slice(0, -3)})` : `color:var(--t-${col})`) : null }
+    const table = h('table', { class: 'tbl' }, h('tbody', null, b.rows.map((row, y) => h('tr', null, row.map((html, x) =>
+      h((b.hrow && y === 0) || (b.hcol && x === 0) ? 'th' : 'td', { style: paint(y, x), dataset: { r: y, c: x } }, text(html, tblKey(b.id, y, x), '')))))))
+    const wrap = h('div', { class: 'tbl-wrap', 'data-norubber': '' }, h('div', { class: 'tbl-scroll' }, table))
+    if (edit) tblControls(b, wrap, table)
+    el.append(h('div', { class: 'body' }, wrap))
+  },
+  sync(b, key, el) {
+    const parts = key.split(':'), row = b.rows[+parts[2]]
+    if (parts[1] !== 'c' || !row || !(+parts[3] < row.length)) return
+    if (el.innerHTML === '<br>') el.innerHTML = ''
+    row[+parts[3]] = sanitizeInline(el.innerHTML)
+  },
+  keydown: tblKeydown,
+  plain: (b) => b.rows.map((r) => r.map(htmlToText).join(' ')).join(' '),
+  md(b) { // GFM 파이프 표. 머리글 행이 없으면 빈 머리글 줄을 둔다(붙여 넣을 때 다시 걷어낸다).
+    const cell = (html) => inlineMd(html).replace(/\|/g, '\\|').replace(/\s*\n/g, '<br>')
+    const line = (r) => `| ${r.map(cell).join(' | ')} |`
+    const n = b.rows[0].length
+    return [b.hrow ? line(b.rows[0]) : `| ${Array(n).fill(' ').join(' | ')} |`, `| ${Array(n).fill('---').join(' | ')} |`, ...(b.hrow ? b.rows.slice(1) : b.rows).map(line)].join('\n')
+  },
+  html: (b) => `<table>${b.rows.map((row, y) => `<tr>${row.map((c, x) => { const t = (b.hrow && y === 0) || (b.hcol && x === 0) ? 'th' : 'td'; return `<${t}>${c}</${t}>` }).join('')}</tr>`).join('')}</table>`,
+  menu: (b) => tblOptionItems(b.id),
+  slash: [{ t: 'table', label: '표', hint: '단순 표 (행·열을 자유롭게)', icon: '▦', kw: 'table simple grid 표 테이블 단순 행 열', make: () => newBlock('table') }],
+})
+/** Markdown 붙여넣기의 여러 줄짜리 블록: 파이프 표, $$ 블록 수식. lines[i]에서 시작하면 { block, last(마지막 줄 번호) }. */
+function mdSpecialAt(lines, i) {
+  const line = lines[i].trim()
+  const ind = Math.floor(lines[i].match(/^\s*/)[0].replace(/\t/g, '  ').length / 2)
+  const done = (block, last) => { setIndent(block, ind); return { block, last } }
+  if (line.startsWith('$$')) {
+    const one = line.match(/^\$\$(.+)\$\$$/)
+    if (one) return one[1].trim() ? done(newBlock('equation', { tex: one[1].trim() }), i) : null
+    const body = [line.slice(2)]
+    let j = i + 1
+    while (j < lines.length && !lines[j].trim().endsWith('$$')) body.push(lines[j++])
+    if (j >= lines.length) return null
+    body.push(lines[j].trim().slice(0, -2))
+    return done(newBlock('equation', { tex: body.join('\n').trim() }), j)
+  }
+  const sep = lines[i + 1]
+  if (!line.includes('|') || sep == null || !/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(sep) || !(sep.includes('|') || line.startsWith('|'))) return null
+  const cells = (s) => s.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'))
+  const toHtml = (c) => mdInline(c.replace(/<br\s*\/?>/gi, '\n')).replace(/\n/g, '<br>')
+  const head = cells(line), rows = []
+  let j = i + 2
+  while (j < lines.length && lines[j].trim() && lines[j].includes('|')) rows.push(cells(lines[j++]))
+  const hasHead = head.some(Boolean)
+  const all = [...(hasHead ? [head] : []), ...rows]
+  if (!all.length) return null
+  const b = newBlock('table', { rows: all.map((r) => r.map(toHtml)) })
+  if (hasHead) b.hrow = true
+  return done(normalizeBlock(b, b.id), j - 1)
+}
+

@@ -1,0 +1,203 @@
+// ---- 페이지 ----------------------------------------------------------------
+function renderPage() {
+  const p = curPage(), edit = S.mode === 'edit' && !pageLocked(p)
+  mediaStash(ui.page)
+  ui.page.textContent = ''
+  ui.page.classList.toggle('db-page', !!p.db)
+  if (pageHeadExtras(p)) return
+  const pickIcon = (anchor) => openEmojiPicker(anchor, (em) => commit(() => { p.icon = em }), { onRemove: p.icon ? () => commit(() => { p.icon = '' }) : null })
+  if (p.icon) ui.page.append(h('div', { class: 'page-icon', title: edit ? '아이콘 바꾸기' : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
+  ui.page.append(h('div', { class: 'page-tools edit-only' },
+    p.icon ? h('button', { onclick: () => commit(() => { p.icon = '' }) }, '아이콘 제거')
+      : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, '☺ 아이콘 추가')))
+  applyPageLook(p, edit)
+  const title = h('h1', { class: 'page-title', 'data-edit': 'title', 'data-ph': '제목 없음', spellcheck: 'false' })
+  title.textContent = p.title
+  if (edit) title.contentEditable = 'plaintext-only'
+  ui.page.append(title)
+  if (p.updated && !p.db) ui.page.append(h('div', { class: 'page-meta' }, '마지막 수정 ' + new Date(p.updated).toLocaleString()))
+  const backlinks = renderBacklinks(p)
+  if (backlinks) ui.page.append(backlinks)
+  const discussion = cmRenderPageDiscussion(p, edit)
+  if (discussion) ui.page.append(discussion)
+  ui.blocks = h('div', { class: 'blocks' })
+  if (p.db) { // 전체 페이지 데이터베이스: 블록 대신 보기
+    ui.page.append(renderDb(p, { full: true }))
+    ui.blocks.hidden = true
+    ui.page.append(ui.blocks)
+    hideGutter()
+    return
+  }
+  const owner = isRowPage(p) ? dbPageOf(p.parent) : null
+  if (owner && p.tpl) ui.page.append(templateBanner(p, owner))
+  if (owner) ui.page.append(renderRowProps(p, owner, edit))
+  ui.page.append(ui.blocks)
+  renderBlocks()
+  if (owner) appendTemplateHint(p, owner, edit)
+  renderTplHint(p, edit)
+}
+
+function renderBlocks() {
+  const p = curPage(), edit = S.mode === 'edit' && !pageLocked(p)
+  mediaStash(ui.blocks)
+  ui.blocks.textContent = ''
+  if (edit && !p.blocks.length) p.blocks.push(newBlock('p'))
+  renderRange(ui.blocks, p.blocks, 0, p.blocks.length, 0, edit)
+  decorateGroups()
+  paintBlockSel()
+  hideGutter()
+}
+/** blocks[i, end)를 box 안에 그린다. base: 이 상자의 맨 왼쪽에 해당하는 들여쓰기(다단의 열 안에서는 0이 아니다). */
+function renderRange(box, blocks, i, end, base, edit) {
+  let hideBelow = -1 // 닫힌 토글의 들여쓰기. 그보다 깊은 블록은 숨긴다.
+  const counters = []
+  while (i < end) {
+    const b = blocks[i], ind = indentOf(b), vis = Math.max(0, ind - base)
+    if (hideBelow >= 0) { if (ind > hideBelow) { i++; continue } hideBelow = -1 }
+    counters.length = vis + 1
+    counters[vis] = b.type === 'number' ? (counters[vis] || 0) + 1 : 0
+    const el = renderBlock(b, counters[vis], edit, vis)
+    box.append(el)
+    const def = BLOCK_DEFS[b.type]
+    if (def && def.container) { // 자식을 스스로 배치하는 블록(다단)
+      const stop = Math.min(end, subtreeEnd(blocks, i))
+      def.renderKids(b, el, blocks, i + 1, stop, edit)
+      i = stop
+      continue
+    }
+    if (isToggle(b) && !b.open) hideBelow = ind
+    if (tplHidden(b, edit)) hideBelow = ind
+    i++
+  }
+}
+/** 화면에서의 들여쓰기: 다단의 열 안에 있으면 그 열을 기준으로 센다. */
+function visIndentOf(b, blocks = curPage().blocks) {
+  let ind = indentOf(b)
+  const all = ind
+  for (let j = blocks.indexOf(b) - 1; j >= 0 && ind > 0; j--) {
+    const x = blocks[j], ix = indentOf(x)
+    if (ix >= ind) continue
+    if (x.type === 'column') return all - ix - 1
+    ind = ix
+  }
+  return all
+}
+
+const roman = (n) => [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v } return s }, '')
+const numLabel = (n, ind) => (ind % 3 === 1 ? String.fromCharCode(96 + ((n - 1) % 26) + 1) : ind % 3 === 2 ? roman(n) : n) + '.'
+function resolveSrc(src) {
+  if (!src) return ''
+  if (src.startsWith('asset:')) return S.doc.assets[src.slice(6)] || ''
+  return src
+}
+
+function renderBlock(b, num, edit, vis) {
+  const ind = vis == null ? visIndentOf(b) : vis
+  const el = h('div', { class: 'blk', dataset: { id: b.id, type: b.type }, style: `--indent:${ind}` })
+  if (b.color) {
+    const bg = b.color.endsWith('_bg'), name = bg ? b.color.slice(0, -3) : b.color
+    if (bg) { el.dataset.bg = name; el.style.setProperty('--bgc', `var(--b-${name})`) }
+    else { el.dataset.fg = name; el.style.setProperty('--tc', `var(--t-${name})`) }
+  }
+  const text =(html, key, ph, tag = 'div') => {
+    const t = h(tag, { class: 'txt', 'data-edit': key, 'data-ph': ph || '' })
+    t.innerHTML = html || ''
+    if (edit) t.contentEditable = 'true'
+    if (html && html.includes('data-page')) decorateMentions(t, edit)
+    if (html && html.includes('data-tex')) decorateMath(t, edit)
+    if (html && html.includes('data-date')) decorateDates(t, edit)
+    return t
+  }
+  switch (b.type) {
+    case 'bullet':
+      el.append(h('div', { class: 'marker' }, ['•', '◦', '▪'][ind % 3]), text(b.html, b.id, PH.bullet)); break
+    case 'number':
+      el.append(h('div', { class: 'marker' }, numLabel(num || 1, ind)), text(b.html, b.id, PH.number)); break
+    case 'todo': {
+      const cb = h('input', { type: 'checkbox', disabled: !edit, 'aria-label': '완료' })
+      cb.checked = !!b.checked
+      cb.addEventListener('change', () => commit(() => { if (cb.checked) b.checked = true; else delete b.checked }))
+      el.append(h('div', { class: 'marker' }, cb), text(b.html, b.id, PH.todo))
+      if (b.checked) el.classList.add('done')
+      break
+    }
+    case 'toggle':
+      el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, '▶'), text(b.html, b.id, PH.toggle))
+      if (b.open) el.classList.add('open')
+      break
+    case 'callout':
+      el.append(h('div', { class: 'body' },
+        h('div', { class: 'c-icon', onclick: edit ? (e) => openEmojiPicker(e.currentTarget, (em) => commit(() => { b.icon = em })) : null }, iconNode(b.icon || '💡')),
+        text(b.html, b.id, PH.callout)))
+      break
+    case 'code': {
+      const t = h('div', { class: 'txt', 'data-edit': b.id, spellcheck: 'false' })
+      t.innerHTML = hlHtml(b.text || '', b.lang)
+      if (edit) t.contentEditable = 'plaintext-only'
+      el.append(h('div', { class: 'body' },
+        h('button', { class: 'lang', tabindex: '-1', onclick: edit ? (e) => openLangMenu(b.id, e.currentTarget) : null }, b.lang || 'plain text'), t))
+      codeExtras(el, b, edit, text)
+      if (isMermaid(b)) mermaidAttach(el, b, edit)
+      break
+    }
+    case 'button': buttonRender(el, b, edit); break
+    case 'synced': syncRender(el, b, edit); break
+    case 'divider':
+      el.append(h('div', { class: 'body' }, h('hr'))); break
+    case 'image': {
+      const src = resolveSrc(b.src)
+      if (!src) {
+        if (edit) el.append(h('div', { class: 'body add-hint', style: 'background:var(--callout);border-radius:6px;padding:14px;cursor:pointer',
+          onclick: () => pickImages((files) => files[0] && setImage(b.id, files[0])) }, '🖼 이미지 추가 — 클릭해서 파일을 고르세요'))
+        break
+      }
+      const img = h('img', { src, alt: htmlToText(b.caption), loading: 'lazy', referrerpolicy: 'no-referrer' })
+      const fig = h('figure', null, img)
+      if (isRemote(b.src)) {
+        // 다른 사이트의 이미지: 이 파일에 담기지 않았다. 원본이 사라지거나 만료되면 보이지 않는다.
+        img.addEventListener('error', () => img.replaceWith(h('div', { class: 'img-missing' }, '🖼 이미지를 불러올 수 없습니다', h('small', null, b.src))))
+        if (edit) fig.append(h('div', { class: 'img-remote' }, h('span', null, isSignedUrl(b.src) ? '⏳ 임시 주소 이미지 — 곧 만료되어 안 보이게 됩니다. 원본 이미지를 복사해 붙여넣거나 파일로 고르세요' : '🔗 외부 링크 이미지 — 이 파일에 담기지 않았습니다'),
+          h('button', { onclick: () => embedRemoteImages([b.src]) }, '파일에 담기'),
+          h('button', { onclick: () => pickImages((f) => f[0] && setImage(b.id, f[0])) }, '파일에서 고르기')))
+      }
+      if (edit || b.caption) fig.append(text(b.caption, b.id + ':caption', '캡션', 'figcaption'))
+      imageExtras(el, fig, img, b, edit)
+      el.append(fig)
+      break
+    }
+    case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': renderMedia(el, b, edit, text); break
+    case 'database': {
+      const d = dbPageOf(b.db)
+      el.append(h('div', { class: 'body' }, d ? renderDb(d, { inline: true, lk: linkedKey(b) }) : h('div', { class: 'db-missing' }, Array.isArray(b.views) ? '⚠️ 원본 데이터베이스가 삭제되어 링크된 보기를 보여 줄 수 없습니다. 이 블록을 지우거나, 실행 취소로 원본을 되살리세요.' : '⚠️ 삭제된 데이터베이스')))
+      break
+    }
+    case 'page': {
+      const target = pageById(b.page)
+      el.append(h('div', { class: 'body' }, h('a', { class: 'plink', href: '#p/' + b.page },
+        h('span', null, target ? pageIcon(target) : '⚠️'),
+        h('span', null, target ? target.title || '제목 없음' : isTrashed(b.page) ? `삭제된 페이지 — ${titleOf(trashedPage(b.page))} (휴지통)` : '삭제된 페이지'))))
+      break
+    }
+    default: {
+      const def = BLOCK_DEFS[b.type]
+      if (def && def.render) { def.render(b, el, { edit, text }); break }
+      if (isToggle(b)) { // 토글 제목
+        el.dataset.toggle = ''
+        el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, '▶'))
+        if (b.open) el.classList.add('open')
+      }
+      el.append(text(b.html, b.id, PH[b.type] || ''))
+    }
+  }
+  cmDecorateRow(el, b)
+  return el
+}
+
+function toggleOpen(id) {
+  const b = blockById(id)
+  if (!b) return
+  if (pageLocked()) { if (b.open) delete b.open; else b.open = true; renderBlocks(); return } // 잠긴 페이지: 화면 상태만
+  if (S.mode === 'edit') commit(() => { if (b.open) delete b.open; else b.open = true }, { focus: [id, 'end'] })
+  else { if (b.open) delete b.open; else b.open = true; renderBlocks() } // 보기 모드: 화면 상태만
+}
+

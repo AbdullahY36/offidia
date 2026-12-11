@@ -1,0 +1,145 @@
+// ---- 파일과 미디어 -----------------------------------------------------------------------
+const FILE_MAX = 15 * 1024 * 1024 // 파일에 담는 한도. 더 큰 파일은 링크로.
+const FILE_IMG_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)(?:[?#].*)?$/i
+const SAFE_OPEN = /^(image\/(png|jpeg|gif|webp|avif|bmp)|application\/pdf|text\/plain|audio\/|video\/)/i // 새 탭에서 바로 열어도 되는 형식. 나머지는 내려받는다.
+function safeFileSrc(v) {
+  v = str(v).trim()
+  if (!v) return ''
+  if (/^asset:[\w.-]+$/.test(v) || /^(https?|file):/i.test(v)) return v
+  if (/^[a-z]:[\\/]/i.test(v)) return 'file:///' + v.replace(/\\/g, '/') // C:\…
+  if (/^[a-z][\w+.-]*:/i.test(v)) return '' // javascript:, data: … 차단
+  return v // 상대 경로 (HTML 파일 옆의 파일)
+}
+function fileNameOf(src) {
+  if (src.startsWith('asset:')) return '파일'
+  try { return decodeURIComponent(src.split(/[?#]/)[0].split(/[\\/]/).filter(Boolean).pop() || src) } catch { return src }
+}
+function normFiles(v) {
+  return (Array.isArray(v) ? v : []).filter(isObj).map((f) => {
+    const src = safeFileSrc(f.src)
+    if (!src) return null
+    const o = { name: str(f.name).trim() || fileNameOf(src), src }
+    if (str(f.type)) o.type = f.type.slice(0, 100)
+    if (Number.isFinite(f.size) && f.size >= 0) o.size = f.size
+    return o
+  }).filter(Boolean)
+}
+const fileList = (row, p) => normFiles(row.props && row.props[p.id])
+const fileHref = (f) => resolveSrc(f.src)
+const isImageFile = (f) => /^image\//i.test(f.type || '') || FILE_IMG_EXT.test(f.src) || FILE_IMG_EXT.test(f.name) || /^data:image\//i.test(f.src.startsWith('asset:') ? fileHref(f) : '')
+const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : n >= 1024 ? Math.round(n / 1024) + 'KB' : n + 'B')
+/** 갤러리 카드 미리보기로 쓸 첫 이미지 주소 */
+const firstFileImage = (row, p) => { const f = fileList(row, p).find(isImageFile); return f ? fileHref(f) : '' }
+/** 칸에 그리는 파일 하나: 이미지는 썸네일, 나머지는 이름표. 보기 모드에서 누르면 연다(편집 모드에서는 칸의 편집 팝오버가 열린다). */
+function fileChip(f) {
+  const href = fileHref(f), img = isImageFile(f) && href
+  const el = h('span', { class: 'db-file' + (img ? ' img' : ''), role: 'button', title: f.name, onclick: (e) => { if (S.mode !== 'edit') { e.stopPropagation(); openFile(f) } } },
+    img ? h('img', { src: href, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : ['📎 ', f.name])
+  // 불러올 수 없는 이미지(끊긴 링크)는 이름표로
+  if (img) el.firstChild.addEventListener('error', () => { el.classList.remove('img'); el.replaceChildren('🖼 ', f.name) })
+  return el
+}
+function showImage(src, name) {
+  const back = h('div', { class: 'db-lightbox', 'data-transient': '', title: '눌러서 닫기', onclick: () => back.remove() }, h('img', { src, alt: name, referrerpolicy: 'no-referrer' }))
+  document.body.append(back)
+}
+async function openFile(f) {
+  const href = fileHref(f)
+  if (!href) { toast('파일을 찾을 수 없습니다'); return }
+  if (isImageFile(f)) return showImage(href, f.name)
+  if (!f.src.startsWith('asset:')) { window.open(href, '_blank', 'noopener'); return }
+  const m = /^data:([^;,]*)/.exec(href)
+  if (!m || !SAFE_OPEN.test(m[1])) return downloadFile(f)
+  try {
+    const url = URL.createObjectURL(await (await fetch(href)).blob())
+    window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch { downloadFile(f) }
+}
+function downloadFile(f) {
+  const href = fileHref(f)
+  if (!href) { toast('파일을 찾을 수 없습니다'); return }
+  const a = h('a', { href, download: f.name || '파일', target: '_blank', rel: 'noopener' })
+  document.body.append(a)
+  a.click()
+  a.remove()
+}
+function pickAnyFiles(cb) {
+  const inp = h('input', { type: 'file', multiple: true })
+  inp.addEventListener('change', () => cb(Array.from(inp.files || [])))
+  inp.click()
+}
+/** 고른 파일을 이 HTML 파일에 담아(자산) 행의 파일 속성에 붙인다. 사진은 이미지 블록처럼 줄여서 담는다. */
+/** 고른 파일들을 자산으로 담아 파일 값 항목들로 돌려준다(너무 큰 파일은 건너뛴다). */
+async function readFileEntries(files) {
+  const add = []
+  for (const f of files) {
+    if (f.size > FILE_MAX) { toast(`“${f.name}”(${fmtSize(f.size)})은 너무 커서 담지 않았습니다. ${fmtSize(FILE_MAX)}까지 담을 수 있고, 더 큰 파일은 링크로 추가하세요.`, 7000); continue }
+    try {
+      let src
+      if (/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(f.type)) src = await fileToAsset(f)
+      else { const data = await readAsDataURL(f), key = 'file-' + cyrb53(data).toString(36); S.doc.assets[key] = data; src = 'asset:' + key }
+      add.push({ name: f.name, src, type: f.type || '', size: f.size })
+    } catch { toast(`“${f.name}”을 읽지 못했습니다`) }
+  }
+  return add
+}
+async function addFiles(dbId, rowId, propId, files) {
+  const add = await readFileEntries(files)
+  const dbp = dbPageOf(dbId), row = pageById(rowId), p = dbp && propById(dbp, propId)
+  if (!add.length || !row || !p || p.type !== 'files') return
+  commit(() => setPropVal(row, p, [...fileList(row, p), ...add]))
+  rebuildPop()
+}
+
+// ---- 버튼 ----------------------------------------------------------------------------
+const BUTTON_KINDS = { set: '속성 값 바꾸기', open: '행 페이지 열기', url: 'URL 열기' }
+const BTN_SETTABLE = new Set(['title', 'text', 'number', 'select', 'status', 'multi_select', 'date', 'checkbox', 'url', 'email', 'phone'])
+const BTN_CHECK = [['true', '체크'], ['false', '체크 해제'], ['toggle', '반대로']]
+const BTN_DATE = [['today', '오늘'], ['now', '지금 (시간 포함)'], ['clear', '지우기']]
+function buttonSetLabel(dbp, s) {
+  const t = propById(dbp, s.prop)
+  if (!t) return ''
+  const v = OPTION_TYPES.has(t.type) ? (optOf(t, s.value) || {}).name || '' : t.type === 'checkbox' ? (BTN_CHECK.find(([k]) => k === s.value) || BTN_CHECK[0])[1]
+    : t.type === 'date' ? (BTN_DATE.find(([k]) => k === s.value) || BTN_DATE[0])[1] : s.value
+  return `${t.name} → ${v}`
+}
+function buttonHint(p, dbp) {
+  const a = normAction(p.action)
+  if (a.kind === 'open') return '행 페이지 열기'
+  if (a.kind === 'url') return 'URL 열기: ' + a.url
+  return dbp && a.sets.length ? a.sets.map((s) => buttonSetLabel(dbp, s)).filter(Boolean).join('\n') : '동작이 없습니다 — 속성 메뉴에서 정하세요'
+}
+function applyButtonSet(row, t, value) {
+  switch (t.type) {
+    case 'checkbox': setPropVal(row, t, value === 'toggle' ? !propVal(row, t) : value !== 'false'); break
+    case 'date': { const now = new Date(); setPropVal(row, t, value === 'clear' ? null : value === 'now' ? dateStr(now, true) : DATE_RE.test(value) ? value : ymd(now)); break }
+    case 'number': { // "5"는 그 값으로, "+1"·"-1"은 더하고 빼기, "=-1"은 음수로 정하기
+      const s = value.trim(), m = /^([+-])\s*(.+)$/.exec(s), n = parseNum(m ? m[2] : s.replace(/^=/, ''))
+      if (n == null) { if (!s) setPropVal(row, t, null); break }
+      setPropVal(row, t, m ? +((Number(propVal(row, t)) || 0) + (m[1] === '-' ? -n : n)).toFixed(10) : s.startsWith('=-') ? -Math.abs(n) : n)
+      break
+    }
+    case 'select': case 'status': setPropVal(row, t, optOf(t, value) ? value : null); break
+    case 'multi_select': { const cur = Array.isArray(propVal(row, t)) ? propVal(row, t) : []; if (optOf(t, value) && !cur.includes(value)) setPropVal(row, t, [...cur, value]); break }
+    default: setPropVal(row, t, value)
+  }
+}
+function runDbButton(dbId, rowId, propId) {
+  const dbp = dbPageOf(dbId), row = pageById(rowId), p = dbp && propById(dbp, propId)
+  if (!row || !p || p.type !== 'button') return
+  const a = normAction(p.action)
+  if (a.kind === 'open') { if (S.pageId === rowId) go(rowId); else openRow(rowId, { dbId, viewId: '' }); return } // 보기의 "페이지 열기" 기본(옆 창)으로
+  if (a.kind === 'url') { // {{속성 이름}}은 이 행의 값으로 바뀐다
+    const whole = /^\s*\{\{[^{}]+\}\}\s*$/.test(a.url)
+    const url = safeHref(a.url.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, name) => { const x = dbp.db.props.find((q) => q.name === name); return x ? (whole ? valText(row, x) : encodeURIComponent(valText(row, x))) : m }))
+    if (!url || /[{}]/.test(url)) { toast('열 수 있는 URL이 아닙니다. 속성 메뉴에서 버튼의 URL을 확인하세요.'); return }
+    window.open(url, '_blank', 'noopener')
+    return
+  }
+  if (S.mode !== 'edit') { toast('값을 바꾸는 버튼은 편집 모드에서 쓸 수 있습니다'); return }
+  if (rowId === S.pageId && pageLocked()) { toast('잠긴 페이지입니다. 값을 바꾸려면 잠금을 해제하세요'); return }
+  if (!a.sets.length) { toast('버튼 동작이 비어 있습니다. 속성 메뉴에서 정하세요.'); return }
+  dbCommit(() => { for (const s of a.sets) { const t = propById(dbp, s.prop); if (t && BTN_SETTABLE.has(t.type)) applyButtonSet(row, t, s.value) } })
+}
+

@@ -1,0 +1,7 @@
+/* ---- 코드 문법 색 (밝은 테마: 노션과 같은 계열) ---- */
+.tk-comment{color:#708090}.tk-keyword{color:#0077aa}.tk-string{color:#669900}.tk-number,.tk-literal{color:#990055}
+.tk-function,.tk-type{color:#dd4a68}.tk-property,.tk-tag{color:#990055}.tk-attr,.tk-builtin{color:#669900}.tk-variable{color:#ee9900}.tk-meta{color:#0077aa}
+@media (prefers-color-scheme:dark){
+  .tk-comment{color:#7f848e}.tk-keyword{color:#c678dd}.tk-string{color:#98c379}.tk-number,.tk-literal{color:#d19a66}
+  .tk-function{color:#61afef}.tk-type{color:#e5c07b}.tk-property,.tk-tag{color:#e06c75}.tk-attr{color:#d19a66}.tk-builtin{color:#56b6c2}.tk-variable{color:#e06c75}.tk-meta{color:#c678dd}
+}

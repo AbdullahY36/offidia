@@ -1,0 +1,184 @@
+// ---- 손잡이로 끌어 옮기기 -------------------------------------------------------
+// 고른 블록이 있으면 그 전부를, 없으면 손잡이의 블록(과 자식)을 옮긴다. 가로로 끌면 들여쓰기가 바뀌고,
+// 사이드바의 페이지 위에 놓으면 그 페이지 끝으로 옮긴다. Esc로 취소. 끌지 않고 떼면 블록 메뉴.
+let BD = null
+function onHandleDown(e) {
+  if (e.button !== 0 || S.mode !== 'edit' || !gutterId) return
+  e.preventDefault()
+  const st = { id: gutterId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, target: null }
+  const move = (ev) => {
+    st.x = ev.clientX
+    st.y = ev.clientY
+    if (!st.started) { if (Math.hypot(st.x - st.x0, st.y - st.y0) < 4) return; beginBlockDrag(st) }
+    dragUpdate(st)
+  }
+  const done = (ok) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', cancel)
+    window.removeEventListener('keydown', key, true)
+    if (st.started) endBlockDrag(st, ok)
+  }
+  const up = () => { const dragged = st.started; done(true); if (!dragged) handleClick(st.id) }
+  const cancel = () => done(false)
+  const key = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(false) } }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', cancel)
+  window.addEventListener('keydown', key, true)
+}
+function handleClick(id) {
+  if (!selCovered().has(id)) selectBlocks([id], { scroll: false }); else focusSink()
+  openBlockMenu(ui.gutter.querySelector('.g-handle'))
+}
+function beginBlockDrag(st) {
+  if (!selCovered().has(st.id)) selectBlocks([st.id], { keepFocus: true, scroll: false })
+  closeMenu(); hideFmt()
+  st.started = true
+  BD = st
+  const blocks = curPage().blocks
+  st.ranges = selRanges()
+  st.moved = new Set(st.ranges.flatMap(([a, b]) => blocks.slice(a, b).map((x) => x.id)))
+  const inMoved = (r) => { const up = r.parentElement.closest('.blk'); return !!up && st.moved.has(up.dataset.id) } // 다단을 옮길 때 그 안의 줄은 따로 세지 않는다
+  const rows = blockRows(), dragRows = rows.filter((r) => st.moved.has(r.dataset.id) && !inMoved(r))
+  st.rows = rows.filter((r) => !st.moved.has(r.dataset.id))
+  st.hasBox = blocks.some((x) => st.moved.has(x.id) && (BLOCK_DEFS[x.type] || {}).container)
+  for (const r of dragRows) r.classList.add('dragging')
+  st.ghost = h('div', { class: 'drag-ghost', style: `width:${Math.min(ui.blocks.offsetWidth, 600)}px` })
+  for (const r of dragRows.slice(0, 5)) {
+    const c = r.cloneNode(true)
+    c.classList.remove('bsel', 'dragging')
+    for (const x of c.querySelectorAll('[contenteditable],[data-edit]')) { x.removeAttribute('contenteditable'); x.removeAttribute('data-edit') }
+    st.ghost.append(c)
+  }
+  if (dragRows.length > 5) st.ghost.append(h('div', { class: 'ghost-more' }, `외 ${dragRows.length - 5}개`))
+  st.line = h('div', { class: 'drop-line', hidden: true })
+  document.body.append(st.ghost, st.line)
+  document.body.classList.add('block-dragging')
+  ui.gutter.classList.add('active')
+}
+let treeDropEl = null
+function setTreeDrop(node) {
+  if (treeDropEl === node) return
+  if (treeDropEl) treeDropEl.classList.remove('drop-in')
+  treeDropEl = node
+  if (node) node.classList.add('drop-in')
+}
+function dragUpdate(st) {
+  st.ghost.style.transform = `translate(${st.x + 12}px, ${st.y + 8}px)`
+  const hit = document.elementFromPoint(st.x, st.y)
+  const node = hit && hit.closest ? hit.closest('.tnode') : null
+  if (node && node.dataset.id !== S.pageId) { // 사이드바의 다른 페이지로
+    st.target = { page: node.dataset.id }
+    setTreeDrop(node)
+    st.line.hidden = true
+    stopAutoScroll()
+    return
+  }
+  setTreeDrop(null)
+  if (!st.rows.length || (hit && ui.sidebar.contains(hit))) { st.target = null; st.line.hidden = true; return }
+  // 놓을 상자를 찾는다: 페이지 → (마우스가 다단 위에 있으면) 그 열. 다단을 옮기는 중에는 다른 다단 안으로 넣지 않는다.
+  const free = (el) => Array.from(el.children).filter((r) => !st.moved.has(r.dataset.id))
+  let boxEl = ui.blocks, rows = free(boxEl), base = 0, tailOf = null, side = null
+  for (let guard = 0; guard < 6; guard++) {
+    const over = rows.find((r) => { const q = r.getBoundingClientRect(); return st.y >= q.top && st.y < q.bottom })
+    if (!over) break
+    const boxes = st.hasBox ? [] : rowBoxes(over), q = over.getBoundingClientRect()
+    if (!boxes.length) {
+      // 맨 바깥 블록의 오른쪽 끝으로 끌면 그 옆에 새 열을 만든다(다단 만들기)
+      if (boxEl === ui.blocks && !st.hasBox && over.dataset.type !== 'columns' && !indentOf(blockById(over.dataset.id)) && st.x > q.right - 40) side = { side: over.dataset.id, rect: q, x: q.right + 2 }
+      break
+    }
+    // 다단 위: 열 사이 틈이나 오른쪽 끝이면 새 열을 끼우고, 아니면 그 열 안으로
+    const gap = hit && hit.closest ? hit.closest('.col-rz') : null
+    if (boxes.length < 5 && gap && gap.closest('.blk') === over && Math.abs(st.x - st.x0) > 30) {
+      const gr = gap.getBoundingClientRect()
+      side = { cols: over.dataset.id, before: gap.nextElementSibling.dataset.col, rect: q, x: gr.left + gr.width / 2 }
+      break
+    }
+    if (boxes.length < 5 && st.x > q.right - 12) { side = { cols: over.dataset.id, before: null, rect: q, x: q.right + 2 }; break }
+    boxEl = boxAtX(boxes, st.x)
+    const colBlock = blockById(boxEl.dataset.col)
+    if (!colBlock) break
+    rows = free(boxEl); base = indentOf(colBlock) + 1; tailOf = colBlock.id
+  }
+  if (side) {
+    st.target = side
+    Object.assign(st.line.style, { top: side.rect.top + 'px', left: side.x - 2 + 'px', width: '4px', height: side.rect.height + 'px' })
+    st.line.hidden = false
+    autoScrollAt(st.y, () => dragUpdate(st))
+    return
+  }
+  let g = rows.length
+  for (let i = 0; i < rows.length; i++) { const r = rows[i].getBoundingClientRect(); if (st.y < r.top + r.height / 2) { g = i; break } }
+  const A = rows[g - 1], B = rows[g], ba = A ? blockById(A.dataset.id) : null
+  // 놓을 수 있는 들여쓰기: 위 블록의 자식(+1)까지, 아래 블록이 위 블록의 자식이면 그 깊이 이상.
+  // 기본은 위 블록과 같은 깊이. 오른쪽으로 60px 넘게 끌면 한 단계 안으로, 왼쪽으로 끌면 바깥으로
+  // (대각선으로 글자 쪽을 향해 끄는 정도로는 들여쓰기가 바뀌지 않게 여유를 둔다).
+  const ia = ba ? indentOf(ba) : base
+  const hi = ba ? ia + ((BLOCK_DEFS[ba.type] || {}).container ? 0 : 1) : base
+  const lo = B ? Math.max(base, Math.min(indentOf(blockById(B.dataset.id)), hi)) : base
+  const dx = st.x - st.x0
+  const step = dx > 60 ? 1 + Math.floor((dx - 60) / 40) : dx < -30 ? -(1 + Math.floor((-dx - 30) / 30)) : 0
+  const d = Math.max(lo, Math.min(hi, 8, ia + step))
+  // tail: 아래 블록이 없을 때 그 뒤에 놓을 블록(상자의 마지막 줄, 빈 열이면 열 자신)
+  st.target = { before: B ? B.dataset.id : null, after: A ? A.dataset.id : null, indent: d, tail: B ? null : A ? A.dataset.id : tailOf }
+  const box = boxEl.getBoundingClientRect(), dv = d - base
+  const y = B ? B.getBoundingClientRect().top - 3 : A ? A.getBoundingClientRect().bottom + 1 : box.top
+  Object.assign(st.line.style, { top: y + 'px', left: box.left + dv * 26 + 'px', width: Math.max(40, box.width - dv * 26) + 'px', height: '' })
+  st.line.hidden = false
+  autoScrollAt(st.y, () => dragUpdate(st))
+}
+function endBlockDrag(st, ok) {
+  stopAutoScroll()
+  BD = null
+  st.ghost.remove()
+  st.line.remove()
+  setTreeDrop(null)
+  document.body.classList.remove('block-dragging')
+  ui.gutter.classList.remove('active')
+  for (const r of blockRows()) r.classList.remove('dragging')
+  const t = ok ? st.target : null
+  if (t && t.page) moveBlocksToPage(st.ranges, t.page)
+  else if (t) moveBlocksTo(st.ranges, t)
+  else focusSink()
+}
+function moveBlocksTo(ranges, t) {
+  const blocks = curPage().blocks
+  const moved = ranges.flatMap(([a, b]) => blocks.slice(a, b)), set = new Set(moved)
+  const rest = blocks.filter((b) => !set.has(b))
+  if (t.side || t.cols) return moveIntoNewColumn(moved, rest, t)
+  const tailAt = !t.before && t.tail ? rest.findIndex((b) => b.id === t.tail) : -1
+  let at = t.before ? rest.findIndex((b) => b.id === t.before) : tailAt >= 0 ? subtreeEnd(rest, tailAt) : rest.length
+  if (at < 0) at = rest.length
+  const next = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+  const delta = t.indent - indentOf(moved[0])
+  if (!delta && next.every((b, i) => b === blocks[i])) { focusSink(); return } // 제자리
+  const opener = t.after ? blockById(t.after) : null
+  commit(() => {
+    for (const m of moved) setIndent(m, indentOf(m) + delta)
+    blocks.splice(0, blocks.length, ...next)
+    if (opener && isToggle(opener) && !opener.open && t.indent > indentOf(opener)) opener.open = true // 닫힌 토글 안으로 넣으면 펼친다
+  })
+  focusSink()
+}
+function moveBlocksToPage(ranges, pageId) {
+  const target = pageById(pageId)
+  if (!target) return
+  if (pageLocked() || pageLocked(target)) { toast('잠긴 페이지입니다. 블록을 옮기려면 잠금을 해제하세요'); return }
+  const blocks = curPage().blocks
+  const moved = ranges.flatMap(([a, b]) => blocks.slice(a, b)), set = new Set(moved), base = indentOf(moved[0])
+  BS.ids = []
+  commit(() => {
+    const keep = blocks.filter((b) => !set.has(b))
+    blocks.splice(0, blocks.length, ...(keep.length ? keep : [newBlock('p')]))
+    for (const m of moved) setIndent(m, indentOf(m) - base)
+    const tb = target.blocks
+    if (tb.length === 1 && tb[0].type === 'p' && !htmlToText(tb[0].html)) tb.length = 0
+    tb.push(...moved)
+    afterBlocksMoved(curPage(), target, moved)
+    target.updated = nowIso()
+  })
+  toast(`블록 ${moved.length}개를 “${target.title || '제목 없음'}” 페이지로 옮겼습니다`)
+}
+

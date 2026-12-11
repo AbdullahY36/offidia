@@ -1,0 +1,336 @@
+// ---- 페이지 모양: 커버 · 글꼴 · 작은 텍스트 · 전체 너비 · 잠금 · 단어 수 ------------------------
+// 모델(페이지 필드, 모두 선택이고 꺼져 있으면 저장하지 않는다)
+//  - cover: 'preset:이름'(기본 제공) | 'asset:키'(파일에 담긴 이미지) | 'https://…'(링크) · coverPos: 세로 위치 0~100(기본 50)
+//  - font: 'serif' | 'mono' · smallText · fullWidth · locked: true
+//  - icon: 이모지 또는 이미지('asset:키' | 'https://…'). 이미지 아이콘은 iconNode()가 <img>로 그린다.
+const PAGE_FONTS = [['', '기본', ''], ['serif', '세리프', 'Georgia,"Noto Serif KR","Nanum Myeongjo",Batang,serif'], ['mono', '고정폭', 'var(--mono)']]
+const COVER_PRESETS = {
+  red: '#e16259', orange: '#f0a35e', yellow: '#f5d76e', green: '#6fbf9a', blue: '#5b9bd5', purple: '#9a7fd1', pink: '#e58fb5', gray: '#9b9a97',
+  sunrise: 'linear-gradient(120deg,#f6d365,#fda085)', peach: 'linear-gradient(120deg,#ffecd2,#fcb69f)', rose: 'linear-gradient(120deg,#ff9a9e,#fecfef)',
+  sunset: 'linear-gradient(135deg,#fa709a,#fee140)', lavender: 'linear-gradient(120deg,#a18cd1,#fbc2eb)', sky: 'linear-gradient(120deg,#a1c4fd,#c2e9fb)',
+  ocean: 'linear-gradient(135deg,#2193b0,#6dd5ed)', mint: 'linear-gradient(120deg,#84fab0,#8fd3f4)', forest: 'linear-gradient(135deg,#134e5e,#71b280)',
+  aurora: 'linear-gradient(135deg,#43cea2,#185a9d)', dusk: 'linear-gradient(135deg,#2c3e50,#fd746c)', night: 'linear-gradient(135deg,#0f2027,#203a43,#2c5364)',
+  grape: 'linear-gradient(135deg,#667eea,#764ba2)', candy: 'linear-gradient(135deg,#ff6a88,#ff99ac,#fcb69f)', sand: 'linear-gradient(120deg,#e6dada,#c9b8a4)', steel: 'linear-gradient(135deg,#bdc3c7,#2c3e50)',
+}
+const COVER_SOLIDS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'gray']
+function normalizePageLook(page) {
+  const c = str(page.cover)
+  const cover = c.startsWith('preset:') ? (COVER_PRESETS[c.slice(7)] ? c : '') : safeSrc(c)
+  if (cover) page.cover = cover; else delete page.cover
+  const pos = Number(page.coverPos)
+  if (cover && Number.isFinite(pos) && Math.round(pos) !== 50) page.coverPos = Math.max(0, Math.min(100, Math.round(pos))); else delete page.coverPos
+  if (page.font !== 'serif' && page.font !== 'mono') delete page.font
+  for (const k of ['smallText', 'fullWidth', 'locked']) { if (page[k]) page[k] = true; else delete page[k] }
+}
+const pageLocked = (p = curPage()) => !!(p && (p.locked || trashedPage(p.id) === p))
+/** 데이터베이스 잠금: 행(값)은 고칠 수 있고 보기·속성 구조만 막는다. */
+const dbLocked = (dbId) => pageLocked(pageById(dbId))
+/** 보기 구조 잠금: DB가 잠겼거나, 이 보기가 잠긴 페이지에 놓인 링크된 보기일 때(그 보기 설정은 그 페이지의 블록에 저장된다) */
+function viewLocked(dbId, viewId) {
+  if (dbLocked(dbId)) return true
+  if (!viewId) return false
+  for (const p of S.doc.pages) if (p.locked) for (const b of p.blocks) if (b.type === 'database' && b.db === dbId && Array.isArray(b.views) && b.views.some((v) => v.id === viewId)) return true
+  return false
+}
+function viewLockGuard(dbId, viewId) {
+  if (dbLockGuard(dbId)) return true
+  if (!viewLocked(dbId, viewId)) return false
+  toast('잠긴 페이지의 링크된 보기입니다. 보기를 바꾸려면 페이지 잠금을 해제하세요.')
+  return true
+}
+function dbLockGuard(dbId) {
+  if (!dbLocked(dbId)) return false
+  toast('잠긴 데이터베이스입니다. 보기와 속성을 바꾸려면 잠금을 해제하세요.')
+  return true
+}
+function setPageLook(id, key, val) {
+  if (key === 'locked') { clearBlockSel(); hideFmt() }
+  commit(() => { const q = pageById(id); if (!q) return; if (val) q[key] = val; else delete q[key] })
+}
+
+// 아이콘: 이모지는 글자 그대로, 이미지는 <img>
+const isIconImg = (s) => /^(asset:|data:image\/|https?:)/i.test(str(s))
+function iconNode(icon) {
+  if (!isIconImg(icon)) return icon
+  const src = safeSrc(resolveSrc(icon))
+  return src ? h('img', { class: 'icon-img', src, alt: '', draggable: 'false', referrerpolicy: 'no-referrer' }) : '🖼'
+}
+/** 글자만 쓸 수 있는 곳(Markdown, 복사한 텍스트)용: 이미지 아이콘이면 fallback */
+const iconText = (icon, fallback = '') => (isIconImg(icon) ? fallback : icon || fallback)
+function setMentionIcon(a, p) {
+  const img = p && isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) : ''
+  a.dataset.icon = !p ? '⚠️' : img ? '' : iconText(p.icon, p.db ? '🗂️' : '📄')
+  a.classList.toggle('img-icon', !!img)
+  if (img) a.style.setProperty('--mi', `url("${img.replace(/["\\\s]/g, (c) => encodeURIComponent(c))}")`); else a.style.removeProperty('--mi')
+}
+/** 아이콘으로 올린 이미지는 가운데를 정사각형으로 잘라 작게 줄여 담는다. */
+async function iconToAsset(file) {
+  let data = await readAsDataURL(file)
+  if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    try {
+      const img = new Image()
+      img.src = data
+      await img.decode()
+      const side = Math.min(img.naturalWidth, img.naturalHeight), out = Math.min(280, side)
+      const c = document.createElement('canvas')
+      c.width = c.height = out
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out)
+      const small = c.toDataURL('image/webp', 0.9)
+      if (small.length < data.length || side !== Math.max(img.naturalWidth, img.naturalHeight)) data = small
+    } catch { /* 읽을 수 없는 그림은 원본 그대로 */ }
+  }
+  const key = 'img-' + cyrb53(data).toString(36)
+  S.doc.assets[key] = data
+  return 'asset:' + key
+}
+let favBase = null
+/** 브라우저 탭 아이콘을 지금 페이지의 아이콘으로. 실행 중인 화면만 바꾸며 파일에는 쓰이지 않는다. */
+function updateFavicon(p) {
+  const link = document.querySelector('link[rel="icon"]')
+  if (!link) return
+  if (favBase == null) favBase = link.getAttribute('href') || ''
+  let href = favBase
+  if (p && p.icon) {
+    href = isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) || favBase
+      : 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${escapeHtml(p.icon)}</text></svg>`)
+  }
+  if (link.getAttribute('href') !== href) link.setAttribute('href', href)
+}
+
+let selSnap = null
+function initPageLook() {
+  if (ui.lockBadge) return
+  ui.lockBadge = h('button', { class: 'lock-badge', hidden: true, title: '눌러서 잠금 해제', onclick: () => {
+    if (S.mode !== 'edit') { toast('편집 모드에서 잠금을 해제할 수 있습니다'); return }
+    setPageLook(S.pageId, 'locked', false)
+    toast('잠금을 해제했습니다')
+  } })
+  ui.status.before(ui.lockBadge)
+  ui.cover = h('figure', { class: 'page-cover', hidden: true })
+  ui.page.before(ui.cover)
+  // ⋯ 메뉴를 누르는 순간 선택이 풀리므로(블록 선택), 단어 수에 쓸 선택 영역을 미리 잡아 둔다
+  document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.topbar')) selSnap = { at: Date.now(), sel: grabSelection() } }, true)
+}
+/** renderPage가 부른다: 글꼴·너비 클래스, 커버, "커버 추가" 버튼, 잠김 표시 */
+function applyPageLook(p, edit) {
+  initPageLook()
+  const cl = ui.page.classList
+  cl.toggle('f-serif', p.font === 'serif' && !p.db)
+  cl.toggle('f-mono', p.font === 'mono' && !p.db)
+  cl.toggle('small-text', !!p.smallText && !p.db)
+  cl.toggle('full-width', !!p.fullWidth && !p.db)
+  cl.toggle('has-cover', !!p.cover)
+  cl.toggle('has-icon', !!p.icon)
+  cl.toggle('locked', !!p.locked)
+  renderCover(p, edit)
+  const tools = ui.page.querySelector('.page-tools')
+  if (tools) {
+    if (S.mode === 'edit' && !edit) tools.style.visibility = 'hidden' // 잠김
+    else if (!p.cover) tools.append(h('button', { onclick: () => commit(() => { p.cover = randomCover() }) }, '🖼 커버 추가'))
+  }
+  ui.lockBadge.hidden = !p.locked
+  ui.lockBadge.textContent = p.db ? '🔒 데이터베이스 잠김' : '🔒 잠김'
+}
+
+// 커버
+const coverCss = (cover) => (str(cover).startsWith('preset:') && COVER_PRESETS[cover.slice(7)]) || ''
+const coverPosOf = (p) => (Number.isFinite(p.coverPos) ? p.coverPos : 50)
+function randomCover() {
+  const names = Object.keys(COVER_PRESETS).filter((k) => !COVER_SOLIDS.includes(k))
+  return 'preset:' + names[Math.floor(Math.random() * names.length)]
+}
+function renderCover(p, edit) {
+  const el = ui.cover
+  el.className = 'page-cover'
+  el.style.background = ''
+  el.textContent = ''
+  el.onpointerdown = null
+  el.hidden = !p.cover
+  if (!p.cover) return
+  const css = coverCss(p.cover), pos = coverPosOf(p)
+  const missing = () => h('div', { class: 'cover-missing' }, '🖼 커버 이미지를 불러올 수 없습니다')
+  let img = null
+  if (css) el.style.background = css
+  else {
+    const src = safeSrc(resolveSrc(p.cover))
+    if (!src) el.append(missing())
+    else {
+      img = h('img', { src, alt: '', draggable: 'false', referrerpolicy: 'no-referrer' })
+      img.style.objectPosition = `center ${pos}%`
+      img.addEventListener('error', () => { img.replaceWith(missing()); img = null })
+      el.append(img)
+    }
+  }
+  if (!edit) return
+  const tools = h('div', { class: 'cover-tools' })
+  const idle = () => tools.replaceChildren(...[
+    h('button', { onclick: (e) => openCoverPicker(e.currentTarget, p.id) }, '커버 변경'),
+    img && h('button', { onclick: startMove }, '위치 조정'),
+    h('button', { onclick: () => setCover(p.id, '') }, '제거'),
+  ].filter(Boolean))
+  // 위치 조정: 세로로 끌어 맞춘 뒤 "위치 저장"
+  const startMove = () => {
+    if (!img) return
+    closeMenu()
+    let cur = pos
+    const hint = h('div', { class: 'cover-hint' }, '이미지를 위아래로 끌어 위치 조정')
+    el.classList.add('moving')
+    el.append(hint)
+    el.onpointerdown = (e) => {
+      if (e.button !== 0 || e.target.closest('.cover-tools')) return
+      e.preventDefault()
+      const y0 = e.clientY, p0 = cur
+      const over = el.clientWidth * img.naturalHeight / (img.naturalWidth || 1) - el.clientHeight // 가려진 세로 길이
+      const move = (ev) => {
+        if (over <= 0) return
+        cur = Math.max(0, Math.min(100, p0 - (ev.clientY - y0) / over * 100))
+        img.style.objectPosition = `center ${cur}%`
+      }
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up)
+    }
+    const stop = () => { el.onpointerdown = null; el.classList.remove('moving'); hint.remove(); idle() }
+    tools.replaceChildren(
+      h('button', { onclick: () => {
+        const v = Math.round(cur)
+        stop()
+        if (v !== pos) commit(() => { const q = pageById(p.id); if (!q) return; if (v === 50) delete q.coverPos; else q.coverPos = v })
+      } }, '위치 저장'),
+      h('button', { onclick: () => { img.style.objectPosition = `center ${pos}%`; stop() } }, '취소'))
+  }
+  idle()
+  el.append(tools)
+}
+function setCover(pageId, v) {
+  closeMenu()
+  commit(() => {
+    const q = pageById(pageId)
+    if (!q) return
+    if (!v) { delete q.cover; delete q.coverPos; return }
+    if (q.cover !== v) delete q.coverPos
+    q.cover = v
+  })
+}
+/** 탭이 있는 작은 고르기 창(아이콘·커버 공용). tabs: [{label, build() → Node, focus?: 선택자}] */
+function openPicker(anchor, tabs, { onRemove = null } = {}) {
+  closeMenu()
+  const body = h('div', { class: 'ep-body' })
+  const btns = tabs.map((t) => h('button', { class: 'ep-tab', onclick: () => show(t) }, t.label))
+  const show = (t) => {
+    btns.forEach((b, i) => b.classList.toggle('on', tabs[i] === t))
+    body.replaceChildren(t.build())
+    const f = t.focus && body.querySelector(t.focus)
+    if (f) f.focus({ preventScroll: true })
+  }
+  const el = h('div', { class: 'menu epick' },
+    h('div', { class: 'ep-tabs' }, btns, h('span', { class: 'sp' }), onRemove && h('button', { class: 'ep-x', onclick: () => { closeMenu(); onRemove() } }, '제거')), body)
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu() } })
+  menu = { el, items: [], active: 0, keyboard: false }
+  const rect = anchor.getBoundingClientRect()
+  placePopup(el, rect)
+  show(tabs[0])
+  placePopup(el, rect)
+}
+/** 이미지 주소 입력 줄. http(s) 주소만 받는다. */
+function urlRow(placeholder, onUrl) {
+  const input = h('input', { type: 'text', placeholder, spellcheck: 'false' })
+  const go_ = () => {
+    const v = safeSrc(input.value)
+    if (!isRemote(v)) { toast('http:// 또는 https:// 로 시작하는 이미지 주소를 넣으세요'); return }
+    onUrl(v)
+  }
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go_() } })
+  return h('div', { class: 'row' }, input, h('button', { class: 'primary', onclick: go_ }, '적용'))
+}
+function openCoverPicker(anchor, pageId) {
+  const sw = (name) => h('button', { title: name, style: 'background:' + COVER_PRESETS[name], onclick: () => setCover(pageId, 'preset:' + name) })
+  openPicker(anchor, [
+    { label: '갤러리', build: () => h('div', { class: 'ep-scroll' },
+      h('div', { class: 'ep-sec' }, '색상'), h('div', { class: 'cv-grid' }, COVER_SOLIDS.map(sw)),
+      h('div', { class: 'ep-sec' }, '그라데이션'), h('div', { class: 'cv-grid' }, Object.keys(COVER_PRESETS).filter((k) => !COVER_SOLIDS.includes(k)).map(sw))) },
+    { label: '업로드', build: () => h('div', { class: 'ep-up' },
+      h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { if (f[0]) setCover(pageId, await fileToAsset(f[0])) }) } }, '이미지 올리기'),
+      h('small', null, '이미지는 이 HTML 파일 안에 담깁니다. 큰 사진은 줄여서 넣습니다. 가로로 긴 이미지(1500px 이상)가 잘 어울려요.')) },
+    { label: '링크', focus: 'input', build: () => h('div', { class: 'ep-up' },
+      urlRow('이미지 주소 붙여넣기…', (v) => setCover(pageId, v)),
+      h('small', null, '링크한 이미지는 이 파일에 담기지 않습니다. 인터넷에 연결되어 있을 때만 보입니다.')) },
+  ], { onRemove: pageById(pageId) && pageById(pageId).cover ? () => setCover(pageId, '') : null })
+}
+/** 갤러리 보기 카드: 행 페이지에 커버가 있으면 미리보기로 쓴다. */
+function applyCoverPreview(prev, row) {
+  if (!row.cover) return
+  const css = coverCss(row.cover)
+  if (css) { prev.replaceChildren(h('div', { class: 'prev-cover', style: 'background:' + css })); return }
+  const src = safeSrc(resolveSrc(row.cover))
+  if (!src) return
+  const img = h('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+  img.style.objectPosition = `center ${coverPosOf(row)}%`
+  prev.replaceChildren(img)
+}
+
+// ⋯ 메뉴: 스타일(글꼴·작은 텍스트·전체 너비), 잠금, 단어 수
+function pageLookItems(anchor) {
+  const p = curPage()
+  if (S.mode !== 'edit' || !p) return []
+  const tog = (label, icon, key, hint) => ({ label, icon, hint, toggle: !!p[key], action: () => { setPageLook(p.id, key, !p[key]); openMoreMenu(anchor) } })
+  return [
+    !p.db && !p.locked && tog('작은 텍스트', 'ᴀ', 'smallText'),
+    !p.db && !p.locked && tog('전체 너비', '↔', 'fullWidth'),
+    tog(p.db ? '데이터베이스 잠금' : '페이지 잠금', p.locked ? '🔒' : '🔓', 'locked', p.db ? '보기와 속성 구조를 바꾸지 못하게' : '실수로 고치지 못하게'),
+  ].filter(Boolean)
+}
+function decorateMoreMenu(anchor) {
+  const m = menu, p = curPage()
+  if (!m || !p) return
+  m.el.classList.add('more-menu')
+  for (const it of m.items) if ('toggle' in it) it.row.append(h('span', { class: 'tgl' + (it.toggle ? ' on' : '') }))
+  if (S.mode === 'edit' && !p.db && !p.locked) {
+    m.el.prepend(h('div', { class: 'sec' }, '스타일'), h('div', { class: 'pl-fonts' }, PAGE_FONTS.map(([k, label, family]) =>
+      h('button', { class: (p.font || '') === k ? 'on' : null, title: label + ' 글꼴', onmousedown: (e) => e.preventDefault(),
+        onclick: () => { setPageLook(p.id, 'font', k); openMoreMenu(anchor) } }, h('b', { style: family ? 'font-family:' + family : null }, 'Ag'), label))))
+  }
+  m.el.append(pageStatsEl(p))
+  placePopup(m.el, anchor.getBoundingClientRect())
+}
+const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g
+/** 단어 수(공백으로 나눈 덩어리), 글자 수(공백 포함·제외, 줄바꿈 제외), 읽는 데 걸리는 분 */
+function textStats(text) {
+  const t = str(text).replace(/\u200b/g, '')
+  const words = (t.match(/\S+/g) || []).length
+  const chars = [...t.replace(/[\r\n]/g, '')].length
+  const noSpace = [...t.replace(/\s/g, '')].length
+  const cjk = (t.match(CJK_RE) || []).length
+  const latin = (t.replace(CJK_RE, ' ').match(/[^\s\W]+/g) || []).length
+  return { words, chars, noSpace, minutes: cjk / 500 + latin / 220 } // 한글 분당 500자, 영어 분당 220단어쯤
+}
+function grabSelection() {
+  if (BS.ids.length) { const list = selectedBlocks(); return { text: list.map(blockPlain).join('\n'), blocks: list.length } }
+  const sel = getSelection()
+  if (sel.rangeCount && !sel.isCollapsed && ui.page.contains(sel.getRangeAt(0).commonAncestorContainer)) return { text: sel.toString(), blocks: 0 }
+  return null
+}
+function pageStatsEl(p) {
+  const n = (v) => v.toLocaleString()
+  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString() }
+  const box = h('div', { class: 'pl-stats' })
+  const line = (...kids) => box.append(h('div', null, ...kids))
+  if (p.db) line(h('b', null, `행 ${n(dbRows(p).length)}개`), ` · 보기 ${p.db.views.length}개 · 속성 ${p.db.props.length}개`)
+  else {
+    const s = textStats(p.blocks.map(blockPlain).join('\n'))
+    const mins = !s.noSpace ? '0분' : s.minutes < 1 ? '1분 미만' : `약 ${n(Math.round(s.minutes))}분`
+    line(h('b', null, `단어 ${n(s.words)}개`), ` · 블록 ${n(p.blocks.length)}개`)
+    line(`글자 ${n(s.chars)}자 (공백 제외 ${n(s.noSpace)}자)`)
+    line(`예상 읽기 시간 ${mins}`)
+    const sel = grabSelection() || (selSnap && Date.now() - selSnap.at < 1500 ? selSnap.sel : null)
+    if (sel && sel.text.trim()) {
+      const q = textStats(sel.text)
+      line(h('b', null, '선택 영역'), ` · 단어 ${n(q.words)}개 · 글자 ${n(q.chars)}자 (공백 제외 ${n(q.noSpace)}자)${sel.blocks ? ` · 블록 ${n(sel.blocks)}개` : ''}`)
+    }
+  }
+  const up = when(p.updated || p.created), cr = when(p.created)
+  if (up) line(h('span', { class: 't' }, `마지막 수정 ${up}`))
+  if (cr) line(h('span', { class: 't' }, `만든 날 ${cr}`))
+  return box
+}
+

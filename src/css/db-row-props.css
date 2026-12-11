@@ -1,0 +1,13 @@
+/* 행 페이지의 속성 */
+.db-props{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:14px}
+.db-prop{display:flex;align-items:flex-start;gap:4px;min-height:34px}
+.db-prop .k{width:160px;flex:none;display:flex;align-items:center;gap:6px;color:var(--muted);padding:6px;border-radius:4px;user-select:none;min-width:0}
+.db-prop .k .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.editing .db-prop .k{cursor:pointer}
+.editing .db-prop .k:hover{background:var(--hover)}
+.db-prop .v{flex:1;min-width:0;padding:6px;border-radius:4px;word-break:break-word;min-height:34px;line-height:22px}
+.editing .db-prop .v.ed{cursor:pointer}
+.editing .db-prop .v.ed:hover{background:var(--hover)}
+.db-prop .v a{color:inherit;text-decoration:underline;text-decoration-color:var(--faint)}
+.db-prop-add{color:var(--faint);padding:6px;border-radius:4px;cursor:pointer;width:fit-content;user-select:none}
+.db-prop-add:hover{background:var(--hover)}

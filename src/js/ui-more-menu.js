@@ -1,0 +1,132 @@
+// ---- 더 보기 메뉴, Markdown 내보내기 ---------------------------------------------
+let mdRawTags = false // 파일로 내보낼 때: Markdown에 없는 밑줄·형광펜을 <u> <mark>로 남긴다(가져올 때 되살아난다)
+/** 글자 그대로여야 할 기호가 서식으로 읽힐 때만 \를 붙인다(가져오기의 mdInline이 그대로 읽으면 건드리지 않는다). */
+function mdEsc(t) {
+  if (!/[\\`*_[\]$~<]/.test(t) || mdInline(t, true) === sanitizeInline(escapeHtml(t))) return t
+  return t.replace(/[\\`*_[\]$~<]/g, '\\$&')
+}
+/** 문단의 첫머리가 제목·목록·인용·구분선·코드 울타리로 읽히지 않게. list: 목록 항목의 글(할 일 표기만 막는다) */
+function mdLineEsc(t, list = false) {
+  return (list ? /^\[[ xX]?\]\s/ : /^(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\[[ xX]?\]\s|`{3,}|~{3,}|\$\$|!\[|(-{3,}|\*{3,}|_{3,})\s*$)/).test(t) ? t.replace(/^(\d+)?/, '$1\\') : t
+}
+function inlineMd(html) {
+  const d = INERT.createElement('div')
+  d.innerHTML = html || ''
+  const wrap = { B: '**', I: '*', S: '~~' }
+  // hard: 감싼 서식 기호(** * ~~) 안에서는 같은 기호를 늘 글자로 적는다(**a*b** 가 잘못 닫히지 않게)
+  const text = (t, hard) => { const e = mdEsc(t); return e !== t || !hard ? e : t.replace(new RegExp(`[${hard}]`, 'g'), '\\$&') }
+  const walk = (n, hard = '') => Array.from(n.childNodes).map((c) => {
+    if (c.nodeType === 3) return text(c.data, hard)
+    if (c.nodeName === 'BR') return '  \n'
+    if (c.nodeName === 'CODE') return '`' + c.textContent + '`'
+    if (mdRawTags && (c.nodeName === 'U' || c.nodeName === 'MARK')) { const t = c.nodeName.toLowerCase(); return `<${t}>${walk(c, hard)}</${t}>` }
+    if (c.nodeName === 'SPAN' && c.hasAttribute('data-tex')) return '$' + c.getAttribute('data-tex') + '$'
+    if (wrap[c.nodeName]) return wrap[c.nodeName] + walk(c, hard + (c.nodeName === 'S' ? '~' : '*')) + wrap[c.nodeName]
+    if (c.nodeName === 'A') { const p = c.getAttribute('data-page') && pageById(c.getAttribute('data-page')); return `[${p ? p.title || '제목 없음' : walk(c, hard)}](${c.getAttribute('href')})` }
+    return walk(c, hard)
+  }).join('')
+  return walk(d)
+}
+function pageToMarkdown(p) {
+  const head = '# ' + (p.title || '제목 없음') + '\n\n'
+  if (p.db) return head + dbToMarkdown(p) + '\n'
+  const props = isRowPage(p) ? rowPropsMarkdown(p) : ''
+  return head + (props ? props + '\n\n' : '') + blocksToMarkdown(p.blocks) + '\n'
+}
+function blocksToMarkdown(list) {
+  list = flattenBoxes(exportFlatten(list))
+  const base = list.length ? Math.min(...list.map(indentOf)) : 0, all = list
+  const out = []
+  let prevList = false
+  for (const b of list) {
+    const pad = '  '.repeat(Math.max(0, indentOf(b) - base)), t = inlineMd(b.html)
+    let line, list = false
+    switch (b.type) {
+      case 'h1': line = '# ' + t; break
+      case 'h2': line = '## ' + t; break
+      case 'h3': line = '### ' + t; break
+      case 'bullet': case 'toggle': line = pad + '- ' + mdLineEsc(t, true); list = true; break
+      case 'number': line = pad + '1. ' + mdLineEsc(t, true); list = true; break
+      case 'todo': line = pad + `- [${b.checked ? 'x' : ' '}] ` + t; list = true; break
+      case 'quote': line = pad + '> ' + t; break
+      case 'callout': line = pad + `> ${iconText(b.icon, '💡')} ` + t; break
+      case 'code': line = '```' + (b.lang || '') + '\n' + (b.text || '') + '\n```' + (b.caption ? '\n\n' + inlineMd(b.caption) : ''); break
+      case 'divider': line = '---'; break
+      case 'button': line = pad + '`[' + buttonText(b) + ']`'; break
+      case 'image': line = /^(https?:|[^:]*$)/.test(b.src || '') ? `![${htmlToText(b.caption)}](${b.src})` : `*(이미지: ${htmlToText(b.caption) || '첨부'})*`; break
+      case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': line = pad + mediaMarkdown(b); break
+      case 'page': { const q = pageById(b.page); line = `[${q ? q.title || '제목 없음' : '삭제된 페이지'}](#p/${b.page})`; break }
+      case 'database': { const d = dbPageOf(b.db); line = d ? (d.title ? `**${d.title}**\n\n` : '') + dbToMarkdown(d, Array.isArray(b.views) ? b.id : '') : ''; break }
+      default: { const def = BLOCK_DEFS[b.type]; line = def ? (def.md ? def.md(b, pad, all) : null) : pad + mdLineEsc(t) }
+    }
+    if (line == null) continue
+    out.push((out.length && !(list && prevList) ? '\n' : '') + line)
+    prevList = list
+  }
+  return out.join('\n')
+}
+/** 다른 앱에 붙여 넣을 HTML. 이어지는 목록은 <ul>/<ol>로 묶고 들여쓰기는 안쪽 목록으로. */
+function blocksToHtml(list) {
+  list = flattenBoxes(exportFlatten(list))
+  const base = list.length ? Math.min(...list.map(indentOf)) : 0
+  const stack = []
+  let out = ''
+  const closeTo = (ind, tag) => {
+    while (stack.length) {
+      const top = stack[stack.length - 1]
+      if (top.ind > ind || (top.ind === ind && top.tag !== tag)) out += `</${stack.pop().tag}>`
+      else break
+    }
+  }
+  for (const b of list) {
+    const ind = Math.max(0, indentOf(b) - base), html = b.html || ''
+    const tag = b.type === 'number' ? 'ol' : LIST_TYPES.has(b.type) ? 'ul' : ''
+    if (tag) {
+      closeTo(ind, tag)
+      if (!stack.length || stack[stack.length - 1].ind < ind) { out += `<${tag}>`; stack.push({ tag, ind }) }
+      out += `<li>${b.type === 'todo' ? (b.checked ? '[x] ' : '[ ] ') : ''}${html}</li>`
+      continue
+    }
+    closeTo(-1)
+    switch (b.type) {
+      case 'h1': case 'h2': case 'h3': out += `<${b.type}>${html}</${b.type}>`; break
+      case 'quote': out += `<blockquote>${html}</blockquote>`; break
+      case 'callout': out += `<aside>${escapeHtml(iconText(b.icon, '💡'))} ${html}</aside>`; break
+      case 'code': out += `<pre><code${b.lang ? ` class="language-${escapeHtml(b.lang)}"` : ''}>${escapeHtml(b.text || '')}</code></pre>${b.caption ? `<p><small>${b.caption}</small></p>` : ''}`; break
+      case 'divider': out += '<hr>'; break
+      case 'button': out += `<p>[${escapeHtml(buttonText(b))}]</p>`; break
+      case 'image': { const src = resolveSrc(b.src); if (src) out += `<figure><img src="${escapeHtml(src)}"${imageExportAttrs(b)}>${b.caption ? `<figcaption>${b.caption}</figcaption>` : ''}</figure>`; break }
+      case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': out += mediaHtml(b); break
+      case 'page': { const q = pageById(b.page); out += `<p>📄 ${escapeHtml(q ? q.title || '제목 없음' : '삭제된 페이지')}</p>`; break }
+      case 'database': { const d = dbPageOf(b.db); if (d) out += (d.title ? `<h3>${escapeHtml(d.title)}</h3>` : '') + dbToHtml(d, Array.isArray(b.views) ? b.id : ''); break }
+      default: { const def = BLOCK_DEFS[b.type]; out += def ? (def.html ? def.html(b, list) : '') : `<p>${html}</p>` }
+    }
+  }
+  closeTo(-1)
+  return out
+}
+function openMoreMenu(anchor) {
+  if (trashMoreMenu(anchor)) return
+  openMenu(anchor.getBoundingClientRect(), [
+    ...pageLookItems(anchor),
+    { section: '페이지' },
+    moreMenuFav(),
+    { label: '페이지 검색', icon: '🔍', hint: 'Ctrl+P', action: openSearch },
+    { label: '댓글 보기', icon: '💬', hint: cmCountHint(), action: () => cmOpenPanel(anchor) },
+    { label: '이 페이지를 Markdown으로 복사', icon: 'M', action: () => copyText(pageToMarkdown(curPage()), 'Markdown을 복사했습니다') },
+    ...moreMenuPageX(),
+    { section: '문서' },
+    { label: '문서 JSON 복사', icon: '{ }', action: () => copyText(docText(S.doc), '문서 JSON을 복사했습니다') },
+    { label: '사본 다운로드', icon: '⬇', hint: '지금 내용이 담긴 새 HTML 파일', action: downloadCopy },
+    { label: '내보내기…', icon: '⤓', hint: 'Markdown · HTML · PDF', action: openExportDialog },
+    { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · offidia 문서', action: openImportDialog },
+    ...moreMenuDocX(),
+    mermaidCdnItem(),
+    F.handle ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
+      : hasFsa && { label: '이 HTML 파일에 연결…', icon: '🔗', hint: '실시간 저장', action: async () => { if (await connectFlow()) setMode('edit') } },
+    { section: '설정' },
+    ...moreMenuExtra(anchor),
+  ].filter(Boolean), { keyboard: true })
+  decorateMoreMenu(anchor)
+}
+

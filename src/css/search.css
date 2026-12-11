@@ -1,0 +1,10 @@
+/* ---- 검색 필터 · 정렬 · 일치 강조 ---- */
+.modal.search{width:min(680px,100%)}
+.search .sf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.search .sf select,.search .sf input,.search .sf button{width:auto;max-width:210px;font:inherit;font-size:13px;color:var(--muted);background:var(--side);border:1px solid var(--line);border-radius:6px;padding:3px 6px;outline:none;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search .sf .on{color:var(--accent);border-color:var(--accent)}
+.search .res .rb{min-width:0;flex:1}
+.search .res .rd{flex:none;font-size:12px;color:var(--faint);white-space:nowrap;padding-top:3px}
+.search .res mark{background:var(--mark);color:inherit;border-radius:2px}
+.search .results .sec{padding:8px 10px 2px;font-size:12px;font-weight:600;color:var(--faint)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;box-shadow:var(--shadow);max-width:90vw}

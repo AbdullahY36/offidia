@@ -1,0 +1,40 @@
+// ---- 목록 · 갤러리 ----------------------------------------------------------------
+function listView(dbp, view, rows, edit) {
+  const body = h('div', { class: 'db-body db-list' })
+  const shown = visibleProps(dbp, view).filter((p) => p.type !== 'title')
+  const mkRow = (r) => {
+    const t = h('span', { class: 'lt' }, r.title || h('span', { class: 'faint' }, '제목 없음'))
+    const li = h('div', { class: 'db-li', dataset: { row: r.id }, onclick: (e) => rowClick(e, r.id, e.currentTarget) },
+      h('span', { class: 'li-ic' }, iconNode(r.icon || '📄')), t,
+      h('span', { class: 'lp' }, shown.filter((p) => !isEmptyVal(r, p)).map((p) => h('span', { class: 'cp t-' + p.type, title: p.name }, renderValue(r, p)))))
+    return li
+  }
+  const grouped = groupedBody(dbp, view, rows, edit, body, mkRow, { drag: true })
+  if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
+  if (edit && !groupHasAdd(body, grouped)) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, '+ 새로 만들기'))
+  return body
+}
+function firstImage(row) {
+  const b = (row.blocks || []).find((x) => x.type === 'image' && x.src)
+  return b ? resolveSrc(b.src) : ''
+}
+function galleryView(dbp, view, rows, edit) {
+  const body = h('div', { class: 'db-body db-gallery' })
+  const shown = visibleProps(dbp, view).filter((p) => p.type !== 'title')
+  // 카드 미리보기: 기본은 페이지 커버(없으면 첫 이미지나 앞부분 글), view.cover가 파일 속성 id면 그 속성의 첫 이미지, 'none'이면 없음
+  const cp = view.cover && view.cover !== 'none' ? propById(dbp, view.cover) : null
+  const cover = cp && cp.type === 'files' ? cp : null
+  const mkRow = (r) => {
+    const src = cover ? firstFileImage(r, cover) : firstImage(r)
+    const prev = h('div', { class: 'prev' }, src ? h('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
+      : h('div', { class: 'ptxt' }, cover ? '' : (r.blocks || []).filter((b) => isRich(b.type)).slice(0, 4).map((b) => htmlToText(b.html)).filter(Boolean).join('\n')))
+    const c = card(dbp, view, r, shown.filter((p) => p !== cover), edit, 'db-gcard')
+    if (view.cover !== 'none') { c.prepend(prev); if (!cover) applyCoverPreview(prev, r) }
+    return c
+  }
+  const grouped = groupedBody(dbp, view, rows, edit, body, mkRow, { drag: true, itemsClass: 'db-gallery' })
+  if (edit) { if (!groupHasAdd(body, grouped)) body.append(h('div', { class: 'db-gcard add', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, '+ 새로 만들기')) }
+  else if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
+  return body
+}
+

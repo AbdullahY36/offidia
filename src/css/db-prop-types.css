@@ -1,0 +1,50 @@
+/* 관계형 · 파일 · 버튼 · 수식 · 날짜 기간 · 상태 그룹 */
+.pill.st.done::before{content:'✓';width:auto;height:auto;background:none;border-radius:0;color:var(--pc);font-size:11px;font-weight:700;margin-right:4px;vertical-align:0}
+.db a.db-rel,.db-prop .v a.db-rel,.db-rel{display:inline-flex;align-items:center;max-width:100%;border-radius:3px;padding:0 5px;line-height:20px;font-size:13px;background:var(--hover);color:var(--fg);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+a.db-rel:hover{background:var(--press)}
+.db-files{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;vertical-align:middle;max-width:100%}
+.db-td .db-files{flex-wrap:nowrap}
+.db-file{display:inline-flex;align-items:center;max-width:180px;border-radius:3px;padding:0 6px;line-height:20px;font-size:13px;background:var(--hover);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.db-file.img{padding:0;background:none;height:22px}
+.db-file.img img{height:22px;max-width:60px;object-fit:cover;border-radius:3px;display:block;box-shadow:0 0 0 1px var(--line)}
+.db-prop .db-file.img,.db-prop .db-file.img img{height:44px;max-width:120px}
+.db-lightbox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.78);display:grid;place-items:center;cursor:zoom-out;padding:24px}
+.db-lightbox img{max-width:100%;max-height:calc(100vh - 48px);object-fit:contain;border-radius:4px;background:#fff}
+.db-btn{font:inherit;font-size:13px;line-height:20px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:5px;padding:0 9px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.db-btn:hover{background:var(--hover)}
+.db-btn:active{background:var(--press)}
+.db-td.t-unique_id,.db-td.t-formula,.db-td.t-rollup{cursor:default}
+.db-cal .ev.span{background:color-mix(in srgb,var(--accent) 16%,var(--bg));box-shadow:none;border-radius:0;margin:0 -4px;padding:2px 8px;white-space:pre}
+.db-cal .ev.span.s0{border-radius:4px 0 0 4px;margin-left:0}
+.db-cal .ev.span.s1{border-radius:0 4px 4px 0;margin-right:0}
+.db-cal .ev.span.s0.s1{border-radius:4px}
+.db-cal .ev.span:hover{background:color-mix(in srgb,var(--accent) 26%,var(--bg))}
+.dbpop textarea{font:inherit;font-size:13px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:6px 8px;outline:none;width:100%;resize:vertical;min-height:58px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.dbpop textarea:focus{border-color:var(--accent)}
+.dbpop .fx-msg{font-size:12px;color:var(--muted);padding:3px 2px;min-height:20px;word-break:break-word}
+.dbpop .fx-msg.err{color:var(--danger)}
+.dbpop .fx-chips{display:flex;flex-wrap:wrap;gap:4px}
+.dbpop .fx-chip{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:4px;padding:1px 6px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
+.dbpop .fx-chip:hover,.dbpop .fx-fn:hover{background:var(--hover)}
+.dbpop .fx-help{margin-top:6px}
+.dbpop .fx-help summary{cursor:pointer;color:var(--muted);font-size:12px;padding:3px 2px;user-select:none}
+.dbpop .fx-fn{display:flex;gap:8px;align-items:baseline;width:100%;border:0;background:none;text-align:left;padding:2px 4px;border-radius:4px;cursor:pointer;font-size:12px;color:var(--fg)}
+.dbpop .fx-fn code{font-size:12px;white-space:nowrap}
+.dbpop .fx-fn .faint{margin-left:auto;text-align:right}
+.dbpop .hint{font-size:12px;line-height:1.5}
+.dbpop .row select.gsel{flex:none;width:86px;padding:4px}
+.dbpop .oi .og{margin-left:auto;font-size:12px}
+.dbpop .oi .og~.ck,.dbpop .oi .og~.oe{margin-left:0}
+.dbpop .olist.rel .oi:hover{background:var(--hover)}
+.dbpop .olist.rel .oi .rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dbpop .cur .db-rel .x{margin-left:5px}
+.dbpop .fitem input{flex:1}
+.dbpop .fitem .fthumb{flex:none;width:28px;height:28px;object-fit:cover;border-radius:4px;display:grid;place-items:center;background:var(--side)}
+.dbpop .fitem .fsz{flex:none;font-size:12px}
+.dbpop .flink{flex:1;margin:0}
+.dbpop .bsets .frow select{flex:1;min-width:0}
+.dbpop .row.to{padding:0 0 4px}
+.dbpop .row.to .dq{margin:0}
+.dbpop input[type=checkbox]{accent-color:var(--accent)}
+@media (max-width:760px){.page.db-page{padding:40px 16px 30vh}.db-prop .k{width:110px}}
+@media print{.db-rh,.db-tools,.db-add-row,.db-th.add,.db-tab.add,.dadd{display:none!important}}

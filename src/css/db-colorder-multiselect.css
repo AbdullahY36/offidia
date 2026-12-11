@@ -1,0 +1,25 @@
+/* 열 순서 끌기 · 여러 행 선택 */
+.dbpop .ptog .grip{color:var(--faint);cursor:grab;font-size:12px;letter-spacing:-2px;padding:0 4px 0 0;user-select:none;touch-action:none}
+.dbpop .ptog.dragging{opacity:.5}
+.dbpop .ptog.drop-before{box-shadow:0 -2px 0 var(--accent)}
+.dbpop .ptog.drop-after{box-shadow:0 2px 0 var(--accent)}
+.db-ck{width:22px;display:grid;place-items:center}
+.db-ck input{width:14px;height:14px;margin:0;accent-color:var(--accent);cursor:pointer;opacity:0}
+.db-tr:hover .db-ck input,.db-table.has-sel .db-ck input,.db-ck input:checked,.db-ck input:focus-visible{opacity:1}
+.db-table.selable .db-gut:not(.db-ck){left:22px}
+.db-tr.sel>.db-td{background:var(--sel)}
+.db-card.sel,.db-gcard.sel,.db-cal .ev.sel{box-shadow:0 0 0 2px var(--accent)}
+.db-li.sel{background:var(--sel)}
+.tl-row.sel .tl-side>.tl-c,.tl-row.sel .tl-track{background:var(--sel)}
+.tl-row.sel .tl-barx{box-shadow:0 0 0 2px var(--accent)}
+.db-table.selable .db-gh{padding-left:48px}
+.db-table.selable .db-grp.sub>.db-gh{padding-left:66px}
+.db-table.selable .db-grp .db-add-row{margin-left:48px;left:48px}
+@media (min-width:761px){.db-table.selable{margin-left:-48px}.db-table.selable>.db-add-row,.db-table.selable>.db-count,.db-table.selable>.db-empty{margin-left:48px}}
+.db-selbar{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:2px;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;padding:4px 6px;font-size:14px;white-space:nowrap}
+.db-selbar .n{padding:0 10px 0 8px;color:var(--accent);font-weight:500}
+.db-selbar button{border:0;background:none;color:var(--fg);border-radius:5px;padding:5px 10px;cursor:pointer;font:inherit}
+.db-selbar button:hover{background:var(--hover)}
+.db-selbar button.danger{color:var(--danger)}
+.db-selbar button.x{color:var(--faint)}
+.dbpop .bpop .pq,.dbpop .bpop .dq{margin-top:4px}

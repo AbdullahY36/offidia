@@ -1,0 +1,156 @@
+// ---- 연결: 파일 핸들 얻기, 권한, 기억 --------------------------------------------
+// 핸들은 IndexedDB에 docId+파일 이름으로 기억해, 다음에 열 때는 파일 선택 없이 권한 확인만 한다.
+// 주의: file:// 에서 열린 HTML들은 IndexedDB 저장소를 공유한다(Chrome). 그래서 되살린 핸들은
+// 이름이 지금 파일과 같고, 그 파일의 문서 docId가 지금 문서와 같을 때만 쓴다(adopt에서 검사).
+function idb(op, key, val) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('offidia-handles', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('h')
+    req.onerror = () => reject(req.error)
+    req.onsuccess = () => {
+      const db = req.result
+      try {
+        const tx = db.transaction('h', op === 'get' ? 'readonly' : 'readwrite')
+        const st = tx.objectStore('h')
+        const r = op === 'get' ? st.get(key) : op === 'put' ? st.put(val, key) : st.delete(key)
+        r.onsuccess = () => resolve(r.result)
+        r.onerror = () => reject(r.error)
+        tx.oncomplete = () => db.close()
+      } catch (err) { db.close(); reject(err) }
+    }
+  })
+}
+const handleKey = (name) => S.doc.docId + '\u001f' + name
+const isRealHandle = (x) => typeof FileSystemFileHandle !== 'undefined' && x instanceof FileSystemFileHandle
+async function persistHandle(handle) { if (isRealHandle(handle)) { try { await idb('put', handleKey(handle.name), handle) } catch { /* 다음에 다시 고르면 된다 */ } } }
+async function forgetHandle(name) { try { await idb('delete', handleKey(name)) } catch { /* 무시 */ } }
+async function rememberedHandle() {
+  if (!hasFsa || !FILE_NAME) return null
+  try { const x = await idb('get', handleKey(FILE_NAME)); return isRealHandle(x) && x.name === FILE_NAME ? x : null } catch { return null }
+}
+async function ensureWrite(handle, interactive) {
+  try { if ((await handle.queryPermission({ mode: 'readwrite' })) === 'granted') return true } catch { /* 무시 */ }
+  if (!interactive) return false
+  // 사용자가 거절하면 그대로 따른다. 요청 자체가 실패했을 때(사용자 제스처 만료)만 아래에서 다시 묻는다.
+  try { return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted' } catch { /* 제스처 만료 */ }
+  // 새 클릭(사용자 제스처) 안에서 한 번 더 요청한다
+  return !!(await modal({ title: '쓰기 권한 허용', body: `${handle.name}에 편집 내용을 저장하려면 쓰기 권한이 필요합니다.`,
+    actions: [{ label: '취소', value: false }, { label: '권한 허용', primary: true,
+      run: () => handle.requestPermission({ mode: 'readwrite' }).then((p) => p === 'granted', () => false) }] }))
+}
+/**
+ * 핸들을 이 문서의 저장 대상으로 삼는다. 파일이 이 문서인지(docId), 열어 둔 뒤 바뀌었는지 확인하고,
+ * 필요하면 묻는다. interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
+ */
+async function adopt(handle, interactive) {
+  if (!(await ensureWrite(handle, interactive))) { if (interactive) toast('쓰기 권한이 없어 연결하지 못했습니다'); return false }
+  let file, text
+  try { file = await handle.getFile(); text = await file.text() } catch (err) {
+    if (interactive) toast('파일을 읽을 수 없습니다: ' + (err.message || err.name))
+    return false
+  }
+  const block = extractDocBlock(text)
+  const say = (title, body) => interactive && modal({ title, body, actions: [{ label: '확인', value: true, primary: true }] })
+  if (block === null) { await say('offidia 문서가 아닙니다', `${handle.name}에는 문서 블록(#${DOC_BLOCK_ID})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.`); return false }
+  const disk = block ? parseDocText(block) : null
+  if (block && !disk) { await say('문서를 읽을 수 없습니다', `${handle.name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.`); return false }
+  let action = disk ? 'keep' : 'overwrite' // 빈 문서 블록(새 셸)이면 지금 문서를 써 넣는다
+  if (disk && docText(disk) !== docText(S.doc)) {
+    if (disk.docId === S.doc.docId && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
+    else if (!interactive) return false
+    else if (disk.docId !== S.doc.docId) {
+      action = await modal({ title: '다른 문서가 들어 있는 파일입니다', body: `${handle.name}에는 “${disk.title}” 문서가 들어 있습니다. 어떻게 할까요?`,
+        actions: [{ label: '취소', value: null }, { label: '그 파일 내용 열기', value: 'load' }, { label: '지금 내용으로 덮어쓰기', value: 'overwrite', danger: true }] })
+    } else {
+      action = await modal({ title: '파일이 바뀌어 있습니다', body: `${handle.name}이(가) 이 화면을 연 뒤에 바뀌었고, 여기에도 저장 안 된 변경이 있습니다.`,
+        actions: [{ label: '취소', value: null }, { label: '파일 내용 불러오기', value: 'load' }, { label: '내 변경으로 덮어쓰기', value: 'overwrite', danger: true }] })
+    }
+    if (!action) return false
+  }
+  disconnect(false)
+  F.handle = handle
+  F.shell = text
+  F.stamp = F.seen = stampOf(file)
+  F.lastBody = block
+  if (action === 'load') { applyDisk(disk, text, file); if (interactive) toast('파일의 최신 내용을 불러왔습니다') }
+  if (action === 'overwrite') S.savedRev = -1
+  void persistHandle(handle)
+  startPolling()
+  renderStatus()
+  if (dirty()) flush()
+  return true
+}
+// 파일 선택 창의 시작 위치.
+// 이 API는 경로 문자열로 시작 폴더를 정할 수 없다(startIn은 정해진 폴더 이름이나 이미 가진 핸들만 받는다).
+// file:// 로 연 페이지는 자기 자신의 핸들이 없으므로 처음에는 "이 파일이 있는 폴더"를 지정할 수 없다. 그래서:
+//  · 기억해 둔 핸들이 있으면 startIn으로 넘긴다 → 그 파일이 있는 폴더에서 열린다.
+//  · 선택 창 id를 파일마다 따로 둔다 → 브라우저가 파일별로 마지막 폴더를 기억한다.
+//  · 처음에는 이 파일의 전체 경로를 클립보드에 넣어, 파일 이름 칸에 붙여넣고 Enter로 바로 열 수 있게 한다.
+const PICKER_ID = 'offidia-' + cyrb53(location.origin + location.pathname).toString(36) // 영숫자·-·_ 32자 이내
+/** file:// 로 열렸을 때 이 파일의 운영체제 경로. 다른 프로토콜이면 ''. */
+const FILE_PATH = (() => {
+  if (location.protocol !== 'file:') return ''
+  try {
+    const p = decodeURIComponent(location.pathname)
+    if (location.host) return '\\\\' + location.host + p.replace(/\//g, '\\') // \\서버\공유\…
+    if (/^\/[A-Za-z]:\//.test(p)) return p.slice(1).replace(/\//g, '\\') // C:\…
+    return p // macOS, Linux
+  } catch { return '' }
+})()
+const IS_WINDOWS_PATH = /^([A-Za-z]:\\|\\\\)/.test(FILE_PATH)
+function copyQuiet(text) {
+  try { if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false) } catch { /* 무시 */ }
+  return Promise.resolve(false)
+}
+async function pickAndAdopt(startHandle) {
+  const opts = { id: PICKER_ID, multiple: false,
+    types: [{ description: 'offidia 문서 (HTML)', accept: { 'text/html': ['.html', '.htm'] } }] }
+  if (startHandle) opts.startIn = startHandle
+  let handle
+  try {
+    [handle] = await window.showOpenFilePicker(opts)
+  } catch (err) {
+    if (err.name === 'AbortError') return false
+    if (!startHandle) { toast('파일을 열 수 없습니다: ' + err.message); return false }
+    // 기억해 둔 파일이 옮겨졌거나 지워졌으면 시작 위치 없이 한 번 더
+    try { [handle] = await window.showOpenFilePicker({ ...opts, startIn: undefined }) } catch (e2) {
+      if (e2.name !== 'AbortError') toast('파일을 열 수 없습니다: ' + e2.message)
+      return false
+    }
+  }
+  return adopt(handle, true)
+}
+/** 연결 안내. true: 연결됨, false: 연결 없이 편집, null: 취소. */
+async function connectFlow() {
+  const name = FILE_NAME || '이 HTML 파일'
+  const startHandle = await rememberedHandle()
+  const copyPath = !startHandle && IS_WINDOWS_PATH
+  const where = startHandle
+    ? h('p', null, '선택 창은 이 파일이 있는 폴더에서 열립니다.')
+    : FILE_PATH
+      ? h('div', null,
+        h('p', null, copyPath
+          ? '“파일 선택”을 누르면 이 파일의 경로가 클립보드에 복사됩니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르면 바로 열립니다.'
+          : '선택 창에서 아래 위치의 파일을 고르세요. (macOS는 Cmd+Shift+G로 경로를 붙여넣을 수 있습니다.)'),
+        h('p', { style: 'font-family:var(--mono);font-size:12px;background:var(--code-bg);padding:6px 8px;border-radius:5px;word-break:break-all;color:var(--fg)' }, FILE_PATH))
+      : null
+  const v = await modal({ title: '이 파일에 실시간 저장', body: h('div', null,
+    h('p', { html: `편집 내용을 <b>${escapeHtml(name)}</b>에 바로 저장하려면 브라우저에 이 파일의 쓰기 권한을 줘야 합니다. 지금 열려 있는 이 HTML 파일을 고르세요.` }),
+    where,
+    h('p', null, '파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.')),
+  actions: [{ label: '취소', value: null }, { label: '연결 없이 편집', value: 'local' }, { label: '파일 선택…', value: 'pick', primary: true }] })
+  if (v === 'pick') {
+    if (copyPath) await copyQuiet(FILE_PATH) // 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
+    return (await pickAndAdopt(startHandle)) ? true : null
+  }
+  return v === 'local' ? false : null
+}
+function disconnect(forget) {
+  clearInterval(F.poll)
+  clearTimeout(F.timer)
+  const old = F.handle
+  Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0 })
+  hideBanner()
+  if (forget && old) void forgetHandle(old.name)
+  renderStatus()
+}

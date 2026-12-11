@@ -1,0 +1,8 @@
+/* 다단 */
+.cols{flex:1;min-width:0;display:flex;align-items:stretch}
+.col{min-width:0;flex:1 1 0}
+.col-rz{flex:none;width:46px;position:relative}
+.editing .col-rz{cursor:col-resize}
+.editing .col-rz::after{content:'';position:absolute;top:4px;bottom:4px;left:4px;width:2px;border-radius:1px;transition:background .12s}
+.editing .col-rz:hover::after,body.col-resizing .col-rz::after{background:var(--line)}
+body.col-resizing,body.col-resizing *{cursor:col-resize!important;user-select:none!important}

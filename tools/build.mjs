@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+// src/ → offidia.html (빌드). Node 내장 모듈만 쓴다. 변환·축소 없이 정해진 순서대로 이어 붙이기만 한다.
+//
+//   node tools/build.mjs              src를 묶어 저장소 루트의 offidia.html 을 쓴다
+//   node tools/build.mjs --check      루트 offidia.html 이 src와 같은지만 본다(다르면 종료 코드 1). 커밋 전에 돌린다
+//   node tools/build.mjs --keep-doc   지금 offidia.html 에 들어 있는 문서(#offidia-doc)는 그대로 두고 앱만 새로 묶는다
+//   node tools/build.mjs --reset-doc  지금 offidia.html 의 문서를 버리고 시작 문서(src/doc.json)로 묶는다
+//   --out <파일>  결과를 다른 곳에 쓴다      --src <폴더>  다른 src 폴더를 쓴다
+//
+// 개발 안내
+// - 고치는 곳은 src/ 다. 루트의 offidia.html 은 빌드 결과물(배포본)이니 직접 고치지 않는다.
+//   고친 뒤 node tools/build.mjs 로 다시 묶고, src와 offidia.html 을 함께 커밋한다.
+// - 구조
+//     src/index.html    뼈대(head, 머리 주석, body). <!--@build:doc--> <!--@build:css--> <!--@build:js--> 줄이
+//                       각각 문서, CSS, JS가 들어갈 자리다. 스크립트를 감싸는 'use strict'; (() => { … })(); 도 여기 있다.
+//     src/doc.json      시작 문서(#offidia-doc 블록의 내용). "<" 는 < 로 적는다.
+//     src/css/*.css     영역별 스타일.   순서: src/css/order.txt
+//     src/js/*.js       영역별 스크립트. 순서: src/js/order.txt
+// - JS 조각은 모듈이 아니다. 전부 한 <script>의 한 함수 안에 순서대로 이어 붙으므로 같은 스코프를 나눠 쓴다.
+//   import/export 를 쓰지 않고, 최상위 이름(function, const, let)은 전체에서 하나뿐이어야 한다(빌드가 겹침을 검사한다).
+// - 순서 규칙: order.txt 에 적힌 순서가 곧 실행 순서다. 함수 선언은 어디에 있어도 되지만, 최상위 const/let 과
+//   최상위 실행문(defineBlock 등록, 목록에 끼워 넣기 등)은 쓰는 쪽보다 앞에 있어야 한다. 기존 순서는 바꾸지 않는다.
+// - 파일 추가: src/js(또는 src/css)에 파일을 만들고, order.txt 의 들어갈 자리에 이름을 한 줄 더한다.
+//   order.txt 에 없는 파일이 폴더에 있으면 빌드가 실패한다. 줄 끝은 LF, 파일은 줄바꿈으로 끝낸다.
+//   새 기능은 관련 있는 조각 바로 뒤에 새 파일로 두면 병행 작업끼리 덜 겹친다.
+// - 문서 보존: 앱은 편집 모드에서 자기 파일의 #offidia-doc 블록을 다시 쓴다. 그래서 루트 offidia.html 을 열어
+//   글을 썼다면 그 안의 문서는 src/doc.json 과 다르다. 이때 빌드는 덮어쓰지 않고 멈춘다.
+//   문서를 살리려면 --keep-doc, 버리고 배포본으로 되돌리려면 --reset-doc. (커밋할 배포본은 --check 를 통과해야 한다.)
+// - 단일 offidia.html 로 들어온 변경(다른 브랜치의 머지 결과 등)은 node tools/split.mjs offidia.html 로 src에 다시 펼친다.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { MARK, assemble, extractDoc } from './assemble.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const args = process.argv.slice(2)
+const opt = { src: path.join(root, 'src'), out: path.join(root, 'offidia.html'), check: false, keepDoc: false, resetDoc: false }
+for (let i = 0; i < args.length; i++) {
+  const a = args[i]
+  if (a === '--check') opt.check = true
+  else if (a === '--keep-doc') opt.keepDoc = true
+  else if (a === '--reset-doc') opt.resetDoc = true
+  else if (a === '--out') opt.out = path.resolve(args[++i])
+  else if (a === '--src') opt.src = path.resolve(args[++i])
+  else die(`모르는 옵션: ${a}`, 2)
+}
+if (opt.keepDoc && opt.resetDoc) die('--keep-doc 과 --reset-doc 은 함께 쓸 수 없습니다.', 2)
+
+function die(msg, code = 1) { console.error('빌드 실패: ' + msg); process.exit(code) }
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16)
+const rel = (p) => path.relative(process.cwd(), p) || p
+
+let built
+try { built = assemble(opt.src) } catch (e) { die(e.message) }
+
+// ---- 검사 ----
+const errors = []
+function checkDoc(doc, label) {
+  if (!doc.trim()) { console.warn(`알림: ${label}이(가) 비어 있습니다(앱이 내장 시작 문서로 부팅합니다).`); return }
+  try {
+    const d = JSON.parse(doc)
+    if (!d || d.format !== 'offidia/notes' || !Array.isArray(d.pages)) errors.push(`${label}: offidia 문서 형식이 아닙니다(format, pages).`)
+  } catch (e) { errors.push(`${label}: JSON으로 읽히지 않습니다: ${e.message}`) }
+  if (doc.includes('<')) errors.push(`${label}: "<" 글자가 그대로 들어 있습니다. \\u003c 로 적어야 문서 블록이 스스로 닫히지 않습니다.`)
+}
+checkDoc(built.doc, 'src/doc.json')
+for (const p of built.css) if (/<\/style/i.test(p.text)) errors.push(`css/${p.name}: 닫는 style 태그 글자가 들어 있습니다.`)
+for (const p of built.js) if (/<\/script/i.test(p.text)) errors.push(`js/${p.name}: 닫는 script 태그 글자가 들어 있습니다(SCRIPT_CLOSE를 쓰세요).`)
+
+// 최상위 선언 겹침: 조각들이 한 스코프를 나눠 쓰므로 같은 이름의 function 이 둘이면 뒤의 것이 조용히 이긴다.
+const decl = new Map()
+for (const p of built.js) {
+  p.text.split('\n').forEach((line, i) => {
+    const m = /^(?:async\s+)?function\*?\s+([\w$]+)|^(?:const|let|var|class)\s+([\w$]+)/.exec(line)
+    if (!m) return
+    const name = m[1] || m[2]
+    if (!decl.has(name)) decl.set(name, [])
+    decl.get(name).push(`js/${p.name}:${i + 1}`)
+  })
+}
+for (const [name, where] of decl) if (where.length > 1) errors.push(`최상위 선언이 겹칩니다: ${name} (${where.join(', ')})`)
+
+// 문법: 뼈대의 껍데기까지 합친 스크립트 전체를 node --check 로 본다. 오류 줄은 조각 파일의 줄로 바꿔 알려 준다.
+{
+  const at = built.shell.indexOf(MARK.js)
+  const open = built.shell.lastIndexOf('<script>\n', at)
+  const close = built.shell.indexOf('</script>', at)
+  if (open < 0 || close < 0) errors.push('src/index.html: <!--@build:js--> 가 <script> 안에 있지 않습니다.')
+  else {
+    const head = built.shell.slice(open + '<script>\n'.length, at)
+    const body = head + built.js.map((p) => p.text).join('') + built.shell.slice(at + MARK.js.length, close)
+    const tmp = path.join(os.tmpdir(), `offidia-build-${process.pid}-${Date.now()}.js`)
+    fs.writeFileSync(tmp, body)
+    const r = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8', timeout: 60000 })
+    fs.rmSync(tmp, { force: true })
+    if (r.error) errors.push('node --check 를 돌리지 못했습니다: ' + r.error.message)
+    else if (r.status !== 0) {
+      const text = (r.stderr || '').split(tmp).join('<script>')
+      const m = /<script>:(\d+)/.exec(text)
+      let where = ''
+      if (m) {
+        let n = Number(m[1]) - (head.split('\n').length - 1)
+        if (n < 1) where = 'src/index.html (스크립트 머리)'
+        else {
+          where = 'src/index.html (스크립트 꼬리)'
+          for (const p of built.js) { if (n <= p.lines) { where = `src/js/${p.name}:${n}`; break } n -= p.lines }
+        }
+      }
+      errors.push(`스크립트 문법 오류${where ? ' → ' + where : ''}\n${text.trim().split('\n').slice(0, 6).join('\n')}`)
+    }
+  }
+}
+if (errors.length) die('\n- ' + errors.join('\n- '))
+
+const summary = `css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(built.html)}바이트, sha256 ${sha(built.html)}`
+const existing = fs.existsSync(opt.out) ? fs.readFileSync(opt.out, 'utf8') : null
+const existingDoc = existing == null ? null : extractDoc(existing)
+/** 지금 결과물이 "문서만 다른" 같은 빌드인가 */
+const sameButDoc = () => existingDoc != null && assemble(opt.src, existingDoc).html === existing
+
+// ---- --check ----
+if (opt.check) {
+  if (existing == null) die(`${rel(opt.out)} 이(가) 없습니다.`)
+  if (existing === built.html) { console.log(`일치: ${rel(opt.out)} = src (${summary})`); process.exit(0) }
+  if (sameButDoc()) die(`${rel(opt.out)} 의 문서(#offidia-doc)가 src/doc.json 과 다릅니다(앱 부분은 같음). 배포본으로 되돌리려면 --reset-doc 으로 빌드하세요.`)
+  const a = existing.split('\n'), b = built.html.split('\n')
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  die(`${rel(opt.out)} 이(가) src와 다릅니다(처음 다른 곳: ${i + 1}번째 줄). node tools/build.mjs 로 다시 묶거나, offidia.html 쪽이 최신이면 node tools/split.mjs 로 src를 다시 만드세요.`)
+}
+
+// ---- 쓰기 ----
+let html = built.html
+if (existing != null && existingDoc != null && existingDoc !== built.doc) {
+  if (opt.keepDoc) {
+    html = assemble(opt.src, existingDoc).html
+    if (existingDoc.trim()) { try { JSON.parse(existingDoc) } catch (e) { console.warn('경고: 보존한 문서가 JSON으로 읽히지 않습니다: ' + e.message) } }
+    console.log('문서 보존: 기존 파일의 #offidia-doc 을 그대로 두었습니다(배포본과 다르므로 --check 는 통과하지 않습니다).')
+  } else if (!opt.resetDoc) {
+    die(`${rel(opt.out)} 에 src/doc.json 과 다른 문서가 들어 있어 덮어쓰지 않았습니다.\n` +
+      '  문서를 그대로 두고 앱만 새로 묶으려면:  node tools/build.mjs --keep-doc\n' +
+      '  문서를 버리고 시작 문서로 묶으려면:    node tools/build.mjs --reset-doc', 3)
+  }
+} else if (existing != null && existingDoc == null && opt.keepDoc) die(`${rel(opt.out)} 에서 문서 블록을 찾지 못해 --keep-doc 을 할 수 없습니다.`)
+
+if (existing === html) console.log(`변경 없음: ${rel(opt.out)} (${summary})`)
+else {
+  fs.writeFileSync(opt.out, html)
+  console.log(`빌드: ${rel(opt.out)} (${html === built.html ? summary : `css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(html)}바이트, 문서 보존`})`)
+}

@@ -1,0 +1,136 @@
+// ---- 이모지, 코드 언어, 페이지 메뉴 -----------------------------------------------
+const LANGS = ['plain text', 'javascript', 'typescript', 'python', 'html', 'css', 'json', 'bash', 'powershell', 'sql',
+  'java', 'kotlin', 'c', 'cpp', 'csharp', 'go', 'rust', 'swift', 'markdown', 'yaml']
+LANGS.push('mermaid') // 다이어그램 미리보기 ('Mermaid 다이어그램' 구획)
+function openLangMenu(id, anchor) {
+  openMenu(anchor.getBoundingClientRect(), LANGS.map((l) => ({ label: l, action: () => {
+    const b = blockById(id)
+    lsSet(LAST_LANG_KEY, l === 'plain text' ? '' : l)
+    if (b) commit(() => { b.lang = l === 'plain text' ? '' : l }, { focus: [id, 'end'] })
+  } })), { keyboard: true })
+}
+function openPageMenu(id, anchor) {
+  openMenu(anchor.getBoundingClientRect(), [
+    { label: '하위 페이지 추가', icon: '＋', action: () => addPage(id) },
+    { label: '복제', icon: '⧉', action: () => duplicatePage(id) },
+    { label: '위로 이동', icon: '↑', action: () => movePage(id, -1) },
+    { label: '아래로 이동', icon: '↓', action: () => movePage(id, 1) },
+    ...pageMenuExtra(id, anchor),
+    ...pageMenuTplX(id),
+    S.doc.home !== id && { label: '시작 페이지로 지정', icon: '🏠', action: () => commit(() => { S.doc.home = id }) },
+    { label: '삭제', icon: '🗑', danger: true, action: () => deletePage(id) },
+  ].filter(Boolean), { keyboard: true })
+}
+// ---- 페이지 메뉴 보강: 이름 바꾸기, 옮기기, 즐겨찾기, 링크 복사, 새 탭에서 열기 -----------------
+const pageUrl = (id) => location.href.split('#')[0] + '#p/' + encodeURIComponent(id)
+/** 팝오버를 붙일 자리: 사이드바에 그 페이지의 줄이 보이면 그 줄, 아니면 메뉴를 연 자리. */
+function pageAnchor(id, anchor) {
+  const row = $$('.tnode', ui.sidebar).find((n) => n.dataset.id === id && n.contains(anchor instanceof Node ? anchor : null))
+    || $$('.tnode', ui.tree).find((n) => n.dataset.id === id)
+  return row || anchor
+}
+function pageMenuExtra(id, anchor) {
+  const p = pageById(id)
+  if (!p) return []
+  const edit = S.mode === 'edit'
+  return [
+    edit && !pageLocked(p) && { label: '이름 바꾸기', icon: '✎', action: () => openRenamePop(id, pageAnchor(id, anchor)) },
+    edit && { label: '옮기기', icon: '↪', hint: '다른 페이지 아래로', action: () => openMovePop(id, pageAnchor(id, anchor)) },
+    edit && { label: isFav(p) ? '즐겨찾기에서 제거' : '즐겨찾기에 추가', icon: isFav(p) ? '★' : '☆', action: () => toggleFav(id) },
+    { label: '링크 복사', icon: '🔗', action: () => copyText(pageUrl(id), '페이지 링크를 복사했습니다') },
+    { label: '새 탭에서 열기', icon: '↗', action: () => window.open(pageUrl(id), '_blank', 'noopener') },
+  ].filter(Boolean)
+}
+/** 제자리 이름 바꾸기: 아이콘 버튼 + 제목 입력. Enter나 바깥 클릭으로 적용, Esc로 취소. */
+function openRenamePop(id, anchor) {
+  let draft = null, cancelled = false
+  openPop(anchor, () => {
+    const p = pageById(id)
+    if (!p) return null
+    const input = h('input', { type: 'text', class: 'rn-name', placeholder: '제목 없음', spellcheck: 'false', 'aria-label': '페이지 제목' })
+    input.value = draft == null ? p.title : draft
+    input.addEventListener('input', () => { draft = input.value })
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return
+      if (e.key === 'Enter') { e.preventDefault(); closePop() }
+      else if (e.key === 'Escape') cancelled = true // 닫기는 팝오버가 한다
+    })
+    const setIcon = (em) => { commit(() => { const q = pageById(id); q.icon = em; q.updated = nowIso() }); rebuildPop() }
+    return h('div', { class: 'rn' },
+      h('button', { class: 'pb', type: 'button', title: '아이콘 바꾸기', onclick: (e) => openEmojiPicker(e.currentTarget, setIcon) }, pageIcon(p)),
+      input,
+      p.icon ? h('button', { class: 'pb', type: 'button', title: '아이콘 제거', onclick: () => setIcon('') }, '✕') : null)
+  }, { focus: '.rn-name', onClose: () => {
+    const p = pageById(id)
+    const title = draft == null ? null : draft.replace(/\n/g, ' ')
+    if (cancelled || !p || title == null || title === p.title || S.mode !== 'edit') return
+    commit(() => { p.title = title; p.updated = nowIso() })
+  } })
+  const el = pop && pop.el.querySelector('.rn-name')
+  if (el) el.select()
+}
+/** 다른 부모 아래(끝)로, parentId가 null이면 최상위로 옮긴다. 자기 자신이나 하위 페이지 아래로는 안 된다. */
+function movePageUnder(id, parentId) {
+  const p = pageById(id), t = parentId ? pageById(parentId) : null
+  if (!p || (parentId && !t) || (p.parent || null) === (parentId || null)) return false
+  if (t && (t.id === id || pageDescendants(id).some((q) => q.id === t.id))) return false
+  commit(() => {
+    const pages = S.doc.pages, from = p.parent
+    pages.splice(pages.indexOf(p), 1)
+    p.parent = t ? t.id : null
+    pages.push(p)
+    p.updated = nowIso()
+    const d = p.parent !== from && dbPageOf(p.parent)
+    if (d) afterRowInsert(d, p) // 데이터베이스 안으로 옮겨 행이 됐다: ID 번호를 매긴다
+    if (t) { S.expanded.add(t.id); lsSet(expandKey(), [...S.expanded]) }
+  })
+  return true
+}
+function openMovePop(id, anchor) {
+  let list = [], active = 0
+  openPop(anchor, () => {
+    const p = pageById(id)
+    if (!p) return null
+    const banned = new Set([id, ...pageDescendants(id).map((d) => d.id)])
+    const input = h('input', { type: 'text', class: 'pq', placeholder: '옮길 곳 검색…', spellcheck: 'false', 'aria-label': '옮길 페이지' })
+    const box = h('div', { class: 'mv-list' })
+    const paint = () => [...box.children].forEach((el, i) => el.classList.toggle('active', i === active))
+    const choose = (i) => {
+      const it = list[i]
+      if (!it) return
+      closePop()
+      if (movePageUnder(id, it.id)) toast(it.id ? `“${it.title}” 아래로 옮겼습니다` : '최상위로 옮겼습니다', 1800)
+    }
+    const fill = () => {
+      const q = input.value.trim().toLowerCase()
+      list = []
+      if (p.parent && (!q || '최상위 top root'.includes(q))) list.push({ id: null, icon: '⤒', title: '최상위로', path: '' })
+      // 데이터베이스와 그 행은 사이드바 트리에 없으므로 옮길 곳에서 뺀다
+      for (const t of S.doc.pages) {
+        if (banned.has(t.id) || t.id === p.parent || t.db || isRowPage(t)) continue
+        const title = t.title || '제목 없음'
+        if (q && !title.toLowerCase().includes(q)) continue
+        list.push({ id: t.id, icon: pageIcon(t), title, path: ancestors(t).map((a) => a.title || '제목 없음').join(' / ') })
+        if (list.length >= 60) break
+      }
+      active = 0
+      box.replaceChildren(...list.map((it, i) => h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => choose(i), onmousemove: () => { if (active !== i) { active = i; paint() } } },
+        h('span', null, it.icon), h('span', { class: 'mv-t' }, it.title), it.path ? h('small', null, it.path) : null)))
+      if (!list.length) box.append(h('div', { class: 'pad', style: 'color:var(--faint)' }, '옮길 수 있는 페이지가 없습니다'))
+      paint()
+    }
+    input.addEventListener('input', fill)
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        if (!list.length) return
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length
+        paint()
+        box.children[active].scrollIntoView({ block: 'nearest' })
+      } else if (e.key === 'Enter') { e.preventDefault(); choose(active) }
+    })
+    fill()
+    return h('div', null, h('div', { class: 'sec' }, `“${p.title || '제목 없음'}” 옮기기`), input, box)
+  }, { focus: '.pq' })
+}
