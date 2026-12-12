@@ -21,6 +21,7 @@
 .db-tools>button:hover{background:var(--hover)}
 .db-tools>button.on{color:var(--accent)}
 .db-tools>.db-tool-icon{display:grid;place-items:center;width:29px;height:29px;padding:0}
+.db-tools>a.db-tool-icon{color:var(--muted)}
 .db-tools>.db-tool-icon>svg{width:15px;height:15px}
 .db-tools>.db-sort>svg{rotate:90deg}
 .db-tools>.db-tool-icon.on{background:var(--sel)}
@@ -32,13 +33,13 @@
 .db-sbox span{font-size:12px}
 .db-search{border:0;outline:none;background:none;font:inherit;color:var(--fg);width:0;padding:0;transition:width .15s}
 .db-sbox:focus-within .db-search,.db-search.on{width:130px;padding:0 4px}
-.db-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 2px}
-.db-filter-rules{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.db-chips[hidden],.db-filter-rules[hidden]{display:none}
+.db-chips{position:relative;display:flex;flex-wrap:wrap;align-content:start;gap:6px;padding:8px 0 2px}
+.db-filter-rules,.db-sort-rules{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.db-chips[hidden],.db-filter-rules[hidden],.db-sort-rules[hidden]{display:none}
 .db-chip{border:1px solid var(--line);background:var(--bg);color:var(--accent);border-radius:12px;padding:1px 10px;font-size:13px;cursor:pointer}
 .db-chip:disabled{cursor:default;color:var(--muted)}
-.db-chip.db-filter-add{border-color:transparent;color:var(--muted);background:none}
-.db-chip.db-filter-add:hover{background:var(--hover)}
+.db-chip:is(.db-filter-add,.db-sort-add){border-color:transparent;color:var(--muted);background:none}
+.db-chip:is(.db-filter-add,.db-sort-add):hover{background:var(--hover)}
 .db-empty{padding:14px 8px;color:var(--faint)}
 .db-count{font-size:12px;color:var(--faint);padding:6px 8px}
 .db-add-row{color:var(--faint);padding:6px 8px;cursor:pointer;border-radius:4px;user-select:none}

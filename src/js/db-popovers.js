@@ -841,7 +841,7 @@ function openFilterPop(dbId, viewId, anchor) {
         const v = viewOf(dbId, viewId)
         v.filters = []
         delete v.filterOp
-        DBUI.collapsedFilters.delete(dbFilterUiKey({ id: dbId }, v))
+        DBUI.filterChips.delete(dbChipUiKey({ id: dbId }, v))
       })
     })))
     return box
@@ -867,22 +867,34 @@ function openSortPop(dbId, viewId, anchor) {
 }
 
 /** 보기 설정: 이름·레이아웃·그룹/날짜 기준·속성 표시·복제·삭제·CSV */
-function openViewSettings(dbId, viewId, anchor) {
+function openViewSettings(dbId, viewId, anchor, initialSection = '') {
   const edit = S.mode === 'edit' && !viewLocked(dbId, viewId), at = anchor.getBoundingClientRect()
+  const origin = { getBoundingClientRect: () => at }
+  const labels = { layout: tt('레이아웃'), visibility: tt('속성 표시'), properties: tt('속성 편집') }
+  let section = edit ? initialSection : ''
+  const select = (next, focus) => {
+    section = next
+    pop.focus = focus
+    pop.el.scrollTop = 0
+    rebuildPop()
+  }
   openPop(anchor, () => {
     const dbp = dbPageOf(dbId), view = viewOf(dbId, viewId)
-    if (!view) return null
+    if (!dbp || !view) return null
     const box = h('div', { class: 'vpop' })
-    if (edit) {
-      const name = h('input', { type: 'text', class: 'vname', value: view.name, 'aria-label': tt('보기 이름') })
-      bindTextCommit(name, () => (viewOf(dbId, viewId) || {}).name, (val) => { const v = viewOf(dbId, viewId); if (v) v.name = val.trim() || VIEW_TYPES[v.type].label })
-      box.append(name, h('div', { class: 'sec' }, tt('레이아웃')),
-        h('div', { class: 'layouts' }, Object.entries(VIEW_TYPES).map(([t, d]) => h('button', { class: 'lay' + (t === view.type ? ' on' : ''), type: 'button', onmousedown: (e) => e.preventDefault(),
-          onclick: () => popCommit(() => { const v = viewOf(dbId, viewId); if (v.name === VIEW_TYPES[v.type].label) v.name = d.label; v.type = t; ensureViewDeps(dbPageOf(dbId).db, v) }) }, h('span', null, uiIcon(d.icon)), d.label))))
-      if (GROUP_VIEWS.has(view.type)) {
-        const gp = propById(dbp, view.group), sp = propById(dbp, view.subGroup)
-        box.append(popBtn(withIcon('rows-3', tt('그룹화: {group}', { group: gp ? gp.name + (sp ? ' › ' + sp.name : '') : tt('없음') })), () => openGroupPop(dbId, viewId, { getBoundingClientRect: () => at })))
-      }
+    const entry = (id, icon, label, value, onclick, submenu = true) => h('button', {
+      class: 'pb vsetting', type: 'button', dataset: { setting: id }, onclick
+    }, h('span', { class: 'vsetting-icon' }, svgIcon(icon)), h('span', { class: 'vsetting-label' }, label),
+    value === '' ? null : h('span', { class: 'vsetting-value' }, value),
+    submenu ? h('span', { class: 'vsetting-chevron' }, svgIcon('chevron-right')) : null)
+    const headerButton = (cls, label, icon, onclick) => h('button', { type: 'button', class: cls, title: label, 'aria-label': label, onclick }, svgIcon(icon))
+    box.append(h('div', { class: 'vsettings-head' },
+      section ? headerButton('vsettings-back', tt('이전'), 'arrow-left', () => select('', `[data-setting="${section}"]`)) : null,
+      h('span', null, labels[section] || tt('보기 설정')),
+      headerButton('vsettings-close', tt('닫기'), 'x', closePop)))
+    if (edit && section === 'layout') {
+      box.append(h('div', { class: 'layouts' }, Object.entries(VIEW_TYPES).map(([t, d]) => h('button', { class: 'lay' + (t === view.type ? ' on' : ''), type: 'button', onmousedown: (e) => e.preventDefault(),
+        onclick: () => popCommit(() => { const v = viewOf(dbId, viewId); if (v.name === VIEW_TYPES[v.type].label) v.name = d.label; v.type = t; ensureViewDeps(dbPageOf(dbId).db, v) }) }, h('span', null, uiIcon(d.icon)), d.label))))
       if (view.type === 'gallery') {
         const fs = dbp.db.props.filter((p) => p.type === 'files')
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, tt('미리보기')), popSel([['', tt('페이지 커버 · 내용')], ...fs.map((p) => [p.id, `📎 ${p.name}`]), ['none', tt('없음')]], view.cover || '',
@@ -896,17 +908,46 @@ function openViewSettings(dbId, viewId, anchor) {
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, tt('날짜 기준')), popSel(ds.map((p) => [p.id, p.name]), view.date, (d) => popCommit(() => { viewOf(dbId, viewId).date = d }))))
       }
       box.append(openModeRow(dbId, viewId))
-      const props = orderedProps(dbp, view).filter((p) => p.type !== 'title')
-      if (props.length) {
-        box.append(h('div', { class: 'sec' }, tt('속성 표시')))
-        for (const p of props) {
-          const ck = h('input', { type: 'checkbox' })
-          ck.checked = !view.hidden.includes(p.id)
-          ck.addEventListener('change', () => popCommit(() => { const v = viewOf(dbId, viewId); v.hidden = v.hidden.filter((x) => x !== p.id); if (!ck.checked) v.hidden.push(p.id) }))
-          box.append(propOrderRow(h('label', { class: 'row ptog' }, ck, h('span', { class: 'pi' }, typeIcon(p.type)), p.name), dbId, viewId, p.id))
-        }
-      }
       viewSettingsExtra(box, dbId, viewId)
+      return box
+    }
+    const props = orderedProps(dbp, view).filter((p) => p.type !== 'title')
+    if (edit && section === 'visibility') {
+      for (const p of props) {
+        const ck = h('input', { type: 'checkbox' })
+        ck.checked = !view.hidden.includes(p.id)
+        ck.addEventListener('change', () => popCommit(() => { const v = viewOf(dbId, viewId); v.hidden = v.hidden.filter((x) => x !== p.id); if (!ck.checked) v.hidden.push(p.id) }))
+        box.append(propOrderRow(h('label', { class: 'row ptog' }, ck, h('span', { class: 'pi' }, typeIcon(p.type)), p.name), dbId, viewId, p.id))
+      }
+      return box
+    }
+    if (edit && section === 'properties') {
+      for (const p of orderedProps(dbp, view)) {
+        box.append(entry(p.id, DB_TYPES[p.type].icon, p.name, '', () => openPropMenu(dbId, p.id, origin, viewId)))
+      }
+      return box
+    }
+    if (edit) {
+      const name = h('input', { type: 'text', class: 'vname', value: view.name, 'aria-label': tt('보기 이름') })
+      bindTextCommit(name, () => (viewOf(dbId, viewId) || {}).name, (val) => { const v = viewOf(dbId, viewId); if (v) v.name = val.trim() || VIEW_TYPES[v.type].label })
+      box.append(h('div', { class: 'vsettings-name' }, uiIcon(VIEW_TYPES[view.type].icon), name),
+        entry('layout', 'layout-grid', labels.layout, VIEW_TYPES[view.type].label, () => select('layout', '.vsettings-back')))
+      if (props.length && !VIEW_SETTINGS[view.type]) {
+        box.append(entry('visibility', 'eye', labels.visibility, String(props.filter((p) => !view.hidden.includes(p.id)).length),
+          () => select('visibility', '.vsettings-back')))
+      }
+      box.append(entry('filter', 'list-filter', tt('필터'), view.filters.length || '', () => openFilterPop(dbId, viewId, origin)),
+        entry('sort', 'arrow-left-right', tt('정렬'), view.sorts.map((s) => propById(dbp, s.prop)?.name).filter(Boolean).join(', '),
+          () => openSortPop(dbId, viewId, origin)))
+      if (GROUP_VIEWS.has(view.type)) {
+        const gp = propById(dbp, view.group), sp = propById(dbp, view.subGroup)
+        box.append(entry('group', 'rows-3', tt('그룹화'), gp ? gp.name + (sp ? ' › ' + sp.name : '') : '',
+          () => openGroupPop(dbId, viewId, origin)))
+      }
+      box.append(h('div', { class: 'sec vsettings-section' }, tt('데이터 소스 설정')),
+        S.pageId !== dbId ? entry('source', 'database', tt('데이터베이스'), dbp.title, () => { closePop(); go(dbId) }, false) : null,
+        entry('properties', 'list', labels.properties, '', () => select('properties', '.vsettings-back')),
+        entry('automation', 'zap', tt('자동화'), '', () => openAutomations(dbId, origin)))
       hierSettingsRows(box, dbId, viewId, at) // 하위 항목 · 종속성
     }
     const acts = h('div', { class: 'acts' })
@@ -917,10 +958,12 @@ function openViewSettings(dbId, viewId, anchor) {
     acts.append(popBtn(tt('⤓ CSV로 내보내기'), () => { closePop(); exportCsv(dbId, viewId) }))
     if (edit) acts.append(popBtn(tt('⤒ CSV 가져오기 (행 추가)'), () => { closePop(); pickFile('.csv,.tsv,text/csv,text/plain', (text) => importCsv(dbId, text)) }))
     if (edit) acts.append(popBtn(tt('⇄ CSV 합치기 (열 연결 · 갱신)'), () => { closePop(); pickFile('.csv,.tsv,text/csv,text/plain', (text) => mergeCsv(dbId, text)) }))
-    if (S.pageId !== dbId) acts.append(popBtn(tt('↗ 전체 페이지로 열기'), () => { closePop(); go(dbId) }))
+    if (!edit && S.pageId !== dbId) acts.append(popBtn(tt('↗ 전체 페이지로 열기'), () => { closePop(); go(dbId) }))
     box.append(acts)
+    if (S.mode === 'edit') box.append(entry('lock', 'lock', dbp.locked ? tt('데이터베이스 잠금 해제') : tt('데이터베이스 잠금'), '',
+      () => { closePop(); setPageLook(dbId, 'locked', !dbp.locked) }, false))
     return box
-  }, { cls: 'wide' })
+  }, { cls: 'view-settings' })
 }
 function openAddView(dbId, anchor) {
   const lk = lkOf(anchor)

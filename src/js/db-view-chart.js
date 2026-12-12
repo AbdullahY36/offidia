@@ -377,7 +377,7 @@ function chartView(dbp, view, rows, edit) {
   const c = chartCfg(dbp, view), d = chartData(dbp, rows, c)
   body.append(h('div', { class: 'ch-head' },
     h('span', { class: 'ch-title' }, tt('{x}별 {y}', { x: d.xName, y: d.yLabel }), d.gName ? h('span', { class: 'faint' }, ' · ' + tt('묶음: {group}', { group: d.gName })) : null),
-    edit && h('button', { class: 'ch-set', type: 'button', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, ico(tt('⚙ 차트 설정')))))
+    edit && h('button', { class: 'ch-set', type: 'button', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget, 'layout') }, ico(tt('⚙ 차트 설정')))))
   if (!d.cats.length) { body.append(h('div', { class: 'db-empty' }, rows.length ? tt('표시할 값이 없습니다. ⋯ 보기 설정에서 축을 확인하세요.') : tt('행이 없습니다'))); return body }
   const plot = h('div', { class: 'ch-plot k-' + c.kind })
   const H = CHART_HEIGHTS[c.height][1]

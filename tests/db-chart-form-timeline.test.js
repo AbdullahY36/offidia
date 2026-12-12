@@ -181,7 +181,8 @@ const errs = []
   ok((await row('r5')).props['c-d'] === D0(1), '날짜 없는 행: 줄을 눌러 날짜 정하기 ' + (await row('r5')).props['c-d'])
   // 설정: 그룹, 표 속성, 끝 날짜 없음
   await page.click('.db-more'); await w()
-  await page.click('.db-group'); await w(); await setSel('기준', 'c-st'); await page.keyboard.press('Escape'); await w(); await page.click('.db-more'); await w()
+  await page.click('.dbpop [data-setting="group"]'); await w(); await setSel('기준', 'c-st'); await page.keyboard.press('Escape'); await w(); await page.click('.db-more'); await w()
+  await page.click('.dbpop [data-setting="layout"]')
   ok(await page.locator('.tl-g').count() === 4, '그룹 줄 묶음 4: ' + await page.locator('.tl-g').count())
   await page.locator('.dbpop label.xtog:has-text("금액") input').click(); await w()
   ok((await views())[2].timeline.cols.includes('c-n') && await page.locator('.tl-sh .tl-c').count() === 2, '표에 속성 추가')

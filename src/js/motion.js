@@ -338,6 +338,66 @@ function moEnter(el, offset = 6) {
   if (moOn() && el) moAnim(el, [{ opacity: 0, translate: `${offset}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 240, easing: MO_EASE_OUT })
 }
 
+// 배지의 너비는 그대로 두고, 줄의 높이와 배지의 위치·투명도만 전환한다.
+function moDbChips(box, group, opening) {
+  const groups = Array.from(box.children)
+  const show = new Set(groups.filter((el) => el === group ? opening : !el.hidden && !el.inert))
+  const enabled = moOn()
+  const bounds = (el, rect) => {
+    const style = getComputedStyle(el)
+    return { height: rect.height + 'px', paddingTop: el.hidden ? '0px' : style.paddingTop,
+      paddingBottom: el.hidden ? '0px' : style.paddingBottom, overflow: 'clip' }
+  }
+  const origin = box.getBoundingClientRect()
+  const before = enabled ? bounds(box, origin) : null
+  const previous = new Map()
+  if (enabled) for (const el of groups) {
+    if (!el.hidden) previous.set(el, { rect: el.getBoundingClientRect(), opacity: getComputedStyle(el).opacity })
+  }
+  const id = 'db-chips-toggle'
+  for (const el of [box, ...groups]) for (const animation of el.getAnimations()) {
+    if (animation.id === id) animation.cancel()
+  }
+  for (const el of groups) {
+    el.hidden = !show.has(el)
+    el.inert = el.hidden
+  }
+  box.hidden = !show.size
+  if (!enabled) return
+  const after = bounds(box, box.getBoundingClientRect())
+  const animate = (el, frames, finish) => {
+    const animation = moAnim(el, frames, { duration: 200, easing: 'ease-in-out', fill: 'both' })
+    if (!animation) { if (finish) finish(); return }
+    animation.id = id
+    animation.onfinish = () => {
+      if (animation.playState !== 'finished') return
+      if (finish) finish()
+      animation.cancel()
+    }
+  }
+  if (before.height !== after.height || before.paddingTop !== after.paddingTop) {
+    box.hidden = false
+    animate(box, [before, after], () => { box.hidden = !show.size })
+  }
+  const target = box.getBoundingClientRect()
+  for (const el of groups) {
+    const was = previous.get(el)
+    if (show.has(el)) {
+      const now = el.getBoundingClientRect()
+      const offset = was ? `${was.rect.left - now.left}px ${was.rect.top - now.top}px` : '0 -4px'
+      if (!was || offset !== '0px 0px' || was.opacity !== '1') {
+        animate(el, [{ opacity: was?.opacity ?? 0, translate: offset }, { opacity: 1, translate: '0 0' }])
+      }
+    } else if (was) {
+      const frame = { position: 'absolute', width: was.rect.width + 'px', height: was.rect.height + 'px',
+        left: was.rect.left - origin.left + 'px', top: was.rect.top - target.top + 'px' }
+      el.hidden = false
+      animate(el, [{ ...frame, opacity: was.opacity, translate: '0 0' }, { ...frame, opacity: 0, translate: '0 -4px' }],
+        () => { el.hidden = true })
+    }
+  }
+}
+
 // 고정 창이 차지하는 너비를 본문과 함께 움직인다. 화면을 덮는 창은 자체 애니메이션을 쓴다.
 function moDrawerSpace(el, content, opening) {
   if (!moOn() || getComputedStyle(el).position !== 'relative') return

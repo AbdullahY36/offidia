@@ -1457,6 +1457,8 @@ I18N.en = {
   '열 고정 해제': 'Unfreeze column',
   '이 열까지 고정': 'Freeze up to this column',
   '유형 변경': 'Change type',
+  '데이터 소스 설정': 'Data source settings',
+  '데이터베이스 잠금 해제': 'Unlock database',
   '질문 빼기 (속성은 남습니다)': 'Remove question (the property stays)',
   '질문 문구': 'Question text',
   '설명 (선택)': 'Description (optional)',

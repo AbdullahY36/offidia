@@ -53,7 +53,9 @@ const DOC = {
   await twice('DB 날짜 칸', '.db-tr[data-row="r1"] [data-prop="dt"]')
   await twice('DB 열 머리', '.db-th[data-prop="st"] .pn')
   await twice('DB 필터', '.db-filter')
-  await twice('DB 정렬', '.db-sort')
+  await press('.db-sort')
+  await twice('DB 정렬 배지', '.db-sort-add')
+  await press('.db-sort')
   await twice('DB 보기 설정', '.db-more')
   await twice('DB 보기 추가', '.db-tab.add')
   await twice('DB 지금 보기 탭', '.db-tab.on')
@@ -99,7 +101,7 @@ const DOC = {
 
   // 다른 단추를 누르면 그 단추의 팝업으로 바뀐다(막지 않는다)
   await press('.db-filter')
-  await press('.db-sort')
+  await press('.db-more')
   ok(await page.evaluate(() => !!document.querySelector('body > .dbpop')), '열린 팝업이 있어도 다른 단추는 제 팝업을 연다')
   await reset()
 

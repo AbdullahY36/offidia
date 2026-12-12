@@ -64,6 +64,7 @@
     E(`commit(() => { const d = dbPageOf('T'); d.db.views.push({ id: 'vg', name: '갤러리', type: 'gallery', sorts: [], filters: [], hidden: [], widths: {}, cover: '${fId}' }) }); DBUI.view.set('T', 'vg'); refreshDb('T')`); await sleep(40)
     ok('gallery cover from files', ($('.db-gcard[data-row="r1"] .prev img') || {}).src.startsWith('data:image/png'), true)
     click($('.db-more', T())); await sleep(30)
+    click($('.dbpop [data-setting="layout"]')); await sleep(30)
     ok('gallery cover setting', $$('option', rowLabel('미리보기')).map((o) => o.textContent), ['페이지 커버 · 내용', '📎 첨부', '없음'])
     setSel(rowLabel('미리보기').querySelector('select'), 'none'); await sleep(30)
     ok('cover none', [pg('T').db.views.find((v) => v.id === 'vg').cover, $$('.db-gcard .prev').length], ['none', 0])
@@ -143,7 +144,7 @@
     setSel(fsel, 'g:done'); await sleep(30)
     E('closePop()')
     ok('filter by group rows', $$('.db-table .db-tr[data-row]', T()).map((r) => r.dataset.row), ['r2', 'r3'])
-    ok('filter chip', $('.db-chip', T()).textContent, '상태: 같음 그룹 완료')
+    ok('filter chip', $('.db-filter-rules .db-chip', T()).textContent, '상태: 같음 그룹 완료')
     E('undo(); undo()'); await sleep(30)
     out.push('DONE')
   } catch (e) { out.push('EXC ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')) }
