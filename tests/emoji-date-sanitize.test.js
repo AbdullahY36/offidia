@@ -81,7 +81,11 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w03b-2', title: 
   ok((await blk('b1')).html.includes('data-date="2026-12-24"') && !!(await page.$('.datepop')), 'pick day changes date, pop stays')
   await page.keyboard.press('Control+z'); await w(150)
   ok((await blk('b1')).html.includes('data-date="2026-12-25"'), 'undo date change')
+  // 팝오버가 열린 채 칩을 다시 누르면 닫히기만 한다(다시 열리며 펼침 움직임을 되풀이하지 않는다) → 한 번 더 누르면 연다
   await page.click('.blk[data-id=b1] time[data-date="2026-12-25"]'); await w(150)
+  ok(!(await page.$('.datepop')), 'chip click on open pop closes it')
+  await page.click('.blk[data-id=b1] time[data-date="2026-12-25"]'); await w(150)
+  ok(!!(await page.$('.datepop .dc-grid')), 'next chip click opens it again')
   await page.click('.datepop input[type=checkbox]'); await w(150)
   ok((await blk('b1')).html.includes('data-date="2026-12-25T09:00"'), 'time on')
   await page.fill('.datepop .dc-time', '14:05'); await page.dispatchEvent('.datepop .dc-time', 'change'); await w(150)

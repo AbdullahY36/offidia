@@ -55,12 +55,18 @@ const DOC = {
   ok(await ev(() => { const g = document.querySelector('.mo-ghost'); return g.inert && getComputedStyle(g).pointerEvents === 'none' }), '사본은 누를 수 없다(inert)')
   await sleep(450)
   eq('사본은 곧 걷힌다', await ghosts(ev), 0)
-  // 메뉴에서 다른 메뉴로 갈아 끼우면 사본을 만들지 않는다
+  // 메뉴에서 다른 메뉴로 갈아 끼우면(항목이 다음 메뉴를 연다) 사본을 만들지 않는다
+  await page.click('button[title="더 보기"]')
+  await page.click('.menu .item:has-text("페이지 사용자 지정")')
+  await sleep(30)
+  ok(await ev(() => !!document.querySelector('.menu')) && await ghosts(ev) === 0, '메뉴 갈아 끼우기: 사본 없이 바뀐다')
+  await page.keyboard.press('Escape'); await sleep(450)
+  // 펼친 메뉴의 여는 단추를 다시 누르면 닫히기만 한다(다시 열리며 펼침 움직임을 되풀이하지 않는다)
   await page.click('button[title="더 보기"]')
   await page.click('button[title="더 보기"]')
   await sleep(30)
-  ok(await ghosts(ev) <= 1, '메뉴 갈아 끼우기: 사본이 쌓이지 않음')
-  await page.keyboard.press('Escape'); await sleep(450)
+  ok(await ev(() => !document.querySelector('.menu')) && await ghosts(ev) === 1, '여는 단추를 다시 누르면 닫히고 사본 하나로 사라진다')
+  await sleep(450)
 
   // --- 대화상자: 어두워지는 바탕 + 92%에서 떠오름, 닫으면 가라앉으며 사라짐
   await page.click('button[title="더 보기"]')

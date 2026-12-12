@@ -273,6 +273,7 @@ function setCover(pageId, v) {
 }
 /** 탭이 있는 작은 고르기 창(아이콘·커버 공용). tabs: [{label, build() → Node, focus?: 선택자}] */
 function openPicker(anchor, tabs, { onRemove = null } = {}) {
+  if (popRepress(anchor.getBoundingClientRect())) { closeMenu(); return } // 여는 단추를 다시 눌렀다: 닫기만(ui-menu.js)
   closeMenu()
   const body = h('div', { class: 'ep-body' })
   const btns = tabs.map((t) => h('button', { class: 'ep-tab', onclick: () => show(t) }, t.label))

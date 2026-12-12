@@ -18,8 +18,10 @@ function renderRowProps(row, dbp, edit) {
 
 // ---- 팝오버 (속성·필터·정렬·옵션·날짜 편집) ---------------------------------------------
 let pop = null
-/** build()는 매번 모델에서 새로 그린다(실행 취소로 객체가 바뀌어도 id로 다시 찾는다). */
+/** build()는 매번 모델에서 새로 그린다(실행 취소로 객체가 바뀌어도 id로 다시 찾는다).
+ *  여는 단추를 다시 눌러 닫은 것이면 null(열지 않는다 — ui-menu.js popRepress). */
 function openPop(anchor, build, { focus = null, onClose = null, cls = '' } = {}) {
+  if (popRepress(anchor.getBoundingClientRect())) { closePop(); closeMenu(); return null }
   closePop(); closeMenu()
   const el = h('div', { class: 'dbpop ' + cls })
   pop = { el, build, focus, onClose, cls }
@@ -49,6 +51,7 @@ function placePop(el, rect) {
   }
   el.style.left = x + 'px'; el.style.top = Math.max(8, y) + 'px'
   moOrigin(el, rect) // 연 자리에서 펼쳐지게
+  popOpened(el, rect)
 }
 function rebuildPop() {
   if (!pop) return

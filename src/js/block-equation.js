@@ -28,6 +28,7 @@ function texOfNode(n) {
 let texPop = null
 /** TeX 편집 팝오버. onInput(지금 입력), onDone(결과 | null(취소), 키보드로 끝냈는가). Enter: 완료, Shift+Enter: 줄바꿈, Esc: 취소. */
 function openTexPop(anchor, tex, { block = false, onInput, onDone }) {
+  if (popRepress(anchor.getBoundingClientRect())) { closeTexPop(true); return } // 수식을 다시 눌렀다: 닫기만(ui-menu.js)
   closeTexPop(true)
   closeMenu(); hideFmt()
   const ta = h('textarea', { spellcheck: 'false', rows: block ? '3' : '1', placeholder: block ? '\\int_0^1 x^2 \\, dx = \\frac{1}{3}' : 'E = mc^2' })
