@@ -81,6 +81,40 @@ const fmtDow = (i, form = 'short') => (UI_DOW[UI_LANG] || UI_DOW.en)[form][((i %
 const uiCollator = typeof Intl !== 'undefined' && Intl.Collator ? new Intl.Collator(UI_LOCALE, { numeric: true }) : null
 const cmpText = (a, b) => (uiCollator ? uiCollator.compare(String(a), String(b)) : String(a).localeCompare(String(b)))
 
+// ---- 시작 문서(데모)의 언어 ----
+// 빌드가 파일에 넣는 시작 문서(src/doc.json)는 한국어로 쓴다. 파일의 문서 블록이 그 글과 한 글자도 다르지 않으면(아직 아무도
+// 저장하지 않은 배포본이면) 읽을 때 지금 언어로 옮겨 보여 준다. 한 번 저장하면 옮긴 글이 파일에 들어가 그때부터는 사용자의 문서다.
+// - 사전: DEMO_I18N[언어] = { src: 원문의 지문, t: { 원문: 번역 }, assets: { 에셋 id: data URL } } — demo-<언어>.js
+// - 글은 통째로 옮긴다(문단 HTML · 제목 · 속성 이름 · 수식 …). 'id::원문' 키는 그 id를 가진 것(블록 · 속성 · 보기 …) 안에서 먼저 찾는다.
+// - src/doc.json 을 고치면 node tools/i18n.mjs --sync 로 지문과 자리를 맞추고 빠진 번역을 채운다(지문이 다르면 옮기지 않는다).
+const DEMO_I18N = {}
+/** 문서 글의 지문: 길이와 cyrb53. tools/i18n.mjs 가 src/doc.json 으로 같은 값을 만든다. */
+const demoPrint = (text) => text.length + ':' + cyrb53(text).toString(36)
+/** 파싱한 문서(JSON 값)를 지금 언어의 데모로 바꾼다. text가 그 사전이 만들어진 시작 문서가 아니면 doc을 그대로 돌려준다. */
+function demoLocalize(text, doc) {
+  const L = DEMO_I18N[UI_LANG]
+  if (!L || !L.t || !isObj(doc) || typeof text !== 'string') return doc
+  text = text.trim()
+  if (!String(L.src).startsWith(text.length + ':') || demoPrint(text) !== L.src) return doc
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k) && typeof o[k] === 'string' && o[k] !== ''
+  const tr = (s, id) => (id != null && own(L.t, id + '::' + s) ? L.t[id + '::' + s] : own(L.t, s) ? L.t[s] : s)
+  const walk = (v, id) => {
+    if (typeof v === 'string') return tr(v, id)
+    if (Array.isArray(v)) return v.map((x) => walk(x, id))
+    if (!isObj(v)) return v
+    const at = typeof v.id === 'string' ? v.id : id, o = {}
+    for (const [k, x] of Object.entries(v)) o[k] = k === 'id' ? x : walk(x, at)
+    return o
+  }
+  const { assets, ...rest } = doc
+  const out = walk(rest, null)
+  if (isObj(assets)) {
+    out.assets = { ...assets }
+    for (const [k, v] of Object.entries(L.assets || {})) if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(assets, k)) out.assets[k] = v
+  }
+  return out
+}
+
 // ---- 언어 바꾸기: ⋯ 메뉴 → 언어 ----
 /** 고른 언어를 기억하고(null = 브라우저 설정 따르기) 저장을 마친 뒤 다시 연다. */
 async function setUiLang(lang) {

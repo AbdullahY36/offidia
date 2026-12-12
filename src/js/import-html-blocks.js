@@ -234,7 +234,9 @@ function htmlToBlocks(html) {
   function callout(el, ctx) {
     const ic = el.querySelector('.icon')
     let icon = ''
-    if (ic) { const t = ic.textContent.trim(); if (t && [...t].length <= 4) icon = t; ic.remove() }
+    const line = ic && ic.querySelector('[data-icon]') // offidia 가 내보낸 선 아이콘
+    if (line && isPageIcon(line.getAttribute('data-icon'))) { icon = line.getAttribute('data-icon'); ic.remove() }
+    else if (ic) { const t = ic.textContent.trim(); if (t && [...t].length <= 4) icon = t; ic.remove() }
     wrap(el, ctx, 'callout', icon)
   }
   function details(el, ctx) {
@@ -419,6 +421,7 @@ function plainLen(html) { const d = INERT.createElement('div'); d.innerHTML = ht
 
 /** 페이지 빈 곳(블록 아래)을 누르면 마지막 블록으로, 마지막이 빈 문단이 아니면 새로 만든다. */
 function onPageClick(e) {
+  if (blockToggleClickId(e)) { e.preventDefault(); return }
   if (cmClick(e)) return
   if (dateChipClick(e)) return
   const a =e.target.closest && e.target.closest('a[href]')

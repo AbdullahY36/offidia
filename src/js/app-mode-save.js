@@ -15,7 +15,11 @@ async function enterEdit() {
   if (F.handle) { setMode('edit'); return }
   if (cloudLink()) { // 클라우드에 이어 둔 파일: 다시 잇는다(로그인이 풀렸으면 다시 로그인). 못 이어도 편집은 임시본으로 이어간다
     if (cloudDraftPending()) toast(tt('위의 임시본을 복구하거나 버리면 클라우드에 다시 연결합니다'), 5000)
-    else if (!(await cloudResume(true)) && !F.handle) toast(tt('클라우드에 연결하지 못해 편집 내용은 이 브라우저에 임시로 보관됩니다. 상태 표시를 눌러 다시 연결하세요.'), 5000)
+    else {
+      const r = await cloudResume(true)
+      if (r === null) return // 띠의 [중단]을 눌렀다: 보기 모드에 머문다
+      if (!r && !F.handle) toast(tt('클라우드에 연결하지 못해 편집 내용은 이 브라우저에 임시로 보관됩니다. 상태 표시를 눌러 다시 연결하세요.'), 5000)
+    }
     setMode('edit')
     return
   }
@@ -67,7 +71,7 @@ function checkDraft() {
   if (!d || typeof d.body !== 'string') return false
   const doc = parseDocText(d.body)
   if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return false }
-  ui.banner.replaceChildren(h('span', null, svgIcon('save')),
+  showBanner('draft', [h('span', null, svgIcon('save')),
     h('span', { class: 'grow' }, tt('저장되지 않은 변경이 이 브라우저에 남아 있습니다 ({time}).', { time: new Date(d.at).toLocaleString(UI_LOCALE) })),
     h('button', { onclick: () => { clearDraft(); hideBanner(); cloudAfterDraft(false) } }, tt('버리기')),
     h('button', { class: 'primary', onclick: () => {
@@ -78,8 +82,7 @@ function checkDraft() {
       if (F.handle) toast(tt('임시본을 복구했습니다. 연결된 곳에 저장합니다.'), 4000)
       else toast(tt('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.'), 5000)
       cloudAfterDraft(true)
-    } }, tt('복구')))
-  ui.banner.hidden = false
+    } }, tt('복구'))])
   return true
 }
 function onDocChanged() {

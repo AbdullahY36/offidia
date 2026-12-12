@@ -32,14 +32,17 @@
 // - 이모지 그림: 이모지 아이콘은 src/js/twemoji-data.js(소스에 적힌 이모지의 Twemoji SVG를 압축한 것, 자동 생성)로 그린다.
 //   EMOJI_DATA 등에 새 이모지를 적으면 node tools/twemoji.mjs <svg 폴더> 로 다시 만든다. 빠진 것은 경고만 한다(글꼴로 그려진다).
 // - 다국어: 화면 글은 tt('한국어 원문', vars) 로 쓰고 번역은 src/js/i18n-<언어>.js 에 둔다(규칙은 src/js/i18n.js 머리 주석).
+//   시작 문서(src/doc.json)의 언어판은 src/js/demo-<언어>.js 다: 배포본 그대로인 문서를 열면 화면 언어로 옮겨 보인다.
 //   node tools/i18n.mjs 가 빠진 번역과 tt()로 감싸지 않은 한글 문자열을 보이고, --sync 로 사전 자리를 정리한다.
+// - 버전: src/js/core-base.js 의 APP_VERSION 은 '주.부.x' 틀이고, 빌드가 x 를 리비전 수(git rev-list --count HEAD)로 채운다.
+//   그래서 커밋하고 나면 같은 src 라도 결과물의 버전 줄이 달라진다(--check 가 알려 준다). 릴리즈는 node tools/release.mjs(Publish).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { MARK, assemble, extractDoc } from './assemble.mjs'
+import { MARK, VERSION_RE, assemble, appVersion, revisionCount, extractDoc } from './assemble.mjs'
 import { missingIcons } from './icons.mjs'
 import { missingEmoji } from './twemoji.mjs'
 import { i18nReport } from './i18n.mjs'
@@ -62,8 +65,14 @@ function die(msg, code = 1) { console.error('빌드 실패: ' + msg); process.ex
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16)
 const rel = (p) => path.relative(process.cwd(), p) || p
 
-let built
-try { built = assemble(opt.src) } catch (e) { die(e.message) }
+// 앱 버전: src 의 틀(주.부.x)에 리비전 수를 넣는다(tools/assemble.mjs). 한 번 정해 모든 조립에 같은 값을 쓴다
+let version, built
+try {
+  const rev = revisionCount(opt.src)
+  version = appVersion(opt.src, rev)
+  if (rev == null) console.warn(`알림: git 리비전 수를 알 수 없어 버전 끝자리를 0으로 둡니다(${version}).`)
+  built = assemble(opt.src, undefined, { version })
+} catch (e) { die(e.message) }
 
 // ---- 검사 ----
 const errors = []
@@ -110,6 +119,11 @@ for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(
     const miss = Object.entries(r.langs).filter(([, L]) => L.missing.length).map(([lang, L]) => `${lang} ${L.missing.length}개`)
     if (miss.length) console.warn(`알림: 빠진 번역 ${miss.join(', ')} (원문이 그대로 보입니다) — node tools/i18n.mjs --sync 로 자리를 만들고 채우세요`)
     if (r.loose.length) console.warn(`알림: tt()로 감싸지 않은 한글 문자열 ${r.loose.length}개 — node tools/i18n.mjs 로 확인하세요(번역하지 않을 글이면 그 줄에 // i18n-ignore)`)
+    // 시작 문서(데모): doc.json 이 사전을 만든 뒤에 바뀌었으면 데모가 한국어로만 보인다
+    for (const [lang, L] of Object.entries((r.demo && r.demo.langs) || {})) {
+      const what = [L.stale && 'src/doc.json 이 바뀌어 지문이 맞지 않음(데모를 옮기지 않습니다)', L.missing.length && `빠진 번역 ${L.missing.length}개`, L.missingAssets.length && `옮기지 않은 글 에셋 ${L.missingAssets.join(', ')}`].filter(Boolean)
+      if (what.length) console.warn(`알림: 시작 문서 demo-${lang}.js — ${what.join(' · ')} — node tools/i18n.mjs --sync 로 맞추고 채우세요`)
+    }
   }
 }
 
@@ -145,17 +159,19 @@ for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(
 }
 if (errors.length) die('\n- ' + errors.join('\n- '))
 
-const summary = `css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(built.html)}바이트, sha256 ${sha(built.html)}`
+const summary = `버전 ${version}, css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(built.html)}바이트, sha256 ${sha(built.html)}`
 const existing = fs.existsSync(opt.out) ? fs.readFileSync(opt.out, 'utf8') : null
 const existingDoc = existing == null ? null : extractDoc(existing)
 /** 지금 결과물이 "문서만 다른" 같은 빌드인가 */
-const sameButDoc = () => existingDoc != null && assemble(opt.src, existingDoc).html === existing
+const sameButDoc = () => existingDoc != null && assemble(opt.src, existingDoc, { version }).html === existing
 
 // ---- --check ----
 if (opt.check) {
   if (existing == null) die(`${rel(opt.out)} 이(가) 없습니다.`)
   if (existing === built.html) { console.log(`일치: ${rel(opt.out)} = src (${summary})`); process.exit(0) }
   if (sameButDoc()) die(`${rel(opt.out)} 의 문서(#offidia-doc)가 src/doc.json 과 다릅니다(앱 부분은 같음). 배포본으로 되돌리려면 --reset-doc 으로 빌드하세요.`)
+  const unversion = (s) => s.replace(VERSION_RE, '')
+  if (unversion(existing) === unversion(built.html)) die(`${rel(opt.out)} 의 앱 버전만 다릅니다(빌드한 뒤 커밋이 늘었음 → 지금은 ${version}). node tools/build.mjs 로 다시 묶으세요.`)
   const a = existing.split('\n'), b = built.html.split('\n')
   let i = 0
   while (i < a.length && i < b.length && a[i] === b[i]) i++
@@ -166,7 +182,7 @@ if (opt.check) {
 let html = built.html
 if (existing != null && existingDoc != null && existingDoc !== built.doc) {
   if (opt.keepDoc) {
-    html = assemble(opt.src, existingDoc).html
+    html = assemble(opt.src, existingDoc, { version }).html
     // 앱은 문서 블록과 함께 <title>(문서 제목, 이미 이스케이프됨)도 다시 쓴다. 문서만 살리면 제목이 뼈대의 것으로 돌아가므로 같이 옮긴다.
     // 첫 <title> 이 head 의 것이다(JS 안의 내보내기용 <title> 은 그 뒤에 온다).
     const title = /<title>([^<]*)<\/title>/.exec(existing)
@@ -183,5 +199,5 @@ if (existing != null && existingDoc != null && existingDoc !== built.doc) {
 if (existing === html) console.log(`변경 없음: ${rel(opt.out)} (${summary})`)
 else {
   fs.writeFileSync(opt.out, html)
-  console.log(`빌드: ${rel(opt.out)} (${html === built.html ? summary : `css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(html)}바이트, 문서 보존`})`)
+  console.log(`빌드: ${rel(opt.out)} (${html === built.html ? summary : `버전 ${version}, css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(html)}바이트, 문서 보존`})`)
 }

@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 // GitHub 릴리즈 올리기. Publish 커맨드(.hecaton/.command/Publish.cmake)가 부른다. Node 내장 모듈 + git + gh(GitHub CLI)만 쓴다.
 //
-//   node tools/release.mjs              src/js/core-base.js 의 APP_VERSION 으로 v<버전> 릴리즈를 올린다
+//   node tools/release.mjs              HEAD 를 v<주.부.리비전> 릴리즈로 올린다
 //   node tools/release.mjs --dry-run    확인 · 빌드 · 릴리즈 커밋 만들기까지만 하고, 태그 · 푸시 · 릴리즈는 하지 않는다
-//   --notes <파일>    릴리즈 노트(Markdown). 없으면 지난 릴리즈 뒤의 커밋 제목으로 만든다
-//   --remote <원격>   태그를 푸시할 원격 이름이나 URL. 없으면 URL이 UPDATE_REPO 를 가리키는 원격,
-//                     그것도 없으면 gh 의 git 프로토콜(ssh · https)로 만든 GitHub 주소
+//   --notes <파일>   처음 릴리즈 노트(Markdown). 없으면 지난 릴리즈 뒤의 커밋 제목으로 만든다(tools/release-notes.mjs)
+//   --remote <원격>  태그를 푸시할 원격 이름이나 URL. 없으면 URL이 UPDATE_REPO 를 가리키는 원격,
+//                    그것도 없으면 gh 의 git 프로토콜(ssh · https)로 만든 GitHub 주소
 //   환경변수 OFFIDIA_GH: 쓸 gh 실행 파일(기본은 PATH 의 gh). .js · .mjs 면 node 로 돌린다(시험용 가짜 gh).
 //
-// 버전 올리기: 릴리즈마다 src/js/core-base.js 의 APP_VERSION 을 올려 커밋한 뒤 돌린다. 이미 올린 버전이면 멈추고 다음 버전을 알려 준다.
+// 버전: 손으로 정하지 않는다. src/js/core-base.js 의 틀 '주.부.x'에 HEAD 의 리비전 수(git rev-list --count HEAD)를 넣는다
+//   (빌드와 같은 규칙, tools/assemble.mjs) → 예: v1.4.41. 커밋이 늘면 버전도 는다. 주 · 부 번호만 큰 변화 때 틀에서 고친다.
+//   버전이 거꾸로 가지 않게: 원격의 최신 릴리즈가 이 버전보다 높거나, 그 릴리즈의 소스가 HEAD 의 조상이 아니면 멈춘다.
+//   새 커밋 없이 다시 돌리면 같은 버전이라 "이미 올렸다"며 멈춘다.
+// 릴리즈 노트: 여기서는 커밋 제목으로 만든 노트를 넣고, 릴리즈가 올라가면 GitHub Actions(.github/workflows/release-notes.yml)가
+//   저장소 시크릿 OPEN_AI_API_KEY 로 OpenAI 에 영어 노트를 써 달라고 해 본문을 바꾼다.
 // 저장소: src/js/app-update.js 의 UPDATE_REPO(앱이 새 버전을 묻는 곳과 같은 곳).
 //
 // 하는 일
 //  1. 확인: gh 로그인, src/ · tools/ 에 커밋하지 않은 변경이 없는지(빌드는 작업 트리를 쓰고 릴리즈 커밋은 HEAD 를 담는다),
-//     이 버전의 태그 · 릴리즈가 아직 없는지.
+//     이 버전의 태그 · 릴리즈가 아직 없는지, 지난 릴리즈보다 앞인지.
 //  2. 빌드: node tools/build.mjs --reset-doc --out <임시>/offidia.html — 시작 문서가 든 배포본. 저장소의 offidia.html 은 건드리지 않는다.
 //  3. 릴리즈 커밋: HEAD 의 트리에 offidia.html 을 더한 커밋(부모 = HEAD)을 임시 색인으로 만든다. 작업 트리 · 색인 · 브랜치는 그대로다.
 //     offidia.html 은 .gitignore 라 브랜치에는 들어가지 않고, 태그가 가리키는 이 커밋에만 있다.
@@ -27,6 +32,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { appVersion, revisionCount } from './assemble.mjs'
+import { SEMVER, verCmp, sourceOf, commitsBetween, plainNotes } from './release-notes.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const opt = { dryRun: false, notes: '', remote: '' }
@@ -59,24 +66,16 @@ function run(cmd, argv, { allowFail = false, quiet = true, env = null } = {}) {
 const git = (...argv) => run('git', argv).out
 
 // ---- 버전 · 저장소 ----
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8')
-const version = (/\nconst APP_VERSION = '([^']+)'/.exec(read('src/js/core-base.js')) || [])[1] || ''
-const repo = (/\nconst UPDATE_REPO = '([^']+)'/.exec(read('src/js/app-update.js')) || [])[1] || ''
-const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
-if (!SEMVER.test(version)) die(`src/js/core-base.js 의 APP_VERSION('${version}')이 x.y.z 모양이 아닙니다.`)
+const rev = revisionCount(root)
+if (rev == null) die('git 리비전 수(git rev-list --count HEAD)를 알 수 없습니다.')
+let version
+try { version = appVersion(path.join(root, 'src'), rev) } catch (e) { die(e.message) }
+const repo = (/\nconst UPDATE_REPO = '([^']+)'/.exec(fs.readFileSync(path.join(root, 'src/js/app-update.js'), 'utf8')) || [])[1] || ''
 if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) die(`src/js/app-update.js 의 UPDATE_REPO('${repo}')가 "소유자/이름" 모양이 아닙니다.`)
 const tag = 'v' + version
-const prerelease = version.includes('-')
-function verCmp(a, b) {
-  const x = SEMVER.exec(a), y = SEMVER.exec(b)
-  for (let i = 1; i <= 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i] ? 1 : -1
-  if ((x[4] || '') === (y[4] || '')) return 0
-  return !x[4] ? 1 : !y[4] ? -1 : x[4] > y[4] ? 1 : -1
-}
-const nextPatch = () => { const m = SEMVER.exec(version); return `${m[1]}.${m[2]}.${+m[3] + 1}` }
-const VERSION_LINE = (v) => `\nconst APP_VERSION = '${v}'`
+const VERSION_LINE = `\nconst APP_VERSION = '${version}'`
 
-say(`offidia ${tag} 릴리즈 → github.com/${repo}${opt.dryRun ? '  (연습: --dry-run, 아무것도 올리지 않는다)' : ''}`)
+say(`offidia ${tag} 릴리즈(리비전 ${rev}) → github.com/${repo}${opt.dryRun ? '  (연습: --dry-run, 아무것도 올리지 않는다)' : ''}`)
 
 // ---- 1. 확인 ----
 step(1, '확인')
@@ -98,29 +97,42 @@ const branch = run('git', ['symbolic-ref', '-q', '--short', 'HEAD'], { allowFail
 say(`  릴리즈할 소스: ${head.slice(0, 7)} ${git('log', '-1', '--format=%s', 'HEAD')} [${branch}]`)
 
 const rel = run(GH, ['release', 'view', tag, '--repo', repo, '--json', 'url', '--jq', '.url'], { allowFail: true })
-if (rel.ok) die(`${tag} 릴리즈가 이미 있습니다: ${rel.out}\n  src/js/core-base.js 의 APP_VERSION 을 올리고(예: '${nextPatch()}') 커밋한 뒤 다시 실행하세요.`)
+if (rel.ok) die(`이 커밋(리비전 ${rev})은 이미 ${tag} 로 올렸습니다: ${rel.out}\n  새로 커밋한 뒤 다시 실행하면 다음 버전으로 올라갑니다.`)
 if (!/not found/i.test(rel.err)) die(`GitHub에서 릴리즈를 확인하지 못했습니다: ${rel.err}`)
-const lsr = run('git', ['ls-remote', '--tags', remote, `refs/tags/${tag}`], { allowFail: true })
+const lsr = run('git', ['ls-remote', '--tags', '--refs', remote, 'refs/tags/v*'], { allowFail: true })
 if (!lsr.ok) die(`원격(${remote})에 접근하지 못했습니다: ${lsr.err}`)
-const remoteTag = !!lsr.out
+const remoteTags = lsr.out.split('\n').map((l) => (l.split('\trefs/tags/')[1] || '').trim()).filter((t) => SEMVER.test(t))
+const remoteTag = remoteTags.includes(tag)
 const localTag = run('git', ['rev-parse', '-q', '--verify', `refs/tags/${tag}`], { allowFail: true }).ok
+const fetchTag = (t) => { if (!run('git', ['rev-parse', '-q', '--verify', `refs/tags/${t}`], { allowFail: true }).ok) git('fetch', '--no-tags', remote, `+refs/tags/${t}:refs/tags/${t}`) }
+
+// 지난 릴리즈보다 앞이어야 한다(버전이 거꾸로 가거나, 갈라진 브랜치에서 올리지 않게)
+const latest = remoteTags.filter((t) => t !== tag).sort(verCmp).pop()
+if (latest) {
+  if (verCmp(latest, tag) > 0) die(`원격의 최신 릴리즈 ${latest} 가 이 버전(${tag})보다 높습니다.\n  그 릴리즈를 포함한 브랜치의 최신 커밋에서 Publish 하세요.`)
+  fetchTag(latest)
+  if (!run('git', ['merge-base', '--is-ancestor', sourceOf(latest, root), 'HEAD'], { allowFail: true }).ok) {
+    die(`지난 릴리즈 ${latest} 의 소스가 HEAD 의 조상이 아닙니다(다른 브랜치에서 올렸거나 이력이 갈라졌습니다).\n  ${latest} 를 포함한 브랜치에서 Publish 하세요.`)
+  }
+  say(`  지난 릴리즈: ${latest} → 이번 ${tag}`)
+} else say('  지난 릴리즈: 없음(첫 릴리즈)')
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'offidia-release-'))
 process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }) } catch { /* 임시 폴더는 OS가 치운다 */ } })
 const built = path.join(tmp, 'offidia.html')
 
-/** 태그(또는 커밋)에 든 offidia.html 을 꺼내 버전을 확인한다. 이어서 하는 경우에 쓴다 */
+/** 태그에 든 offidia.html 을 꺼내 버전을 확인한다. 이어서 하는 경우에 쓴다 */
 function takeFromTag(ref) {
   const r = run('git', ['show', `${ref}:offidia.html`], { allowFail: true })
-  if (!r.ok) die(`${tag} 태그가 이미 있지만 offidia.html 이 들어 있지 않습니다(Publish 가 만든 태그가 아님).\n  APP_VERSION 을 올리고(예: '${nextPatch()}') 다시 실행하세요.`)
-  if (!r.out.includes(VERSION_LINE(version))) die(`${tag} 태그의 offidia.html 버전이 ${version} 이 아닙니다.`)
+  if (!r.ok) die(`${tag} 태그가 이미 있지만 offidia.html 이 들어 있지 않습니다(Publish 가 만든 태그가 아님).\n  그 태그를 지우거나 새로 커밋한 뒤 다시 실행하세요.`)
+  if (!r.out.includes(VERSION_LINE)) die(`${tag} 태그의 offidia.html 버전이 ${version} 이 아닙니다.`)
   fs.writeFileSync(built, r.out + '\n')
 }
 
 let resume = ''
 if (remoteTag) {
   resume = 'remote'
-  if (!localTag) git('fetch', '--no-tags', remote, `+refs/tags/${tag}:refs/tags/${tag}`)
+  fetchTag(tag)
   takeFromTag(`refs/tags/${tag}`)
   say(`  ${tag} 태그는 이미 원격에 있고 릴리즈만 없습니다 → 그 태그의 offidia.html 로 릴리즈만 만듭니다.`)
 } else if (localTag) {
@@ -139,7 +151,7 @@ if (!resume) {
   step(2, '빌드 (시작 문서가 든 배포본)')
   run(process.execPath, [path.join(root, 'tools', 'build.mjs'), '--reset-doc', '--out', built], { quiet: false })
   const html = fs.readFileSync(built, 'utf8')
-  if (!html.includes(VERSION_LINE(version))) die('빌드 결과에 APP_VERSION 줄이 없습니다.')
+  if (!html.includes(VERSION_LINE)) die(`빌드 결과의 버전이 ${version} 이 아닙니다.`)
   if (!html.includes(`\nconst UPDATE_REPO = '${repo}'`)) die('빌드 결과에 UPDATE_REPO 줄이 없습니다.')
 } else step(2, '빌드: 건너뜀(태그의 파일을 쓴다)')
 
@@ -156,32 +168,20 @@ if (!resume) {
   say(`  ${commit.slice(0, 7)} release: offidia ${tag}`)
 } else step(3, '릴리즈 커밋: 건너뜀(이미 있다)')
 
-// ---- 릴리즈 노트 ----
-function makeNotes() {
-  if (opt.notes) return fs.readFileSync(opt.notes, 'utf8')
-  // 지난 릴리즈: 이 버전보다 낮은 v태그 중 가장 높은 것. 릴리즈 커밋은 브랜치 밖이라 HEAD 의 조상이 아니면 그 부모(소스 커밋)부터 센다
-  const tags = git('tag', '-l', 'v*').split('\n').map((t) => t.trim()).filter((t) => SEMVER.test(t) && verCmp(t, tag) < 0).sort(verCmp)
-  const prev = tags[tags.length - 1]
-  const lines = [] // 릴리즈 제목(offidia <버전>)과 앱 대화상자 제목이 이미 버전을 보인다
-  if (!prev) return '첫 릴리즈입니다. 내려받은 offidia.html 을 Chrome · Edge 로 열어 쓰세요.\n'
-  const base = run('git', ['merge-base', '--is-ancestor', prev, 'HEAD'], { allowFail: true }).ok ? prev : `${prev}^`
-  const groups = { feat: [], fix: [], other: [] }
-  for (const s of git('log', '--no-merges', '--format=%s', `${base}..HEAD`).split('\n').filter(Boolean)) {
-    if (/^release:/i.test(s)) continue
-    const m = /^(\w+)(?:\([^)]*\))?!?:\s*(.+)$/.exec(s)
-    const kind = m && (m[1] === 'feat' || m[1] === 'fix') ? m[1] : 'other'
-    groups[kind].push('- ' + (m ? m[2] : s))
-  }
-  for (const [k, title] of [['feat', '새 기능'], ['fix', '고친 점'], ['other', '그 밖']]) if (groups[k].length) lines.push(`### ${title}`, ...groups[k], '')
-  if (!lines.length) lines.push(`${prev} 뒤로 바뀐 커밋이 없습니다.`)
-  return lines.join('\n').trimEnd() + '\n'
+// ---- 처음 릴리즈 노트: 커밋 제목(곧 Actions 가 영어 노트로 바꾼다) ----
+let notes
+if (opt.notes) notes = fs.readFileSync(opt.notes, 'utf8')
+else {
+  // 지난 릴리즈는 원격에 있는 것으로 센다(Actions 와 같은 기준. 이 저장소에만 남은 옛 태그는 보지 않는다)
+  const prev = latest || null
+  const source = resume ? sourceOf(`refs/tags/${tag}`, root) : head
+  notes = plainNotes(commitsBetween(prev ? sourceOf(prev, root) : null, source, root), { first: !prev, prev })
 }
-const notes = makeNotes()
 const notesFile = path.join(tmp, 'notes.md')
 fs.writeFileSync(notesFile, notes)
 
 if (opt.dryRun) {
-  say('\n--- 릴리즈 노트 ---\n' + notes + '-------------------')
+  say('\n--- 처음 릴리즈 노트(올린 뒤 Actions 가 OpenAI 로 영어 노트를 다시 쓴다) ---\n' + notes + '-------------------')
   say(`\n연습 끝: 태그(${tag}) · 푸시(${remote}) · 릴리즈(gh release create)는 하지 않았습니다.`)
   if (commit) say(`  만든 릴리즈 커밋 ${commit.slice(0, 7)} 은 어디에도 이어지지 않아 git 이 나중에 치웁니다.`)
   process.exit(0)
@@ -198,9 +198,11 @@ else {
 
 // ---- 5. 릴리즈 ----
 step(5, 'GitHub 릴리즈')
+const prerelease = version.includes('-')
 const create = run(GH, ['release', 'create', tag, built, '--repo', repo, '--verify-tag', '--title', `offidia ${version}`, '--notes-file', notesFile,
   ...(prerelease ? ['--prerelease'] : [])], { allowFail: true })
 if (!create.ok) die(`릴리즈를 만들지 못했습니다: ${create.err}\n  태그는 올라가 있으니 다시 실행하면 릴리즈만 만듭니다.`)
 say(`  ${create.out}`)
-say(`\n완료: offidia ${version} 을(를) 올렸습니다.${prerelease ? ' (사전 릴리즈: 앱의 업데이트 알림에는 나오지 않는다)' : ''}`)
+say(`\n완료: offidia ${version} 을(를) 올렸습니다.`)
 say(`  앱이 받을 파일: https://raw.githubusercontent.com/${repo}/${tag}/offidia.html`)
+say(`  릴리즈 노트: GitHub Actions(Release notes)가 곧 OpenAI 로 쓴 영어 노트로 바꿉니다 → https://github.com/${repo}/actions`)

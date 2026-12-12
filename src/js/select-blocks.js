@@ -62,7 +62,9 @@ function bindSink(s) {
   s.addEventListener('paste', (e) => { e.preventDefault(); if (S.mode === 'edit' && BS.ids.length && !pageLocked()) pasteIntoSelection(e.clipboardData) })
   s.addEventListener('beforeinput', (e) => { if (!/Composition/.test(e.inputType)) e.preventDefault() })
   s.addEventListener('compositionend', () => { s.value = ' '; s.select() })
-  s.addEventListener('blur', () => setTimeout(() => { if (document.hasFocus() && document.activeElement !== s) clearBlockSel() }, 0))
+  s.addEventListener('blur', () => setTimeout(() => {
+    if (document.hasFocus() && document.activeElement !== s && document.activeElement !== blockCmd?.input) clearBlockSel()
+  }, 0))
 }
 function selectBlocks(ids, { anchor, focus, keepFocus = false, scroll = true } = {}) {
   ids = ids.filter((id) => blockById(id))
@@ -114,7 +116,9 @@ function blockSelKeydown(e) {
     case 'Enter': {
       e.preventDefault()
       const id = BS.focus
+      const b = blockById(id)
       clearBlockSel()
+      if (b && b.type === 'page') { rowEl(id)?.querySelector('.plink')?.click(); return true }
       const el = editableEl(id)
       if (el && el.isContentEditable) setCaret(el, 'end')
       return true
@@ -217,6 +221,13 @@ function onScrollerMouseDown(e) {
     return
   }
   if (t === sc && e.clientX > sc.getBoundingClientRect().left + sc.clientWidth) return // 스크롤 막대
+  const toggleId = blockToggleClickId(e)
+  if (toggleId) {
+    e.preventDefault()
+    const ids = BS.ids.includes(toggleId) ? BS.ids.filter((id) => id !== toggleId) : [...BS.ids, toggleId]
+    selectBlocks(ids, { focus: ids.includes(toggleId) ? toggleId : undefined, scroll: false })
+    return
+  }
   const ed = editableOf(t)
   if (ed && ui.page.contains(ed)) {
     const row = ed.closest('.blk'), id = row ? row.dataset.id : null
@@ -233,6 +244,12 @@ function onScrollerMouseDown(e) {
   if (rubberOk(t)) startRubber(e)
 }
 /** 사각형 선택을 시작해도 되는 빈 곳: 스크롤 영역 안에서 글·버튼·링크·체크박스·이미지가 아닌 곳. */
+function blockToggleClickId(e) {
+  const mac = /Mac/i.test(navigator.platform)
+  const toggle = e.shiftKey && !e.ctrlKey && (mac ? e.metaKey && !e.altKey : e.altKey && !e.metaKey)
+  if (!toggle || S.mode !== 'edit' || pageLocked() || e.target.closest('.db,input,button,select,textarea')) return null
+  return e.target.closest('.blk')?.dataset.id
+}
 const NO_RUBBER = 'input,button,a,select,textarea,summary,[contenteditable],figure,img,.c-icon,.lang,.page-icon,.page-tools,.add-hint,.db,.db-props,.backlinks,[data-norubber]'
 function rubberOk(t) { return t.nodeType === 1 && ui.scroller.contains(t) && !t.closest(NO_RUBBER) }
 /** 블록 안에서 시작한 글자 선택이 다른 블록에 닿으면 블록 선택으로 바꾼다(편집 영역은 블록마다 따로라서). */

@@ -207,6 +207,16 @@ function notionPropText(C, v) {
     default: return ''
   }
 }
+// 수식이 날짜를 글자로 돌려줄 때(관계형 너머의 날짜 등) 노션이 쓰는 모양: '@September 18, 2026' · '@September 18, 2026 3:00 PM'
+const NOTION_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const NOTION_TEXT_DATE = new RegExp(`^@?(${NOTION_MONTHS.join('|')}) (\\d{1,2}), (\\d{4})(?: (\\d{1,2}):(\\d{2}) ?(AM|PM))?$`)
+function notionTextDate(s) {
+  const m = NOTION_TEXT_DATE.exec(str(s).trim())
+  if (!m) return ''
+  let out = m[3] + '-' + pad2(NOTION_MONTHS.indexOf(m[1]) + 1) + '-' + pad2(+m[2])
+  if (m[4]) out += 'T' + pad2((+m[4] % 12) + (m[6] === 'PM' ? 12 : 0)) + ':' + m[5]
+  return out
+}
 function notionFormulaVal(f) {
   if (!isObj(f)) return undefined
   if (f.type === 'number') return typeof f.number === 'number' && Number.isFinite(f.number) ? f.number : undefined
@@ -271,9 +281,44 @@ async function notionFileSrc(C, f, kind, label) {
   if (f.type === 'file') return notionFetchAsset(C, str(isObj(f.file) ? f.file.url : ''), kind, label)
   return ''
 }
+// 노션 기본 아이콘(노션 아이콘 고르기의 "아이콘" 탭)은 그림 파일이 아니라 이름 · 색이다({type:'icon', icon:{name, color}}, 예전에는
+// https://www.notion.so/icons/이름_색.svg 주소). 그림은 노션의 것이라 담지 않고 offidia 선 아이콘(Lucide) 중 가장 가까운 것으로 바꾼다:
+// 아래 표(뜻은 같은데 이름이 다른 것) → 같은 이름 · 예전 이름 → 이름 낱말로 검색(pageIconFor). 색은 같은 이름의 글자 색으로
+// (노션 gray는 기본 색, lightgray는 회색).
+// 표는 노션 아이콘 그림과 나란히 놓고 맞춰 본 것이다(노션은 이름 목록을 내놓지 않는다). 노션 이름이 다른 것을 뜻하는 것도 있다:
+// check는 수표, mobile은 아기 침대 위 모빌, token은 동그라미 속 별.
+const NOTION_ICON_MAP = {
+  document: 'file-text', drafts: 'file-pen-line', compose: 'square-pen', chat: 'message-circle', comment: 'message-circle-plus',
+  conversation: 'messages-square', thought: 'message-circle-more', people: 'users', graduate: 'graduation-cap', sync: 'refresh-cw',
+  warning: 'triangle-alert', alert: 'circle-alert', 'exclamation-mark': 'circle-alert', fire: 'flame', attachment: 'paperclip', music: 'eighth-notes',
+  mobile: 'baby', check: 'banknote', checkmark: 'circle-check', 'checkmark-square': 'square-check', token: 'circle-star', library: 'landmark',
+  notification: 'bell-dot', tree: 'tree-deciduous', airplane: 'plane', train: 'train-front', close: 'x', add: 'circle-plus',
+  translate: 'languages', flash: 'zap', emoji: 'face-slightly-smiling', robot: 'bot', location: 'navigation', gear: 'settings', redirect: 'arrow-big-right',
+  'arrow-right': 'circle-arrow-right', 'arrow-left': 'circle-arrow-left', grid: 'layout-grid', timeline: 'chart-gantt', movie: 'clapperboard',
+  'video-camera': 'video', 'playback-play': 'play', 'photo-landscape': 'image', delete: 'trash-2', 'question-mark': 'circle-help',
+  'help-alternate': 'circle-help', 'star-of-life': 'asterisk', 'user-circle': 'circle-user', profile: 'circle-user-round', shop: 'store',
+  bag: 'shopping-bag', print: 'printer', computer: 'monitor', cursor: 'mouse-pointer-2', verified: 'badge-check', 'book-closed': 'book',
+  column: 'columns-2', row: 'rows-2', 'calendar-month': 'calendar-days', 'clock-alternate': 'clock', 'first-aid': 'briefcase-medical',
+  'heart-outline': 'heart', 'bookmark-outline': 'bookmark', bullseye: 'target',
+}
+const NOTION_ICON_COLOR = { gray: '', lightgray: 'gray' } // 나머지(brown … red)는 같은 이름
+const NOTION_ICON_URL = /^https:\/\/(?:www\.)?notion\.so\/icons\/([a-z0-9_-]+?)_(gray|lightgray|brown|yellow|orange|green|blue|purple|pink|red)\.svg(?:[?#].*)?$/i
+/** 노션 기본 아이콘 이름 · 색 → 'icon:이름:색'(비슷한 것이 없으면 ''과 건너뛴 항목) */
+async function notionNativeIcon(C, name, color, label) {
+  await loadPageIcons()
+  const key = str(name).toLowerCase().trim().replace(/[\s_]+/g, '-')
+  const hit = (Object.hasOwn(NOTION_ICON_MAP, key) && pageIconName(NOTION_ICON_MAP[key])) || pageIconFor(key)
+  if (!hit) { C.skipped.push(tt('{label}의 아이콘 — 노션 아이콘 “{name}”과 비슷한 아이콘을 찾지 못했습니다', { label, name: str(name) })); return '' }
+  C.stats.icons++
+  const c = str(color).toLowerCase()
+  return pageIconValue(hit, Object.hasOwn(NOTION_ICON_COLOR, c) ? NOTION_ICON_COLOR[c] : c)
+}
 async function notionIcon(C, ic, label) {
   if (!isObj(ic)) return ''
   if (ic.type === 'emoji') return str(ic.emoji)
+  if (ic.type === 'icon') return isObj(ic.icon) ? notionNativeIcon(C, ic.icon.name, ic.icon.color, label) : ''
+  const nat = ic.type === 'external' && NOTION_ICON_URL.exec(str(isObj(ic.external) ? ic.external.url : ''))
+  if (nat) return notionNativeIcon(C, nat[1], nat[2], label)
   if (ic.type === 'custom_emoji') return notionFetchAsset(C, str(isObj(ic.custom_emoji) ? ic.custom_emoji.url : ''), 'image', tt('{label}의 아이콘', { label }))
   return notionFileSrc(C, ic, 'image', tt('{label}의 아이콘', { label }))
 }
@@ -292,7 +337,7 @@ function notionCtx(token) {
   return { token, ctl, signal: ctl.signal, calls: 0, waits: 0, salt: Math.random().toString(36).slice(2, 6), prog: null, o: { bodies: true },
     known: new Map(), sources: new Map(), dbIds: new Set(), blockPage: new Map(), roots: [],
     nodes: new Map(), dbs: new Map(), order: [], assets: {}, files: new Map(), skipped: [],
-    stats: { pages: 0, dbs: 0, rows: 0, files: 0 }, est: 1, n: 0 }
+    stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0 }, est: 1, n: 0 }
 }
 /** 통합이 볼 수 있는 페이지 · 데이터 소스를 모두 찾고, 그중 부모가 보이지 않는 것을 맨 위 항목(C.roots)으로 */
 async function notionScan(C) {
@@ -435,7 +480,10 @@ async function notionBlock(C, b, ind, nd) {
     case 'column_list': return notionColumns(C, b, ind, nd)
     case 'column': return kids(ind) // 다단 밖에서 만난 열: 내용만
     case 'child_page': { const c = await notionPage(C, b.id, nd.nid, str(v.title)); if (c) add('page', { page: c.id }); return }
-    case 'child_database': { for (const d of await notionDatabase(C, b.id, nd.nid, str(v.title))) add('database', { db: d.id }); return }
+    case 'child_database': {
+      for (const d of await notionDatabase(C, b.id, nd.nid, str(v.title))) add('database', d.link ? { nlink: d.link, nviews: d.views, nlabel: tt('{page} › 링크된 보기', { page: label }) } : { db: d.id })
+      return
+    }
     case 'link_to_page': {
       const nid = notionId(v.page_id || v.database_id)
       if (nid) add('p', { html: `<a data-notion="${nid}">${escapeHtml(notionTitleById(C, nid) || tt('제목 없음'))}</a>` })
@@ -486,8 +534,59 @@ async function notionDatabase(C, dbId, parentNid, title0 = '') {
   }
   if (!notionLive(db)) return list
   const srcs = (Array.isArray(db.data_sources) ? db.data_sources : []).filter((s) => isObj(s) && notionId(s.id))
-  for (const s of srcs) { const nd = await notionSource(C, s.id, parentNid, db, srcs.length > 1 ? str(s.name) : ''); if (nd) list.push(nd) }
+  const views = await notionViewsOf(C, dbId) // null: 보기를 읽지 못했다(그때는 표 보기 하나)
+  const mine = new Set(srcs.map((s) => notionId(s.id)))
+  const own = (sid) => (views || []).filter((v) => notionId(v.data_source_id) === sid)
+  const foreign = (views || []).filter((v) => { const sid = notionId(v.data_source_id); return sid && !mine.has(sid) })
+  for (const s of srcs) {
+    const sid = notionId(s.id)
+    // 링크된 보기의 컨테이너는 보기가 하나도 없는 빈 데이터 소스("New database")를 갖는다: 그것은 옮기지 않는다
+    if (foreign.length && !own(sid).length) continue
+    const nd = await notionSource(C, s.id, parentNid, db, srcs.length > 1 ? str(s.name) : '')
+    if (!nd) continue
+    if (views) nd.nviews = own(sid)
+    list.push(nd)
+  }
+  if (foreign.length && list.length) {
+    // 원본 데이터베이스 안에 다른 데이터베이스를 보여 주는 보기: offidia의 데이터베이스는 제 행만 보여 준다
+    const title = notionTitleOf(db) || title0 || tt('데이터베이스')
+    for (const v of foreign) C.skipped.push(tt('{db} › 보기 “{view}” — 다른 데이터베이스를 보여 주는 보기는 옮기지 못했습니다', { db: title, view: str(v.name) || '?' }))
+  } else if (foreign.length) {
+    // 링크된 보기: 원본 데이터 소스마다 링크된 블록 하나(노션의 탭 순서대로)
+    const groups = new Map()
+    for (const v of foreign) { const sid = notionId(v.data_source_id); if (!groups.has(sid)) groups.set(sid, []); groups.get(sid).push(v) }
+    for (const [sid, vs] of groups) list.push({ link: sid, views: vs })
+  }
   return list
+}
+/** 데이터베이스(컨테이너)의 보기들(GET /views → 하나씩 GET /views/{id}). 읽지 못하면 null */
+async function notionViewsOf(C, dbId) {
+  let items
+  try { items = await notionAll(C, 'GET', '/views?database_id=' + dbId) } catch (e) { if (!notionSkippable(e)) throw e; return null }
+  const out = []
+  for (const it of items) {
+    const id = notionId(isObj(it) ? it.id : '')
+    if (!id) continue
+    try { const v = await notionReq(C, 'GET', '/views/' + id); if (isObj(v) && v.object === 'view') out.push(v) } catch (e) { if (!notionSkippable(e)) throw e }
+  }
+  return out
+}
+/** 링크된 보기가 가리키는 원본 중 아직 읽지 않은 것: 그 데이터베이스를 맨 위 항목으로 읽는다(원본을 통합에 연결해 두었을 때) */
+async function notionLinkSources(C) {
+  const tried = new Set()
+  for (;;) {
+    const want = []
+    for (const nd of C.order) for (const b of nd.blocks) if (b.nlink && !C.nodes.has(b.nlink) && !tried.has(b.nlink)) { tried.add(b.nlink); want.push(b) }
+    if (!want.length) return
+    for (const b of want) {
+      const sid = b.nlink
+      if (C.nodes.has(sid)) continue
+      let db = notionId(C.sources.has(sid) && isObj(C.sources.get(sid).parent) ? C.sources.get(sid).parent.database_id : '')
+      if (!db) try { const ds = await notionReq(C, 'GET', '/data_sources/' + sid); db = notionId(isObj(ds.parent) ? ds.parent.database_id : '') } catch (e) { if (!notionSkippable(e)) throw e }
+      if (db) await notionDatabase(C, db, null)
+      if (!C.nodes.has(sid)) C.skipped.push(tt('{label} — 원본 데이터베이스를 읽지 못했습니다. 원본 데이터베이스도 통합에 연결해 주세요', { label: b.nlabel || tt('링크된 보기') }))
+    }
+  }
 }
 /** 데이터 소스 하나 → 데이터베이스 노드와 행 노드들. 파일 속성 · 25개를 넘는 관계형은 지금 읽는다(파일 주소는 곧 만료된다) */
 async function notionSource(C, dsId, parentNid, db, name) {
@@ -569,9 +668,22 @@ function notionOptId(p, o) {
 function notionDbProps(C, nd) {
   const props = [], conv = new Map() // 노션 속성 이름 → { p, how, cfg, sid }
   const sample = (name, pick) => { for (const r of nd.rows || []) { const v = isObj(r.raw.properties) ? r.raw.properties[name] : null; const x = isObj(v) ? pick(v) : ''; if (x) return x } return '' }
+  /** 글자 수식의 값이 모두(하나 이상) 노션의 날짜 글자인가 */
+  const textDates = (name) => {
+    let n = 0
+    for (const r of nd.rows || []) {
+      const v = isObj(r.raw.properties) ? r.raw.properties[name] : null, f = isObj(v) && isObj(v.formula) ? v.formula : null
+      const x = f && f.type === 'string' ? str(f.string).trim() : ''
+      if (!x) continue
+      if (!notionTextDate(x)) return false
+      n++
+    }
+    return n > 0
+  }
   for (const [name, s] of Object.entries(nd.schema)) {
     if (!isObj(s)) continue
     const t = str(s.type), cfg = isObj(s[t]) ? s[t] : {}
+    let how = t
     const p = { id: t === 'title' ? 'title' : uid('c'), name: str(s.name) || name, type: 'text' }
     switch (t) {
       case 'title': p.type = 'title'; break
@@ -582,13 +694,17 @@ function notionDbProps(C, nd) {
       case 'phone_number': p.type = 'phone'; break
       case 'people': p.type = 'multi_select'; p.options = []; break
       case 'unique_id': p.type = 'unique_id'; p.prefix = cleanPrefix(cfg.prefix); p.next = 1; break
-      case 'formula': p.type = { number: 'number', boolean: 'checkbox', date: 'date' }[sample(name, (v) => (isObj(v.formula) ? str(v.formula.type) : ''))] || 'text'; break
+      case 'formula': {
+        const ft = sample(name, (v) => (isObj(v.formula) ? str(v.formula.type) : ''))
+        if (ft === 'string' && textDates(name)) { p.type = 'date'; how = 'formuladate' } else p.type = { number: 'number', boolean: 'checkbox', date: 'date' }[ft] || 'text'
+        break
+      }
       case 'rollup': p.type = { number: 'number', date: 'date' }[sample(name, (v) => (isObj(v.rollup) ? str(v.rollup.type) : ''))] || 'text'; break
       case 'button': C.skipped.push(tt('{page} › {prop} — 버튼 속성은 가져오지 않았습니다', { page: nd.title, prop: p.name })); continue
       default: break // 텍스트 · 만든 사람 · 관계형(둘째 바퀴) · 확인 · 장소 · 모르는 유형
     }
     props.push(p)
-    conv.set(name, { p, how: t, cfg, sid: str(s.id) })
+    conv.set(name, { p, how, cfg, sid: str(s.id) })
   }
   nd.props = props
   nd.conv = conv
@@ -642,6 +758,7 @@ function notionRowProps(C, nd, rn) {
       case 'relation': val = [...new Set(rowIds(name, v).map((i) => C.nodes.get(i)).filter((t) => t && t.kind === 'row' && t.parentNid === x.target.nid).map((t) => t.id))]; break
       case 'reltext': val = rowIds(name, v).map((i) => notionTitleById(C, i)).filter(Boolean).join(', '); break
       case 'formula': val = notionFormulaVal(v.formula); break
+      case 'formuladate': val = notionTextDate(isObj(v.formula) ? v.formula.string : ''); break
       case 'rollstatic': val = notionRollupVal(C, v.rollup); break
       default: val = notionPropText(C, v)
     }
@@ -655,6 +772,151 @@ function notionRowProps(C, nd, rn) {
   }
   return out
 }
+// ---- 보기: 노션 보기(GET /views/{id}) → offidia 보기 ----
+const NOTION_VIEW_TYPE = { table: 'table', board: 'board', list: 'list', gallery: 'gallery', calendar: 'calendar', timeline: 'timeline', chart: 'chart', form: 'form' }
+const NOTION_TL_UNIT = { hours: 'day', day: 'day', week: 'week', bi_week: 'week', month: 'month', quarter: 'quarter', year: 'year', '5_years': 'year' }
+const NOTION_GROUP_BY = { relative: 'relative', day: 'day', week: 'week', month: 'month', year: 'year' }
+const NOTION_TEXT_OPS = { contains: 'contains', does_not_contain: 'not_contains', equals: 'is', does_not_equal: 'is_not', starts_with: 'starts' }
+const NOTION_NUM_OPS = { equals: 'eq', does_not_equal: 'ne', greater_than: 'gt', less_than: 'lt', greater_than_or_equal_to: 'ge', less_than_or_equal_to: 'le' }
+const NOTION_DATE_OPS = { equals: 'is', before: 'before', after: 'after', on_or_before: 'on_before', on_or_after: 'on_after' }
+// 값 없는 기간 연산 → [이날부터, 이날까지]
+const NOTION_DATE_SPAN = { past_week: ['one_week_ago', 'today'], next_week: ['today', 'one_week_from_now'], past_month: ['one_month_ago', 'today'],
+  next_month: ['today', 'one_month_from_now'], past_year: ['one_year_ago', 'today'], next_year: ['today', 'one_year_from_now'] }
+/** 상태 그룹 이름 → offidia 상태 그룹 */
+function notionStatusGroup(name) {
+  const nm = str(name).toLowerCase()
+  return /complete|done|완료/.test(nm) ? 'done' : /progress|doing|진행/.test(nm) ? 'doing' : /to.?do|not started|시작|할 ?일/.test(nm) ? 'todo' : ''
+}
+/** 조건 하나: 속성 p, 노션 필터의 유형 키(key)와 그 아래 { 연산: 값 } → offidia 조건(또는 묶음). 옮길 수 없으면 null */
+function notionCond(C, p, key, c) {
+  if (!isObj(c)) return null
+  const [op, val] = Object.entries(c)[0] || []
+  const one = (o, value = '') => ({ prop: p.id, op: o, value })
+  if (op === 'is_empty') return one('empty')
+  if (op === 'is_not_empty') return one('not_empty')
+  const any = (vals, o) => { const xs = vals.map((x) => one(o, x)); return xs.length === 1 ? xs[0] : { group: /not/.test(o) ? 'and' : 'or', items: xs } }
+  if (key === 'relation') { // 관계형은 이어진 행의 제목으로 거른다(관계형 · 글자로 옮긴 관계형 모두)
+    const t = (op === 'contains' || op === 'does_not_contain') && notionTitleById(C, notionId(val))
+    return t ? one(op === 'contains' ? 'contains' : 'not_contains', t) : null
+  }
+  if (key === 'people' || key === 'created_by' || key === 'last_edited_by') return null // 사람 id → 이름은 알 수 없다
+  switch (opKind(p.type)) {
+    case 'checkbox': return typeof val === 'boolean' && (op === 'equals' || op === 'does_not_equal') ? one(val === (op === 'equals') ? 'checked' : 'unchecked') : null
+    case 'number': return NOTION_NUM_OPS[op] && typeof val === 'number' && Number.isFinite(val) ? one(NOTION_NUM_OPS[op], val) : null
+    case 'option': case 'multi': {
+      const multi = opKind(p.type) === 'multi'
+      const o = multi ? { contains: 'has', does_not_contain: 'has_not' }[op] : { equals: 'is', does_not_equal: 'is_not', group_equals: 'is', group_does_not_equal: 'is_not' }[op]
+      if (!o) return null
+      const ids = (Array.isArray(val) ? val : [val]).map((nm) => {
+        const hit = !/^group_/.test(op) && (p.options || []).find((x) => x.name === str(nm))
+        if (hit) return hit.id
+        const g = p.type === 'status' && notionStatusGroup(nm) // 2026-03-11은 상태 그룹 이름도 받는다
+        return g ? 'g:' + g : ''
+      })
+      return ids.length && ids.every(Boolean) ? any(ids, o) : null
+    }
+    case 'date': {
+      if (NOTION_DATE_SPAN[op]) { const [a, b] = NOTION_DATE_SPAN[op]; return { group: 'and', items: [one('on_after', a), one('on_before', b)] } }
+      const d = isRelDate(val) ? val : notionDate(val)
+      return NOTION_DATE_OPS[op] && d ? one(NOTION_DATE_OPS[op], d) : null
+    }
+    default: return NOTION_TEXT_OPS[op] && (typeof val === 'string' || typeof val === 'number') && String(val) ? one(NOTION_TEXT_OPS[op], String(val)) : null
+  }
+}
+/** 노션 필터 → offidia 필터 노드. 옮길 수 없는 조건은 "그리고" 안에서는 빼고(결과가 넓어진다), "또는" 안에서는 묶음째 null(하나만 빼면 결과가 좁아진다) */
+function notionFilterNode(C, nd, f, lost) {
+  if (!isObj(f)) return null
+  for (const join of ['and', 'or']) {
+    if (!Array.isArray(f[join])) continue
+    const items = []
+    for (const x of f[join]) {
+      const n = notionFilterNode(C, nd, x, lost)
+      if (!n) { if (join === 'or') return null; lost.filter = true; continue }
+      if (join === 'and' && n.group === 'and') items.push(...n.items); else items.push(n)
+    }
+    return { group: join, items }
+  }
+  if (f.timestamp) { const p = nd.props.find((q) => q.type === f.timestamp); return p ? notionCond(C, p, 'date', f[f.timestamp]) : null } // 만든 · 고친 시각
+  const x = notionConvBy(nd, str(f.property), str(f.property)), p = x && nd.props.includes(x.p) ? x.p : null
+  const key = Object.keys(f).find((k) => k !== 'property' && k !== 'type' && isObj(f[k])) || ''
+  let c = f[key]
+  if (key === 'formula' && isObj(c)) c = Object.values(c).find(isObj) || null
+  if (key === 'rollup' && isObj(c)) {
+    const k2 = ['any', 'every', 'number', 'date'].find((k) => isObj(c[k]))
+    c = k2 ? c[k2] : null
+    if (c && (k2 === 'any' || k2 === 'every')) c = Object.values(c).find(isObj) || null
+  }
+  return p ? notionCond(C, p, key, c) : null
+}
+/** 노션 보기 하나 → offidia 보기. 옮기지 못한 설정은 건너뛴 항목에 적는다 */
+function notionViewOf(C, nd, nv) {
+  if (!isObj(nv)) return null
+  const cfg = isObj(nv.configuration) ? nv.configuration : {}, lost = {}, name = str(nv.name).trim()
+  const P = (ref) => { if (!ref) return null; const x = notionConvBy(nd, str(ref), str(ref)); return x && nd.props.includes(x.p) ? x.p : null }
+  let type = NOTION_VIEW_TYPE[str(nv.type)] || 'table'
+  if (type !== str(nv.type)) lost.type = true
+  const dateOf = (ref) => { const p = P(ref); return p && p.type === 'date' ? p : null }
+  if ((type === 'calendar' || type === 'timeline') && !dateOf(cfg.date_property_id || cfg.date_property_name) && !nd.props.some((p) => p.type === 'date')) { type = 'table'; lost.type = true }
+  const v = makeView(type, nd.props)
+  v.name = name || VIEW_TYPES[type].label
+  for (const s of Array.isArray(nv.sorts) ? nv.sorts : []) {
+    const p = isObj(s) ? (s.property ? P(s.property) : nd.props.find((q) => q.type === s.timestamp)) : null
+    if (p) v.sorts.push({ prop: p.id, desc: s.direction === 'descending' }); else lost.sort = true
+  }
+  if (isObj(nv.filter)) {
+    const top = notionFilterNode(C, nd, nv.filter, lost)
+    if (!top) lost.filter = true
+    else if (top.group) { v.filters = top.items; if (top.group === 'or') v.filterOp = 'or' } else v.filters = [top]
+  }
+  // 보이는 속성 · 열 순서 · 너비. 표는 목록에서 끈 속성만 숨기고, 카드(보드 · 갤러리 · 목록 …)는 켠 속성만 보인다
+  const list = (Array.isArray(cfg.properties) ? cfg.properties : []).filter(isObj)
+  if (list.length) {
+    const seen = new Set(), shown = new Set(), order = []
+    for (const x of list) {
+      const p = P(x.property_id || x.property_name)
+      if (!p || seen.has(p.id)) continue
+      seen.add(p.id); order.push(p.id)
+      if (x.visible !== false) shown.add(p.id)
+      if (type === 'table' && Number.isFinite(x.width)) v.widths[p.id] = Math.round(x.width)
+    }
+    v.hidden = nd.props.filter((p) => p.type !== 'title' && !shown.has(p.id) && (type !== 'table' || seen.has(p.id))).map((p) => p.id)
+    if (order.length > 1) v.order = order
+  }
+  const grp = (g) => {
+    const p = isObj(g) && P(g.property_id || g.property_name)
+    if (!p) return null
+    const c = {}
+    if (g.group_by === 'group' && p.type === 'status') c.by = 'group'
+    else if (NOTION_GROUP_BY[g.group_by] && p.type === 'date') c.by = NOTION_GROUP_BY[g.group_by]
+    if (Number(g.range_size) > 0) c.step = Number(g.range_size)
+    const so = isObj(g.sort) ? g.sort.type : ''
+    if (so === 'ascending') c.sort = 'asc'; else if (so === 'descending') c.sort = 'desc'
+    if (g.hide_empty_groups === true) c.hideEmpty = true
+    return { p, c }
+  }
+  const g = grp(cfg.group_by)
+  if (g) { v.group = g.p.id; if (Object.keys(g.c).length) v.groupCfg = g.c }
+  else { if (isObj(cfg.group_by)) lost.group = true; if (type !== 'board') delete v.group }
+  const sg = type === 'board' && g ? grp(cfg.sub_group_by) : null
+  if (sg && sg.p.id !== v.group) { v.subGroup = sg.p.id; if (Object.keys(sg.c).length) v.subGroupCfg = sg.c }
+  if (type === 'board' && !v.group) { v.type = type = 'table'; v.name = name || VIEW_TYPES.table.label; lost.type = true }
+  if (type === 'calendar' || type === 'timeline') { const d = dateOf(cfg.date_property_id || cfg.date_property_name); if (d) v.date = d.id }
+  if (type === 'timeline') {
+    const end = dateOf(cfg.end_date_property_id || cfg.end_date_property_name), zoom = isObj(cfg.preference) ? str(cfg.preference.zoom_level) : ''
+    const cols = (Array.isArray(cfg.table_properties) ? cfg.table_properties : []).filter((x) => isObj(x) && x.visible !== false).map((x) => P(x.property_id || x.property_name)).filter((p) => p && p.type !== 'title').map((p) => p.id)
+    v.timeline = { unit: NOTION_TL_UNIT[zoom] || 'month', cols: [...new Set(cols)], ...(end && end.id !== v.date ? { end: end.id } : null), ...(cfg.show_table === false ? { table: false } : null) }
+  }
+  if (type === 'gallery') {
+    const cv = isObj(cfg.cover) ? cfg.cover : null, cp = cv && cv.type === 'property' ? P(cv.property_id) : null
+    if (cp && cp.type === 'files') v.cover = cp.id
+    if (cfg.cover_size === 'small' || cfg.cover_size === 'large') v.card = cfg.cover_size
+  }
+  const what = [lost.filter && tt('필터'), lost.sort && tt('정렬'), lost.group && tt('그룹')].filter(Boolean)
+  const where = tt('{db} › 보기 “{view}”', { db: nd.title || tt('데이터베이스'), view: v.name })
+  if (lost.type) C.skipped.push(tt('{where} — 노션의 {type} 보기는 {to} 보기로 옮겼습니다', { where, type: str(nv.type) || '?', to: VIEW_TYPES[type].label }))
+  if (what.length) C.skipped.push(tt('{where} — 옮기지 못한 조건이 있습니다({what})', { where, what: what.join(' · ') }))
+  return v
+}
 /** 읽어 둔 노드를 문서에 넣는다 — 실행 취소 한 번. 돌려주는 값: 처음 열 페이지 id */
 function notionApply(C, o) {
   const nodes = C.order
@@ -663,7 +925,7 @@ function notionApply(C, o) {
   for (const nd of dbs) notionDbProps(C, nd)
   notionDbLinks(C, dbs)
   // 노션 링크 · 멘션 → 페이지 멘션(함께 들어온 페이지) 또는 노션 주소
-  const target = (nid) => C.nodes.get(nid) || (C.dbs.get(nid) || [])[0] || null
+  const target = (nid) => C.nodes.get(nid) || (C.dbs.get(nid) || []).map((d) => (d.link ? C.nodes.get(d.link) : d)).find(Boolean) || null // 링크된 보기면 그 원본
   const fix = (html) => {
     if (!str(html).includes('data-notion')) return html
     const d = INERT.createElement('div')
@@ -703,7 +965,22 @@ function notionApply(C, o) {
       if (p.type === 'unique_id') p.next = Math.max(1, ...nd.rows.map((rn) => Number(rn.page.props[p.id]) || 0)) + 1
     }
     nd.page.blocks = []
-    nd.page.db = normalizeDb({ props: nd.props, views: [makeView('table', nd.props)] })
+    const views = (nd.nviews || []).map((nv) => notionViewOf(C, nd, nv)).filter(Boolean)
+    nd.page.db = normalizeDb({ props: nd.props, views: views.length ? views : [makeView('table', nd.props)] })
+  }
+  // 링크된 보기: 원본 데이터베이스의 페이지를 가리키고, 보기 묶음은 블록이 갖는다. 원본을 읽지 못했으면 뺀다(건너뛴 항목에 적었다)
+  for (const nd of nodes) {
+    if (!nd.page.blocks.some((b) => b.nlink)) continue
+    nd.page.blocks = nd.page.blocks.filter((b) => {
+      if (!b.nlink) return true
+      const t = C.nodes.get(b.nlink), nviews = Array.isArray(b.nviews) ? b.nviews : []
+      delete b.nlink; delete b.nviews; delete b.nlabel
+      if (!t || t.kind !== 'db' || !t.page) return false
+      const views = nviews.map((nv) => notionViewOf(C, t, nv)).filter(Boolean)
+      b.db = t.page.id
+      b.views = normalizeDb({ props: t.page.db.props, views: views.length ? views : [makeView('table', t.page.db.props)] }).views
+      return true
+    })
   }
   const roots = nodes.filter((nd) => nd.page.parent === o.parent && nd.kind !== 'row')
   endRun()
@@ -731,6 +1008,7 @@ async function notionRun(C, pick) {
       if (r.kind === 'db') { if (r.nid) await notionDatabase(C, r.nid, null, r.title); else await notionSource(C, r.ds, null, null, '') }
       else await notionPage(C, r.nid, null, r.title, r.obj)
     }
+    await notionLinkSources(C)
     await prog.set(tt('문서에 넣는 중…'), 0.97)
     first = notionApply(C, C.o)
   } catch (err) {
@@ -746,9 +1024,10 @@ async function notionRun(C, pick) {
   const s = { pages: kinds('page'), dbs: kinds('db'), rows: kinds('row'), files: C.stats.files }, got = [s.pages ? tt('페이지 {n}개', { n: s.pages }) : '', s.dbs ? tt('데이터베이스 {n}개({rows})', { n: s.dbs, rows: tt('행 {n}개', { n: s.rows }) }) : '', s.files ? tt('파일 {n}개', { n: s.files }) : ''].filter(Boolean)
   await modal({ title: got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다'), body: h('div', null,
     h('p', null, got.length ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
+    C.stats.icons ? h('p', { class: 'x-msg' }, tt('노션 기본 아이콘 {n}개는 비슷한 선 아이콘으로 바꿨습니다. 아이콘을 누르면 다른 아이콘으로 바꿀 수 있습니다.', { n: C.stats.icons })) : null,
     C.skipped.length ? h('details', { class: 'x-skip', open: C.skipped.length <= 8 }, h('summary', null, tt('건너뛴 항목 {n}개', { n: C.skipped.length })),
       h('ul', null, C.skipped.slice(0, 300).map((x) => h('li', null, x)))) : null) })
-  return { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, skipped: C.skipped.slice(), requests: C.calls }
+  return { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls }
 }
 /** 대화상자 흐름: 시크릿 → 고르기 → 가져오기. opt: { parent } */
 async function notionImportFlow(opt = {}) {

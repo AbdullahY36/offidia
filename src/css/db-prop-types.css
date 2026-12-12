@@ -33,6 +33,7 @@ a.db-rel:hover{background:var(--press)}
 .dbpop .fx-fn .faint{margin-left:auto;text-align:right}
 .dbpop .hint{font-size:12px;line-height:1.5}
 .dbpop .row select.gsel{flex:none;width:86px;padding:4px}
+.dbpop .row select.rel{flex:none;width:92px;padding:4px 2px}
 .dbpop .oi .og{margin-left:auto;font-size:12px}
 .dbpop .oi .og~.ck,.dbpop .oi .og~.oe{margin-left:0}
 .dbpop .olist.rel .oi:hover{background:var(--hover)}

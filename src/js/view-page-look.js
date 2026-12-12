@@ -51,20 +51,23 @@ function setPageLook(id, key, val) {
   commit(() => { const q = pageById(id); if (!q) return; if (val) q[key] = val; else delete q[key] })
 }
 
-// 아이콘: 이모지는 Twemoji 그림(emojiNode — 묶음에 없으면 글자 그대로), 이미지는 <img>
+// 아이콘: 이모지는 Twemoji 그림(emojiNode — 묶음에 없으면 글자 그대로), 이미지는 <img>, 'icon:이름:색'은 Lucide 선 아이콘(page-icons.js)
 const isIconImg = (s) => /^(asset:|data:image\/|https?:)/i.test(str(s))
 function iconNode(icon) {
+  if (isPageIcon(icon)) return pageIconNode(icon)
   if (!isIconImg(icon)) return emojiNode(icon)
   const src = safeSrc(resolveSrc(icon))
   return src ? h('img', { class: 'icon-img', src, alt: '', draggable: 'false', referrerpolicy: 'no-referrer' }) : '🖼'
 }
-/** 글자만 쓸 수 있는 곳(Markdown, 복사한 텍스트)용: 이미지 아이콘이면 fallback */
-const iconText = (icon, fallback = '') => (isIconImg(icon) ? fallback : icon || fallback)
+/** 글자만 쓸 수 있는 곳(Markdown, 복사한 텍스트)용: 이미지 · 선 아이콘이면 fallback */
+const iconText = (icon, fallback = '') => (isIconImg(icon) || isPageIcon(icon) ? fallback : icon || fallback)
 function setMentionIcon(a, p) {
   const img = p && isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) : ''
-  a.dataset.icon = !p ? '⚠️' : img ? '' : iconText(p.icon, p.db ? '🗂️' : '📄')
+  const line = p && isPageIcon(p.icon)
+  a.dataset.icon = !p ? '⚠️' : img || line ? '' : iconText(p.icon, p.db ? '🗂️' : '📄')
   a.classList.toggle('img-icon', !!img)
   a.classList.remove('emo-icon')
+  if (mentionPageIcon(a, line ? p.icon : '')) return
   if (img) a.style.setProperty('--mi', `url("${img.replace(/["\\\s]/g, (c) => encodeURIComponent(c))}")`)
   else if (!mentionEmoji(a, a.dataset.icon)) a.style.removeProperty('--mi')
 }
@@ -96,7 +99,8 @@ function updateFavicon(p) {
   if (favBase == null) favBase = link.getAttribute('href') || ''
   let href = favBase
   const icon = (p && p.icon) || str(S.doc.icon)
-  if (icon) {
+  if (isPageIcon(icon)) href = pageIconUrl(icon, pageIconHex(icon, matchMedia('(prefers-color-scheme: dark)').matches)) || favBase // 아직 못 풀었으면 다 풀린 뒤 다시
+  else if (icon) {
     href = isIconImg(icon) ? safeSrc(resolveSrc(icon)) || favBase
       : emojiSrc(icon) || 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${escapeHtml(icon)}</text></svg>`)
   }
@@ -271,8 +275,8 @@ function setCover(pageId, v) {
     q.cover = v
   })
 }
-/** 탭이 있는 작은 고르기 창(아이콘·커버 공용). tabs: [{label, build() → Node, focus?: 선택자}] */
-function openPicker(anchor, tabs, { onRemove = null } = {}) {
+/** 탭이 있는 작은 고르기 창(아이콘·커버 공용). tabs: [{label, build() → Node, focus?: 선택자}], start: 처음 보일 탭 번호 */
+function openPicker(anchor, tabs, { onRemove = null, start = 0 } = {}) {
   if (popRepress(anchor.getBoundingClientRect())) { closeMenu(); return } // 여는 단추를 다시 눌렀다: 닫기만(ui-menu.js)
   closeMenu()
   const body = h('div', { class: 'ep-body' })
@@ -289,10 +293,11 @@ function openPicker(anchor, tabs, { onRemove = null } = {}) {
   menu = { el, items: [], active: 0, keyboard: false }
   const rect = anchor.getBoundingClientRect()
   placePopup(el, rect)
-  show(tabs[0])
+  const first = tabs[start] || tabs[0]
+  show(first)
   placePopup(el, rect)
   // 다시 배치하며 body에 옮겨 붙이면 초점이 풀리므로 첫 탭의 입력 칸에 다시 준다
-  const f0 = tabs[0].focus && body.querySelector(tabs[0].focus)
+  const f0 = first.focus && body.querySelector(first.focus)
   if (f0) f0.focus({ preventScroll: true })
 }
 /** 이미지 주소 입력 줄. http(s) 주소만 받는다. */

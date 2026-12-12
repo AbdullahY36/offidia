@@ -20,6 +20,12 @@
 .emoji-grid button{border:0;background:none;font-size:20px;height:32px;border-radius:5px;cursor:pointer;padding:0;line-height:1}
 .emoji-grid button:hover,.emoji-grid button.kb{background:var(--hover)}
 .epick .ep-credit{font-size:11px;color:var(--faint);padding:10px 2px 4px}
+.pi-grid button{display:grid;place-items:center;color:var(--fg)}
+.epick .pi-colors{display:flex;align-items:center;gap:6px;padding:0 10px 8px}
+.epick .pi-sw{width:18px;height:18px;border:0;border-radius:50%;padding:0;cursor:pointer;background:var(--sw,var(--pgi-def));box-shadow:inset 0 0 0 1px rgba(128,128,128,.3)}
+.epick .pi-sw.on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--sw,var(--pgi-def))}
+.epick .pi-sw:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.pi-sw[data-c=gray]{--sw:var(--t-gray)}.pi-sw[data-c=brown]{--sw:var(--t-brown)}.pi-sw[data-c=orange]{--sw:var(--t-orange)}.pi-sw[data-c=yellow]{--sw:var(--t-yellow)}.pi-sw[data-c=green]{--sw:var(--t-green)}.pi-sw[data-c=blue]{--sw:var(--t-blue)}.pi-sw[data-c=purple]{--sw:var(--t-purple)}.pi-sw[data-c=pink]{--sw:var(--t-pink)}.pi-sw[data-c=red]{--sw:var(--t-red)}
 .epick .ep-up{padding:14px 12px;display:flex;flex-direction:column;gap:8px}
 .epick .ep-up .row{display:flex;gap:6px}
 .epick .ep-up button{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:5px 12px;cursor:pointer}

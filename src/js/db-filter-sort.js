@@ -9,6 +9,21 @@ const FILTER_OPS = {
   checkbox: [['checked', tt('체크됨', null, 'filter')], ['unchecked', tt('체크 안 됨', null, 'filter')]],
 }
 const NO_VALUE_OPS = new Set(['empty', 'not_empty', 'checked', 'unchecked'])
+// 날짜 필터의 상대 날짜(저장 값 = 노션 API와 같은 이름): [화면 이름, 옮길 양, 단위(d 일 · m 달)]. 거를 때마다 오늘을 기준으로 푼다
+const DATE_REL = { today: [tt('오늘'), 0, 'd'], yesterday: [tt('어제'), -1, 'd'], tomorrow: [tt('내일'), 1, 'd'],
+  one_week_ago: [tt('1주 전'), -7, 'd'], one_week_from_now: [tt('1주 후'), 7, 'd'], one_month_ago: [tt('1개월 전'), -1, 'm'],
+  one_month_from_now: [tt('1개월 후'), 1, 'm'], one_year_ago: [tt('1년 전'), -12, 'm'], one_year_from_now: [tt('1년 후'), 12, 'm'] }
+const isRelDate = (v) => typeof v === 'string' && Object.hasOwn(DATE_REL, v)
+function relDateYmd(v) {
+  const [, n, unit] = DATE_REL[v], d = new Date()
+  if (unit === 'm') { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())) }
+  else d.setDate(d.getDate() + n)
+  return ymd(d)
+}
+/** 날짜 필터 값 → 비교할 날짜(YYYY-MM-DD). 상대 날짜는 오늘 기준 */
+const filterDate = (v) => (isRelDate(v) ? relDateYmd(v) : datePart(v))
+/** 날짜 필터 값의 화면 글자 */
+const filterDateText = (v) => (isRelDate(v) ? DATE_REL[v][0] : fmtDate(v))
 /** 필터 연산의 종류. 속성(권장 — 수식·롤업의 결과 유형을 푼다)이나 유형 이름을 받는다. */
 function opKind(type) {
   if (isObj(type)) type = effType(type)
@@ -36,7 +51,7 @@ function matchFilter(row, p, f) {
     }
     case 'multi': { if (!f.value) return true; const has = Array.isArray(v) && v.includes(f.value); return f.op === 'has_not' ? !has : has }
     case 'date': {
-      const b = f.value === 'today' ? ymd(new Date()) : datePart(f.value)
+      const b = filterDate(f.value)
       if (!b) return true
       const a = datePart(v), z = dateEndPart(v) // 기간이면 시작 a ~ 끝 z
       if (!a) return false
@@ -143,7 +158,7 @@ function filterNodeText(dbp, n) {
   let val = ''
   if (!NO_VALUE_OPS.has(n.op)) {
     if (OPTION_TYPES.has(p.type)) val = (optOf(p, n.value) || {}).name || ''
-    else if (opKind(p) === 'date') val = n.value === 'today' ? tt('오늘') : fmtDate(n.value)
+    else if (opKind(p) === 'date') val = filterDateText(n.value)
     else val = String(n.value ?? '')
   }
   return `${p.name}: ${opLabel(p, n.op)}${val ? ' ' + val : ''}`

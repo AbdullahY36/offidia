@@ -201,12 +201,14 @@ function showConflict() {
   const msg = c.kind === 'invalid'
     ? tt('{name}의 문서 블록을 읽을 수 없습니다. 다른 프로그램이 고치는 중이거나 JSON이 깨졌습니다. 파일이 바로잡히면 자동으로 다시 불러오며, 그동안 저장은 멈춥니다.', { name })
     : tt('{name}이(가) 다른 곳에서 바뀌었는데, 여기에도 아직 저장되지 않은 변경이 있습니다.', { name })
-  ui.banner.replaceChildren(...[h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' }, msg),
+  showBanner('conflict', [h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' }, msg),
     c.kind === 'both' && h('button', { onclick: () => resolveConflict('disk') }, tt('파일 내용 불러오기')),
-    h('button', { class: 'primary', onclick: () => resolveConflict('mine') }, tt('내 버전으로 덮어쓰기'))].filter(Boolean))
-  ui.banner.hidden = false
+    h('button', { class: 'primary', onclick: () => resolveConflict('mine') }, tt('내 버전으로 덮어쓰기'))])
 }
-function hideBanner() { if (ui.banner) { ui.banner.hidden = true; ui.banner.textContent = '' } }
+// 위쪽 띠는 하나를 돌려 쓴다(임시본 · 충돌 · 클라우드 다시 잇기 …). kind로 지금 무엇을 묻는 띠인지 적어 둔다
+function showBanner(kind, children) { ui.banner.replaceChildren(...children.filter(Boolean)); ui.banner.dataset.kind = kind; ui.banner.hidden = false }
+function hideBanner() { if (ui.banner) { ui.banner.hidden = true; ui.banner.textContent = ''; delete ui.banner.dataset.kind } }
+const bannerKind = () => (ui.banner && !ui.banner.hidden && ui.banner.dataset.kind) || ''
 function resolveConflict(which) {
   return diskTask(async () => {
     const handle = F.handle

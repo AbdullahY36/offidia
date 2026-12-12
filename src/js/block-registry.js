@@ -135,8 +135,9 @@ function normalizeDoc(raw) {
   normalizeDbRows(doc)
   return doc
 }
+/** 문서 JSON 글 → 문서. 배포본의 시작 문서 그대로면 지금 언어로 옮긴다(demoLocalize): 부팅 · 파일 연결 · 외부 변경 어디서 읽어도 같은 문서가 된다. */
 function parseDocText(text) {
-  try { return normalizeDoc(JSON.parse(text)) } catch { return null }
+  try { return normalizeDoc(demoLocalize(text, JSON.parse(text))) } catch { return null }
 }
 
 /** docId를 주지 않으면 새로 만든다. 빈 셸은 파일 위치에서 얻은 id를 줘서, 저장 전 새로고침해도

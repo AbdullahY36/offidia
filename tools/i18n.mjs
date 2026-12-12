@@ -7,19 +7,23 @@
 //                                       빠진 키는 null 로 자리만 만들고, 소스에서 쓰지 않는 키는 뺀다
 //   node tools/i18n.mjs --merge <언어> <조각.json>…   { "원문": "번역" } 조각을 사전에 합친다(이미 다른 번역이 있으면 알리고 둔다). --sync 와 함께 쓴다
 //   node tools/i18n.mjs --missing <언어>              빠진 원문을 { "원문": null } JSON 으로 보인다(번역 맡길 때)
+//   node tools/i18n.mjs --merge-demo <언어> <조각.json>…  시작 문서(데모) 사전(src/js/demo-<언어>.js)에 합친다. --sync 와 함께 쓴다
+//   node tools/i18n.mjs --missing-demo <언어>         시작 문서에서 빠진 원문을 JSON 으로 보인다
 //   --all  감싸지 않은 한글 문자열을 다 보인다(기본은 앞의 몇 개)      --src <폴더>  다른 src 폴더
 //
 // 규칙(src/js/i18n.js 머리 주석과 같다)
 // - 화면 글은 tt('한국어 원문', vars?, 맥락?) 로 쓴다(문장 가운데 요소를 끼우는 ttParts('원문', nodes, 맥락?)도 같은 키를 쓴다). 첫 인자는 문자열 리터럴(자리 표시는 {이름}). 맥락이 있으면 사전 키는 '맥락::원문'.
 // - 번역하지 않는 한글 문자열(입력 패턴, 검색 키워드 등)은 그 줄에 // i18n-ignore 를 단다. kw: 값과 이모지 사전의 키워드는 저절로 빠진다.
 // - 함수 이름 tt 를 지역 변수·매개변수로 쓰면 그 안에서 번역이 깨진다 → 오류.
+// - 시작 문서(src/doc.json)는 한국어로 쓰고, 언어별 데모 사전 demo-<언어>.js 가 글을 통째로 옮긴다(규칙은 src/js/i18n.js 의 "시작 문서" 주석).
+//   사전의 src 는 doc.json 글의 지문이라 doc.json 을 고치면 --sync 로 다시 맞춘다. 글자가 든 그림 · 파일(svg · csv …)은 assets 에 그 언어판을 둔다.
 import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HANGUL = /[가-힣ㄱ-ㆎ]/
-const SKIP_FILES = new Set(['icons-data.js', 'twemoji-data.js'])
+const SKIP_FILES = new Set(['icons-data.js', 'twemoji-data.js', 'icon-pack-data.js'])
 const KEYWORDS_BEFORE_REGEX = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await', 'instanceof'])
 
 // ---- 아주 작은 JS 어휘 분석: 문자열 · 템플릿 · 이름 · 기호. 주석과 정규식은 건너뛴다 ----
@@ -130,7 +134,7 @@ function scanFile(name, src) {
   const calls = [], errors = [], loose = []
   const lines = src.split('\n')
   const ignored = (pos) => /i18n-ignore/.test(lines[lineOf(src, pos) - 1] || '')
-  const isCatalog = /^i18n-[\w-]+\.js$/.test(name)
+  const isCatalog = /^(i18n|demo)-[\w-]+\.js$/.test(name)
   const walk = (toks) => {
     const used = new Set()
     for (let k = 0; k < toks.length; k++) {
@@ -216,6 +220,83 @@ function loadCatalogs(jsDir) {
 const slots = (s) => new Set((String(s).match(/\{\w+\}/g) || []))
 const sameSlots = (a, b) => { const x = slots(a), y = slots(b); return x.size === y.size && [...x].every((v) => y.has(v)) }
 
+// ---- 시작 문서(데모) 사전 ----
+// 지문은 앱과 같은 함수로 만든다(core-base.js 의 cyrb53 을 그대로 읽어 쓴다)
+function loadCyrb53(jsDir) {
+  const m = /^function cyrb53[\s\S]*?^}/m.exec(fs.readFileSync(path.join(jsDir, 'core-base.js'), 'utf8'))
+  if (!m) throw new Error('core-base.js 에서 cyrb53 을 찾지 못했습니다')
+  return vm.runInNewContext(m[0] + '\ncyrb53')
+}
+/** data URL 이 글(svg · csv …)이면 그 글, 아니면 null */
+function dataText(src) {
+  const m = /^data:([^;,]+)((?:;[^,]*)?),(.*)$/s.exec(String(src))
+  if (!m || !/^(image\/svg\+xml|text\/|application\/(json|xml))/.test(m[1])) return null
+  try { return /;base64/.test(m[2]) ? Buffer.from(m[3], 'base64').toString('utf8') : decodeURIComponent(m[3]) } catch { return null }
+}
+/** doc.json → { print, strings: Map(원문 → 묶음 이름), textAssets: [id…] (한글이 든 글 에셋) } */
+function demoSource(srcDir) {
+  const jsDir = path.join(srcDir, 'js')
+  const file = path.join(srcDir, 'doc.json')
+  const text = fs.readFileSync(file, 'utf8').trim()
+  const cyrb53 = loadCyrb53(jsDir)
+  const doc = JSON.parse(text)
+  const strings = new Map()
+  const walk = (v, group) => {
+    if (typeof v === 'string') { if (HANGUL.test(v) && !strings.has(v)) strings.set(v, group); return }
+    if (Array.isArray(v)) { for (const x of v) walk(x, group); return }
+    if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x, group)
+  }
+  const GROUP = { trash: '휴지통', templates: '템플릿', history: '버전 기록' }
+  for (const [k, v] of Object.entries(doc)) {
+    if (k === 'assets') continue
+    if (k === 'pages' && Array.isArray(v)) { for (const p of v) walk(p, `${p.id} ${p.title || ''}`.trim()); continue }
+    walk(v, GROUP[k] || '문서')
+  }
+  const textAssets = Object.entries(doc.assets || {}).filter(([, s]) => { const t = dataText(s); return t != null && HANGUL.test(t) }).map(([k]) => k)
+  return { print: text.length + ':' + cyrb53(text).toString(36), strings, textAssets, assetIds: new Set(Object.keys(doc.assets || {})) }
+}
+function loadDemoCatalogs(jsDir) {
+  const out = {}
+  for (const f of fs.readdirSync(jsDir)) {
+    const m = /^demo-([\w-]+)\.js$/.exec(f)
+    if (!m) continue
+    const text = fs.readFileSync(path.join(jsDir, f), 'utf8')
+    const ctx = { DEMO_I18N: {} }
+    try { vm.runInNewContext(text, ctx, { filename: f }) } catch (e) { throw new Error(`${f}: 읽지 못했습니다: ${e.message}`) }
+    const L = ctx.DEMO_I18N[m[1]] || {}
+    out[m[1]] = { file: path.join(jsDir, f), text, src: String(L.src || ''), t: L.t || {}, assets: L.assets || {} }
+  }
+  return out
+}
+/** 언어별: 빠진 번역, 쓰지 않는 번역, 지문이 다른지, 옮기지 않은 글 에셋 */
+export function demoReport(srcDir) {
+  const D = demoSource(srcDir)
+  const catalogs = loadDemoCatalogs(path.join(srcDir, 'js'))
+  const langs = {}
+  for (const [lang, cat] of Object.entries(catalogs)) {
+    const missing = [...D.strings.keys()].filter((k) => typeof cat.t[k] !== 'string' || cat.t[k] === '')
+    const unused = Object.keys(cat.t).filter((k) => !D.strings.has(k) && !D.strings.has(k.replace(/^[\w-]+::/, '')))
+    const bad = Object.entries(cat.t).filter(([, v]) => v != null && typeof v !== 'string').map(([k]) => `demo-${lang}: "${k}": 번역 값이 글자가 아닙니다`)
+    const missingAssets = D.textAssets.filter((k) => typeof cat.assets[k] !== 'string')
+    const unusedAssets = Object.keys(cat.assets).filter((k) => !D.assetIds.has(k))
+    langs[lang] = { missing, unused, bad, stale: cat.src !== D.print, missingAssets, unusedAssets }
+  }
+  return { ...D, catalogs, langs }
+}
+const demoProblems = (L) => L.missing.length || L.stale || L.missingAssets.length
+function writeDemoCatalog(lang, cat, D) {
+  const head = cat.text.slice(0, cat.text.indexOf(`DEMO_I18N.${lang} = {`))
+  let body = '', group = null
+  const ctxKeys = Object.keys(cat.t).filter((k) => /^[\w-]+::/.test(k) && D.strings.has(k.replace(/^[\w-]+::/, '')))
+  for (const [k, g] of D.strings) {
+    if (g !== group) { body += `${body ? '\n' : ''}    // ${g}\n`; group = g }
+    body += `    ${q(k)}: ${val(cat.t[k])},\n`
+    for (const c of ctxKeys) if (c.replace(/^[\w-]+::/, '') === k) body += `    ${q(c)}: ${val(cat.t[c])},\n`
+  }
+  const assets = Object.keys(cat.assets).filter((k) => D.assetIds.has(k)).map((k) => `    ${q(k)}: ${q(cat.assets[k])},\n`).join('')
+  fs.writeFileSync(cat.file, `${head}DEMO_I18N.${lang} = {\n  src: ${q(D.print)},\n  t: {\n${body}  },\n  assets: {\n${assets}  },\n}\n`)
+}
+
 /** src 폴더 전체 보고 */
 export function i18nReport(srcDir) {
   const jsDir = path.join(srcDir, 'js')
@@ -248,7 +329,9 @@ export function i18nReport(srcDir) {
     langs[lang] = { missing, unused, bad }
     errors.push(...bad)
   }
-  return { keys, errors, loose, langs, catalogs, order }
+  let demo = null
+  if (fs.existsSync(path.join(srcDir, 'doc.json'))) { demo = demoReport(srcDir); for (const L of Object.values(demo.langs)) errors.push(...L.bad) }
+  return { keys, errors, loose, langs, catalogs, order, demo }
 }
 
 // ---- 사전 파일 다시 쓰기 ----
@@ -271,7 +354,7 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve
 if (isMain) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const args = process.argv.slice(2)
-  const opt = { src: path.join(root, 'src'), check: false, sync: false, all: false, merge: null, missing: null }
+  const opt = { src: path.join(root, 'src'), check: false, sync: false, all: false, merge: null, missing: null, mergeDemo: null, missingDemo: null }
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
     if (a === '--check') opt.check = true
@@ -280,6 +363,8 @@ if (isMain) {
     else if (a === '--src') opt.src = path.resolve(args[++i])
     else if (a === '--missing') opt.missing = args[++i]
     else if (a === '--merge') { opt.merge = { lang: args[++i], files: [] }; while (args[i + 1] && !args[i + 1].startsWith('--')) opt.merge.files.push(args[++i]) }
+    else if (a === '--missing-demo') opt.missingDemo = args[++i]
+    else if (a === '--merge-demo') { opt.mergeDemo = { lang: args[++i], files: [] }; while (args[i + 1] && !args[i + 1].startsWith('--')) opt.mergeDemo.files.push(args[++i]) }
     else { console.error(`모르는 옵션: ${a}`); process.exit(2) }
   }
   let r
@@ -290,6 +375,28 @@ if (isMain) {
     if (!L) { console.error(`사전이 없습니다: i18n-${opt.missing}.js`); process.exit(2) }
     console.log(JSON.stringify(Object.fromEntries(L.missing.map((k) => [k, null])), null, 2))
     process.exit(0)
+  }
+  if (opt.missingDemo) {
+    const L = r.demo && r.demo.langs[opt.missingDemo]
+    if (!L) { console.error(`데모 사전이 없습니다: demo-${opt.missingDemo}.js`); process.exit(2) }
+    console.log(JSON.stringify(Object.fromEntries(L.missing.map((k) => [k, null])), null, 2))
+    process.exit(0)
+  }
+  if (opt.mergeDemo) {
+    const cat = r.demo && r.demo.catalogs[opt.mergeDemo.lang]
+    if (!cat) { console.error(`데모 사전이 없습니다: demo-${opt.mergeDemo.lang}.js`); process.exit(2) }
+    let added = 0
+    for (const f of opt.mergeDemo.files) {
+      const frag = JSON.parse(fs.readFileSync(f, 'utf8'))
+      for (const [k, v] of Object.entries(frag)) {
+        if (v == null || v === '') continue
+        const cur = cat.t[k]
+        if (cur != null && cur !== '' && cur !== v) { console.log(`겹침(그대로 둠): ${JSON.stringify(k)}: ${JSON.stringify(cur)} ↔ ${JSON.stringify(v)} (${path.basename(f)})`); continue }
+        if (cur == null || cur === '') { cat.t[k] = v; added++ }
+      }
+    }
+    console.log(`demo-${opt.mergeDemo.lang}: ${added}개를 합쳤습니다`)
+    if (!opt.sync) { writeDemoCatalog(opt.mergeDemo.lang, cat, { ...r.demo, print: cat.src, strings: new Map([...r.demo.strings, ...Object.keys(cat.t).filter((k) => !r.demo.strings.has(k) && !/^[\w-]+::/.test(k)).map((k) => [k, '(시작 문서에서 쓰지 않음)'])]) }); console.log('(--sync 없이 합쳤습니다: 지문과 쓰지 않는 키는 그대로 둡니다)'); r = i18nReport(opt.src) }
   }
   if (opt.merge) {
     const cat = r.catalogs[opt.merge.lang]
@@ -315,7 +422,14 @@ if (isMain) {
       console.log(`${path.relative(process.cwd(), cat.file)}: 키 ${r.keys.size}개로 정리 (빠진 번역 ${miss}, 뺀 키 ${L.unused.length})`)
       if (L.unused.length) console.log('  뺀 키: ' + L.unused.slice(0, 20).map((k) => JSON.stringify(k)).join(', ') + (L.unused.length > 20 ? ' …' : ''))
     }
-    if (opt.merge) r = i18nReport(opt.src)
+    if (r.demo) for (const [lang, cat] of Object.entries(r.demo.catalogs)) {
+      writeDemoCatalog(lang, cat, r.demo)
+      const L = r.demo.langs[lang]
+      const miss = [...r.demo.strings.keys()].filter((k) => typeof cat.t[k] !== 'string' || cat.t[k] === '').length
+      console.log(`${path.relative(process.cwd(), cat.file)}: 시작 문서의 글 ${r.demo.strings.size}개로 정리 (빠진 번역 ${miss}, 뺀 키 ${L.unused.length}${L.stale ? ', 지문을 새로 맞춤' : ''})`)
+      if (L.unused.length) console.log('  뺀 키: ' + L.unused.slice(0, 20).map((k) => JSON.stringify(k.length > 60 ? k.slice(0, 57) + '…' : k)).join(', ') + (L.unused.length > 20 ? ' …' : ''))
+    }
+    if (opt.merge || opt.mergeDemo || r.demo) r = i18nReport(opt.src)
   }
 
   console.log(`쓰인 원문: ${r.keys.size}개`)
@@ -327,7 +441,12 @@ if (isMain) {
     console.log(`tt()로 감싸지 않은 한글 문자열: ${r.loose.length}개${opt.all ? '' : ' (--all 로 전부)'}`)
     for (const l of r.loose.slice(0, opt.all ? 1e9 : 20)) console.log(`  ${l.file}:${l.line}  ${l.text}`)
   }
+  if (r.demo) for (const [lang, L] of Object.entries(r.demo.langs)) {
+    console.log(`시작 문서 demo-${lang}: 글 ${r.demo.strings.size}개 · 빠진 번역 ${L.missing.length} · 쓰지 않는 번역 ${L.unused.length}` + (L.missingAssets.length ? ` · 옮기지 않은 글 에셋 ${L.missingAssets.join(', ')}` : '') + (L.unusedAssets.length ? ` · 없는 에셋 ${L.unusedAssets.join(', ')}` : ''))
+    if (L.stale) console.log('  src/doc.json 이 사전을 만든 뒤에 바뀌었습니다(이대로면 데모를 옮기지 않습니다) — --sync 로 지문을 맞추고 빠진 번역을 채우세요')
+    if (L.missing.length) console.log('  빠짐: ' + L.missing.slice(0, opt.all ? 1e9 : 10).map((k) => JSON.stringify(k.length > 80 ? k.slice(0, 77) + '…' : k)).join('\n         '))
+  }
   for (const e of r.errors) console.log('오류: ' + e)
-  const fail = r.errors.length || (opt.check && (r.loose.length || Object.values(r.langs).some((L) => L.missing.length)))
+  const fail = r.errors.length || (opt.check && (r.loose.length || Object.values(r.langs).some((L) => L.missing.length) || (r.demo && Object.values(r.demo.langs).some(demoProblems))))
   process.exit(fail ? 1 : 0)
 }

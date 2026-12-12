@@ -39,9 +39,6 @@ no server, no install, no account.
 
 ## Feature tour
 
-Every clip below was recorded by driving offidia with [agent-browser](https://github.com/vercel-labs/agent-browser):
-the clicks, drags, keystrokes and file uploads are real input sent to the app.
-
 ### Write in blocks
 
 Type `/` for the block menu (English names work: `/h2`, `/todo`, `/code`), or use Markdown at the start of
@@ -91,8 +88,9 @@ type and date. Backlinks, favorites and recently visited pages keep related note
 
 ### Make it yours
 
-Covers (colors, gradients, your own images) with adjustable position, emoji or image icons, serif or
-monospace fonts, small text, full width, page lock, and light or dark themes (**Ctrl+Shift+L**).
+Covers (colors, gradients, your own images) with adjustable position, emoji, line icons (the full Lucide set, in any
+text color) or image icons, serif or monospace fonts, small text, full width, page lock, and light or dark themes
+(**Ctrl+Shift+L**).
 
 ![Adding a gradient cover to a page, then switching the theme to dark from the more menu](docs/media/look.gif)
 
@@ -102,7 +100,8 @@ monospace fonts, small text, full width, page lock, and light or dark themes (**
 Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
 **From Notion…** in the same dialog skips the export zip: paste the secret of a Notion internal integration
 and offidia reads the pages you shared with it straight from the Notion API, including sub-pages, databases with their
-property types and relations, and uploaded images and files. The browser talks to Notion directly; there is no server in between.
+property types and relations, and uploaded images and files. Notion's built-in icons become the closest line icon in
+the same color. The browser talks to Notion directly; there is no server in between.
 **Export** writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
 HTML or PDF, zipped when there is more than one file.
 
@@ -213,7 +212,7 @@ Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead o
 ### `window.offidia`
 
 ```js
-offidia.version            // '1.4.0'
+offidia.version            // '1.4.41': major.minor.revision
 offidia.doc()              // a deep copy of the document
 offidia.loadDoc(json)      // replace the whole document (can be undone)
 offidia.setMode('edit')    // or 'view'
@@ -238,8 +237,9 @@ tools/
   build.mjs     src/ → offidia.html
   split.mjs     offidia.html → src/ (for changes that arrive as a single file)
   test.mjs      runs tests/*.test.js in headless Chromium
-  icons.mjs     regenerates the bundled Lucide icon subset
+  icons.mjs     regenerates the bundled Lucide icons (the UI subset, and with tags.json the full page-icon set)
   release.mjs   publishes a GitHub release (the Publish command)
+  release-notes.mjs  release notes: from commit subjects, or written by OpenAI in GitHub Actions
 ```
 
 ```bash
@@ -256,23 +256,6 @@ mkdir ~/offidia-pw && cd ~/offidia-pw && npm init -y && npm i playwright-core
 npx playwright-core install chromium
 NODE_PATH=~/offidia-pw/node_modules node tools/test.mjs   # run from the repository root
 ```
-
-### Releasing
-
-1. Raise `APP_VERSION` in `src/js/core-base.js` (for example `'1.4.1'`) and commit.
-2. Run the **Publish** command, or `node tools/release.mjs` (add `--dry-run` to preview the notes without uploading anything).
-
-The script needs a clean `src/` and `tools/` and a logged-in [GitHub CLI](https://cli.github.com) (`gh auth login`). It:
-
-- builds `offidia.html` with the starter document, without touching the one in the repository root;
-- makes a release commit that is `HEAD` plus that `offidia.html`, outside every branch, and tags it `v<version>`;
-- pushes the tag and runs `gh release create`, attaching the same file;
-- writes the release notes from commit subjects since the previous release (`--notes <file>` to supply your own).
-
-The tag has to contain the file because the app downloads updates from
-`raw.githubusercontent.com/cr545l/offidia/v<version>/offidia.html`. Release attachments cannot be read
-from a web page: their download host sends no CORS headers. If a run stops halfway, run it again: it picks up
-where it left off. If the version has already been released, it stops and suggests the next one.
 
 ## Support
 

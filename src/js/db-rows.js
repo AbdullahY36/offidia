@@ -32,7 +32,7 @@ function fillRowFromFilters(dbp, view, row) {
     if (f.op === 'is' && (p.type === 'select' || p.type === 'status')) { const ov = str(f.value).startsWith('g:') ? boardColValue(p, f.value) : f.value; if (ov) row.props[p.id] = ov }
     else if (f.op === 'has' && p.type === 'multi_select') row.props[p.id] = [f.value]
     else if (f.op === 'checked' && p.type === 'checkbox') row.props[p.id] = true
-    else if (f.op === 'is' && p.type === 'date') row.props[p.id] = f.value === 'today' ? ymd(new Date()) : f.value
+    else if (f.op === 'is' && p.type === 'date') row.props[p.id] = isRelDate(f.value) ? relDateYmd(f.value) : f.value
     else if ((f.op === 'is' || f.op === 'contains') && (p.type === 'text' || p.type === 'url' || p.type === 'email' || p.type === 'phone')) row.props[p.id] = String(f.value)
   }
 }

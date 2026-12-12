@@ -2,11 +2,14 @@
 core-base.js
 i18n.js
 i18n-en.js
+demo-en.js
 icons-data.js
 icons.js
 logo.js
 twemoji-data.js
 twemoji.js
+icon-pack-data.js
+page-icons.js
 core-fileformat.js
 core-sanitize.js
 core-model.js

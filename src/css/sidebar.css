@@ -11,7 +11,7 @@ body.side-resizing iframe{pointer-events:none}
 .ws .ws-icon{flex:none;width:22px;height:22px;margin:-1px;padding:0;border:0;border-radius:4px;background:none;color:var(--fg);display:grid;place-items:center;font-size:18px;line-height:1;cursor:pointer}
 .ws .ws-icon:disabled{cursor:default}
 .ws .ws-icon:not(:disabled):hover{background:var(--hover)}
-.ws .ws-icon .emo,.ws .ws-icon .icon-img{width:18px;height:18px;display:block}
+.ws .ws-icon .emo,.ws .ws-icon .icon-img,.ws .ws-icon .pgi,.ws .ws-icon .pgi-wait{width:18px;height:18px;display:block}
 .ws .ws-icon.empty{color:var(--faint);opacity:0;transition:opacity .15s}
 .ws .ws-icon.empty svg{width:16px;height:16px}
 .ws:hover .ws-icon.empty,.ws .ws-icon.empty:focus-visible{opacity:1}

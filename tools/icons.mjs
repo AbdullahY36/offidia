@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // 아이콘 묶음: src/js 가 쓰는 Lucide 아이콘만 골라 src/js/icons-data.js 를 만든다. Node 내장 모듈만 쓴다.
 //
-//   node tools/icons.mjs <icons.json>   쓰는 아이콘만 뽑아 src/js/icons-data.js 를 다시 쓴다
+//   node tools/icons.mjs <icons.json> [<tags.json>]
+//                                       쓰는 아이콘만 뽑아 src/js/icons-data.js 를 다시 쓴다.
+//                                       tags.json 을 주면 페이지 아이콘 묶음 src/js/icon-pack-data.js 도 다시 쓴다
 //   node tools/icons.mjs --check        소스가 부르는 아이콘이 icons-data.js 에 다 있는지만 본다(빌드도 같은 검사를 한다)
 //
 // <icons.json> 은 Iconify 의 Lucide 모음이다(icones 가 보여 주는 그 데이터).
 //   npm pack @iconify-json/lucide  →  풀면 package/icons.json
+// <tags.json> 은 Lucide 의 검색어 표다(아이콘 이름 → 낱말들). 페이지 아이콘 고르기 창의 검색과 노션 아이콘 대응에 쓴다.
+//   npm pack lucide-static  →  풀면 package/tags.json   (icons.json 과 같은 무렵의 판을 쓴다)
 //
 // "쓰는 아이콘"은 소스에서 찾는다:
 //   - icons.js 의 기호 → 아이콘 표(GLYPH_ICON · TEXT_ICON)의 값
@@ -15,6 +19,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import zlib from 'node:zlib'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const JS = path.join(ROOT, 'src', 'js')
@@ -102,12 +107,69 @@ ${rows.join('\n')}
   console.log(`아이콘 ${names.length}개 → ${path.relative(ROOT, OUT)} (${Buffer.byteLength(text)}바이트)`)
 }
 
+// ---- 페이지 아이콘 묶음: Lucide 전체(숨긴 것 빼고)를 압축해 icon-pack-data.js 로 ----
+const PACK_OUT = path.join(JS, 'icon-pack-data.js')
+const wrap = (s, n) => s.match(new RegExp(`.{1,${n}}`, 'g')).join('\n')
+/** 낱말을 자르지 않고 한 줄 n자 안쪽으로 */
+function wrapWords(words, n) {
+  const lines = []
+  let cur = ''
+  for (const w of words) {
+    if (cur && cur.length + 1 + w.length > n) { lines.push(cur); cur = w } else cur = cur ? cur + ' ' + w : w
+  }
+  if (cur) lines.push(cur)
+  return lines.join('\n')
+}
+function generatePack(src, tagsFile) {
+  const set = JSON.parse(fs.readFileSync(src, 'utf8'))
+  const tags = JSON.parse(fs.readFileSync(tagsFile, 'utf8'))
+  const ok = (n) => { const i = set.icons[n]; return !!i && !i.hidden && (i.width || set.width || 24) === 24 && (i.height || set.height || 24) === 24 }
+  const names = Object.keys(set.icons).filter(ok).sort()
+  const canon = (n, seen = 0) => (ok(n) ? n : set.aliases && set.aliases[n] && seen < 9 ? canon(set.aliases[n].parent, seen + 1) : null)
+  const aliases = Object.keys(set.aliases || {}).sort().map((a) => [a, canon(a)]).filter(([a, c]) => c && a !== c)
+  const word = (w) => String(w).toLowerCase().trim().replace(/[\s,=\t\n]+/g, ' ').trim()
+  let tagged = 0
+  const lines = names.map((n) => {
+    const body = compact(set.icons[n].body)
+    if (/[\t\n`\\]/.test(body) || body.includes('${')) throw new Error('묶을 수 없는 글자가 든 아이콘: ' + n)
+    const t = [...new Set((Array.isArray(tags[n]) ? tags[n] : []).map(word).filter(Boolean))]
+    if (t.length) tagged++
+    return body + '\t' + t.join(',')
+  })
+  const plain = lines.join('\n')
+  const packed = zlib.deflateRawSync(Buffer.from(plain), { level: 9 }).toString('base64')
+  const ver = (f) => { try { return JSON.parse(fs.readFileSync(path.join(path.dirname(f), 'package.json'), 'utf8')).version } catch { return '' } }
+  const text = `// ---- 페이지 아이콘 데이터 (자동 생성: node tools/icons.mjs <icons.json> <tags.json> — 손으로 고치지 않는다) ------
+// 페이지 · 콜아웃 · 문서 아이콘으로 고를 수 있는 Lucide 아이콘 전체 ${names.length}개(검색어가 있는 것 ${tagged}개). 그리는 쪽은 page-icons.js.
+//  - PAGE_ICON_NAMES    아이콘 이름(빈칸 · 줄바꿈으로 나눈다). 아래 묶음의 순서
+//  - PAGE_ICON_ALIASES  바뀌기 전 이름=지금 이름(빈칸으로 나눈다). 예전 이름으로 저장된 값도 그린다
+//  - PAGE_ICON_PACK     이름 순서대로 "24×24 <svg> 안쪽\\t검색어,검색어…" 를 줄바꿈으로 이어 deflate-raw로 압축한 base64
+//                       (평문 ${Buffer.byteLength(plain)}바이트 → 압축 ${Math.ceil(packed.length * 3 / 4)}바이트. 줄바꿈은 atob이 무시한다)
+// 출처: Iconify @iconify-json/lucide${ver(src) ? ' ' + ver(src) : ''} · 검색어 lucide-static${ver(tagsFile) ? ' ' + ver(tagsFile) : ''} tags.json
+${LICENSE}
+const PAGE_ICON_NAMES = \`
+${wrapWords(names, 118)}
+\`
+const PAGE_ICON_ALIASES = \`
+${wrapWords(aliases.map(([a, c]) => a + '=' + c), 118)}
+\`
+const PAGE_ICON_PACK = \`
+${wrap(packed, 120)}
+\`
+`
+  fs.writeFileSync(PACK_OUT, text)
+  console.log(`페이지 아이콘 ${names.length}개(별칭 ${aliases.length}개) → ${path.relative(ROOT, PACK_OUT)} (${Buffer.byteLength(text)}바이트)`)
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = process.argv[2]
-  if (!arg || arg === '--help') { console.log('node tools/icons.mjs <icons.json> | --check'); process.exit(arg ? 0 : 1) }
+  if (!arg || arg === '--help') { console.log('node tools/icons.mjs <icons.json> [<tags.json>] | --check'); process.exit(arg ? 0 : 1) }
   if (arg === '--check') {
     const miss = missingIcons()
     if (miss.length) { for (const [n, w] of miss) console.error(`없는 아이콘: ${n} (${w.join(', ')})`); process.exit(1) }
     console.log(`아이콘 확인: ${builtIcons().size}개, 빠진 것 없음`)
-  } else generate(arg)
+  } else {
+    generate(arg)
+    if (process.argv[3]) generatePack(arg, process.argv[3])
+  }
 }

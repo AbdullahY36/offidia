@@ -6,8 +6,9 @@ const DOC_BLOCK_ID = 'offidia-doc'
 // 이 코드는 script 요소 안에 실려 있으므로 닫는 태그를 문자열 그대로 쓰면 안 된다.
 const SCRIPT_CLOSE = '</scr' + 'ipt>'
 const APP_NAME = 'offidia'
-// 앱 버전. 릴리즈 태그(v<버전>)와 같아야 한다: Publish(tools/release.mjs)가 이 줄을 읽고, 업데이트(app-update.js)가 받은 파일의 이 줄로 버전을 확인한다.
-const APP_VERSION = '1.4.0'
+// 앱 버전 '주.부.리비전'. 소스에는 틀만 두고 빌드(tools/assemble.mjs)가 x 를 리비전 수(git rev-list --count HEAD)로 바꿔 넣는다.
+// 릴리즈 태그는 v<버전>이고, 업데이트(app-update.js)는 받은 파일의 이 줄로 버전을 확인한다. 주 · 부 번호만 손으로 고친다.
+const APP_VERSION = '1.4.x'
 
 // 부팅 직후, 런타임이 DOM을 바꾸기 전에 셸을 복제해 둔다.
 // 파일 핸들이 없을 때(다운로드 저장)만 쓰는 대체 경로다. 핸들이 있으면 디스크의 실제 바이트에 splice한다.

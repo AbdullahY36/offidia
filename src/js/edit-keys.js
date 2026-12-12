@@ -105,7 +105,24 @@ function onEnter(e, el, b) {
     else codeInsert(el, b, '\n', { indent: true })
     return
   }
-  if (e.shiftKey) return // 블록 안 줄바꿈(<br>)은 브라우저에 맡긴다
+  if (e.shiftKey) {
+    const tail = el.textContent.slice(caretOffset(el))
+    if ((tail === '' || tail === '\u200b') && !edgeLineBreak(el, true)) {
+      const sel = getSelection()
+      if (!sel.rangeCount || !el.contains(sel.focusNode)) return
+      e.preventDefault()
+      domEdit(el, () => {
+        const range = sel.getRangeAt(0)
+        if (tail) range.setEnd(el, el.childNodes.length)
+        range.deleteContents()
+        // 끝 줄의 캐럿을 세우기 위해 Chromium이 넣는 두 번째 줄바꿈을 폭 없는 공백으로 대신한다.
+        const line = document.createTextNode('\n\u200b')
+        range.insertNode(line)
+        sel.collapse(line, 1)
+      })
+    }
+    return
+  }
   e.preventDefault()
   if (slash) closeSlash()
   const text = el.textContent
@@ -143,9 +160,24 @@ function onEnter(e, el, b) {
     } else insertAfter(b.id, nb, { asChild })
   }, { focus: [nb.id, 0] })
 }
+function edgeLineBreak(el, end) {
+  if (!el.querySelector('br')) return null
+  const sel = getSelection()
+  if (!el.contains(sel.focusNode)) return null
+  const rest = document.createRange()
+  rest.selectNodeContents(el)
+  if (end) rest.setStart(sel.focusNode, sel.focusOffset)
+  else rest.setEnd(sel.focusNode, sel.focusOffset)
+  const breaks = [...el.querySelectorAll('br')]
+  if (!end) breaks.reverse()
+  return breaks.find((br) => {
+    const siblings = [...br.parentNode.childNodes]
+    return rest.comparePoint(br.parentNode, siblings.indexOf(br) + (end ? 0 : 1)) === 0
+  })
+}
 function onBackspace(e, el, b) {
   const sel = getSelection()
-  if (!sel.isCollapsed || caretOffset(el) !== 0) return
+  if (!sel.isCollapsed || caretOffset(el) !== 0 || edgeLineBreak(el, false)) return
   if (b.type === 'code') {
     if (el.textContent) return
     e.preventDefault()
@@ -179,12 +211,14 @@ function onBackspace(e, el, b) {
 }
 function onDelete(e, el, b) {
   const sel = getSelection()
-  if (!sel.isCollapsed || caretOffset(el) !== el.textContent.length || b.type === 'code') return
+  const off = caretOffset(el)
+  if (!sel.isCollapsed || b.type === 'code' || el.textContent.slice(off).replace(/^\u200b$/, '') !== '') return
+  const br = edgeLineBreak(el, true)
+  if (br) { e.preventDefault(); domEdit(el, () => br.remove()); return }
   const nextId = visibleNeighbor(b.id, 1)
   if (!nextId) return
   const nb = blockById(nextId)
   e.preventDefault()
-  const off = el.textContent.length
   if (BLOCK_DEFS[nb.type]) { selectBlocks([nb.id]); return }
   if (!isRich(nb.type)) { if (nb.type !== 'code') commit(() => removeBlock(nb.id), { focus: [b.id, off] }); return }
   commit(() => { b.html = sanitizeInline((b.html || '') + (nb.html || '')); removeBlock(nb.id) }, { focus: [b.id, off] })
