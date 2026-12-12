@@ -22,9 +22,19 @@ body.db-resizing,body.db-resizing *{cursor:col-resize!important;user-select:none
 .db-td .pills{flex-wrap:nowrap}
 .editing .db-td.ed:hover{background:var(--hover)}
 .db-td.title{font-weight:500}
-.db-td .db-open{position:absolute;right:6px;top:6px;display:none;border:1px solid var(--line);background:var(--bg);border-radius:4px;font-size:12px;line-height:20px;padding:0 6px;color:var(--muted);cursor:pointer;font-weight:400}
+/* 제목 칸의 [열기]: 글 위에 겹쳐 띄우지 않고 한 줄에 나란히 둔다(들여쓰기 · ▸ · 제목 · 열기). 단추가 보이면(행에 올렸을 때)
+   제목이 그 앞에서 말줄임(…)으로 줄어든다. 편집 중에는 칸 전체가 입력 칸 하나로 바뀐다(editCell). */
+.db-td.title{display:flex;align-items:center}
+.db-td.title>.tv{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.db-td .db-open{flex:none;margin-left:auto;display:none;border:1px solid var(--line);background:var(--bg);border-radius:4px;font-size:12px;line-height:20px;padding:0 6px;color:var(--muted);cursor:pointer;font-weight:400}
 .db-tr:hover .db-td .db-open{display:block}
+.db-tr:hover .db-td.title>.tv{margin-right:6px}
 .db-td .db-open:hover{background:var(--hover)}
+/* 줄바꿈 칸: 올릴 때마다 제목이 다시 줄바꿈되어 행 높이가 흔들리지 않게, 단추 자리를 늘 비워 두고 보이기만 바꾼다 */
+.db-td.title.wrapped{align-items:flex-start}
+.db-td.title.wrapped>.tv{margin-right:6px}
+.db-td.title.wrapped>.db-open{display:block;visibility:hidden}
+.db-tr:hover .db-td.title.wrapped>.db-open{visibility:visible}
 .db-td.t-number{text-align:right;font-variant-numeric:tabular-nums}
 .db-td input[type=checkbox],.db-prop input[type=checkbox],.db-card input[type=checkbox],.db-gcard input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle;accent-color:var(--accent);pointer-events:none}
 .db-rh{display:grid;place-items:center;color:transparent;cursor:grab;font-size:12px;letter-spacing:-2px;border-radius:4px;user-select:none;touch-action:none}

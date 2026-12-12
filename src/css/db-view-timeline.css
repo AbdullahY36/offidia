@@ -15,8 +15,13 @@
 .tl-c input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle;accent-color:var(--accent);pointer-events:none}
 .editing .tl-c.ed{cursor:pointer}
 .editing .tl-c.ed:hover{background:var(--hover)}
-.tl-c .db-open{position:absolute;right:6px;top:6px;display:none;border:1px solid var(--line);background:var(--bg);border-radius:4px;font-size:12px;line-height:20px;padding:0 6px;color:var(--muted);cursor:pointer;font-weight:400}
+/* 제목 칸의 [열기]: 표와 같이 글과 한 줄에 나란히 둔다. 보이면 제목이 그 앞에서 말줄임으로 줄어든다(겹치지 않는다) */
+.tl-c.title{display:flex;align-items:center}
+.tl-c.title>.tv{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tl-c .db-open{flex:none;margin-left:auto;display:none;border:1px solid var(--line);background:var(--bg);border-radius:4px;font-size:12px;line-height:20px;padding:0 6px;color:var(--muted);cursor:pointer;font-weight:400}
 .tl-row:hover .tl-c .db-open{display:block}
+.tl-row:hover .tl-c.title>.tv{margin-right:6px}
+.tl-c .db-open:hover{background:var(--hover)}
 .tl-sh .tl-c{color:var(--muted);font-size:13px;height:44px;padding-top:19px}
 .tl-sh .pi{font-size:12px;color:var(--faint)}
 .tl-scale{position:relative;height:44px;flex:none}
