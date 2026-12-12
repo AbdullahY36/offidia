@@ -9,7 +9,7 @@ async function resumeConnection(wantEdit, drafted = false) {
   }
   // 권한이 이미 "항상 허용"이면 묻지 않고 다시 연결된다 → 보기 모드에서도 파일 변경이 실시간으로 반영된다.
   const re = await rememberedHandle()
-  const ok = !!re && (await adopt(re, false))
+  const ok = !!re && (await adopt(re, false, false, true))
   if (wantEdit) {
     if (ok || !hasFsa) setMode('edit')
     else toast(tt('편집을 이어가려면 ✏️ 편집을 누르세요'), 4000)

@@ -29,13 +29,41 @@ async function enterEdit() {
     return
   }
   const re = await rememberedHandle()
-  if (re && (await adopt(re, true))) { setMode('edit'); return }
+  if (re && (await adopt(re, true, false, true))) { setMode('edit'); return } // 다른 폴더의 같은 이름 파일이면 파일 선택으로
   if ((await connectFlow()) !== null) setMode('edit')
 }
 async function exitEdit() {
   setMode('view')
   if (F.handle && dirty()) await flush()
   else if (!F.handle && dirty()) toast(tt('저장되지 않은 변경이 있습니다. Ctrl+S로 저장하세요.'), 4000)
+}
+/**
+ * 묻지 않고 이어 온 문서(S.carried: 기억해 둔 연결이 불러온 다른 곳의 문서)를 버리고 이 HTML 파일에 든 문서로 돌아간다.
+ * 그쪽에 쓰던 변경은 먼저 마저 쓰고 연결을 끊는다(그쪽 내용은 지우지 않는다). 클라우드면 다음에 열 때도 다시 잇지 않는다.
+ */
+async function discardCarried() {
+  const c = S.carried
+  if (!c) return
+  const go = await modal({ title: tt('이어 온 문서 버리기'),
+    body: tt('지금 보이는 문서는 {from}에서 이어 온 것으로, 이 HTML 파일에 든 문서가 아닙니다. 연결을 끊고 이 파일의 문서로 돌아갈까요? {from}에 저장된 내용은 지우지 않습니다.', { from: c.from }),
+    actions: [{ label: tt('취소'), value: false }, { label: tt('버리고 이 파일의 문서로'), value: true, danger: true }] })
+  if (!go || S.carried !== c) return
+  endRun()
+  if (F.handle && dirty() && !F.conflict) { try { await flush() } catch { /* 그쪽에 못 쓴 변경은 함께 버린다 */ } }
+  const cloud = c.cloud || !!(F.handle && F.handle.cloud)
+  disconnect(false)
+  if (cloud) cloudForget()
+  clearDraft()
+  closeMenu(); hideFmt()
+  S.doc = (BOOT_BLOCK && parseDocText(BOOT_BLOCK)) || starterDoc('new-' + cyrb53(location.origin + location.pathname).toString(36))
+  S.undo = []; S.redo = [] // 실행 취소로 버린 문서가 되살아나 이 파일에 저장되지 않게
+  S.rev++
+  S.savedRev = S.rev
+  S.carried = null
+  if (!pageById(S.pageId)) S.pageId = S.doc.home
+  setHash(S.pageId, true)
+  if (S.mode === 'edit') setMode('view'); else renderAll()
+  toast(tt('이 파일의 문서로 돌아왔습니다'))
 }
 async function saveNow() {
   endRun()

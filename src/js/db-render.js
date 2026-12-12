@@ -1,5 +1,5 @@
 // ---- 렌더링 -------------------------------------------------------------------
-const DBUI = { view: new Map(), query: new Map(), month: new Map() }
+const DBUI = { view: new Map(), query: new Map(), month: new Map(), collapsedFilters: new Map() }
 function activeView(dbp, lk = '') {
   const vs = dbViews(dbp, lk), id = DBUI.view.get(lk || dbp.id), b = lk ? linkedBlock(lk) : null
   const mine = b && vs === b.views ? linkedViewsIn(b, dbp.id) : vs // 링크된 보기: 이 원본을 보여 주는 탭 중에서
@@ -67,10 +67,32 @@ function renderDbBar(dbp, view, edit, lk = '') {
   }
   if (edit) tabs.append(h('button', { class: 'db-tab add', title: tt('보기 추가'), onclick: (e) => openAddView(dbp.id, e.currentTarget) }, svgIcon('plus')))
   keepTabScroll(tabs, lk || dbp.id)
+  const filtersKey = dbFilterUiKey(dbp, view)
+  const toolButton = (cls, label, icon, on, onclick, extra = {}) => h('button', {
+    class: 'db-tool-icon ' + cls + (on ? ' on' : ''), type: 'button', title: label, 'aria-label': label, onclick, ...extra
+  }, svgIcon(icon))
+  const toggleFilters = (e) => {
+    const button = e.currentTarget
+    if (!view.filters.length) {
+      DBUI.collapsedFilters.delete(filtersKey)
+      openFilterPop(dbp.id, view.id, button)
+      return
+    }
+    const box = button.closest('.db').querySelector(':scope > .db-chips')
+    const rules = box.querySelector(':scope > .db-filter-rules')
+    const collapsed = !rules.hidden
+    if (collapsed) DBUI.collapsedFilters.set(filtersKey, true)
+    else DBUI.collapsedFilters.delete(filtersKey)
+    rules.hidden = collapsed
+    box.hidden = collapsed && box.children.length === 1
+    button.setAttribute('aria-expanded', String(!collapsed))
+  }
   const tools = h('div', { class: 'db-tools' },
-    edit && h('button', { class: 'db-filter' + (view.filters.length ? ' on' : ''), onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, tt('필터')),
-    edit && h('button', { class: 'db-sort' + (view.sorts.length ? ' on' : ''), onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, tt('정렬')),
-    edit && GROUP_VIEWS.has(view.type) && h('button', { class: 'db-group' + (view.group ? ' on' : ''), onclick: (e) => openGroupPop(dbp.id, view.id, e.currentTarget) }, tt('그룹')),
+    edit && toolButton('db-filter', tt('필터'), 'list-filter', view.filters.length, toggleFilters,
+      { 'aria-expanded': view.filters.length ? String(!DBUI.collapsedFilters.has(filtersKey)) : null }),
+    edit && toolButton('db-sort', tt('정렬'), 'arrow-left-right', view.sorts.length, (e) => openSortPop(dbp.id, view.id, e.currentTarget)),
+    edit && GROUP_VIEWS.has(view.type) && toolButton('db-group', tt('그룹'), 'rows-3', view.group,
+      (e) => openGroupPop(dbp.id, view.id, e.currentTarget)),
     searchBox(dbp),
     autoBarButton(dbp, edit),
     h('button', { class: 'db-more', title: tt('보기 설정'), onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, svgIcon('ellipsis')),
@@ -105,13 +127,19 @@ function searchBox(dbp) {
   input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); input.value = ''; DBUI.query.delete(dbp.id); refreshDb(dbp.id, true); input.blur() } })
   return h('label', { class: 'db-sbox', title: tt('검색') }, h('span', null, svgIcon('search')), input)
 }
+const dbFilterUiKey = (dbp, view) => JSON.stringify([dbp.id, view.id])
 function renderDbChips(dbp, view, edit) {
   const box = h('div', { class: 'db-chips' })
   for (const s of view.sorts) {
     const p = propById(dbp, s.prop)
     if (p) box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, ico(`${s.desc ? '↓' : '↑'} ${p.name}`)))
   }
-  for (const f of view.filters) {
+  const open = (e) => openFilterPop(dbp.id, view.id, e.currentTarget)
+  const collapsed = edit && DBUI.collapsedFilters.has(dbFilterUiKey(dbp, view))
+  const rules = h('div', { class: 'db-filter-rules', hidden: collapsed })
+  const advanced = view.filters.some(isFilterGroup) || (view.filterOp === 'or' && view.filters.length > 1)
+  if (advanced) filterGroupChips(dbp, view, edit, rules)
+  else for (const f of view.filters) {
     const p = propById(dbp, f.prop)
     if (!p) continue
     let val = ''
@@ -120,10 +148,12 @@ function renderDbChips(dbp, view, edit) {
       else if (opKind(p) === 'date') val = filterDateText(f.value)
       else val = String(f.value ?? '')
     }
-    box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, `${p.name}: ${opLabel(p, f.op)}${val ? ' ' + val : ''}`))
+    rules.append(h('button', { class: 'db-chip', type: 'button', disabled: !edit, onclick: open },
+      `${p.name}: ${opLabel(p, f.op)}${val ? ' ' + val : ''}`))
   }
-  filterGroupChips(dbp, view, edit, box)
-  if (!box.children.length) box.hidden = true
+  if (edit && view.filters.length) rules.append(h('button', { class: 'db-chip db-filter-add', type: 'button', onclick: open }, tt('+ 필터 추가')))
+  if (rules.children.length) box.append(rules)
+  if (!box.children.length || (collapsed && box.firstElementChild === rules)) box.hidden = true
   return box
 }
 

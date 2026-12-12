@@ -130,12 +130,13 @@ function afterRowsRestored(pages) {
   dbCacheClear()
 }
 /** 새로 들어온 행(추가·복제·CSV): ID 번호를 새로 매기고, 양방향 관계의 상대 쪽에 이 행을 적는다 */
-function afterRowInsert(dbp, row) {
+function afterRowInsert(dbp, row, { fillDefaults = true } = {}) {
   if (!isObj(row.props)) row.props = {}
   if (row.tpl) { for (const p of dbp.db.props) if (p.type === 'unique_id') delete row.props[p.id]; return } // 행 템플릿: 번호를 매기지 않고, 관계의 상대 쪽에도 적지 않는다
   assignUniqueIds(dbp, [row])
   hierOnInsert(dbp, row)
   for (const p of dbp.db.props) {
+    if (fillDefaults && p.type === 'status' && p.defaultOption) fillStatusDefault(row, p)
     if (p.type !== 'relation' || !Array.isArray(row.props[p.id])) continue
     const q = pairOf(p)
     if (q) for (const id of row.props[p.id]) { const o = pageById(id); if (o && o.parent === p.db) relListEdit(o, q, row.id, true) }
@@ -165,7 +166,7 @@ function dbFixCopies(idMap) {
     const d = dbPageOf(c.parent)
     if (!d || !isObj(c.props)) continue
     for (const p of d.db.props) if (p.type === 'relation' && Array.isArray(c.props[p.id])) c.props[p.id] = c.props[p.id].map((id) => (fresh.has(d.id) && idMap.get(id)) || id)
-    if (!fresh.has(d.id)) afterRowInsert(d, c) // 같은 DB 안에 행만 복제
+    if (!fresh.has(d.id)) afterRowInsert(d, c, { fillDefaults: false }) // 같은 DB 안에 행만 복제
   }
   dbCacheClear()
 }

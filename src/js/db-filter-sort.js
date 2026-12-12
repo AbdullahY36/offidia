@@ -163,14 +163,12 @@ function filterNodeText(dbp, n) {
   }
   return `${p.name}: ${opLabel(p, n.op)}${val ? ' ' + val : ''}`
 }
-/** 칩 줄에 묶음과 "또는" 표시를 더한다(조건 칩은 renderDbChips가 그린다) */
+/** 중첩 및 OR 필터는 전체 표현식을 한 칩으로 연다. */
 function filterGroupChips(dbp, view, edit, box) {
-  const open = (e) => openFilterPop(dbp.id, view.id, e.currentTarget)
-  for (const n of view.filters) {
-    const t = isFilterGroup(n) ? filterNodeText(dbp, n) : ''
-    if (t) box.append(h('button', { class: 'db-chip grp', disabled: !edit, title: t, onclick: open }, t))
-  }
-  if (view.filterOp === 'or' && view.filters.length > 1) box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: open }, tt('필터 중 하나라도 만족(또는)')))
+  const title = filterNodeText(dbp, { group: view.filterOp === 'or' ? 'or' : 'and', items: view.filters })
+  box.append(h('button', { class: 'db-chip grp', type: 'button', disabled: !edit, title,
+    onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) },
+  svgIcon('list-filter'), tt('규칙 {n}개', { n: view.filters.length }), svgIcon('chevron-down')))
 }
 /** 필터 편집기의 한 단계(재귀). path = 이 묶음의 위치 */
 function filterListEl(dbId, viewId, path) {

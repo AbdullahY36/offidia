@@ -233,7 +233,9 @@ const errs = []
   console.log('# 4. 속성·옵션 삭제가 링크된 보기까지 정리')
   await ltab('lv5')
   await page.click(`${O} .db-th[data-prop="c-st"] .pn`); await w(120)
-  await page.locator('.dbpop .oedit .row').nth(2).locator('.pb.x').click(); await w(120)
+  await page.click('.dbpop .property-status-settings')
+  await page.click('.dbpop .status-option[data-opt="s3"]')
+  await page.click('.dbpop .status-option-detail .status-delete'); await w(120)
   let f5 = (await lv('lv5')).filters
   ok(f5.length === 1 && f5[0].items.length === 1 && f5[0].items[0].prop === 'c-n', '옵션 삭제 → 링크된 보기의 필터 묶음에서 그 조건만 빠짐: ' + JSON.stringify(f5))
   await page.click('.dbpop .pb.danger:has-text("속성 삭제")'); await w(200)

@@ -4,6 +4,7 @@ let resizedAt = 0
 function tableView(dbp, view, rows, edit) {
   const props = visibleProps(dbp, view)
   const wrap = h('div', { class: 'db-body db-table' })
+  if (props.some((p) => view.wrapCols?.includes(p.id))) wrap.classList.add('has-wrap')
   const head = h('div', { class: 'db-tr db-thead' }, h('div', { class: 'db-gut' }))
   for (const p of props) {
     const th = h('div', { class: 'db-th', style: `width:${colW(view, p)}px`, dataset: { prop: p.id }, title: edit ? tt('눌러서 속성 편집') : p.name,
@@ -20,7 +21,7 @@ function tableView(dbp, view, rows, edit) {
     const tr = h('div', { class: 'db-tr', dataset: { row: r.id } },
       edit ? h('div', { class: 'db-gut db-rh', title: tt('끌어서 옮기기\n클릭해서 메뉴 열기'), onpointerdown: (e) => onRowHandle(e, dbp.id, view.id, r.id, tr) }, '⋮⋮') : h('div', { class: 'db-gut' }))
     for (const p of props) {
-      const td = h('div', { class: 'db-td' + (p.type === 'title' ? ' title' : '') + (edit && editableProp(p) ? ' ed' : '') + ' t-' + p.type, style: `width:${colW(view, p)}px` }, renderValue(r, p))
+      const td = h('div', { class: 'db-td' + (p.type === 'title' ? ' title' : '') + (edit && editableProp(p) ? ' ed' : '') + (view.wrapCols?.includes(p.id) ? ' wrapped' : '') + ' t-' + p.type, style: `width:${colW(view, p)}px` }, renderValue(r, p))
       if (p.type === 'title') td.append(h('button', { class: 'db-open', title: tt('페이지로 열기'), onclick: (e) => { e.stopPropagation(); openRow(r.id, e.currentTarget) } }, tt('열기')))
       bindValueCell(td, dbp.id, r.id, p.id)
       tr.append(td)
@@ -31,6 +32,26 @@ function tableView(dbp, view, rows, edit) {
   if (!rows.length) wrap.append(h('div', { class: 'db-empty' }, dbRows(dbp).length ? tt('조건에 맞는 행이 없습니다') : tt('행이 없습니다')))
   if (edit && !groupHasAdd(wrap, grouped)) wrap.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico(tt('+ 새로 만들기')))) // 그룹화했으면 그룹마다 있다
   wrap.append(calcRow(dbp, view, props, rows, edit))
+  const lastFrozen = orderedProps(dbp, view).findIndex((p) => p.id === view.freezeCol)
+  if (lastFrozen >= 0) {
+    const frozen = new Set(orderedProps(dbp, view).slice(0, lastFrozen + 1).map((p) => p.id))
+    const frozenCount = props.filter((p) => frozen.has(p.id)).length
+    let left = 0
+    const offsets = props.slice(0, frozenCount).map((p) => {
+      const offset = left
+      left += colW(view, p)
+      return offset
+    })
+    for (const tr of wrap.querySelectorAll('.db-tr')) {
+      const cells = Array.from(tr.children).filter((el) => el.matches('.db-td, .db-th, .db-tf'))
+      for (const [index, offset] of offsets.entries()) {
+        const cell = cells[index]
+        if (!cell) break
+        cell.classList.add('frozen')
+        cell.style.setProperty('--freeze-left', offset + 'px')
+      }
+    }
+  }
   if (!hasCalc(view)) wrap.append(h('div', { class: 'db-count' }, tt('개수 {n}', { n: rows.length })))
   return wrap
 }

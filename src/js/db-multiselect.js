@@ -1,6 +1,6 @@
 // ---- 여러 행 선택과 일괄 작업 ----------------------------------------------------------
 // 선택은 화면 상태다(문서에 넣지 않는다). 한 번에 한 DB의 행만 고른다.
-const DBSEL = { db: '', ids: new Set(), anchor: null }
+const DBSEL = { db: '', lk: '', ids: new Set(), anchor: null }
 const ROW_EL = '.db-tr[data-row], .db-card[data-row], .db-gcard[data-row], .db-li[data-row], .ev[data-row], .tl-row[data-row]'
 let selBar = null, selBarQueued = false
 /** 보기 본문을 그린 뒤: 표에는 체크박스 칸을 끼우고, 고른 행을 칠한다. */
@@ -14,6 +14,7 @@ function decorateDbBody(body, dbp, view, edit) {
         e.stopPropagation()
         const ids = Array.from(body.querySelectorAll('.db-tr[data-row]')).map((r) => r.dataset.row)
         if (DBSEL.db !== dbp.id) { DBSEL.db = dbp.id; DBSEL.ids.clear() }
+        DBSEL.lk = body.closest('.db').dataset.lk || ''
         const every = ids.length && ids.every((id) => DBSEL.ids.has(id))
         for (const id of ids) { if (every) DBSEL.ids.delete(id); else DBSEL.ids.add(id) }
         DBSEL.anchor = null
@@ -57,6 +58,7 @@ function toggleRowSel(el, rowId, range) {
   const root = el.closest('.db')
   if (!root || S.mode !== 'edit') return
   if (DBSEL.db !== root.dataset.db) { DBSEL.db = root.dataset.db; DBSEL.ids.clear(); DBSEL.anchor = null }
+  DBSEL.lk = root.dataset.lk || ''
   const order = [...new Set(Array.from(root.querySelectorAll(ROW_EL)).map((x) => x.dataset.row))]
   const a = range && DBSEL.anchor ? order.indexOf(DBSEL.anchor) : -1, b = order.indexOf(rowId)
   if (a >= 0 && b >= 0) { for (let i = Math.min(a, b); i <= Math.max(a, b); i++) DBSEL.ids.add(order[i]) }
@@ -73,13 +75,15 @@ const selRows = () => S.doc.pages.filter((p) => DBSEL.ids.has(p.id)) // 문서 �
 /** 떠 있는 작업 막대: N개 선택됨 · 속성 편집 · 복제 · 삭제 · 선택 해제 */
 function updateSelBar() {
   for (const id of [...DBSEL.ids]) if (!pageById(id)) DBSEL.ids.delete(id)
-  const on = DBSEL.ids.size && S.mode === 'edit' && document.querySelector(`.db[data-db="${CSS.escape(DBSEL.db)}"]`)
-  if (!on) {
+  const root = DBSEL.ids.size && S.mode === 'edit' && [...document.querySelectorAll(`.db[data-db="${CSS.escape(DBSEL.db)}"]`)]
+    .find((el) => (el.dataset.lk || '') === DBSEL.lk)
+  if (!root) {
     if (DBSEL.ids.size) { DBSEL.ids.clear(); DBSEL.anchor = null; for (const el of document.querySelectorAll('.db .sel')) el.classList.remove('sel') }
     if (selBar) { selBar.remove(); selBar = null }
     return
   }
-  if (!selBar) { selBar = h('div', { class: 'db-selbar', role: 'toolbar', 'aria-label': tt('선택한 행') }); document.body.append(selBar) }
+  if (!selBar) selBar = h('div', { class: 'db-selbar', role: 'toolbar', 'aria-label': tt('선택한 행') })
+  if (selBar.parentElement !== root) root.insertBefore(selBar, root.querySelector(':scope > .db-bar'))
   const btn = (label, onclick, cls, title) => h('button', { class: cls || null, type: 'button', title: title || null, onmousedown: (e) => e.preventDefault(), onclick }, label)
   selBar.replaceChildren(h('span', { class: 'n' }, tt('{n}개 선택됨', { n: DBSEL.ids.size })),
     btn(tt('속성 편집'), (e) => openBulkEdit(e.currentTarget)),
@@ -125,6 +129,10 @@ function openBulkEdit(anchor) {
 function openBulkValue(propId, rect) {
   const dbId = DBSEL.db
   const P = () => { const d = dbPageOf(dbId); return d && propById(d, propId) }
+  if (P()?.type === 'relation') {
+    const ids = [...DBSEL.ids]
+    return openRelationPicker(dbId, ids, propId, { getBoundingClientRect: () => rect }, true)
+  }
   const apply = (fn, keep = false) => {
     commit(() => { const p = P(); if (p) for (const row of selRows()) fn(row, p) })
     if (keep) rebuildPop(); else closePop()

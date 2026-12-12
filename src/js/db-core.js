@@ -65,6 +65,8 @@ function normalizeDb(raw) {
       })
       if (type === 'status') fixStatusGroups(out.options)
     } else delete out.options
+    if (type !== 'status' || !out.options.some((o) => o.id === p.defaultOption)) delete out.defaultOption
+    if (!out.defaultOption || p.defaultBackfilled !== out.defaultOption) delete out.defaultBackfilled
     if (type === 'number' || type === 'formula' || type === 'rollup') out.format = NUM_FORMATS[p.format] ? p.format : 'number'; else delete out.format
     normalizePropExtra(out, p)
     return out

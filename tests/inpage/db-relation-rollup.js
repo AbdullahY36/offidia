@@ -21,8 +21,9 @@
     click($('.db-th.add', T())); await sleep(30)
     ok('prop menu open', !!$('.dbpop .pname'), true)
     setInp($('.dbpop .pname'), '프로젝트')
-    setSel(rowLabel('유형').querySelector('select'), 'relation'); await sleep(30)
-    ok('type options include new', ['formula', 'relation', 'rollup', 'files', 'button', 'unique_id'].every((t) => $$('option', rowLabel('유형')).some((o) => o.value === t)), true)
+    click($('.dbpop .property-type-change'))
+    ok('type options include new', ['formula', 'relation', 'rollup', 'files', 'button', 'unique_id'].every((t) => !!$(`.dbpop .property-type-option[data-type="${t}"]`)), true)
+    click($('.dbpop .property-type-option[data-type="relation"]')); await sleep(30)
     setSel(rowLabel('대상').querySelector('select'), 'P'); await sleep(30)
     const relId = propByName('T', '프로젝트').id
     ok('rel target', propByName('T', '프로젝트').db, 'P')
@@ -63,7 +64,8 @@
     await sleep(30)
     click($('.db-th.add', T())); await sleep(30)
     setInp($('.dbpop .pname'), '예산 합')
-    setSel(rowLabel('유형').querySelector('select'), 'rollup'); await sleep(30)
+    click($('.dbpop .property-type-change'))
+    click($('.dbpop .property-type-option[data-type="rollup"]')); await sleep(30)
     const ruId = propByName('T', '예산 합').id
     ok('rollup auto rel', propByName('T', '예산 합').rel, relId)
     setSel(rowLabel('속성').querySelector('select'), 'pn'); await sleep(30)
@@ -97,7 +99,8 @@
     // ---- D. 버튼
     click($('.db-th.add', T())); await sleep(30)
     setInp($('.dbpop .pname'), '완료 처리')
-    setSel(rowLabel('유형').querySelector('select'), 'button'); await sleep(30)
+    click($('.dbpop .property-type-change'))
+    click($('.dbpop .property-type-option[data-type="button"]')); await sleep(30)
     const btnId = propByName('T', '완료 처리').id
     click($$('.dbpop .bsets .pb').find((b) => b.textContent.includes('바꿀 속성 추가'))); await sleep(30)
     let fr = $$('.dbpop .bsets .frow')
@@ -137,7 +140,8 @@
     // ---- E. ID
     click($('.db-th.add', T())); await sleep(30)
     setInp($('.dbpop .pname'), '번호')
-    setSel(rowLabel('유형').querySelector('select'), 'unique_id'); await sleep(30)
+    click($('.dbpop .property-type-change'))
+    click($('.dbpop .property-type-option[data-type="unique_id"]')); await sleep(30)
     const idId = propByName('T', '번호').id
     setInp(rowLabel('접두사').querySelector('input'), 'TASK'); await sleep(30)
     E('closePop()')

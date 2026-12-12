@@ -18,7 +18,8 @@
     // ---- F. 파일
     click($('.db-th.add', T())); await sleep(30)
     setInp($('.dbpop .pname'), '첨부')
-    setSel(rowLabel('유형').querySelector('select'), 'files'); await sleep(30)
+    click($('.dbpop .property-type-change'))
+    click($('.dbpop .property-type-option[data-type="files"]')); await sleep(30)
     const fId = propByName('T', '첨부').id
     E('closePop()')
     click(cell('T', 'r1', fId)); await sleep(30)
@@ -113,11 +114,13 @@
     // ---- I. 상태 그룹
     E(`DBUI.view.set('T', 'v1'); refreshDb('T')`); await sleep(30)
     click($('.db-th[data-prop="st"]', T())); await sleep(30)
-    ok('status sections', $$('.dbpop .oedit .sec').map((s) => s.textContent), ['할 일', '진행 중', '완료'])
-    ok('status rows by group', $$('.dbpop .oedit .row').map((r) => r.querySelector('input').value + ':' + r.querySelector('select.gsel').value), ['시작 전:todo', '진행 중:doing', '검토:doing', '완료:done'])
-    setSel($('.dbpop .oedit [data-opt="o3"] select.gsel'), 'done'); await sleep(30)
+    click($('.dbpop .property-status-settings')); await sleep(30)
+    ok('status sections', $$('.dbpop .status-group-title .sec').map((s) => s.textContent), ['할 일', '진행 중', '완료'])
+    ok('status rows by group', $$('.dbpop .status-option .pill').map((r) => r.textContent), ['시작 전', '진행 중', '검토', '완료'])
+    click($('.dbpop .status-option[data-opt="o3"]')); await sleep(30)
+    setSel($('.dbpop .status-option-detail select'), 'done'); await sleep(30)
     ok('move group', pg('T').db.props.find((p) => p.id === 'st').options.map((o) => o.group), ['todo', 'doing', 'done', 'done'])
-    click($$('.dbpop .oedit .pb.wide')[0]); await sleep(30)
+    click($$('.dbpop .status-add')[0]); await sleep(30)
     const newOpt = pg('T').db.props.find((p) => p.id === 'st').options[4]
     ok('add option in group', [newOpt.group, document.activeElement && document.activeElement.value], ['todo', newOpt.name])
     E('closePop()')
@@ -134,7 +137,7 @@
     E('undo()'); await sleep(30)
     // 필터: 그룹
     E(`commit(() => { viewOf('T', 'v1').filters.push({ prop: 'st', op: 'is', value: '' }) }); DBUI.view.set('T', 'v1'); refreshDb('T')`); await sleep(30)
-    click($('.db-filter', T())); await sleep(30)
+    click($('.db-filter-rules .db-chip', T())); await sleep(30)
     const fsel = $$('.dbpop .fcond select')[2]
     ok('filter group options', $$('option', fsel).slice(0, 4).map((o) => o.value), ['', 'g:todo', 'g:doing', 'g:done'])
     setSel(fsel, 'g:done'); await sleep(30)

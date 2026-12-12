@@ -206,7 +206,7 @@ async function updFetch(info) {
 /** 쓰기 대상(이 페이지 파일)에 잇는다. 클릭 안에서 불러야 한다. 이었으면 true */
 async function updConnect() {
   const re = await rememberedHandle()
-  if (re) return adopt(re, true)
+  if (re && (await adopt(re, true, false, true))) return true // 이 페이지 자신의 파일일 때만(아니면 아래에서 고르게 한다)
   if (IS_WINDOWS_PATH) await copyQuiet(FILE_PATH)
   toast(IS_WINDOWS_PATH ? tt('선택 창에서 지금 열려 있는 이 파일을 고르세요. 파일 경로를 클립보드에 복사했습니다(Ctrl+V).')
     : tt('선택 창에서 지금 열려 있는 이 파일을 고르세요.'), 6000)

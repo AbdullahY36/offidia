@@ -82,6 +82,39 @@ withDoc('demo-edited.html', DOC.replace('단순한 것이 오래 간다.', '단�
     {
       const T = await open('demo.html', 'ko-KR', () => localStorage.setItem('offidia:lang', '"en"'))
       eq('저장한 언어 설정(영어)을 따른다', await T.ev('[S.doc.title, S.doc.pages[0].title]'), ['offidia demo', 'Getting started'])
+      // 기억한 파일 핸들로 다시 잇기(부팅 · ✏️ 편집): file:// 의 저장소는 모든 HTML이 함께 쓰므로 같은 이름 · 같은 docId의
+      // 다른 폴더 파일(예전에 저장한 한국어 데모)이 기억돼 있을 수 있다 → 그 파일은 잇지 않고, 이 파일일 때만 잇는다
+      const resume = await T.ev(`(async () => {
+        window.__fake = (block) => ({ kind: 'file', name: FILE_NAME, queryPermission: async () => 'granted',
+          getFile: async () => new File(['<title>t</title><script type="application/offidia+json" id="offidia-doc">\\n' + block + '\\n</' + 'script>'], FILE_NAME, { lastModified: 1 }),
+          createWritable: async () => ({ write: async () => {}, close: async () => {}, abort: async () => {} }) })
+        window.__other = docText(normalizeDoc(JSON.parse(BOOT_BLOCK.replace('단순한 것이 오래 간다.', '단순한 것이 오래 간다!'))))
+        const keep = rememberedHandle
+        const out = []
+        for (const block of [window.__other, BOOT_BLOCK]) {
+          rememberedHandle = async () => window.__fake(block)
+          await resumeConnection(true)
+          out.push([!!F.handle, F.handle ? S.mode : '-', S.doc.title, !!S.carried])
+          disconnect(false); setMode('view')
+        }
+        rememberedHandle = keep
+        return out
+      })()`)
+      eq('기억한 핸들: 다른 파일이면 잇지 않고(화면 그대로), 이 파일이면 잇는다', resume,
+        [[false, '-', 'offidia demo', false], [true, 'edit', 'offidia demo', false]])
+      // 묻지 않고 이어 온 다른 곳의 문서(클라우드 자동 연결 등): 완료 옆에 [버리기] → 연결을 끊고 이 파일의 문서로 돌아간다
+      const carried = await T.ev(`(async () => {
+        await adopt(window.__fake(window.__other), false); setMode('edit')
+        const before = [S.doc.title, S.carried && S.carried.from, ui.discardBtn.hidden, ui.modeBtn.textContent]
+        const p = discardCarried()
+        await new Promise((r) => setTimeout(r, 50))
+        const btn = [...document.querySelectorAll('.modal button')].find((b) => /Discard and use/.test(b.textContent))
+        btn.click(); await p
+        return { before, after: [S.doc.title, S.doc.pages[0].title, !!F.handle, S.carried, ui.discardBtn.hidden, S.mode, dirty(), S.undo.length] }
+      })()`)
+      eq('이어 온 문서: [버리기]가 보이고, 누르면 연결을 끊고 이 파일의 (영어) 데모로 돌아간다', carried,
+        { before: ['offidia 데모', 'demo.html', false, 'Done'], after: ['offidia demo', 'Getting started', false, null, true, 'view', false, 0] })
+      ok(!T.errs.length, 'carried: no console errors', T.errs)
       await T.ctx.close()
     }
     {

@@ -24,6 +24,7 @@ function buildShell() {
   ui.crumbs = h('nav', { class: 'crumbs' })
   ui.status = h('div', { class: 'status edit-only', onclick: onStatusClick })
   ui.modeBtn = h('button', { class: 'mode-btn', onclick: () => (S.mode === 'edit' ? exitEdit() : enterEdit()) })
+  ui.discardBtn = h('button', { class: 'discard-btn', type: 'button', hidden: true, onclick: () => discardCarried() }, tt('버리기')) // 이어 온 문서일 때만(S.carried)
   ui.banner = h('div', { class: 'banner', hidden: true })
   ui.page = h('article', { class: 'page' })
   ui.gutter = h('div', { class: 'gutter', hidden: true },
@@ -38,6 +39,7 @@ function buildShell() {
       ui.status,
       ui.favBtn,
       h('button', { class: 'tb-btn', title: tt('더 보기'), onclick: (e) => openMoreMenu(e.currentTarget) }, svgIcon('ellipsis')),
+      ui.discardBtn,
       ui.modeBtn),
     ui.banner, ui.scroller)
   $('#app').append(ui.sidebar, ui.main)
@@ -141,6 +143,8 @@ function renderAll() {
   renderWsIcon()
   ui.modeBtn.textContent = S.mode === 'edit' ? tt('완료') : tt('✏️ 편집')
   ui.modeBtn.title = S.mode === 'edit' ? tt('보기 모드로 (편집 내용은 이미 저장 중)') : tt('편집 모드 — 이 파일에 실시간 저장')
+  ui.discardBtn.hidden = !S.carried
+  ui.discardBtn.title = S.carried ? tt('{from}에서 이어 온 문서입니다. 버리고 이 HTML 파일의 문서로 돌아갑니다', { from: S.carried.from }) : ''
   noteVisit()
   renderTree()
   renderCrumbs()

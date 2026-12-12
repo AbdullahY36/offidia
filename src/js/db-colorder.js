@@ -22,6 +22,10 @@ function orderInsert(dbId, viewId, propId, refId, after) {
   if (v && Array.isArray(v.order) && v.order.length) moveCol(dbId, viewId, propId, refId, !!after)
 }
 function normalizeViewExtras(out, ids) {
+  if (Array.isArray(out.wrapCols)) out.wrapCols = [...new Set(out.wrapCols.filter((id) => ids.has(id)))]
+  if (!Array.isArray(out.wrapCols) || !out.wrapCols.length) delete out.wrapCols
+  delete out.statusChecks
+  if (!ids.has(out.freezeCol)) delete out.freezeCol
   if (Array.isArray(out.order)) { const seen = new Set(); out.order = out.order.filter((x) => ids.has(x) && !seen.has(x) && seen.add(x)) }
   if (!Array.isArray(out.order) || !out.order.length) delete out.order
   if (out.open !== 'center' && out.open !== 'full') delete out.open // 기본은 옆 창

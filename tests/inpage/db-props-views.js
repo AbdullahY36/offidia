@@ -77,9 +77,9 @@
     ok('search finds formula text', E(`viewRows(dbPageOf('T'), activeView(dbPageOf('T')), 'bpple').map((r) => r.id).join(',')`), 'r2')
     // ---- 필터 UI: 수식(숫자) 속성의 연산 목록
     E(`commit(() => { viewOf('T', 'v1').filters.push({ prop: 'fN', op: 'gt', value: 150 }) })`); await sleep(30)
-    click($('.db-filter', T())); await sleep(30)
+    click($('.db-filter-rules .db-chip', T())); await sleep(30)
     ok('filter ui ops for number formula', $$('.dbpop .fcond select')[1] && $$('option', $$('.dbpop .fcond select')[1]).map((o) => o.value).join(','), 'eq,ne,gt,lt,ge,le,empty,not_empty')
-    ok('filter chip', $('.db-chips', T()).textContent, '두배: > 150')
+    ok('filter chip', $('.db-filter-rules .db-chip', T()).textContent, '두배: > 150')
     ok('table rows filtered', $$('.db-tr[data-row]', T()).map((t) => t.dataset.row).join(','), 'r2,r3')
     setSel($$('.dbpop .fcond select')[0], 'fB'); await sleep(30)
     ok('filter ui → checkbox formula', [$$('option', $$('.dbpop .fcond select')[1]).map((o) => o.value).join(','), $$('.db-tr[data-row]', T()).length], ['checked,unchecked', 2])

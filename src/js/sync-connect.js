@@ -38,12 +38,20 @@ async function ensureWrite(handle, interactive) {
     actions: [{ label: tt('취소'), value: false }, { label: tt('권한 허용'), primary: true,
       run: () => handle.requestPermission({ mode: 'readwrite' }).then((p) => p === 'granted', () => false) }] }))
 }
+// 이 페이지 자신의 파일이 마지막으로 담고 있던 문서 블록: 연 때의 글(BOOT_BLOCK)과, 그 파일에 이어 읽고 쓴 마지막 글(연결을 끊을 때 남긴다).
+// 기억한 핸들(IndexedDB)은 docId와 파일 이름으로만 찾는다. file:// 로 연 HTML들은 저장소를 함께 쓰므로, 이름과 docId가 같은
+// 다른 폴더의 파일(같은 배포본에서 나온 사본, 시작 문서 그대로인 다른 빌드)이 기억돼 있을 수 있다. 그 파일에 이으면 그 문서가
+// 화면을 덮고 편집이 그 파일에 저장된다. 그래서 기억한 핸들은 이 글과 같은 파일일 때만 쓴다(adopt의 own).
+let ownBody = null
+const isOwnBlock = (b) => b != null && (normBlock(b) === normBlock(BOOT_BLOCK) || (ownBody != null && normBlock(b) === normBlock(ownBody)))
 /**
  * 핸들을 이 문서의 저장 대상으로 삼는다. 파일이 이 문서인지(docId), 열어 둔 뒤 바뀌었는지 확인하고,
  * 필요하면 묻는다. interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
  * trusted: 이 파일에서 직접 이어 둔 대상(클라우드)이라 다른 문서가 들어 있어도 저장 안 된 변경이 없으면 묻지 않고 불러온다.
+ * own: 기억한 핸들 — 이 페이지 자신의 파일(isOwnBlock)이 아니면 묻지도 잇지도 않고 false(부르는 쪽이 파일 선택으로 넘어간다).
+ * 묻지 않고(interactive가 아닐 때) 이 파일에 없던 문서를 불러오면 S.carried에 남긴다: 위쪽의 [버리기]로 이 파일의 문서로 돌아간다.
  */
-async function adopt(handle, interactive, trusted = false) {
+async function adopt(handle, interactive, trusted = false, own = false) {
   if (!(await ensureWrite(handle, interactive))) { if (interactive) toast(tt('쓰기 권한이 없어 연결하지 못했습니다')); return false }
   let file, text
   try { file = await handle.getFile(); text = await file.text() } catch (err) {
@@ -51,6 +59,7 @@ async function adopt(handle, interactive, trusted = false) {
     return false
   }
   const block = extractDocBlock(text)
+  if (own && !isOwnBlock(block)) return false
   const say = (title, body) => interactive && modal({ title, body, actions: [{ label: tt('확인'), value: true, primary: true }] })
   if (block === null) { await say(tt('offidia 문서가 아닙니다'), tt('{name}에는 문서 블록(#{id})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.', { name: handle.name, id: DOC_BLOCK_ID })); return false }
   const disk = block ? parseDocText(block) : null
@@ -74,7 +83,12 @@ async function adopt(handle, interactive, trusted = false) {
   F.shell = text
   F.stamp = F.seen = stampOf(file)
   F.lastBody = block
-  if (action === 'load') { applyDisk(disk, text, file); if (interactive) toast(tt('파일의 최신 내용을 불러왔습니다')) }
+  F.own = !handle.cloud && isOwnBlock(block)
+  if (action === 'load') {
+    applyDisk(disk, text, file)
+    S.carried = !interactive && !isOwnBlock(block) ? { from: handle.cloud ? CLOUD[handle.cloud].name : handle.name, cloud: !!handle.cloud } : null
+    if (interactive) toast(tt('파일의 최신 내용을 불러왔습니다'))
+  }
   if (action === 'overwrite') S.savedRev = -1
   void persistHandle(handle)
   startPolling()
@@ -153,7 +167,8 @@ function disconnect(forget) {
   clearInterval(F.poll)
   clearTimeout(F.timer)
   const old = F.handle
-  Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0 })
+  if (old && F.own && F.lastBody != null) ownBody = F.lastBody // 이 페이지 자신의 파일: 끊은 뒤 다시 이을 때 알아보게
+  Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0, own: false })
   hideBanner()
   if (forget && old) { if (old.cloud) cloudForget(); else void forgetHandle(old.name) }
   renderStatus()

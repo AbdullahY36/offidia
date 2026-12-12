@@ -112,6 +112,11 @@ function openCalcMenu(dbId, viewId, propId, anchor) {
 /** 보기의 필터·그룹·계산이 가리키는 속성·옵션이 없어졌거나 유형이 바뀌었으면 정리한다(commit 안이나 정규화에서 부른다) */
 function dbViewFix(db, v) {
   const byId = new Map(db.props.map((p) => [p.id, p]))
+  if (!byId.has(v.freezeCol)) delete v.freezeCol
+  if (v.wrapCols) {
+    v.wrapCols = v.wrapCols.filter((id) => byId.has(id))
+    if (!v.wrapCols.length) delete v.wrapCols
+  }
   // 수식·롤업의 결과 유형은 행의 값을 계산해 봐야 안다. 문서를 읽어 들이는 중(아직 S.doc에 없는 DB)에는 알 수 없으므로 그 속성의 조건·계산은 그대로 둔다.
   const live = !!(S.doc && Array.isArray(S.doc.pages) && S.doc.pages.some((d) => d.db && d.db.props === db.props))
   const unsure = (p) => !live && (p.type === 'formula' || p.type === 'rollup')

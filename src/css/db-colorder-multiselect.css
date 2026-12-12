@@ -16,10 +16,17 @@
 .db-table.selable .db-grp.sub>.db-gh{padding-left:66px}
 .db-table.selable .db-grp .db-add-row{margin-left:48px;left:48px}
 @media (min-width:761px){.db-table.selable{margin-left:-48px}.db-table.selable>.db-add-row,.db-table.selable>.db-count,.db-table.selable>.db-empty{margin-left:48px}}
-.db-selbar{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:2px;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;padding:4px 6px;font-size:14px;white-space:nowrap}
+.db-selbar{display:flex;align-items:center;gap:2px;width:fit-content;max-width:100%;flex-wrap:wrap;margin:4px 0 8px;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;padding:4px 6px;font-size:14px;white-space:nowrap}
 .db-selbar .n{padding:0 10px 0 8px;color:var(--accent);font-weight:500}
 .db-selbar button{border:0;background:none;color:var(--fg);border-radius:5px;padding:5px 10px;cursor:pointer;font:inherit}
 .db-selbar button:hover{background:var(--hover)}
 .db-selbar button.danger{color:var(--danger)}
 .db-selbar button.x{color:var(--faint)}
 .dbpop .bpop .pq,.dbpop .bpop .dq{margin-top:4px}
+.dbpop.bulk-rel{width:min(550px,calc(100vw - 16px));min-width:0;max-width:none;display:flex;flex-direction:column}
+.bulk-rel .opop{display:flex;flex-direction:column;min-height:0}
+.bulk-rel .cur{max-height:84px;overflow:auto;flex-shrink:0}
+.bulk-rel .olist.rel{min-height:0;max-height:280px;overflow:auto}
+.bulk-rel .acts{flex-shrink:0}
+.bulk-rel .acts[hidden]{display:none}
+.bulk-rel .acts .pb{overflow-wrap:anywhere}

@@ -28,12 +28,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
           { id: 'c-tags', name: '분야', type: 'multi_select', options: [{ id: 'o-sci', name: '과학', color: 'purple' }, { id: 'o-essay', name: '에세이', color: 'orange' }, { id: 'o-dev', name: '개발', color: 'blue' }] },
           { id: 'c-score', name: '평점', type: 'number' },
           { id: 'c-date', name: '시작한 날', type: 'date' },
+          { id: 'c-version', name: 'Version', type: 'relation', db: 'p-versions' },
         ],
-        views: [{ id: 'v-table', name: '표', type: 'table' }, { id: 'v-board', name: '보드', type: 'board', group: 'c-state' }, { id: 'v-cal', name: '캘린더', type: 'calendar', date: 'c-date' }],
+        views: [{ id: 'v-table', name: '표', type: 'table', statusChecks: ['c-state'] }, { id: 'v-board', name: '보드', type: 'board', group: 'c-state' }, { id: 'v-cal', name: '캘린더', type: 'calendar', date: 'c-date' }],
       } },
       { id: 'p-book1', title: '요리의 과학', icon: '🍳', parent: 'p-books', props: { 'c-state': 'o-doing', 'c-tags': ['o-sci'], 'c-score': 4, 'c-date': '2026-12-11' }, blocks: [B('r1', 'p', '행은 페이지입니다.')] },
       { id: 'p-book2', title: '느리게 걷기', icon: '', parent: 'p-books', props: { 'c-state': 'o-done', 'c-tags': ['o-essay'], 'c-score': 5 }, blocks: [] },
-      { id: 'p-book3', title: '작은 프로그램의 설계', icon: '', parent: 'p-books', props: { 'c-state': 'o-todo', 'c-tags': ['o-dev', 'o-sci'] }, blocks: [] },
+      { id: 'p-book3', title: '작은 프로그램의 설계', icon: '', parent: 'p-books', props: { 'c-tags': ['o-dev', 'o-sci'] }, blocks: [] },
+      { id: 'p-versions', title: 'Versions', parent: 'p-demo', blocks: [], db: { props: [
+        { id: 'title', name: '이름', type: 'title' },
+        { id: 'c-release-state', name: '상태', type: 'status', defaultOption: 'o-release', options: [{ id: 'o-release', name: '예정', group: 'todo' }] },
+      ], views: [] } },
+      { id: 'p-version1', title: 'Hecaton 1', parent: 'p-versions', blocks: [] },
     ] })
     location.hash = '#p/p-demo'
   })
@@ -45,6 +51,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const undo = async () => { await page.keyboard.press('Control+z'); await sleep(60) }
 
   console.log('# 기본')
+  ok((await doc()).pages.find((p) => p.id === 'p-version1').props['c-release-state'] === 'o-release', '예전 문서에 이미 지정된 기본값으로 빈 상태 채움')
+  await page.evaluate(() => {
+    const d = window.offidia.doc()
+    delete d.pages.find((p) => p.id === 'p-version1').props['c-release-state']
+    window.offidia.loadDoc(d)
+  })
+  ok(!(await doc()).pages.find((p) => p.id === 'p-version1').props['c-release-state'], '정리된 문서에서 사용자가 비운 값은 다시 열어도 비어 있음')
   ok(await page.$('.db[data-db="p-books"]'), 'DB 렌더')
   ok((await page.$$('.db-tr[data-row]')).length === 3, '행 3개')
   ok((await page.$$('.db-tr[data-row] .db-ck input')).length === 3, '행 체크박스')
@@ -64,7 +77,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   }
   await drag('.db-th[data-prop="c-tags"] .pn', '.db-th[data-prop="c-state"]')
   const h1 = await heads()
-  ok(h1.join() === 'title,c-tags,c-state,c-score,c-date', '머리글 끌기 → 순서 ' + h1.join())
+  ok(h1.join() === 'title,c-tags,c-state,c-score,c-date,c-version', '머리글 끌기 → 순서 ' + h1.join())
   ok(((await db()).db.views[0].order || []).join() === h1.join(), 'view.order 저장')
   ok(!(await page.$('.dbpop')), '끌기 뒤 속성 메뉴가 열리지 않음')
   // 보드 카드 속성 순서
@@ -76,11 +89,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   ok(await page.$('.dbpop .ptog .grip'), '보기 설정에 손잡이')
   ok(await page.$('.dbpop select'), '보기 설정 열림')
   const ptogs = () => page.$$eval('.dbpop .ptog', (els) => els.map((e) => e.dataset.prop))
-  ok((await ptogs()).join() === 'c-tags,c-state,c-score,c-date', '설정 목록이 보기 순서 ' + (await ptogs()).join())
+  ok((await ptogs()).join() === 'c-tags,c-state,c-score,c-date,c-version', '설정 목록이 보기 순서 ' + (await ptogs()).join())
   await drag('.dbpop .ptog[data-prop="c-date"] .grip', '.dbpop .ptog[data-prop="c-tags"]', { toX: 0.5, toY: 0.2 })
   ok((await ptogs())[0] === 'c-date', '설정 목록 끌기 → ' + (await ptogs()).join())
   ok(await page.$('.dbpop'), '팝오버 유지')
-  ok((await heads()).join() === 'title,c-date,c-tags,c-state,c-score', '표에 반영 ' + (await heads()).join())
+  ok((await heads()).join() === 'title,c-date,c-tags,c-state,c-score,c-version', '표에 반영 ' + (await heads()).join())
   await page.keyboard.press('Escape')
   await undo(); await undo()
   ok((await heads()).join() === h0.join(), '실행 취소 2번 → 원래 순서')
@@ -88,6 +101,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const rz = await (await page.$('.db-th[data-prop="c-state"] .rz')).boundingBox()
   await page.mouse.move(rz.x + 4, rz.y + 10); await page.mouse.down(); await page.mouse.move(rz.x + 64, rz.y + 10, { steps: 4 }); await page.mouse.up(); await sleep(50)
   ok((await db()).db.views[0].widths['c-state'] > 200, '열 너비 조절 유지')
+  await undo()
+
+  console.log('# 열 메뉴')
+  await page.click('.db-th[data-prop="c-state"]')
+  await page.click('.dbpop button:has-text("콘텐츠 줄바꿈")')
+  ok((await db()).db.views[0].wrapCols?.includes('c-state') && await page.$('.db-td.t-status.wrapped'), '컬럼 메뉴에서 줄바꿈')
+  await page.click('.dbpop button:has-text("이 열까지 고정")')
+  ok((await db()).db.views[0].freezeCol === 'c-state' && (await page.locator('.db-thead > .frozen').count()) === 2, '선택한 컬럼까지 고정')
+  await page.click('.dbpop .property-type-change')
+  ok(await page.locator('.property-type-option[data-type="checkbox"]').isVisible(), '유형 변경 목록에 체크박스 표시')
+  ok(await page.locator('.db-td.t-status .pill.st').count() === 2 && !('statusChecks' in (await db()).db.views[0]), '이전 체크박스 표시 설정을 정리하고 상태 태그로 렌더')
+  await page.click('.dbpop .property-status-settings')
+  await page.click('.dbpop .status-option[data-opt="o-done"]')
+  const panels = await page.locator('.property-panels').evaluate((el) => Array.from(el.children, (child) => child.getBoundingClientRect().left))
+  ok(panels.length === 3 && panels[0] < panels[1] && panels[1] < panels[2], '컬럼 메뉴 옆에 상태 목록과 옵션 편집 패널 표시')
+  await page.click('.dbpop .status-option-detail .status-set-default:has-text("기본으로 설정")')
+  ok((await page.locator('.status-option[data-opt="o-done"] .status-default').textContent()) === '기본', '기본 상태 배지 표시')
+  ok((await db()).db.props.find((p) => p.id === 'c-state').defaultOption === 'o-done', '상태 옵션에서 기본값 설정')
+  ok((await rows()).map((r) => r.props['c-state']).join() === 'o-doing,o-done,o-done', '기존 행에서 빈 상태만 채움')
+  await page.keyboard.press('Escape')
+  await page.click('.db-table > .db-add-row')
+  ok((await rows()).find((r) => !['p-book1', 'p-book2', 'p-book3'].includes(r.id))?.props['c-state'] === 'o-done', '새 행에 기본 상태 적용')
+  await page.keyboard.press('Escape')
+  await undo()
+  await undo()
+  await undo()
+  await undo()
+  ok(!(await rows()).find((r) => r.id === 'p-book3').props['c-state'], '기본값 설정과 기존 빈 셀 채우기를 함께 실행 취소')
+
+  await page.click('.db-th[data-prop="c-state"]')
+  await page.click('.dbpop .property-type-change')
+  await page.click('.dbpop .property-type-option[data-type="checkbox"]')
+  ok((await db()).db.props.find((p) => p.id === 'c-state').type === 'checkbox', '유형 목록에서 체크박스 속성으로 변환')
+  await page.keyboard.press('Escape')
   await undo()
 
   console.log('# 2. 여러 행 선택')
@@ -101,6 +148,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   ok(!(await page.$('.db-selbar')), 'Esc로 해제')
   await page.click('.db-thead .db-ck input', { force: true })
   ok((await page.textContent('.db-selbar .n')) === '3개 선택됨', '머리글 체크박스: 전체')
+  ok(await page.$('.db[data-db="p-books"] > .db-selbar + .db-bar'), '선택 작업 막대가 보기 탭 위에 표시')
+  const openVersionPicker = async () => {
+    await page.click('.db-selbar button:has-text("속성 편집")')
+    await page.click('.menu .item:has-text("Version")')
+  }
+  await openVersionPicker()
+  await page.fill('.bulk-rel .oq', 'Hecaton 1')
+  ok(await page.locator('.bulk-rel .acts').isHidden(), '정확히 일치하는 버전이 있으면 생성 숨김')
+  await page.click('.bulk-rel .oi:has-text("Hecaton 1")')
+  ok((await rows()).every((r) => r.props['c-version']?.includes('p-version1')), '기존 버전을 선택한 모든 행에 연결')
+  await page.fill('.bulk-rel .oq', 'Hecaton 2')
+  await page.click('.bulk-rel .acts button:has-text("Hecaton 2")')
+  const created = (await doc()).pages.filter((p) => p.parent === 'p-versions' && p.title === 'Hecaton 2')
+  ok(created.length === 1 && (await rows()).every((r) => r.props['c-version']?.includes(created[0].id)), '새 버전 하나만 생성해서 모든 행에 연결')
+  ok(created[0]?.props['c-release-state'] === 'o-release', '관계형 메뉴에서 만든 새 행에도 기본 상태 적용')
+  await page.keyboard.press('Escape')
+  await undo()
+  ok(!(await doc()).pages.some((p) => p.id === created[0]?.id), '생성과 연결을 한 번에 실행 취소')
+  await undo()
   // 일괄 편집: 상태
   await page.click('.db-selbar button:has-text("속성 편집")')
   await page.click('.menu .item:has-text("상태")')
@@ -109,7 +175,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   ok((await rows()).every((r) => r.props['c-state'] === 'o-done'), '일괄 상태 변경')
   ok((await page.textContent('.db-selbar .n')) === '3개 선택됨', '선택 유지')
   await undo()
-  ok((await rows()).map((r) => r.props['c-state']).join() === 'o-doing,o-done,o-todo', '실행 취소 한 번으로 복구')
+  ok((await rows()).map((r) => r.props['c-state']).join() === 'o-doing,o-done,', '실행 취소 한 번으로 복구')
   // 일괄 편집: 숫자(글자 입력)
   await page.click('.db-selbar button:has-text("속성 편집")')
   await page.click('.menu .item:has-text("평점")')

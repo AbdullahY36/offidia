@@ -214,8 +214,16 @@ function openOptionEdit(dbId, propId, optId, anchor) {
   const items = [
     { section: tt('옵션: {name}', { name: o0.name || ' ' }) },
     { label: tt('이름 바꾸기'), icon: '✎', action: () => promptPop(r, tt('옵션 이름'), o0.name, (name) => { commit(() => { const o = optOf(P(), optId); if (o && name.trim()) o.name = name.trim() }); reopen() }) },
+    ...(p0.type === 'status' ? [{
+      label: p0.defaultOption === optId ? tt('기본 설정 해제') : tt('기본으로 설정'),
+      icon: p0.defaultOption === optId ? '✓' : '',
+      action: () => {
+        commit(() => toggleStatusDefault(dbPageOf(dbId), P(), optId))
+        reopen()
+      }
+    }] : []),
     { section: tt('색') },
-    ...OPT_COLORS.map((c) => ({ label: optColorLabel(c), icon: h('span', { class: 'pill sw', dataset: { c } }, ' '), action: () => { commit(() => { const o = optOf(P(), optId); if (o) o.color = c }); reopen() } })),
+    ...OPT_COLORS.map((c) => ({ label: optColorLabel(c) + (c === o0.color ? ' ✓' : ''), icon: h('span', { class: 'pill sw', dataset: { c } }, ' '), action: () => { commit(() => { const o = optOf(P(), optId); if (o) o.color = c }); reopen() } })),
     ...(p0.type === 'status' ? [{ section: tt('그룹') }, ...Object.entries(STATUS_GROUPS).map(([g, name]) => ({ label: name, icon: statusGroup(o0) === g ? '✓' : ' ', action: () => { commit(() => { const o = optOf(P(), optId); if (o) o.group = g }); reopen() } }))] : []),
     { label: tt('옵션 삭제'), icon: '🗑', danger: true, action: () => { commit(() => deleteOption(dbId, propId, optId)); reopen() } },
   ]
@@ -227,6 +235,7 @@ function deleteOption(dbId, propId, optId) {
   const dbp = dbPageOf(dbId), p = dbp && propById(dbp, propId)
   if (!p) return
   p.options = p.options.filter((o) => o.id !== optId)
+  if (p.defaultOption === optId) { delete p.defaultOption; delete p.defaultBackfilled }
   for (const r of dbRows(dbp)) {
     const v = propVal(r, p)
     if (Array.isArray(v)) { if (v.includes(optId)) setPropVal(r, p, v.filter((k) => k !== optId)) } else if (v === optId) setPropVal(r, p, null)
@@ -297,47 +306,95 @@ function openDatePop(dbId, rowId, propId, anchor) {
 /** 속성 메뉴: 이름, 유형, 형식·옵션, 정렬·필터·숨기기, 삽입·복제·삭제 */
 function openPropMenu(dbId, propId, anchor, viewId) {
   if (dbLockGuard(dbId)) return
+  const rect = anchor.getBoundingClientRect()
+  let optionSettingsOpen = !viewId, typePanelOpen = false, selectedOption = ''
+  const refresh = (focus) => {
+    if (!pop) return
+    pop.focus = focus
+    rebuildPop()
+    if (pop) {
+      pop.el.style.left = Math.max(8, Math.min(rect.left, innerWidth - pop.el.offsetWidth - 8)) + 'px'
+      if (focus && pop.el.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  const save = (fn, focus) => { commit(fn); refresh(focus) }
   const P = () => { const d = dbPageOf(dbId); return d && propById(d, propId) }
   openPop(anchor, () => {
     const dbp = dbPageOf(dbId), p = dbp && propById(dbp, propId)
     if (!p) return null
-    const box = h('div', { class: 'ppop' })
+    const box = h('div', { class: 'ppop property-main' })
+    const panels = h('div', { class: 'property-panels' }, box)
     const name = h('input', { type: 'text', class: 'pname', value: p.name, placeholder: tt('속성 이름'), 'aria-label': tt('속성 이름') })
     bindTextCommit(name, () => (P() || {}).name, (v) => { const x = P(); if (x) renameProp(dbPageOf(dbId), x, v.trim() || DB_TYPES[x.type].label) })
-    box.append(name)
+    box.append(h('div', { class: 'property-name' }, h('span', { class: 'property-type-icon' }, typeIcon(p.type)), name))
+    if (p.type === 'status') {
+      box.append(h('button', { type: 'button', class: 'pb property-settings property-status-settings', 'aria-expanded': String(optionSettingsOpen),
+        onclick: () => { optionSettingsOpen = !optionSettingsOpen; typePanelOpen = false; selectedOption = ''; refresh('.property-status-settings') } },
+      svgIcon('settings'), tt('속성 편집'), h('span', { class: 'property-chevron' }, svgIcon('chevron-right'))))
+      if (optionSettingsOpen) {
+        const select = (id) => {
+          const previous = selectedOption
+          selectedOption = id
+          refresh(id ? '.status-option-name' : previous ? `.status-option[data-opt="${CSS.escape(previous)}"]` : '.property-status-settings')
+        }
+        panels.append(...statusOptionPanels(dbId, P, p, selectedOption, select, save, (id) => deleteOption(dbId, propId, id)))
+      }
+    }
     if (p.type !== 'title') {
-      box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, tt('유형')),
-        popSel(Object.entries(DB_TYPES).filter(([t]) => t !== 'title').map(([t, d]) => [t, d.label, d.icon]), p.type,
-          (t) => popCommit(() => { const d = dbPageOf(dbId), x = P(); if (x) { if (x.name === DB_TYPES[x.type].label) x.name = DB_TYPES[t].label; convertProp(d, x, t); viewsAfterConvert(d, x) } }))))
+      box.append(h('button', { class: 'pb property-settings property-type-change', type: 'button', 'aria-expanded': String(typePanelOpen),
+        onclick: () => {
+          typePanelOpen = !typePanelOpen
+          optionSettingsOpen = false
+          selectedOption = ''
+          refresh(typePanelOpen ? `.property-type-option[data-type="${p.type}"]` : '.property-type-change')
+        } },
+      svgIcon('refresh-cw'), tt('유형 변경'), h('span', { class: 'property-chevron' }, svgIcon('chevron-right'))))
+      if (typePanelOpen) {
+        const types = h('div', { class: 'property-types-list' })
+        for (const [type, def] of Object.entries(DB_TYPES)) {
+          if (type === 'title') continue
+          types.append(h('button', { class: 'pb property-type-option', type: 'button', dataset: { type }, 'aria-pressed': String(type === p.type),
+            onclick: () => {
+              typePanelOpen = false
+              if (type === p.type) { refresh('.property-type-change'); return }
+              save(() => {
+                const db = dbPageOf(dbId), prop = P()
+                if (!prop) return
+                if (prop.name === DB_TYPES[prop.type].label) prop.name = def.label
+                convertProp(db, prop, type)
+                viewsAfterConvert(db, prop)
+              }, '.property-type-change')
+            } }, typeIcon(type), def.label, type === p.type ? h('span', { class: 'property-chevron' }, svgIcon('check')) : null))
+        }
+        panels.append(h('div', { class: 'property-types' }, types))
+      }
     }
     for (const el of propExtraUI(dbId, propId)) box.append(el)
     if (p.type === 'number' || ((p.type === 'formula' || p.type === 'rollup') && effType(p) === 'number' && !str(p.calc).startsWith('percent'))) box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, tt('형식')), popSel(Object.entries(NUM_FORMATS), p.format, (f) => popCommit(() => { const x = P(); if (x) x.format = f }))))
-    if (OPTION_TYPES.has(p.type)) {
+    if (OPTION_TYPES.has(p.type) && p.type !== 'status') {
       const ol = h('div', { class: 'oedit' })
       const optRow = (o) => {
         const oi = h('input', { type: 'text', value: o.name, 'aria-label': tt('옵션 이름') })
         bindTextCommit(oi, () => (optOf(P(), o.id) || {}).name, (v) => { const x = optOf(P(), o.id); if (x && v.trim()) x.name = v.trim() })
-        let gs = null
-        if (p.type === 'status') { // 그룹 간 이동
-          gs = popSel(Object.entries(STATUS_GROUPS), statusGroup(o), (g) => popCommit(() => { const x = optOf(P(), o.id); if (x) x.group = g }))
-          gs.className = 'gsel'; gs.title = tt('그룹 옮기기')
-        }
         return h('div', { class: 'row', dataset: { opt: o.id } },
           h('button', { class: 'sw-btn', type: 'button', title: tt('색 바꾸기'), onmousedown: (e) => e.preventDefault(), onclick: (e) => openOptionEdit(dbId, propId, o.id, e.currentTarget) }, h('span', { class: 'pill sw', dataset: { c: o.color } }, ' ')),
-          oi, gs, popBtn('×', () => popCommit(() => deleteOption(dbId, propId, o.id)), 'x'))
+          oi, popBtn('×', () => popCommit(() => deleteOption(dbId, propId, o.id)), 'x'))
       }
-      const addBtn = (g) => popBtn(tt('+ 옵션 추가'), () => {
+      const addBtn = popBtn(tt('+ 옵션 추가'), () => {
         const nid = uid('o')
-        popCommit(() => { const x = P(), o = { id: nid, name: tt('옵션 {n}', { n: x.options.length + 1 }), color: nextOptColor(x) }; if (g) o.group = g; x.options.push(o) })
+        popCommit(() => { const x = P(); x.options.push({ id: nid, name: tt('옵션 {n}', { n: x.options.length + 1 }), color: nextOptColor(x) }) })
         const inp = pop && pop.el.querySelector(`.oedit [data-opt="${nid}"] input`)
         if (inp) { inp.focus(); inp.select() }
       }, 'wide')
-      // 상태는 할 일 · 진행 중 · 완료 세 그룹으로 묶어 보여 준다
-      if (p.type === 'status') for (const [g, gname] of Object.entries(STATUS_GROUPS)) ol.append(h('div', { class: 'sec' }, gname), ...p.options.filter((o) => statusGroup(o) === g).map(optRow), addBtn(g))
-      else ol.append(h('div', { class: 'sec' }, tt('옵션')), ...p.options.map(optRow), addBtn(null))
+      ol.append(h('div', { class: 'sec' }, tt('옵션')), ...p.options.map(optRow), addBtn)
       box.append(ol)
     }
     const acts = h('div', { class: 'acts' })
+    const action = (icon, label, onclick) => {
+      const button = popBtn(label, onclick, 'property-action')
+      button.prepend(svgIcon(icon))
+      return button
+    }
     const view = viewId && !viewLocked(dbId, viewId) && viewOf(dbId, viewId) // 잠긴 페이지의 링크된 보기: 보기를 바꾸는 동작은 내지 않는다
     if (view) {
       if (p.type !== 'button') acts.append(popBtn(tt('↑ 오름차순 정렬'), () => { closePop(); dbCommit(() => { const v = viewOf(dbId, viewId); v.sorts = [{ prop: propId, desc: false }] }) }),
@@ -349,6 +406,33 @@ function openPropMenu(dbId, propId, anchor, viewId) {
           if (btn) openFilterPop(dbId, viewId, btn)
         }))
       if (p.type !== 'title') acts.append(popBtn(tt('◌ 이 보기에서 숨기기'), () => { closePop(); dbCommit(() => { const v = viewOf(dbId, viewId); if (!v.hidden.includes(propId)) v.hidden.push(propId) }) }))
+      if (GROUP_VIEWS.has(view.type) && p.type !== 'button') acts.append(action('list', view.group === propId ? tt('그룹화 해제') : tt('이 속성으로 그룹화'), () => {
+        closePop()
+        dbCommit(() => {
+          const v = viewOf(dbId, viewId)
+          if (v.group === propId) delete v.group
+          else v.group = propId
+          delete v.groupCfg
+          if (!v.group || v.subGroup === v.group) { delete v.subGroup; delete v.subGroupCfg }
+        })
+      }))
+      if (view.type === 'table') {
+        acts.append(action('sigma', tt('계산'), (e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          closePop()
+          openCalcMenu(dbId, viewId, propId, { getBoundingClientRect: () => rect })
+        }),
+          action('wrap-text', view.wrapCols?.includes(propId) ? tt('줄바꿈 해제') : tt('콘텐츠 줄바꿈'), () => popCommit(() => {
+            const v = viewOf(dbId, viewId), cols = v.wrapCols || []
+            v.wrapCols = cols.includes(propId) ? cols.filter((id) => id !== propId) : [...cols, propId]
+            if (!v.wrapCols.length) delete v.wrapCols
+          })),
+          action('pin', view.freezeCol === propId ? tt('열 고정 해제') : tt('이 열까지 고정'), () => popCommit(() => {
+            const v = viewOf(dbId, viewId)
+            if (v.freezeCol === propId) delete v.freezeCol
+            else v.freezeCol = propId
+          })))
+      }
     }
     acts.append(popBtn(tt('← 왼쪽에 속성 삽입'), () => insertProp(dbId, propId, 0, viewId)), popBtn(tt('→ 오른쪽에 속성 삽입'), () => insertProp(dbId, propId, 1, viewId)))
     if (p.type !== 'title') {
@@ -356,8 +440,59 @@ function openPropMenu(dbId, propId, anchor, viewId) {
         popBtn(tt('🗑 속성 삭제'), () => { closePop(); dbCommit(() => deleteProp(dbId, propId)) }, 'danger'))
     }
     box.append(acts)
-    return box
-  }, { focus: '.pname' })
+    return panels
+  }, { focus: '.pname', cls: 'property-pop' })
+}
+function statusOptionPanels(dbId, P, p, selected, select, save, remove) {
+  const list = h('div', { class: 'status-options' })
+  for (const [group, label] of Object.entries(STATUS_GROUPS)) {
+    const add = h('button', { type: 'button', class: 'pb status-add', title: tt('+ 옵션 추가'), 'aria-label': label + ' · ' + tt('+ 옵션 추가'),
+      onclick: () => {
+        const id = uid('o')
+        save(() => {
+          const prop = P()
+          prop.options.push({ id, name: tt('옵션 {n}', { n: prop.options.length + 1 }), color: nextOptColor(prop), group })
+        })
+        select(id)
+        pop?.el.querySelector('.status-option-name')?.select()
+      } }, svgIcon('plus'))
+    list.append(h('div', { class: 'status-group-title' }, h('span', { class: 'sec' }, label), add))
+    for (const o of p.options.filter((o) => statusGroup(o) === group)) {
+      list.append(h('button', { type: 'button', class: 'pb status-option', dataset: { opt: o.id }, 'aria-expanded': String(selected === o.id),
+        onclick: () => select(selected === o.id ? '' : o.id) },
+      pill(o, true), p.defaultOption === o.id ? h('span', { class: 'status-default' }, tt('기본')) : null,
+      h('span', { class: 'property-chevron' }, svgIcon('chevron-right'))))
+    }
+  }
+  const o = optOf(p, selected)
+  if (!o) return [list]
+  const edit = (fn, focus) => save(() => { const prop = P(), option = prop && optOf(prop, o.id); if (option) fn(option, prop) }, focus)
+  const currentOption = () => { const prop = P(); return prop && optOf(prop, o.id) }
+  const name = h('input', { class: 'status-option-name', type: 'text', value: o.name, 'aria-label': tt('옵션 이름') })
+  bindTextCommit(name, () => currentOption()?.name, (v) => {
+    const option = currentOption()
+    if (option && v.trim()) {
+      option.name = v.trim()
+      const badge = list.querySelector(`[data-opt="${CSS.escape(o.id)}"] .pill`)
+      if (badge) badge.textContent = option.name
+    }
+  })
+  const isDefault = o.id === p.defaultOption
+  const group = popSel(Object.entries(STATUS_GROUPS), statusGroup(o), (g) => edit((option) => { option.group = g }, '.status-option-detail select'))
+  group.setAttribute('aria-label', tt('그룹 옮기기'))
+  const colors = h('div', { class: 'status-colors' }, OPT_COLORS.map((c) =>
+    h('button', { type: 'button', class: 'pb', 'aria-pressed': String(c === o.color), dataset: { color: c },
+      onclick: () => edit((option) => { option.color = c }, `[data-color="${c}"]`) },
+    h('span', { class: 'pill sw', dataset: { c } }, ' '), optColorLabel(c), c === o.color ? svgIcon('check') : null)))
+  const detail = h('div', { class: 'status-option-detail' },
+    name,
+    h('div', { class: 'acts' },
+      popBtn(isDefault ? tt('기본 설정 해제') : tt('기본으로 설정'),
+        () => save(() => toggleStatusDefault(dbPageOf(dbId), P(), o.id), '.status-set-default'), 'status-set-default'),
+      h('label', { class: 'row' }, h('span', null, tt('그룹')), group),
+      popBtn(tt('옵션 삭제'), () => { save(() => remove(o.id)); select('') }, 'danger status-delete')),
+    h('div', { class: 'sec' }, tt('색')), colors)
+  return [list, detail]
 }
 /** 속성 메뉴의 유형별 설정: 수식 · 관계형(대상, 양방향) · 롤업(관계·속성·계산) · 버튼(동작) · ID(접두사) */
 function propExtraUI(dbId, propId) {
@@ -471,9 +606,29 @@ function formulaEditor(dbId, propId) {
 }
 /** 관계형 칸: 대상 DB의 행 고르기(검색 · 여러 개 · 새 행 만들기) */
 function openRelationPop(dbId, rowId, propId, anchor) {
+  return openRelationPicker(dbId, [rowId], propId, anchor)
+}
+function openRelationPicker(dbId, rowIds, propId, anchor, bulk = false) {
   let q = ''
-  const ctx = () => { const dbp = dbPageOf(dbId), row = pageById(rowId), p = dbp && propById(dbp, propId); return dbp && row && p ? { dbp, row, p } : null }
-  const toggle = (id) => { commit(() => { const y = ctx(); if (!y) return; const cur = relIds(y.row, y.p); setPropVal(y.row, y.p, cur.includes(id) ? cur.filter((k) => k !== id) : [...cur, id]) }); rebuildPop() }
+  const ctx = () => {
+    const dbp = dbPageOf(dbId), p = dbp && propById(dbp, propId)
+    const sources = rowIds.map(pageById).filter((row) => row && row.parent === dbId)
+    return p?.type === 'relation' && sources.length ? { p, sources } : null
+  }
+  const toggle = (id) => {
+    commit(() => {
+      const y = ctx()
+      if (!y) return
+      const values = y.sources.map((row) => relIds(row, y.p))
+      const remove = values.every((ids) => ids.includes(id))
+      y.sources.forEach((row, i) => {
+        const ids = values[i]
+        if (ids.includes(id) !== remove) return
+        setPropVal(row, y.p, remove ? ids.filter((k) => k !== id) : [...ids, id])
+      })
+    })
+    rebuildPop()
+  }
   const create = (title) => {
     q = ''
     commit(() => {
@@ -483,7 +638,7 @@ function openRelationPop(dbId, rowId, propId, anchor) {
       nr.title = title
       insertRowPage(t.id, nr)
       dbCacheClear()
-      setPropVal(y.row, y.p, [...relIds(y.row, y.p), nr.id])
+      for (const row of y.sources) setPropVal(row, y.p, [...relIds(row, y.p), nr.id])
     })
     rebuildPop()
   }
@@ -492,31 +647,52 @@ function openRelationPop(dbId, rowId, propId, anchor) {
     if (!x) return null
     const t = dbPageOf(x.p.db)
     if (!t) return h('div', { class: 'faint pad' }, tt('연결할 데이터베이스가 없습니다. 속성 이름을 눌러 대상 데이터베이스를 고르세요.'))
-    const cur = relIds(x.row, x.p), rows = dbRows(t)
+    const counts = new Map()
+    for (const row of x.sources) for (const id of relIds(row, x.p)) counts.set(id, (counts.get(id) || 0) + 1)
+    const cur = [...counts.keys()].filter((id) => counts.get(id) === x.sources.length), rows = dbRows(t)
     const label = (r) => [h('span', { class: 'li-ic' }, pageIcon(r)), h('span', { class: 'rt' }, r.title || tt('제목 없음'))]
     const input = h('input', { type: 'text', class: 'oq', placeholder: tt('“{db}”에서 행 검색', { db: t.title || tt('제목 없음') }), value: q })
-    const curBox = h('div', { class: 'cur' }, relRows(x.row, x.p).map((r) => h('span', { class: 'db-rel' }, pageIcon(r), ' ', r.title || tt('제목 없음'),
+    const curBox = h('div', { class: 'cur' }, cur.map(pageById).map((r) => h('span', { class: 'db-rel' }, pageIcon(r), ' ', r.title || tt('제목 없음'),
       h('b', { class: 'x', title: tt('이 행 열기'), onmousedown: (e) => e.preventDefault(), onclick: (e) => relChipClick(e, r.id) }, svgIcon('arrow-up-right')),
       h('b', { class: 'x', title: tt('연결 끊기'), onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, svgIcon('x')))))
     const list = h('div', { class: 'olist rel' })
+    const footer = h('div', { class: 'acts' })
     let hits = []
     const paint = () => { // 입력칸은 그대로 두고 목록만 다시 그린다(한글 조합이 끊기지 않게)
       const ql = q.trim().toLowerCase()
       hits = rows.filter((r) => !ql || (r.title || '').toLowerCase().includes(ql))
       list.replaceChildren(...hits.slice(0, 100).map((r) => h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, label(r), cur.includes(r.id) ? h('span', { class: 'ck' }, svgIcon('check')) : null)))
       if (hits.length > 100) list.append(h('div', { class: 'faint pad' }, tt('… {n}개 더 — 검색해서 좁히세요', { n: hits.length - 100 })))
-      if (q.trim()) list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => create(q.trim()) }, h('span', { class: 'faint' }, ico(tt('＋ 새 행 만들기') + ' ')), h('span', { class: 'rt' }, q.trim())))
+      if (bulk) {
+        const title = q.trim()
+        const canCreate = title && !hits.some((r) => (r.title || '').trim().toLowerCase() === ql)
+        footer.replaceChildren()
+        footer.hidden = !canCreate
+        if (canCreate) footer.append(popBtn(tt('＋ {db}에 “{name}” 페이지 만들기', { db: t.title || tt('제목 없음'), name: title }), () => create(title)))
+      } else if (q.trim()) list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => create(q.trim()) }, h('span', { class: 'faint' }, ico(tt('＋ 새 행 만들기') + ' ')), h('span', { class: 'rt' }, q.trim())))
       else if (!hits.length) list.append(h('div', { class: 'faint pad' }, tt('행이 없습니다. 이름을 입력해 새 행을 만드세요.')))
     }
     paint()
     input.addEventListener('input', () => { q = input.value; paint() })
     input.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return
-      if (e.key === 'Enter') { e.preventDefault(); if (q.trim() && hits.length === 1) toggle(hits[0].id); else if (q.trim() && !hits.length) create(q.trim()) }
+      if (e.key === 'Enter' && q.trim()) {
+        e.preventDefault()
+        const exact = bulk && hits.find((r) => (r.title || '').trim().toLowerCase() === q.trim().toLowerCase())
+        if (exact) toggle(exact.id)
+        else if (!bulk && hits.length === 1) toggle(hits[0].id)
+        else if (bulk || !hits.length) create(q.trim())
+      }
       else if (e.key === 'Backspace' && !input.value && cur.length) { e.preventDefault(); toggle(cur[cur.length - 1]) }
     })
-    return h('div', { class: 'opop' }, curBox, input, h('div', { class: 'sec' }, tt('이을 행을 고르세요 (여러 개)')), list)
-  }, { focus: '.oq', cls: 'wide' })
+    const clear = bulk && counts.size ? popBtn(tt('값 비우기'), () => {
+      popCommit(() => {
+        const y = ctx()
+        if (y) for (const row of y.sources) setPropVal(row, y.p, [])
+      })
+    }) : null
+    return h('div', { class: 'opop' }, curBox, input, h('div', { class: 'sec' }, tt('이을 행을 고르세요 (여러 개)')), list, bulk ? footer : null, clear)
+  }, { focus: '.oq', cls: bulk ? 'bulk-rel' : 'wide' })
 }
 /** 파일 칸: 올리기(이 파일에 담기) · 링크로 추가 · 이름 바꾸기 · 열기 · 내려받기 · 삭제 */
 function openFilesPop(dbId, rowId, propId, anchor) {
@@ -566,6 +742,11 @@ function duplicateProp(dbId, propId) {
   const copy = { ...JSON.parse(JSON.stringify(p)), id: uid('c'), name: tt('{name} (사본)', { name: p.name }) }
   const idMap = new Map()
   if (copy.options) copy.options = copy.options.map((o) => { const nid = uid('o'); idMap.set(o.id, nid); return { ...o, id: nid } })
+  if (copy.defaultOption) {
+    copy.defaultOption = idMap.get(p.defaultOption)
+    if (copy.defaultOption && p.defaultBackfilled === p.defaultOption) copy.defaultBackfilled = copy.defaultOption
+    else delete copy.defaultBackfilled
+  }
   delete copy.pair // 관계형 사본은 한쪽 방향(짝 속성은 원본의 것)
   d.db.props.splice(d.db.props.indexOf(p) + 1, 0, copy)
   for (const r of dbRows(d)) {
@@ -655,6 +836,14 @@ function openFilterPop(dbId, viewId, anchor) {
     const box = h('div', { class: 'fpop' })
     if (!view.filters.length) box.append(h('div', { class: 'faint pad' }, tt('필터가 없습니다. 모든 행이 보입니다.')))
     box.append(filterListEl(dbId, viewId, []))
+    if (view.filters.length) box.append(h('div', { class: 'acts' }, popBtn(tt('모든 필터 제거'), () => {
+      popCommit(() => {
+        const v = viewOf(dbId, viewId)
+        v.filters = []
+        delete v.filterOp
+        DBUI.collapsedFilters.delete(dbFilterUiKey({ id: dbId }, v))
+      })
+    })))
     return box
   }, { cls: 'wide fwide' })
 }

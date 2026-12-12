@@ -56,7 +56,12 @@ const doc = {
   // --- 1. 필터 하위 호환
   ok(await rowCount() === 5, 'flat filter n>0 → 5 rows: ' + await rowCount())
   // 필터 UI
-  await page.click('.db-filter')
+  const filter = page.locator('.db-filter')
+  await filter.click()
+  ok(await filter.getAttribute('aria-expanded') === 'false' && await page.locator('.db-filter-rules').isHidden() && await rowCount() === 5, '접어도 필터 적용 유지')
+  await filter.click()
+  ok(await filter.getAttribute('aria-expanded') === 'true' && await page.locator('.db-filter-rules').isVisible(), '필터 규칙 다시 펼치기')
+  await page.click('.db-filter-add')
   await page.click('.dbpop .pb:has-text("필터 그룹 추가")')
   let v = await view('v1')
   ok(v.filters.length === 2 && v.filters[1].group === 'or' && v.filters[1].items.length === 1, 'group added ' + JSON.stringify(v.filters))
@@ -100,6 +105,9 @@ const doc = {
   await page.locator('.dbpop .flist').first().locator(':scope > .fnode').first().locator(':scope > .pb:has-text("풀기")').click()
   v = await view('v1'); ok(v.filters[0].prop === 'c-n', 'unwrap')
   ok(await page.locator('.db-chip.grp').count() === 1, 'group chip: ' + await page.locator('.db-chips').innerText())
+  await page.keyboard.press('Escape')
+  await page.click('.db-chip.grp')
+  ok(await page.locator('.dbpop .fgrp').isVisible(), '규칙 칩에서 중첩 필터 편집기 열기')
   await page.keyboard.press('Escape')
   // undo
   await page.keyboard.press('Control+z'); v = await view('v1'); ok(v.filters[0].items, 'undo works')

@@ -1,12 +1,12 @@
 // ---- 행 추가·삭제·복제·순서 ------------------------------------------------------------
-function insertRowPage(dbId, row, afterId = null) {
+function insertRowPage(dbId, row, afterId = null, options) {
   const pages = S.doc.pages
   let at
   if (afterId) at = pages.findIndex((p) => p.id === afterId) + 1
   else { const desc = pageDescendants(dbId); at = pages.indexOf(desc.length ? desc[desc.length - 1] : pageById(dbId)) + 1 }
   pages.splice(at, 0, row)
   const dbp = dbPageOf(dbId)
-  if (dbp) afterRowInsert(dbp, row) // ID 번호, 양방향 관계
+  if (dbp) afterRowInsert(dbp, row, options)
 }
 /** 새 행. 보기의 단순 필터(같음·포함·체크됨)는 값으로 채워 새 행이 바로 보이게 한다.
  *  preset: 반드시 넣을 값(누른 그룹·날짜). soft: 템플릿·필터가 정하지 않았을 때만 넣을 값(보기의 기본 날짜). */
@@ -71,11 +71,11 @@ function dupRowTree(rowId) {
     if (srcs.length > 1 && isObj(c.props)) for (const q of self) if (Array.isArray(c.props[q.id])) c.props[q.id] = c.props[q.id].map((id) => idMap.get(id) || id)
     return c
   })
-  if (!dbp || copies.length === 1) { insertRowPage(src.parent, copies[0], rowId); return copies[0].id }
+  if (!dbp || copies.length === 1) { insertRowPage(src.parent, copies[0], rowId, { fillDefaults: false }); return copies[0].id }
   // 서로를 가리키므로 먼저 모두 문서에 넣고, 그다음에 번호·양방향 관계를 맞춘다
   srcs.forEach((p, i) => { S.doc.pages.splice(S.doc.pages.indexOf(p) + 1, 0, copies[i]) })
   dbCacheClear()
-  for (const c of copies) afterRowInsert(dbp, c)
+  for (const c of copies) afterRowInsert(dbp, c, { fillDefaults: false })
   for (const v of dbAllViews(dbp)) if (Array.isArray(v.subOpen)) { const add = v.subOpen.filter((id) => idMap.has(id)).map((id) => idMap.get(id)); if (add.length) v.subOpen = [...v.subOpen, ...add] } // 펼침 상태도 사본에
   return copies[0].id
 }

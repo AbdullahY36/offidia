@@ -40,8 +40,11 @@ function normalizeDbRows(doc) {
     // 날짜: 예전·바깥 모양({ start, end } · [시작, 끝])은 '시작/끝' 글자로
     for (const p of d.db.props) if (p.type === 'date') for (const r of doc.pages) if (r.parent === d.id && isObj(r.props) && r.props[p.id] != null && typeof r.props[p.id] !== 'string') { const nv = normDateVal(r.props[p.id]); if (nv) r.props[p.id] = nv; else delete r.props[p.id] }
     const special = d.db.props.filter((p) => p.type === 'files' || p.type === 'relation' || p.type === 'unique_id')
-    if (!special.length) continue
+    // 예전 버전에서 지정한 기본값은 한 번만 채운다. 이후 사용자가 비운 상태는 다시 열어도 유지한다.
+    const defaults = d.db.props.filter((p) => p.type === 'status' && p.defaultOption && p.defaultBackfilled !== p.defaultOption)
+    if (!special.length && !defaults.length) continue
     const rows = doc.pages.filter((r) => r.parent === d.id)
+    for (const p of defaults) backfillStatusDefault(p, rows)
     for (const p of special) {
       const used = new Set(), todo = []
       for (const r of rows) {

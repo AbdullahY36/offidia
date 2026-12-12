@@ -10,6 +10,26 @@ function propVal(row, p) {
   if (p.type === 'button') return undefined
   return row.props ? row.props[p.id] : undefined
 }
+function fillStatusDefault(row, p) {
+  const value = row.props?.[p.id]
+  if (row.tpl || (value != null && value !== '')) return
+  if (!isObj(row.props)) row.props = {}
+  row.props[p.id] = p.defaultOption
+}
+function backfillStatusDefault(p, rows) {
+  for (const row of rows) fillStatusDefault(row, p)
+  p.defaultBackfilled = p.defaultOption
+}
+function toggleStatusDefault(dbp, p, optionId) {
+  if (!dbp || p?.type !== 'status' || !optOf(p, optionId)) return
+  if (p.defaultOption === optionId) {
+    delete p.defaultOption
+    delete p.defaultBackfilled
+  } else {
+    p.defaultOption = optionId
+    backfillStatusDefault(p, dbRows(dbp))
+  }
+}
 function setPropVal(row, p, v) {
   if (READONLY_TYPES.has(p.type)) return
   const before = AUTO.busy ? '' : JSON.stringify(propVal(row, p) ?? null) // 자동화: 값이 정말 바뀌었는지 볼 때 쓴다
@@ -119,7 +139,7 @@ function convertProp(dbp, p, type) {
   if (p.type === 'relation') unpairRelation(dbp, p, false)
   hierDropProp(dbp, p.id)
   p.type = type
-  delete p.format; delete p.options
+  delete p.format; delete p.options; delete p.defaultOption; delete p.defaultBackfilled
   for (const k of PROP_EXTRA_KEYS) delete p[k]
   if (type === 'number' || type === 'formula' || type === 'rollup') p.format = 'number'
   if (OPTION_TYPES.has(type)) p.options = wasOpt ? oldOptions : []
