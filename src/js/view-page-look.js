@@ -89,15 +89,16 @@ async function iconToAsset(file) {
   return 'asset:' + key
 }
 let favBase = null
-/** 브라우저 탭 아이콘을 지금 페이지의 아이콘으로. 실행 중인 화면만 바꾸며 파일에는 쓰이지 않는다. */
+/** 브라우저 탭 아이콘: 지금 페이지의 아이콘, 없으면 문서 아이콘, 둘 다 없으면 앱 로고. 실행 중인 화면만 바꾸며 파일에는 쓰이지 않는다. */
 function updateFavicon(p) {
   const link = document.querySelector('link[rel="icon"]')
   if (!link) return
   if (favBase == null) favBase = link.getAttribute('href') || ''
   let href = favBase
-  if (p && p.icon) {
-    href = isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) || favBase
-      : emojiSrc(p.icon) || 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${escapeHtml(p.icon)}</text></svg>`)
+  const icon = (p && p.icon) || str(S.doc.icon)
+  if (icon) {
+    href = isIconImg(icon) ? safeSrc(resolveSrc(icon)) || favBase
+      : emojiSrc(icon) || 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${escapeHtml(icon)}</text></svg>`)
   }
   if (link.getAttribute('href') !== href) link.setAttribute('href', href)
 }
