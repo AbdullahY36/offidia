@@ -41,8 +41,9 @@ async function ensureWrite(handle, interactive) {
 /**
  * 핸들을 이 문서의 저장 대상으로 삼는다. 파일이 이 문서인지(docId), 열어 둔 뒤 바뀌었는지 확인하고,
  * 필요하면 묻는다. interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
+ * trusted: 이 파일에서 직접 이어 둔 대상(클라우드)이라 다른 문서가 들어 있어도 저장 안 된 변경이 없으면 묻지 않고 불러온다.
  */
-async function adopt(handle, interactive) {
+async function adopt(handle, interactive, trusted = false) {
   if (!(await ensureWrite(handle, interactive))) { if (interactive) toast('쓰기 권한이 없어 연결하지 못했습니다'); return false }
   let file, text
   try { file = await handle.getFile(); text = await file.text() } catch (err) {
@@ -56,7 +57,7 @@ async function adopt(handle, interactive) {
   if (block && !disk) { await say('문서를 읽을 수 없습니다', `${handle.name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.`); return false }
   let action = disk ? 'keep' : 'overwrite' // 빈 문서 블록(새 셸)이면 지금 문서를 써 넣는다
   if (disk && docText(disk) !== docText(S.doc)) {
-    if (disk.docId === S.doc.docId && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
+    if ((disk.docId === S.doc.docId || trusted) && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
     else if (!interactive) return false
     else if (disk.docId !== S.doc.docId) {
       action = await modal({ title: '다른 문서가 들어 있는 파일입니다', body: `${handle.name}에는 “${disk.title}” 문서가 들어 있습니다. 어떻게 할까요?`,
@@ -68,6 +69,7 @@ async function adopt(handle, interactive) {
     if (!action) return false
   }
   disconnect(false)
+  if (!handle.cloud) cloudForget() // 저장 대상은 하나: 로컬 파일을 고르면 다음에 열 때도 클라우드가 아니라 이 파일에 잇는다
   F.handle = handle
   F.shell = text
   F.stamp = F.seen = stampOf(file)
@@ -137,12 +139,14 @@ async function connectFlow() {
   const v = await modal({ title: '이 파일에 실시간 저장', body: h('div', null,
     h('p', { html: `편집 내용을 <b>${escapeHtml(name)}</b>에 바로 저장하려면 브라우저에 이 파일의 쓰기 권한을 줘야 합니다. 지금 열려 있는 이 HTML 파일을 고르세요.` }),
     where,
-    h('p', null, '파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.')),
-  actions: [{ label: '취소', value: null }, { label: '연결 없이 편집', value: 'local' }, { label: '파일 선택…', value: 'pick', primary: true }] })
+    h('p', null, '파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.'),
+    h('p', null, '여러 기기에서 쓰려면 “클라우드…”로 Dropbox나 Google Drive에 저장할 수도 있습니다.')),
+  actions: [{ label: '취소', value: null }, { label: '연결 없이 편집', value: 'local' }, { label: '클라우드…', value: 'cloud' }, { label: '파일 선택…', value: 'pick', primary: true }] })
   if (v === 'pick') {
     if (copyPath) await copyQuiet(FILE_PATH) // 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
     return (await pickAndAdopt(startHandle)) ? true : null
   }
+  if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
   return v === 'local' ? false : null
 }
 function disconnect(forget) {
@@ -151,6 +155,6 @@ function disconnect(forget) {
   const old = F.handle
   Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0 })
   hideBanner()
-  if (forget && old) void forgetHandle(old.name)
+  if (forget && old) { if (old.cloud) cloudForget(); else void forgetHandle(old.name) }
   renderStatus()
 }

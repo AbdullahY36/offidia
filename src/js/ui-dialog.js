@@ -1,6 +1,7 @@
 // ---- 대화상자와 알림 -----------------------------------------------------------
-/** actions: [{label, value, primary, danger, run}] — run은 클릭(사용자 제스처) 안에서 바로 실행된다. */
-function modal({ title, body, actions = [{ label: '확인', value: true, primary: true }] }) {
+/** actions: [{label, value, primary, danger, run}] — run은 클릭(사용자 제스처) 안에서 바로 실행된다.
+ *  onOpen({ el, close }): 띄운 뒤 한 번 불린다. close(v)로 단추 없이 닫을 수 있다(기다리던 일이 끝났을 때 등). */
+function modal({ title, body, actions = [{ label: '확인', value: true, primary: true }], onOpen }) {
   closeMenu(); hideFmt()
   return new Promise((resolve) => {
     let done = false
@@ -15,6 +16,7 @@ function modal({ title, body, actions = [{ label: '확인', value: true, primary
     document.addEventListener('keydown', onKey, true)
     const i = actions.findIndex((a) => a.primary)
     ;(btns[i >= 0 ? i : btns.length - 1] || back).focus()
+    if (onOpen) onOpen({ el: back, close: finish })
   })
 }
 let toastEl = null, toastTimer = 0

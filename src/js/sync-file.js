@@ -8,41 +8,52 @@
 // · 감시: 1초마다 스탬프를 확인. 바뀌었고 여기 변경이 없으면 자동으로 다시 불러오고,
 //   양쪽 다 바뀌었으면 어느 쪽을 남길지 묻는다. 문서 블록이 깨져 있으면(누가 고치는 중) 기다린다.
 // · 모든 디스크 읽기/쓰기는 diskTask로 한 줄로 세운다: 우리 쓰기를 외부 수정으로 착각하지 않게.
+// · 클라우드(cloud-core.js): F.handle이 클라우드 파일이면 스탬프는 서버의 버전(rev)이고, 쓰기는 handle.save가
+//   "마지막으로 본 버전일 때만" 한다(어긋나면 ConflictError → 아래 외부 변경 처리). 간격은 handle.pace를 따른다.
 const hasFsa = typeof window.showOpenFilePicker === 'function'
 const F = {
   handle: null, shell: null, stamp: null, seen: null, lastBody: null, chain: Promise.resolve(),
   timer: 0, firstPending: 0, flushQueued: false, pollQueued: false, writing: false,
   conflict: null, error: null, savedAt: null, poll: 0,
 }
-const stampOf = (f) => (f ? { m: f.lastModified, s: f.size } : null)
-const sameStamp = (a, f) => !!a && !!f && a.m === f.lastModified && a.s === f.size
+const stampOf = (f) => (f ? (f.rev != null ? { r: f.rev, s: f.size } : { m: f.lastModified, s: f.size }) : null)
+const sameStamp = (a, f) => !!a && !!f && (a.r != null || f.rev != null ? a.r === f.rev : a.m === f.lastModified && a.s === f.size)
 const normBlock = (s) => (s || '').replace(/\r\n/g, '\n').trim()
 function diskTask(fn) { const t = F.chain.then(fn); F.chain = t.catch(() => {}); return t }
+// 저장 · 감시 간격(ms): write 디바운스, max 연속 입력 중 최대 대기, again 쓰는 동안 들어온 변경, retry 실패 뒤, poll 감시
+const LOCAL_PACE = { write: 400, max: 2000, again: 250, retry: 3000, poll: 1000 }
+const pace = () => (F.handle && F.handle.pace) || LOCAL_PACE
+/** 상태 · 알림에 보일 저장 대상 이름: 로컬은 파일 이름, 클라우드는 "Dropbox · 파일 이름" */
+const handleLabel = (hd) => (!hd ? '' : hd.cloud ? CLOUD[hd.cloud].name + ' · ' + hd.name : hd.name)
 
 function renderStatus() {
   if (!ui.status) return
   let cls = '', text
   if (!F.handle) {
-    text = hasFsa ? '파일에 연결 안 됨' : '이 브라우저는 파일에 직접 쓸 수 없음'
+    text = hasFsa ? '파일에 연결 안 됨' : '연결 안 됨'
     if (dirty()) { cls = 'warn'; text += ' · 저장 안 된 변경 (Ctrl+S)' }
-  } else if (F.conflict) { cls = 'bad'; text = F.conflict.kind === 'invalid' ? '디스크 문서를 읽을 수 없음' : '디스크와 충돌' }
-  else if (F.error) { cls = 'bad'; text = '저장 실패 · 다시 시도 중' }
+  } else if (F.conflict) { cls = 'bad'; text = F.conflict.kind === 'invalid' ? (F.handle.cloud ? '클라우드 문서를 읽을 수 없음' : '디스크 문서를 읽을 수 없음') : F.handle.cloud ? '클라우드와 충돌' : '디스크와 충돌' }
+  else if (F.error) { cls = 'bad'; text = F.error.name === 'NetworkError' ? '연결 끊김 · 다시 시도 중' : '저장 실패 · 다시 시도 중' }
   else if (F.writing || dirty()) { cls = 'busy'; text = '저장 중…' }
   else { cls = 'ok'; text = '저장됨' + (F.savedAt ? ' ' + F.savedAt.toLocaleTimeString() : '') }
   ui.status.className = 'status edit-only ' + cls
-  ui.status.title = F.handle ? `편집 내용이 ${F.handle.name}에 실시간으로 저장됩니다` : hasFsa ? '눌러서 이 HTML 파일에 연결' : ''
-  ui.status.style.cursor = !F.handle && hasFsa ? 'pointer' : ''
+  ui.status.title = F.handle ? `편집 내용이 ${handleLabel(F.handle)}에 실시간으로 저장됩니다` : hasFsa ? '눌러서 이 HTML 파일이나 클라우드에 연결' : '눌러서 클라우드(Dropbox · Google Drive)에 연결'
+  ui.status.style.cursor = !F.handle ? 'pointer' : ''
   ui.status.replaceChildren(...[h('span', { class: 'dot' }), h('span', null, text),
-    F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + F.handle.name)].filter(Boolean))
+    F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + handleLabel(F.handle))].filter(Boolean))
 }
-function onStatusClick() { if (!F.handle && hasFsa) connectFlow() }
+function onStatusClick() {
+  if (F.handle) return
+  if (hasFsa) connectFlow()
+  else cloudConnectFlow(cloudLink())
+}
 
 // ---- 쓰기 ------------------------------------------------------------------
-function scheduleWrite(delay = 400) {
+function scheduleWrite(delay = pace().write) {
   if (!F.handle || F.conflict) return
   if (!F.firstPending) F.firstPending = Date.now()
   clearTimeout(F.timer)
-  F.timer = setTimeout(flush, Date.now() - F.firstPending > 2000 ? 0 : delay)
+  F.timer = setTimeout(flush, Date.now() - F.firstPending > pace().max ? 0 : delay)
 }
 function flush() {
   clearTimeout(F.timer)
@@ -57,35 +68,55 @@ async function writeNow() {
   F.writing = true
   renderStatus()
   try {
-    const file = await handle.getFile()
-    if (!sameStamp(F.stamp, file)) { F.seen = stampOf(file); await diskChanged(handle, file); return }
-    const body = docText(S.doc)
-    const html = spliceDoc(F.shell, body, S.doc.title)
-    const w = await handle.createWritable()
-    try { await w.write(html) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
-    await w.close()
-    const after = await handle.getFile()
+    let body, html, after
+    if (handle.cloud) {
+      // 클라우드: 미리 확인하지 않고 "마지막으로 본 버전일 때만" 쓴다. 그 사이 바뀌었으면 ConflictError(아래 catch)
+      body = docText(S.doc)
+      html = spliceDoc(F.shell, body, S.doc.title)
+      after = await handle.save(html, F.stamp)
+    } else {
+      const file = await handle.getFile()
+      if (!sameStamp(F.stamp, file)) { F.seen = stampOf(file); await diskChanged(handle, file); return }
+      body = docText(S.doc)
+      html = spliceDoc(F.shell, body, S.doc.title)
+      const w = await handle.createWritable()
+      try { await w.write(html) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
+      await w.close()
+      after = await handle.getFile()
+    }
     if (F.handle !== handle) return
     F.stamp = F.seen = stampOf(after)
     F.shell = html
     F.lastBody = body
     F.error = null
     F.savedAt = new Date()
-    if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0 } // 쓰는 동안 들어온 변경은 다음 쓰기로
-    clearDraft()
+    if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() } // 쓰는 동안 들어온 변경은 다음 쓰기로(임시본도 그때 지운다)
   } catch (err) {
     if (F.handle !== handle) return
+    if (err && err.name === 'ConflictError') { // 클라우드: 다른 곳에서 먼저 저장했다 → 외부 변경과 같은 처리
+      try {
+        const file = await handle.getFile()
+        if (F.handle === handle) { F.seen = stampOf(file); await diskChanged(handle, file) }
+      } catch (e2) { if (F.handle === handle) F.error = e2 }
+      return
+    }
     F.error = err
-    console.error('[offidia] 저장 실패', err)
+    // 예상되는 실패(오프라인, 클라우드 로그인 만료 · 파일 없음)는 알림으로 다루므로 경고로만 남긴다
+    if (err && (err.name === 'NetworkError' || (handle.cloud && (err.name === 'NotAllowedError' || err.name === 'NotFoundError')))) console.warn('[offidia] 저장 실패', err.message)
+    else console.error('[offidia] 저장 실패', err)
     if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
-      toast('파일 쓰기 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.', 5000); disconnect(false)
+      toast(handle.cloud ? `${CLOUD[handle.cloud].name} 로그인이 만료됐거나 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요. ${cloudErrMsg(err)}`
+        : '파일 쓰기 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.', 6000)
+      disconnect(false); scheduleDraft() // 저장 못 한 변경은 이 브라우저의 임시본으로
     } else if (err && err.name === 'NotFoundError') {
-      toast('연결된 파일을 찾을 수 없습니다(이동/삭제?). 다시 연결하거나 사본을 내려받으세요.', 6000); disconnect(false)
+      toast(handle.cloud ? '클라우드의 파일을 찾을 수 없습니다(이동 · 삭제?). 다시 연결하거나 사본을 내려받으세요.'
+        : '연결된 파일을 찾을 수 없습니다(이동/삭제?). 다시 연결하거나 사본을 내려받으세요.', 6000)
+      disconnect(false); scheduleDraft()
     }
   } finally {
     F.writing = false
     renderStatus()
-    if (F.handle === handle && !F.conflict && dirty()) scheduleWrite(F.error ? 3000 : 250)
+    if (F.handle === handle && !F.conflict && dirty()) scheduleWrite(F.error ? pace().retry : pace().again)
   }
 }
 
@@ -105,7 +136,7 @@ async function diskChanged(handle, file) {
   }
   const incoming = block ? parseDocText(block) : null
   if (!incoming) { F.conflict = { kind: 'invalid' }; showConflict(); renderStatus(); return }
-  if (!dirty()) { applyDisk(incoming, text, file); toast('파일에서 바뀐 내용을 불러왔습니다'); return }
+  if (!dirty()) { applyDisk(incoming, text, file); toast(handle.cloud ? '클라우드에서 바뀐 내용을 불러왔습니다' : '파일에서 바뀐 내용을 불러왔습니다'); return }
   F.conflict = { kind: 'both' }
   showConflict()
   renderStatus()
@@ -133,7 +164,7 @@ function applyDisk(incoming, text, file) {
   if (caret) focusEditable(caret.key, caret.offset)
   clearDraft()
 }
-function startPolling() { clearInterval(F.poll); F.poll = setInterval(pollDisk, 1000) }
+function startPolling() { clearInterval(F.poll); F.poll = setInterval(pollDisk, pace().poll) }
 function pollDisk() {
   if (!F.handle || F.pollQueued || F.flushQueued || F.writing || document.hidden) return
   F.pollQueued = true
@@ -143,11 +174,18 @@ function pollDisk() {
     if (!handle) return
     let file
     try { file = await handle.getFile() } catch (err) {
-      if (!F.error) { F.error = err; renderStatus(); toast('연결된 파일을 읽을 수 없습니다: ' + (err.message || err.name), 5000) }
+      if (handle.cloud && err && err.name === 'NotAllowedError') { // 로그인이 풀렸다: 끊고 임시본으로
+        toast(`${CLOUD[handle.cloud].name} 로그인이 만료됐거나 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.`, 6000)
+        disconnect(false); scheduleDraft()
+        return
+      }
+      if (!F.error) { F.error = err; renderStatus(); toast((handle.cloud ? '클라우드의 파일을 읽을 수 없습니다: ' : '연결된 파일을 읽을 수 없습니다: ') + (err.message || err.name), 5000) }
       return
     }
-    if (F.error && F.error.name === 'NotFoundError') F.error = null
-    if (sameStamp(F.seen, file)) return
+    // 읽기가 다시 되면 감시 중에 난 오류를 걷는다(저장 안 된 변경이 있으면 쓰기가 다시 시도하며 걷는다)
+    const hadError = !!F.error
+    if (F.error && (F.error.name === 'NotFoundError' || !dirty())) F.error = null
+    if (sameStamp(F.seen, file)) { if (hadError && !F.error) renderStatus(); return }
     F.seen = stampOf(file)
     F.conflict = null
     await diskChanged(handle, file)
@@ -159,7 +197,7 @@ function pollDisk() {
 function showConflict() {
   const c = F.conflict
   if (!c || !F.handle) return hideBanner()
-  const name = F.handle.name
+  const name = handleLabel(F.handle)
   const msg = c.kind === 'invalid'
     ? `${name}의 문서 블록을 읽을 수 없습니다. 다른 프로그램이 고치는 중이거나 JSON이 깨졌습니다. 파일이 바로잡히면 자동으로 다시 불러오며, 그동안 저장은 멈춥니다.`
     : `${name}이(가) 다른 곳에서 바뀌었는데, 여기에도 아직 저장되지 않은 변경이 있습니다.`
@@ -186,6 +224,6 @@ function resolveConflict(which) {
       hideBanner()
       if (!dirty()) S.savedRev = -1
     }
-  }).then(() => { renderStatus(); if (which === 'mine') flush() })
+  }).then(() => { renderStatus(); if (which === 'mine') flush() }, (e) => { toast('파일을 읽지 못했습니다: ' + cloudErrMsg(e), 5000) })
 }
 

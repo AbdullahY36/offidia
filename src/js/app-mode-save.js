@@ -12,9 +12,16 @@ function setMode(m) {
 }
 async function enterEdit() {
   if (S.mode === 'edit') return
-  if (F.handle || !hasFsa) {
+  if (F.handle) { setMode('edit'); return }
+  if (cloudLink()) { // 클라우드에 이어 둔 파일: 다시 잇는다(로그인이 풀렸으면 다시 로그인). 못 이어도 편집은 임시본으로 이어간다
+    if (cloudDraftPending()) toast('위의 임시본을 복구하거나 버리면 클라우드에 다시 연결합니다', 5000)
+    else if (!(await cloudResume(true)) && !F.handle) toast('클라우드에 연결하지 못해 편집 내용은 이 브라우저에 임시로 보관됩니다. 상태 표시를 눌러 다시 연결하세요.', 5000)
     setMode('edit')
-    if (!hasFsa) toast('이 브라우저는 파일에 직접 쓸 수 없습니다. 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.', 5000)
+    return
+  }
+  if (!hasFsa) {
+    setMode('edit')
+    toast('이 브라우저는 파일에 직접 쓸 수 없습니다. ⋯ 메뉴 › 클라우드에 연결로 실시간 저장하거나, 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.', 6000)
     return
   }
   const re = await rememberedHandle()
@@ -42,32 +49,39 @@ function downloadCopy() {
 }
 
 // ---- 임시본: 파일에 쓸 수 없는 동안의 안전망 ------------------------------------------
+// 클라우드에 연결된 동안에도 남긴다: 오프라인 · 로그인 만료로 올리지 못한 채 창을 닫아도 잃지 않게(올리면 지운다).
+const draftWanted = () => !F.handle || !!F.handle.cloud
 const draftKey = () => 'offidia:draft:' + S.doc.docId
 let draftTimer = 0
 function scheduleDraft() {
   clearTimeout(draftTimer)
-  draftTimer = setTimeout(() => { if (!F.handle && dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) }, 800)
+  draftTimer = setTimeout(() => { if (draftWanted() && dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) }, 800)
 }
 function clearDraft() { clearTimeout(draftTimer); lsSet(draftKey(), null) }
+/** 남은 임시본이 있으면 복구할지 묻는 띠를 띄운다. 띄웠으면 true */
 function checkDraft() {
   const d = lsGet(draftKey(), null)
-  if (!d || typeof d.body !== 'string') return
+  if (!d || typeof d.body !== 'string') return false
   const doc = parseDocText(d.body)
-  if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return }
+  if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return false }
   ui.banner.replaceChildren(h('span', null, svgIcon('save')),
     h('span', { class: 'grow' }, `저장되지 않은 변경이 이 브라우저에 남아 있습니다 (${new Date(d.at).toLocaleString()}).`),
-    h('button', { onclick: () => { clearDraft(); hideBanner() } }, '버리기'),
+    h('button', { onclick: () => { clearDraft(); hideBanner(); cloudAfterDraft(false) } }, '버리기'),
     h('button', { class: 'primary', onclick: () => {
       hideBanner(); endRun(); checkpoint()
       doc.assets = { ...S.doc.assets, ...doc.assets }
       S.doc = doc
       touched(); renderAll()
-      toast('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.', 5000)
+      if (F.handle) toast('임시본을 복구했습니다. 연결된 곳에 저장합니다.', 4000)
+      else toast('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.', 5000)
+      cloudAfterDraft(true)
     } }, '복구'))
   ui.banner.hidden = false
+  return true
 }
 function onDocChanged() {
-  if (F.handle) scheduleWrite(); else scheduleDraft()
+  if (F.handle) scheduleWrite()
+  if (draftWanted()) scheduleDraft()
   renderStatus()
 }
 

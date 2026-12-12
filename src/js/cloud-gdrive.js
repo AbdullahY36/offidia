@@ -1,0 +1,137 @@
+// ---- 클라우드 공급자: Google Drive ---------------------------------------------------
+// 앱: Google Cloud 콘솔 → 프로젝트 만들기 → Google Drive API 사용 설정 → OAuth 동의 화면(외부) →
+//   사용자 인증 정보 › OAuth 클라이언트 ID › 유형 "TV 및 입력 제한 기기" → 클라이언트 ID와 클라이언트 보안 비밀.
+//   동의 화면이 "테스트" 상태면 갱신 토큰이 7일마다 만료된다. "프로덕션"으로 게시하면 그렇지 않다(drive.file은 민감하지 않은 범위).
+// 로그인: 기기 코드 — offidia가 코드를 보여 주고, 사용자가 google.com/device에서 넣고 허용한다. 리다이렉트가 필요 없다.
+// 범위: drive.file — offidia가 만든 파일만 보고 고친다(다른 Drive 파일은 보이지 않는다).
+// 버전: headRevisionId(내용이 바뀔 때만 바뀐다). Drive v3는 "이 버전일 때만 써라"를 문서로 보장하지 않아,
+//   쓰기 직전에 버전을 다시 확인하고 다르면 ConflictError로 보낸다(확인과 쓰기 사이의 짧은 틈은 남는다).
+// 올리기: 5MB 이하는 한 번에(media · multipart), 넘으면 이어 올리기(resumable).
+const GD_API = 'https://www.googleapis.com/drive/v3', GD_UP = 'https://www.googleapis.com/upload/drive/v3', GD_OAUTH = 'https://oauth2.googleapis.com'
+const GD_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+const GD_FIELDS = 'id,name,size,modifiedTime,headRevisionId,version,trashed'
+const GD_SIMPLE_MAX = 5 * 1024 * 1024
+function gdMeta(m) {
+  m = isObj(m) ? m : {}
+  return { id: str(m.id), name: str(m.name), rev: str(m.headRevisionId) || (m.version != null ? 'v' + m.version : ''), size: +m.size || 0, modified: Date.parse(m.modifiedTime) || 0 }
+}
+function gdErr(res) {
+  const j = res.json(), e = j && isObj(j.error) ? j.error : {}
+  return { reason: str(Array.isArray(e.errors) && e.errors[0] && e.errors[0].reason) || str(e.status), msg: str(e.message) || str(j && j.error_description) }
+}
+function gdCheck(res, what) {
+  if (res.ok) return res
+  const { reason, msg } = gdErr(res)
+  if (res.status === 404) throw cloudError('NotFoundError', 'Google Drive에서 파일을 찾을 수 없습니다')
+  if (res.status === 403 && /storageQuota/i.test(reason)) throw cloudError('QuotaExceededError', 'Google Drive 저장 공간이 부족합니다')
+  if (res.status === 429 || res.status >= 500 || (res.status === 403 && /rate|limit/i.test(reason))) throw cloudError('NetworkError', 'Google Drive가 잠시 응답하지 않습니다')
+  if (res.status === 403) throw cloudError('NotAllowedError', 'Google Drive 권한이 없습니다' + (msg ? ` (${msg})` : ''))
+  throw new Error(`Google Drive ${what} 실패: HTTP ${res.status}${msg ? ' · ' + msg : ''}`)
+}
+async function gdCall(url, opt, what) {
+  const res = await cloudCall('gdrive', (tok) => cloudFetch(url, { ...opt, headers: { ...(opt && opt.headers), Authorization: 'Bearer ' + tok } }))
+  return gdCheck(res, what)
+}
+const gdFile = (id) => GD_API + '/files/' + encodeURIComponent(id)
+async function gdStat(ref) {
+  const m = (await gdCall(gdFile(ref.id) + '?fields=' + GD_FIELDS, {}, '파일 정보')).json()
+  if (!isObj(m) || m.trashed) throw cloudError('NotFoundError', 'Google Drive에서 파일을 찾을 수 없습니다(휴지통?)')
+  return gdMeta(m)
+}
+/** 5MB가 넘는 파일: 이어 올리기 주소를 받아 내용을 한 번에 보낸다 */
+async function gdResumable(method, url, meta, text) {
+  const start = await gdCall(url, { method, headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'text/html' }, body: JSON.stringify(meta) }, '이어 올리기')
+  const loc = start.headers.get('location')
+  if (!loc) throw new Error('Google Drive가 이어 올리기 주소를 주지 않았습니다(5MB가 넘는 파일)')
+  return gdCheck(await cloudFetch(loc, { method: 'PUT', timeout: CLOUD_UPLOAD_TIMEOUT, headers: { 'Content-Type': 'text/html; charset=UTF-8' }, body: text }), '이어 올리기').json()
+}
+async function gdToken(params) {
+  const res = await cloudFetch(GD_OAUTH + '/token', { method: 'POST', body: new URLSearchParams(params) })
+  return { res, j: res.json() || {} }
+}
+
+CLOUD.gdrive = {
+  name: 'Google Drive',
+  login: 'device',
+  where: 'Google Drive에서 offidia가 만든 파일',
+  blurb: 'offidia가 만든 파일에만 접근합니다. 화면에 나오는 코드를 google.com/device에 넣으면 됩니다.',
+  consoleUrl: 'https://console.cloud.google.com/apis/credentials',
+  consoleName: 'Google Cloud 콘솔',
+  fields: [
+    { key: 'clientId', label: '클라이언트 ID', hint: '….apps.googleusercontent.com' },
+    { key: 'clientSecret', label: '클라이언트 보안 비밀', hint: 'GOCSPX-…', secret: true },
+  ],
+  setup: [
+    '프로젝트를 만들고 “Google Drive API”를 사용 설정합니다.',
+    'OAuth 동의 화면을 “외부”로 만들고, 쓸 계정을 테스트 사용자로 넣거나 프로덕션으로 게시합니다(테스트 상태면 7일마다 다시 로그인).',
+    '사용자 인증 정보 › OAuth 클라이언트 ID › 유형 “TV 및 입력 제한 기기”로 만들고, 클라이언트 ID와 보안 비밀을 아래에 붙여넣습니다.',
+  ],
+  fatal401: () => false,
+  errText: (res) => gdErr(res).msg,
+  /** 기기 코드 1단계: 사용자에게 보일 코드 */
+  async deviceStart(app) {
+    const res = await cloudFetch(GD_OAUTH + '/device/code', { method: 'POST', body: new URLSearchParams({ client_id: app.clientId, scope: GD_SCOPE }) })
+    const j = res.json() || {}
+    if (!res.ok || !j.device_code) throw new Error('Google 로그인을 시작하지 못했습니다' + (j.error_description || j.error ? ` (${j.error_description || j.error})` : ` (HTTP ${res.status})`))
+    return { device: str(j.device_code), code: str(j.user_code), url: str(j.verification_url) || str(j.verification_uri) || 'https://www.google.com/device',
+      interval: Math.max(1, +j.interval || 5), until: Date.now() + (+j.expires_in || 1800) * 1000 }
+  },
+  /** 기기 코드 2단계: 허용했는지 묻는다 → { done } | { wait, slower } */
+  async devicePoll(app, st) {
+    const { res, j } = await gdToken({ client_id: app.clientId, client_secret: app.clientSecret, device_code: st.device, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })
+    if (res.ok && j.access_token) {
+      if (!j.refresh_token) throw new Error('Google이 갱신 토큰을 주지 않았습니다')
+      return { done: { refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 } }
+    }
+    const err = str(j.error)
+    if (err === 'authorization_pending') return { wait: true }
+    if (err === 'slow_down') return { wait: true, slower: true }
+    if (err === 'access_denied') throw new Error('Google에서 허용하지 않았습니다')
+    if (err === 'expired_token') throw new Error('코드가 만료되었습니다. 닫고 다시 시도하세요')
+    if (res.status >= 500) throw cloudError('NetworkError', 'Google이 잠시 응답하지 않습니다')
+    throw new Error('Google 로그인 실패' + (j.error_description || err ? ` (${j.error_description || err})` : ` (HTTP ${res.status})`))
+  },
+  async refresh(app, refresh) {
+    const { res, j } = await gdToken({ client_id: app.clientId, client_secret: app.clientSecret, refresh_token: refresh, grant_type: 'refresh_token' })
+    if (res.ok && j.access_token) return { access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 }
+    const why = str(j.error_description) || str(j.error)
+    if (res.status === 400 || res.status === 401) throw cloudError('NotAllowedError', 'Google 로그인이 만료되었습니다' + (why ? ` (${why})` : ''))
+    throw cloudError('NetworkError', `Google 토큰을 갱신하지 못했습니다 (HTTP ${res.status})`)
+  },
+  async revoke(auth) { await cloudFetch(GD_OAUTH + '/revoke', { method: 'POST', body: new URLSearchParams({ token: auth.refresh }) }) },
+  async account() {
+    const j = (await gdCall(GD_API + '/about?fields=user(displayName,emailAddress)', {}, '계정 정보')).json() || {}
+    return isObj(j.user) ? str(j.user.emailAddress) || str(j.user.displayName) : ''
+  },
+  /** offidia가 만든 HTML 파일들(최근 것부터). drive.file 범위라 다른 파일은 나오지 않는다 */
+  async list() {
+    const q = new URLSearchParams({ q: "trashed=false and mimeType='text/html'", fields: `files(${GD_FIELDS})`, orderBy: 'modifiedTime desc', pageSize: '100', spaces: 'drive' })
+    const j = (await gdCall(GD_API + '/files?' + q, {}, '목록')).json() || {}
+    return (Array.isArray(j.files) ? j.files : []).filter((f) => isObj(f) && !f.trashed).map(gdMeta)
+  },
+  stat: gdStat,
+  /** 내려받은 뒤 버전을 다시 보고, 그 사이 바뀌었으면 한 번 더 받는다(내용과 버전을 맞춘다) */
+  async read(ref, known) {
+    let want = known && known.rev
+    for (let i = 0; ; i++) {
+      const res = await gdCall(gdFile(ref.id) + '?alt=media', { timeout: CLOUD_UPLOAD_TIMEOUT }, '내려받기')
+      const m = await gdStat(ref)
+      if (!want || m.rev === want || i >= 2) return { text: res.body, ...m }
+      want = m.rev
+    }
+  },
+  /** 쓰기 직전에 버전을 확인한다. 다르면 ConflictError */
+  async write(ref, text, rev) {
+    if (rev) { const cur = await gdStat(ref); if (cur.rev !== rev) throw cloudError('ConflictError', 'Google Drive의 파일이 그 사이 다른 곳에서 바뀌었습니다') }
+    const url = GD_UP + '/files/' + encodeURIComponent(ref.id) + '?fields=' + GD_FIELDS
+    if (utf8Len(text) > GD_SIMPLE_MAX) return gdMeta(await gdResumable('PATCH', url + '&uploadType=resumable', {}, text))
+    return gdMeta((await gdCall(url + '&uploadType=media', { method: 'PATCH', timeout: CLOUD_UPLOAD_TIMEOUT, headers: { 'Content-Type': 'text/html; charset=UTF-8' }, body: text }, '저장')).json())
+  },
+  async create(name, text) {
+    const meta = { name, mimeType: 'text/html' }, url = GD_UP + '/files?fields=' + GD_FIELDS
+    if (utf8Len(text) > GD_SIMPLE_MAX) return gdMeta(await gdResumable('POST', url + '&uploadType=resumable', meta, text))
+    const b = 'offidia-' + Math.random().toString(36).slice(2)
+    const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n`, text, `\r\n--${b}--\r\n`])
+    return gdMeta((await gdCall(url + '&uploadType=multipart', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT, headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body }, '새 파일 올리기')).json())
+  },
+}

@@ -1,5 +1,12 @@
 // ---- 부팅 --------------------------------------------------------------------
-async function resumeConnection(wantEdit) {
+async function resumeConnection(wantEdit, drafted = false) {
+  if (cloudLink()) {
+    // 클라우드에 이어 둔 파일. 이 브라우저에 올리지 못한 임시본이 남아 있으면 바로 잇지 않는다:
+    // 이으면 클라우드 내용으로 화면이 바뀐다. 임시본 띠에서 복구하거나 버린 뒤에 잇는다(cloudAfterDraft).
+    const ok = !drafted && (await cloudResume(false))
+    if (wantEdit) { if (ok) setMode('edit'); else if (!drafted) toast('편집을 이어가려면 ✏️ 편집을 누르세요', 4000) }
+    return
+  }
   // 권한이 이미 "항상 허용"이면 묻지 않고 다시 연결된다 → 보기 모드에서도 파일 변경이 실시간으로 반영된다.
   const re = await rememberedHandle()
   const ok = !!re && (await adopt(re, false))
@@ -12,6 +19,7 @@ function boot() {
   let doc = null
   const broken = !!BOOT_BLOCK && !(doc = parseDocText(BOOT_BLOCK))
   S.doc = doc || starterDoc(broken ? uuid() : 'new-' + cyrb53(location.origin + location.pathname).toString(36))
+  cloudHome = S.doc.docId // 이 HTML 파일이 이어 붙을 클라우드 파일을 찾는 열쇠
   S.expanded = new Set(lsGet(expandKey(), [S.doc.home]))
   applyTheme()
   buildShell()
@@ -32,7 +40,7 @@ function boot() {
     ui.banner.hidden = false
     return
   }
-  checkDraft()
-  void resumeConnection(lsGet(modeKey(), null) === 'edit')
+  const drafted = checkDraft()
+  void resumeConnection(lsGet(modeKey(), null) === 'edit', drafted)
 }
 

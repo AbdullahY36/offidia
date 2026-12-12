@@ -1,0 +1,203 @@
+// ---- 클라우드 저장: 연결 대화상자, 로그인, 파일 고르기, 메뉴 --------------------------------
+// 흐름: 저장할 곳 고르기(드롭다운 · 처음이면 앱 키) → 로그인(한 번) → 쓸 파일 고르기(새로 올리기 또는 다른 기기에서 올린 파일)
+//   → adopt로 저장 대상으로 삼는다. 이어 둔 파일이 있으면(link) 로그인만 다시 하고 그 파일에 잇는다.
+const CLOUD_IDS = ['dropbox', 'gdrive']
+const CLOUD_LAST = 'offidia:cloud-last'
+const cloudWhen = (ms) => (ms ? new Date(ms).toLocaleString() : '')
+const cloudSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB')
+
+/** 클라우드에 잇는다. link: 다시 이을 파일(로그인만 다시). true: 연결됨 */
+async function cloudConnectFlow(link = null) {
+  let id = link && CLOUD[link.p] ? link.p : null
+  if (!(id && cloudReady(id) && cloudAuth(id))) {
+    id = await cloudDialog(id)
+    if (!id) return false
+    if (!cloudAuth(id) && !(await cloudLogin(id))) return false
+  }
+  const relink = !!(link && link.p === id)
+  const hd = relink ? cloudHandle(id, link) : await cloudChooseFile(id)
+  if (!hd) return false
+  if (F.handle && !F.handle.cloud && dirty()) { try { await flush() } catch { /* 로컬 파일에 못 써도 클라우드로 옮긴다 */ } }
+  const ok = await adopt(hd, true, relink)
+  if (!ok) return false
+  cloudRemember(hd)
+  if (S.mode === 'edit') lsSet(modeKey(), 'edit')
+  toast(`${handleLabel(hd)}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다`, 4000)
+  return true
+}
+
+/** 저장할 곳(드롭다운) · 앱 키 · 계정. 고른 공급자 id 또는 null */
+function cloudDialog(preset) {
+  const last = lsGet(CLOUD_LAST, '')
+  const sel = h('select', { class: 'cl-provider', 'aria-label': '저장할 곳' }, CLOUD_IDS.map((id) => h('option', { value: id }, CLOUD[id].name)))
+  sel.value = CLOUD[preset] ? preset : CLOUD[last] ? last : CLOUD_IDS[0]
+  const panes = CLOUD_IDS.map(cloudPane)
+  const show = () => { for (const p of panes) p.el.hidden = p.id !== sel.value }
+  sel.addEventListener('change', show)
+  show()
+  const body = h('div', { class: 'x-form cl-form' },
+    h('p', { class: 'x-note' }, '편집 내용이 클라우드의 HTML 파일에 바로 저장되고, 다른 기기에서 열어 둔 화면에도 몇 초 안에 반영됩니다. 서버나 동기화 프로그램은 쓰지 않습니다.'),
+    h('label', { class: 'x-row' }, h('span', null, '저장할 곳'), sel),
+    panes.map((p) => p.el),
+    h('p', { class: 'x-note' }, '로그인 정보와 앱 키는 이 브라우저에만 저장되고 HTML 파일 · 내보내기에는 들어가지 않습니다. 로컬 파일로 열면 같은 브라우저로 연 다른 HTML 파일도 이 저장소를 함께 쓰므로, 권한은 offidia 파일로만 좁혀 받습니다.'))
+  body.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.classList.contains('cl-key')) return
+    e.preventDefault()
+    const btn = body.closest('.modal') && body.closest('.modal').querySelector('.acts .primary')
+    if (btn) btn.click()
+  })
+  return modal({ title: '클라우드에 실시간 저장', body, actions: [{ label: '취소' }, { label: '다음', primary: true, run: () => {
+    for (const p of panes) cloudSaveApp(p.id, p.value())
+    lsSet(CLOUD_LAST, sel.value)
+    return sel.value
+  } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal'); const need = panes.find((p) => p.id === sel.value && p.first()); if (need) need.first().focus() } })
+    .then((id) => {
+      if (id && !cloudReady(id)) { toast(`${CLOUD[id].name} 앱 키를 넣어야 연결할 수 있습니다`, 4000); return cloudDialog(id) }
+      return id
+    })
+}
+/** 공급자 한 곳의 칸: 계정 줄(로그아웃) · 앱 등록 정보(코드에 키가 없을 때) */
+function cloudPane(id) {
+  const P = CLOUD[id], app = cloudApp(id), builtin = cloudBuiltin(id)
+  const acct = h('span', { class: 'cl-acct' })
+  const out = h('button', { type: 'button', class: 'cl-logout' }, '로그아웃')
+  const paint = () => {
+    const a = cloudAuth(id)
+    acct.textContent = a ? '로그인됨' + (a.account ? ' · ' + a.account : '') : '로그인 전'
+    acct.classList.toggle('on', !!a)
+    out.hidden = !a
+  }
+  out.addEventListener('click', async () => { await cloudLogout(id); paint() })
+  const inputs = builtin ? [] : P.fields.map((f) => h('input', { type: f.secret ? 'password' : 'text', class: 'cl-key', value: app[f.key] || '', placeholder: f.hint || '',
+    autocomplete: 'off', spellcheck: 'false', 'aria-label': `${P.name} ${f.label}`, dataset: { key: f.key }, 'data-lpignore': 'true', 'data-1p-ignore': 'true' }))
+  const ready = cloudReady(id)
+  const setup = builtin ? null : h('details', { class: 'cl-app', open: !ready },
+    h('summary', null, '앱 등록 정보 ', h('span', { class: 'cl-need' + (ready ? ' on' : '') }, ready ? '입력됨' : '처음 한 번 필요')),
+    h('ol', { class: 'cl-steps' }, P.setup.map((s) => h('li', null, s))),
+    h('a', { class: 'cl-link', href: P.consoleUrl, target: '_blank', rel: 'noopener noreferrer' }, P.consoleName + ' 열기 ', svgIcon('arrow-up-right')),
+    P.fields.map((f, i) => h('label', { class: 'cl-field' }, h('span', null, f.label), inputs[i])))
+  const el = h('section', { class: 'cl-prov', dataset: { provider: id } },
+    h('div', { class: 'cl-head' }, h('b', null, P.name), acct, out),
+    h('p', { class: 'x-note' }, P.blurb),
+    setup)
+  paint()
+  return { id, el, value: () => Object.fromEntries(inputs.map((i) => [i.dataset.key, i.value.trim()])), first: () => inputs.find((i) => !i.value.trim()) || null }
+}
+async function cloudLogout(id) {
+  const a = cloudAuth(id)
+  if (F.handle && F.handle.cloud === id) { disconnect(false); toast(`${CLOUD[id].name}에서 로그아웃해 연결을 끊었습니다`) }
+  cloudSetAuth(id, null)
+  if (a && CLOUD[id].revoke) { try { await CLOUD[id].revoke(a) } catch { /* 토큰은 이미 지웠다 */ } }
+}
+
+// ---- 로그인 ----
+async function cloudLogin(id) {
+  const P = CLOUD[id], app = cloudApp(id)
+  let t
+  try { t = P.login === 'device' ? await cloudDeviceLogin(id, app) : await cloudCodeLogin(id, app) } catch (e) { toast(cloudErrMsg(e), 5000); return false }
+  if (!t) return false
+  cloudSetAuth(id, t)
+  try { const name = await P.account(); if (name) cloudSetAuth(id, { ...cloudAuth(id), account: name }) } catch { /* 이름은 없어도 된다 */ }
+  return true
+}
+/** Dropbox: 허용 페이지를 새 탭에서 열고, 거기서 받은 코드를 붙여넣는다(틀리면 다시 묻는다) */
+async function cloudCodeLogin(id, app) {
+  const P = CLOUD[id], st = await P.authStart(app)
+  let err = ''
+  for (;;) {
+    const input = h('input', { type: 'text', class: 'cl-code-in', placeholder: '받은 코드를 붙여넣기', autocomplete: 'off', spellcheck: 'false', 'aria-label': '허용 코드' })
+    const body = h('div', { class: 'x-form cl-login' },
+      h('ol', { class: 'cl-steps' },
+        h('li', null, h('a', { class: 'cl-open', href: st.url, target: '_blank', rel: 'noopener noreferrer' }, `${P.name}에서 허용하기 `, svgIcon('arrow-up-right')),
+          h('div', { class: 'x-note' }, '새 탭에서 열립니다. 로그인하고 “허용”을 누르세요.')),
+        h('li', null, '허용하면 나오는 코드를 복사해 붙여넣으세요.', input)),
+      err && h('p', { class: 'cl-err', role: 'alert' }, err))
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      const btn = body.closest('.modal') && body.closest('.modal').querySelector('.acts .primary')
+      if (btn) btn.click()
+    })
+    const code = await modal({ title: `${P.name} 로그인`, body, actions: [{ label: '취소' }, { label: '로그인', primary: true, run: () => input.value.trim() }],
+      onOpen: () => input.focus() })
+    if (code == null) return null
+    if (!code) { err = '코드를 붙여넣으세요'; continue }
+    toast(`${P.name}에 로그인하는 중…`)
+    try { return await P.authFinish(app, st, code) } catch (e) { err = cloudErrMsg(e) }
+  }
+}
+/** Google: 기기 코드를 보여 주고, 사용자가 google.com/device에서 허용할 때까지 묻는다. 허용하면 창이 저절로 닫힌다 */
+async function cloudDeviceLogin(id, app) {
+  const P = CLOUD[id]
+  toast(`${P.name} 로그인을 준비하는 중…`)
+  const st = await P.deviceStart(app)
+  let result = null, stop = false, close = null
+  const wait = h('p', { class: 'cl-wait', role: 'status' }, '허용을 기다리는 중…')
+  const body = h('div', { class: 'x-form cl-login' },
+    h('ol', { class: 'cl-steps' },
+      h('li', null, h('a', { class: 'cl-open', href: st.url, target: '_blank', rel: 'noopener noreferrer' }, st.url.replace(/^https?:\/\/(www\.)?/, '') + ' 열기 ', svgIcon('arrow-up-right'))),
+      h('li', null, '아래 코드를 넣고, offidia가 만든 Drive 파일을 보고 고치도록 허용하세요.',
+        h('div', { class: 'cl-codebox' }, h('span', { class: 'cl-usercode' }, st.code),
+          h('button', { type: 'button', class: 'cl-copy', onclick: () => copyText(st.code, '코드를 복사했습니다') }, svgIcon('copy'), '복사')))),
+    wait)
+  const done = modal({ title: `${P.name} 로그인`, body, actions: [{ label: '취소' }], onOpen: (m) => { close = m.close } })
+  void (async () => {
+    let gap = st.interval * 1000
+    while (!stop && Date.now() < st.until) {
+      await new Promise((r) => setTimeout(r, gap))
+      if (stop) return
+      try {
+        const r = await P.devicePoll(app, st)
+        if (r.done) { result = r.done; if (close) close(true); return }
+        if (r.slower) gap += 5000
+      } catch (e) {
+        if (e && e.name === 'NetworkError') continue
+        wait.textContent = cloudErrMsg(e); wait.classList.add('err'); return
+      }
+    }
+    if (!stop && !result) { wait.textContent = '코드가 만료되었습니다. 닫고 다시 시도하세요.'; wait.classList.add('err') }
+  })()
+  const v = await done
+  stop = true
+  return v === true ? result : null
+}
+
+// ---- 쓸 파일 고르기 ----
+/** 새로 올리기(지금 문서) 또는 이미 있는 파일 → 클라우드 핸들. 취소 · 실패면 null */
+async function cloudChooseFile(id) {
+  const P = CLOUD[id]
+  let files
+  try { files = await P.list() } catch (e) { toast(cloudErrMsg(e), 5000); return null }
+  const def = fileSafe(S.doc.title || 'offidia') + '.html'
+  const name = h('input', { type: 'text', class: 'cl-newname', value: def, spellcheck: 'false', 'aria-label': '새 파일 이름' })
+  const radio = (v, checked) => h('input', { type: 'radio', name: 'cl-file', value: v, checked })
+  const fresh = h('label', { class: 'cl-file new' }, radio('', true), h('span', { class: 'cl-fname' }, '새 파일로 올리기'), name)
+  name.addEventListener('focus', () => { $('input', fresh).checked = true })
+  const body = h('div', { class: 'x-form cl-pick' },
+    h('p', { class: 'x-note' }, `${P.where}입니다. 지금 문서를 새로 올리거나, 다른 기기에서 올린 파일을 고르세요.`),
+    h('div', { class: 'cl-files', role: 'radiogroup', 'aria-label': '쓸 파일' }, fresh,
+      files.map((f) => h('label', { class: 'cl-file', title: f.name }, radio(f.id, false),
+        h('span', { class: 'cl-fname' }, f.name), h('span', { class: 'cl-fmeta' }, [cloudWhen(f.modified), f.size ? cloudSize(f.size) : ''].filter(Boolean).join(' · '))))),
+    !files.length && h('p', { class: 'x-note' }, '아직 올린 파일이 없습니다.'))
+  const pick = await modal({ title: `${P.name}에서 쓸 파일`, body, actions: [{ label: '취소' }, { label: '연결', primary: true, run: () => {
+    const v = ($('input[name="cl-file"]:checked', body) || {}).value
+    return v ? { id: v } : { name: name.value.trim() || def }
+  } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal') } })
+  if (!pick) return null
+  if (pick.id) return cloudHandle(id, files.find((f) => f.id === pick.id))
+  const fname = fileSafe(pick.name.replace(/\.html?$/i, '')) + '.html'
+  toast(`${P.name}에 올리는 중…`, 10000)
+  const html = F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc)
+  try { return cloudHandle(id, await P.create(fname, html)) } catch (e) { toast(cloudErrMsg(e), 5000); return null }
+}
+
+// ---- ⋯ 메뉴 ----
+function cloudMenuItem() {
+  if (F.handle && F.handle.cloud) {
+    return { label: '클라우드 연결 끊기', icon: 'cloud-off', hint: handleLabel(F.handle), action: () => {
+      disconnect(true)
+      toast('클라우드 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관됩니다', 4000)
+    } }
+  }
+  return { label: '클라우드에 연결…', icon: 'cloud', hint: 'Dropbox · Google Drive', action: async () => { if (await cloudConnectFlow(cloudLink())) setMode('edit') } }
+}

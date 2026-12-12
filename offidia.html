@@ -1021,6 +1021,50 @@ body.col-resizing,body.col-resizing *{cursor:col-resize!important;user-select:no
 .ai-msg.ok{color:var(--ok)}
 .ai-msg.err{color:var(--danger)}
 .ai-msg.warn{color:var(--warn)}
+/* ---- 클라우드 저장 (cloud-ui.js): 연결 대화상자 · 로그인 · 파일 고르기 ---- */
+.modal.cl-modal{width:min(560px,100%);max-height:88vh;overflow:auto}
+.cl-form{gap:12px}
+.cl-form .x-row select{min-width:180px}
+.cl-prov{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cl-prov .x-note{margin:0}
+.cl-head{display:flex;align-items:center;gap:8px;min-width:0}
+.cl-head b{font-size:14px}
+.cl-acct{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cl-acct.on{color:var(--ok)}
+.cl-logout,.cl-copy{margin-left:auto;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.cl-logout:hover,.cl-copy:hover{background:var(--hover)}
+.cl-copy .icn{width:13px;height:13px}
+.cl-app{border-top:1px solid var(--line);padding-top:8px}
+.cl-app summary{cursor:pointer;font-size:13px;color:var(--muted);list-style-position:inside}
+.cl-need{font-size:12px;color:var(--warn);margin-left:4px}
+.cl-need.on{color:var(--ok)}
+.cl-app[open]{display:flex;flex-direction:column;gap:8px}
+.cl-steps{margin:0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--muted)}
+.cl-steps li+li{margin-top:6px}
+.cl-steps .x-note{margin:2px 0 0;font-size:12.5px}
+.cl-link,.cl-open{display:inline-flex;align-items:center;gap:2px;font-size:13px;color:var(--accent);text-decoration:none;border-radius:4px;padding:1px 2px;align-self:flex-start}
+.cl-link:hover,.cl-open:hover{text-decoration:underline}
+.cl-link .icn,.cl-open .icn{width:13px;height:13px}
+.cl-open{font-weight:600;font-size:14px}
+.cl-field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.cl-field input,.cl-code-in,.cl-newname{font:inherit;font-size:14px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);outline:none}
+.cl-field input:focus,.cl-code-in:focus,.cl-newname:focus{border-color:var(--accent)}
+.cl-field input.cl-key,.cl-code-in{font-family:var(--mono);font-size:13px}
+.cl-code-in{margin-top:6px}
+.cl-err,.cl-wait.err{color:var(--danger)!important}
+.modal .cl-wait{margin:0;font-size:13px}
+.cl-codebox{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cl-usercode{font-family:var(--mono);font-size:24px;font-weight:600;letter-spacing:.12em;color:var(--fg);background:var(--code-bg);border-radius:8px;padding:6px 14px;user-select:all}
+.cl-codebox .cl-copy{margin-left:0}
+.cl-files{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:46vh;overflow-y:auto}
+.cl-file{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;font-size:14px;min-width:0}
+.cl-file+.cl-file{border-top:1px solid var(--line)}
+.cl-file:hover{background:var(--hover)}
+.cl-file input[type=radio]{flex:none;accent-color:var(--accent);margin:0}
+.cl-fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-file.new .cl-fname{flex:none}
+.cl-file.new .cl-newname{flex:1;min-width:0}
+.cl-fmeta{flex:none;font-size:12px;color:var(--faint)}
 /* ---- 데이터베이스 ---- */
 .page.db-page{max-width:none;padding:48px 64px 30vh}
 .blk[data-type=database] .body{flex:1;min-width:0}
@@ -2003,7 +2047,7 @@ function cyrb53(s, seed = 0) {
 }
 
 // ---- 아이콘 데이터 (자동 생성: node tools/icons.mjs — 손으로 고치지 않는다) ----------------------
-// 쓰는 것만 담은 132개. 각 값은 24×24 <svg> 의 안쪽(선 속성은 svgIcon 이 <svg> 에 단다).
+// 쓰는 것만 담은 134개. 각 값은 24×24 <svg> 의 안쪽(선 속성은 svgIcon 이 <svg> 에 단다).
 // 출처: Iconify @iconify-json/lucide 1.2.165
 // Lucide (https://lucide.dev) — ISC License
 // Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
@@ -2048,6 +2092,8 @@ const ICONS = {
   'clipboard-list': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m4 7h4m-4 5h4m-8-5h.01M8 16h.01"/>',
   'clock': '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   'clock-arrow-up': '<path d="M12 6v6l2.229 1.114M18 15v6m3-3l-3-3l-3 3"/><path d="M21.92 13.265a10 10 0 1 0-8.073 8.565"/>',
+  'cloud': '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/>',
+  'cloud-off': '<path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057m-2.926 2.753A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78M2 2l20 20"/>',
   'code': '<path d="m16 18l6-6l-6-6M8 6l-6 6l6 6"/>',
   'columns-2': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
   'columns-3': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18m6-18v18"/>',
@@ -19230,41 +19276,52 @@ defineBlock('equation', {
 // · 감시: 1초마다 스탬프를 확인. 바뀌었고 여기 변경이 없으면 자동으로 다시 불러오고,
 //   양쪽 다 바뀌었으면 어느 쪽을 남길지 묻는다. 문서 블록이 깨져 있으면(누가 고치는 중) 기다린다.
 // · 모든 디스크 읽기/쓰기는 diskTask로 한 줄로 세운다: 우리 쓰기를 외부 수정으로 착각하지 않게.
+// · 클라우드(cloud-core.js): F.handle이 클라우드 파일이면 스탬프는 서버의 버전(rev)이고, 쓰기는 handle.save가
+//   "마지막으로 본 버전일 때만" 한다(어긋나면 ConflictError → 아래 외부 변경 처리). 간격은 handle.pace를 따른다.
 const hasFsa = typeof window.showOpenFilePicker === 'function'
 const F = {
   handle: null, shell: null, stamp: null, seen: null, lastBody: null, chain: Promise.resolve(),
   timer: 0, firstPending: 0, flushQueued: false, pollQueued: false, writing: false,
   conflict: null, error: null, savedAt: null, poll: 0,
 }
-const stampOf = (f) => (f ? { m: f.lastModified, s: f.size } : null)
-const sameStamp = (a, f) => !!a && !!f && a.m === f.lastModified && a.s === f.size
+const stampOf = (f) => (f ? (f.rev != null ? { r: f.rev, s: f.size } : { m: f.lastModified, s: f.size }) : null)
+const sameStamp = (a, f) => !!a && !!f && (a.r != null || f.rev != null ? a.r === f.rev : a.m === f.lastModified && a.s === f.size)
 const normBlock = (s) => (s || '').replace(/\r\n/g, '\n').trim()
 function diskTask(fn) { const t = F.chain.then(fn); F.chain = t.catch(() => {}); return t }
+// 저장 · 감시 간격(ms): write 디바운스, max 연속 입력 중 최대 대기, again 쓰는 동안 들어온 변경, retry 실패 뒤, poll 감시
+const LOCAL_PACE = { write: 400, max: 2000, again: 250, retry: 3000, poll: 1000 }
+const pace = () => (F.handle && F.handle.pace) || LOCAL_PACE
+/** 상태 · 알림에 보일 저장 대상 이름: 로컬은 파일 이름, 클라우드는 "Dropbox · 파일 이름" */
+const handleLabel = (hd) => (!hd ? '' : hd.cloud ? CLOUD[hd.cloud].name + ' · ' + hd.name : hd.name)
 
 function renderStatus() {
   if (!ui.status) return
   let cls = '', text
   if (!F.handle) {
-    text = hasFsa ? '파일에 연결 안 됨' : '이 브라우저는 파일에 직접 쓸 수 없음'
+    text = hasFsa ? '파일에 연결 안 됨' : '연결 안 됨'
     if (dirty()) { cls = 'warn'; text += ' · 저장 안 된 변경 (Ctrl+S)' }
-  } else if (F.conflict) { cls = 'bad'; text = F.conflict.kind === 'invalid' ? '디스크 문서를 읽을 수 없음' : '디스크와 충돌' }
-  else if (F.error) { cls = 'bad'; text = '저장 실패 · 다시 시도 중' }
+  } else if (F.conflict) { cls = 'bad'; text = F.conflict.kind === 'invalid' ? (F.handle.cloud ? '클라우드 문서를 읽을 수 없음' : '디스크 문서를 읽을 수 없음') : F.handle.cloud ? '클라우드와 충돌' : '디스크와 충돌' }
+  else if (F.error) { cls = 'bad'; text = F.error.name === 'NetworkError' ? '연결 끊김 · 다시 시도 중' : '저장 실패 · 다시 시도 중' }
   else if (F.writing || dirty()) { cls = 'busy'; text = '저장 중…' }
   else { cls = 'ok'; text = '저장됨' + (F.savedAt ? ' ' + F.savedAt.toLocaleTimeString() : '') }
   ui.status.className = 'status edit-only ' + cls
-  ui.status.title = F.handle ? `편집 내용이 ${F.handle.name}에 실시간으로 저장됩니다` : hasFsa ? '눌러서 이 HTML 파일에 연결' : ''
-  ui.status.style.cursor = !F.handle && hasFsa ? 'pointer' : ''
+  ui.status.title = F.handle ? `편집 내용이 ${handleLabel(F.handle)}에 실시간으로 저장됩니다` : hasFsa ? '눌러서 이 HTML 파일이나 클라우드에 연결' : '눌러서 클라우드(Dropbox · Google Drive)에 연결'
+  ui.status.style.cursor = !F.handle ? 'pointer' : ''
   ui.status.replaceChildren(...[h('span', { class: 'dot' }), h('span', null, text),
-    F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + F.handle.name)].filter(Boolean))
+    F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + handleLabel(F.handle))].filter(Boolean))
 }
-function onStatusClick() { if (!F.handle && hasFsa) connectFlow() }
+function onStatusClick() {
+  if (F.handle) return
+  if (hasFsa) connectFlow()
+  else cloudConnectFlow(cloudLink())
+}
 
 // ---- 쓰기 ------------------------------------------------------------------
-function scheduleWrite(delay = 400) {
+function scheduleWrite(delay = pace().write) {
   if (!F.handle || F.conflict) return
   if (!F.firstPending) F.firstPending = Date.now()
   clearTimeout(F.timer)
-  F.timer = setTimeout(flush, Date.now() - F.firstPending > 2000 ? 0 : delay)
+  F.timer = setTimeout(flush, Date.now() - F.firstPending > pace().max ? 0 : delay)
 }
 function flush() {
   clearTimeout(F.timer)
@@ -19279,35 +19336,55 @@ async function writeNow() {
   F.writing = true
   renderStatus()
   try {
-    const file = await handle.getFile()
-    if (!sameStamp(F.stamp, file)) { F.seen = stampOf(file); await diskChanged(handle, file); return }
-    const body = docText(S.doc)
-    const html = spliceDoc(F.shell, body, S.doc.title)
-    const w = await handle.createWritable()
-    try { await w.write(html) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
-    await w.close()
-    const after = await handle.getFile()
+    let body, html, after
+    if (handle.cloud) {
+      // 클라우드: 미리 확인하지 않고 "마지막으로 본 버전일 때만" 쓴다. 그 사이 바뀌었으면 ConflictError(아래 catch)
+      body = docText(S.doc)
+      html = spliceDoc(F.shell, body, S.doc.title)
+      after = await handle.save(html, F.stamp)
+    } else {
+      const file = await handle.getFile()
+      if (!sameStamp(F.stamp, file)) { F.seen = stampOf(file); await diskChanged(handle, file); return }
+      body = docText(S.doc)
+      html = spliceDoc(F.shell, body, S.doc.title)
+      const w = await handle.createWritable()
+      try { await w.write(html) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
+      await w.close()
+      after = await handle.getFile()
+    }
     if (F.handle !== handle) return
     F.stamp = F.seen = stampOf(after)
     F.shell = html
     F.lastBody = body
     F.error = null
     F.savedAt = new Date()
-    if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0 } // 쓰는 동안 들어온 변경은 다음 쓰기로
-    clearDraft()
+    if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() } // 쓰는 동안 들어온 변경은 다음 쓰기로(임시본도 그때 지운다)
   } catch (err) {
     if (F.handle !== handle) return
+    if (err && err.name === 'ConflictError') { // 클라우드: 다른 곳에서 먼저 저장했다 → 외부 변경과 같은 처리
+      try {
+        const file = await handle.getFile()
+        if (F.handle === handle) { F.seen = stampOf(file); await diskChanged(handle, file) }
+      } catch (e2) { if (F.handle === handle) F.error = e2 }
+      return
+    }
     F.error = err
-    console.error('[offidia] 저장 실패', err)
+    // 예상되는 실패(오프라인, 클라우드 로그인 만료 · 파일 없음)는 알림으로 다루므로 경고로만 남긴다
+    if (err && (err.name === 'NetworkError' || (handle.cloud && (err.name === 'NotAllowedError' || err.name === 'NotFoundError')))) console.warn('[offidia] 저장 실패', err.message)
+    else console.error('[offidia] 저장 실패', err)
     if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
-      toast('파일 쓰기 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.', 5000); disconnect(false)
+      toast(handle.cloud ? `${CLOUD[handle.cloud].name} 로그인이 만료됐거나 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요. ${cloudErrMsg(err)}`
+        : '파일 쓰기 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.', 6000)
+      disconnect(false); scheduleDraft() // 저장 못 한 변경은 이 브라우저의 임시본으로
     } else if (err && err.name === 'NotFoundError') {
-      toast('연결된 파일을 찾을 수 없습니다(이동/삭제?). 다시 연결하거나 사본을 내려받으세요.', 6000); disconnect(false)
+      toast(handle.cloud ? '클라우드의 파일을 찾을 수 없습니다(이동 · 삭제?). 다시 연결하거나 사본을 내려받으세요.'
+        : '연결된 파일을 찾을 수 없습니다(이동/삭제?). 다시 연결하거나 사본을 내려받으세요.', 6000)
+      disconnect(false); scheduleDraft()
     }
   } finally {
     F.writing = false
     renderStatus()
-    if (F.handle === handle && !F.conflict && dirty()) scheduleWrite(F.error ? 3000 : 250)
+    if (F.handle === handle && !F.conflict && dirty()) scheduleWrite(F.error ? pace().retry : pace().again)
   }
 }
 
@@ -19327,7 +19404,7 @@ async function diskChanged(handle, file) {
   }
   const incoming = block ? parseDocText(block) : null
   if (!incoming) { F.conflict = { kind: 'invalid' }; showConflict(); renderStatus(); return }
-  if (!dirty()) { applyDisk(incoming, text, file); toast('파일에서 바뀐 내용을 불러왔습니다'); return }
+  if (!dirty()) { applyDisk(incoming, text, file); toast(handle.cloud ? '클라우드에서 바뀐 내용을 불러왔습니다' : '파일에서 바뀐 내용을 불러왔습니다'); return }
   F.conflict = { kind: 'both' }
   showConflict()
   renderStatus()
@@ -19355,7 +19432,7 @@ function applyDisk(incoming, text, file) {
   if (caret) focusEditable(caret.key, caret.offset)
   clearDraft()
 }
-function startPolling() { clearInterval(F.poll); F.poll = setInterval(pollDisk, 1000) }
+function startPolling() { clearInterval(F.poll); F.poll = setInterval(pollDisk, pace().poll) }
 function pollDisk() {
   if (!F.handle || F.pollQueued || F.flushQueued || F.writing || document.hidden) return
   F.pollQueued = true
@@ -19365,11 +19442,18 @@ function pollDisk() {
     if (!handle) return
     let file
     try { file = await handle.getFile() } catch (err) {
-      if (!F.error) { F.error = err; renderStatus(); toast('연결된 파일을 읽을 수 없습니다: ' + (err.message || err.name), 5000) }
+      if (handle.cloud && err && err.name === 'NotAllowedError') { // 로그인이 풀렸다: 끊고 임시본으로
+        toast(`${CLOUD[handle.cloud].name} 로그인이 만료됐거나 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.`, 6000)
+        disconnect(false); scheduleDraft()
+        return
+      }
+      if (!F.error) { F.error = err; renderStatus(); toast((handle.cloud ? '클라우드의 파일을 읽을 수 없습니다: ' : '연결된 파일을 읽을 수 없습니다: ') + (err.message || err.name), 5000) }
       return
     }
-    if (F.error && F.error.name === 'NotFoundError') F.error = null
-    if (sameStamp(F.seen, file)) return
+    // 읽기가 다시 되면 감시 중에 난 오류를 걷는다(저장 안 된 변경이 있으면 쓰기가 다시 시도하며 걷는다)
+    const hadError = !!F.error
+    if (F.error && (F.error.name === 'NotFoundError' || !dirty())) F.error = null
+    if (sameStamp(F.seen, file)) { if (hadError && !F.error) renderStatus(); return }
     F.seen = stampOf(file)
     F.conflict = null
     await diskChanged(handle, file)
@@ -19381,7 +19465,7 @@ function pollDisk() {
 function showConflict() {
   const c = F.conflict
   if (!c || !F.handle) return hideBanner()
-  const name = F.handle.name
+  const name = handleLabel(F.handle)
   const msg = c.kind === 'invalid'
     ? `${name}의 문서 블록을 읽을 수 없습니다. 다른 프로그램이 고치는 중이거나 JSON이 깨졌습니다. 파일이 바로잡히면 자동으로 다시 불러오며, 그동안 저장은 멈춥니다.`
     : `${name}이(가) 다른 곳에서 바뀌었는데, 여기에도 아직 저장되지 않은 변경이 있습니다.`
@@ -19408,7 +19492,7 @@ function resolveConflict(which) {
       hideBanner()
       if (!dirty()) S.savedRev = -1
     }
-  }).then(() => { renderStatus(); if (which === 'mine') flush() })
+  }).then(() => { renderStatus(); if (which === 'mine') flush() }, (e) => { toast('파일을 읽지 못했습니다: ' + cloudErrMsg(e), 5000) })
 }
 
 // ---- 연결: 파일 핸들 얻기, 권한, 기억 --------------------------------------------
@@ -19454,8 +19538,9 @@ async function ensureWrite(handle, interactive) {
 /**
  * 핸들을 이 문서의 저장 대상으로 삼는다. 파일이 이 문서인지(docId), 열어 둔 뒤 바뀌었는지 확인하고,
  * 필요하면 묻는다. interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
+ * trusted: 이 파일에서 직접 이어 둔 대상(클라우드)이라 다른 문서가 들어 있어도 저장 안 된 변경이 없으면 묻지 않고 불러온다.
  */
-async function adopt(handle, interactive) {
+async function adopt(handle, interactive, trusted = false) {
   if (!(await ensureWrite(handle, interactive))) { if (interactive) toast('쓰기 권한이 없어 연결하지 못했습니다'); return false }
   let file, text
   try { file = await handle.getFile(); text = await file.text() } catch (err) {
@@ -19469,7 +19554,7 @@ async function adopt(handle, interactive) {
   if (block && !disk) { await say('문서를 읽을 수 없습니다', `${handle.name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.`); return false }
   let action = disk ? 'keep' : 'overwrite' // 빈 문서 블록(새 셸)이면 지금 문서를 써 넣는다
   if (disk && docText(disk) !== docText(S.doc)) {
-    if (disk.docId === S.doc.docId && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
+    if ((disk.docId === S.doc.docId || trusted) && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
     else if (!interactive) return false
     else if (disk.docId !== S.doc.docId) {
       action = await modal({ title: '다른 문서가 들어 있는 파일입니다', body: `${handle.name}에는 “${disk.title}” 문서가 들어 있습니다. 어떻게 할까요?`,
@@ -19481,6 +19566,7 @@ async function adopt(handle, interactive) {
     if (!action) return false
   }
   disconnect(false)
+  if (!handle.cloud) cloudForget() // 저장 대상은 하나: 로컬 파일을 고르면 다음에 열 때도 클라우드가 아니라 이 파일에 잇는다
   F.handle = handle
   F.shell = text
   F.stamp = F.seen = stampOf(file)
@@ -19550,12 +19636,14 @@ async function connectFlow() {
   const v = await modal({ title: '이 파일에 실시간 저장', body: h('div', null,
     h('p', { html: `편집 내용을 <b>${escapeHtml(name)}</b>에 바로 저장하려면 브라우저에 이 파일의 쓰기 권한을 줘야 합니다. 지금 열려 있는 이 HTML 파일을 고르세요.` }),
     where,
-    h('p', null, '파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.')),
-  actions: [{ label: '취소', value: null }, { label: '연결 없이 편집', value: 'local' }, { label: '파일 선택…', value: 'pick', primary: true }] })
+    h('p', null, '파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.'),
+    h('p', null, '여러 기기에서 쓰려면 “클라우드…”로 Dropbox나 Google Drive에 저장할 수도 있습니다.')),
+  actions: [{ label: '취소', value: null }, { label: '연결 없이 편집', value: 'local' }, { label: '클라우드…', value: 'cloud' }, { label: '파일 선택…', value: 'pick', primary: true }] })
   if (v === 'pick') {
     if (copyPath) await copyQuiet(FILE_PATH) // 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
     return (await pickAndAdopt(startHandle)) ? true : null
   }
+  if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
   return v === 'local' ? false : null
 }
 function disconnect(forget) {
@@ -19564,7 +19652,7 @@ function disconnect(forget) {
   const old = F.handle
   Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0 })
   hideBanner()
-  if (forget && old) void forgetHandle(old.name)
+  if (forget && old) { if (old.cloud) cloudForget(); else void forgetHandle(old.name) }
   renderStatus()
 }
 // ===================================================================
@@ -19581,9 +19669,16 @@ function setMode(m) {
 }
 async function enterEdit() {
   if (S.mode === 'edit') return
-  if (F.handle || !hasFsa) {
+  if (F.handle) { setMode('edit'); return }
+  if (cloudLink()) { // 클라우드에 이어 둔 파일: 다시 잇는다(로그인이 풀렸으면 다시 로그인). 못 이어도 편집은 임시본으로 이어간다
+    if (cloudDraftPending()) toast('위의 임시본을 복구하거나 버리면 클라우드에 다시 연결합니다', 5000)
+    else if (!(await cloudResume(true)) && !F.handle) toast('클라우드에 연결하지 못해 편집 내용은 이 브라우저에 임시로 보관됩니다. 상태 표시를 눌러 다시 연결하세요.', 5000)
     setMode('edit')
-    if (!hasFsa) toast('이 브라우저는 파일에 직접 쓸 수 없습니다. 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.', 5000)
+    return
+  }
+  if (!hasFsa) {
+    setMode('edit')
+    toast('이 브라우저는 파일에 직접 쓸 수 없습니다. ⋯ 메뉴 › 클라우드에 연결로 실시간 저장하거나, 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.', 6000)
     return
   }
   const re = await rememberedHandle()
@@ -19611,38 +19706,681 @@ function downloadCopy() {
 }
 
 // ---- 임시본: 파일에 쓸 수 없는 동안의 안전망 ------------------------------------------
+// 클라우드에 연결된 동안에도 남긴다: 오프라인 · 로그인 만료로 올리지 못한 채 창을 닫아도 잃지 않게(올리면 지운다).
+const draftWanted = () => !F.handle || !!F.handle.cloud
 const draftKey = () => 'offidia:draft:' + S.doc.docId
 let draftTimer = 0
 function scheduleDraft() {
   clearTimeout(draftTimer)
-  draftTimer = setTimeout(() => { if (!F.handle && dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) }, 800)
+  draftTimer = setTimeout(() => { if (draftWanted() && dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) }, 800)
 }
 function clearDraft() { clearTimeout(draftTimer); lsSet(draftKey(), null) }
+/** 남은 임시본이 있으면 복구할지 묻는 띠를 띄운다. 띄웠으면 true */
 function checkDraft() {
   const d = lsGet(draftKey(), null)
-  if (!d || typeof d.body !== 'string') return
+  if (!d || typeof d.body !== 'string') return false
   const doc = parseDocText(d.body)
-  if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return }
+  if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return false }
   ui.banner.replaceChildren(h('span', null, svgIcon('save')),
     h('span', { class: 'grow' }, `저장되지 않은 변경이 이 브라우저에 남아 있습니다 (${new Date(d.at).toLocaleString()}).`),
-    h('button', { onclick: () => { clearDraft(); hideBanner() } }, '버리기'),
+    h('button', { onclick: () => { clearDraft(); hideBanner(); cloudAfterDraft(false) } }, '버리기'),
     h('button', { class: 'primary', onclick: () => {
       hideBanner(); endRun(); checkpoint()
       doc.assets = { ...S.doc.assets, ...doc.assets }
       S.doc = doc
       touched(); renderAll()
-      toast('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.', 5000)
+      if (F.handle) toast('임시본을 복구했습니다. 연결된 곳에 저장합니다.', 4000)
+      else toast('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.', 5000)
+      cloudAfterDraft(true)
     } }, '복구'))
   ui.banner.hidden = false
+  return true
 }
 function onDocChanged() {
-  if (F.handle) scheduleWrite(); else scheduleDraft()
+  if (F.handle) scheduleWrite()
+  if (draftWanted()) scheduleDraft()
   renderStatus()
 }
 
+// ===================================================================
+// 클라우드 저장: Dropbox · Google Drive에 이 문서를 실시간으로 저장한다 (서버 없음)
+// ===================================================================
+// 브라우저가 클라우드 API를 직접 부른다. 로컬 동기화 프로그램도, 따로 띄우는 서버도 쓰지 않는다.
+// · file:// 로 연 페이지에서도 된다. 두 곳 모두 Origin null 요청에 CORS를 열어 두었고, 로그인도 등록된
+//   주소(리다이렉트)가 필요 없는 방식을 쓴다: Dropbox는 PKCE + 코드 붙여넣기, Google은 기기 코드(google.com/device).
+// · 저장 엔진(sync-file.js)은 그대로 쓴다. 클라우드 파일을 "파일 핸들처럼 생긴 것"(cloudHandle)으로 감싸 F.handle에 꽂는다.
+//   다른 점은 셋이다. 스탬프가 서버의 버전(rev)이고, 쓰기가 "마지막으로 본 버전일 때만"이라 그 사이 다른 기기가
+//   저장했으면 ConflictError → 기존 충돌 처리로 간다. 저장 · 감시 간격(CLOUD_PACE)이 로컬보다 느긋하다.
+// · 클라우드에는 로컬과 같은 완전한 offidia HTML을 둔다(내려받아 바로 열 수 있다). 연결된 동안은 클라우드에만 쓴다.
+// · 앱 등록: 공급자마다 한 번 앱을 등록해 키를 얻는다. CLOUD_BUILTIN에 적어 두면 쓰는 사람은 로그인만 하면 되고,
+//   비워 두면 연결 대화상자에서 넣는다(이 브라우저의 localStorage). Google의 클라이언트 보안 비밀은
+//   "TV 및 입력 제한 기기" 유형의 값이라 원래 비밀로 지킬 수 없다는 전제다(Google 문서도 그렇게 본다).
+// · 저장 자리(localStorage. 문서 · 저장 파일 · 내보내기에는 들어가지 않는다):
+//     offidia:cloud-apps            { dropbox: { appKey }, gdrive: { clientId, clientSecret } } — 대화상자에서 넣은 앱 키
+//     offidia:cloud-auth:<공급자>    { refresh, access, exp, account } — 로그인 토큰
+//     offidia:cloud-link:<시작 docId> { p, id, name } — 이 HTML 파일로 열면 이어 붙을 클라우드 파일.
+//       시작 docId는 부팅 때 문서의 것(cloudHome)이다. 클라우드에서 다른 문서를 열어도 이 파일을 다시 열면 그 문서로 이어진다.
+//   file:// 로 연 HTML들은 저장소를 함께 쓴다(Chrome). 그래서 권한을 가장 좁게 받는다:
+//   Dropbox는 App folder(앱 폴더만), Google은 drive.file(offidia가 만든 파일만).
+const CLOUD_BUILTIN = { dropbox: { appKey: '' }, gdrive: { clientId: '', clientSecret: '' } }
+const CLOUD = {} // 공급자: cloud-dropbox.js · cloud-gdrive.js가 채운다
+// 저장 · 감시 간격(ms): 저장마다 파일 전체를 올리고, 감시도 요청 한 번이라 로컬(LOCAL_PACE)보다 느긋하게 둔다
+const CLOUD_PACE = { write: 1500, max: 6000, again: 1500, retry: 5000, poll: 4000 }
+const CLOUD_TIMEOUT = 20000, CLOUD_UPLOAD_TIMEOUT = 120000
+const CLOUD_APPS_KEY = 'offidia:cloud-apps'
+let cloudHome = '' // 부팅 때 문서의 docId (boot에서 정한다)
+let cloudResuming = null
+const cloudLinkKey = () => 'offidia:cloud-link:' + (cloudHome || S.doc.docId)
+const cloudAuthKey = (id) => 'offidia:cloud-auth:' + id
+
+function cloudError(name, message) { const e = new Error(message); e.name = name; return e }
+const cloudErrMsg = (e) => (e && e.message) || String(e)
+
+// ---- 앱 키 ----
+/** 공급자의 앱 설정: 코드에 적힌 값이 먼저, 없으면 이 브라우저에 넣은 값 */
+function cloudApp(id) {
+  const saved = lsGet(CLOUD_APPS_KEY, null), mine = isObj(saved) && isObj(saved[id]) ? saved[id] : {}, out = {}
+  for (const f of CLOUD[id].fields) out[f.key] = str(CLOUD_BUILTIN[id] && CLOUD_BUILTIN[id][f.key]).trim() || str(mine[f.key]).trim()
+  return out
+}
+const cloudBuiltin = (id) => CLOUD[id].fields.every((f) => !!str(CLOUD_BUILTIN[id] && CLOUD_BUILTIN[id][f.key]).trim())
+const cloudReady = (id) => { const a = cloudApp(id); return CLOUD[id].fields.every((f) => !!a[f.key]) }
+/** 대화상자에서 넣은 앱 키를 저장한다. 값이 바뀌면 그 앱으로 받은 로그인은 쓸 수 없으니 지운다 */
+function cloudSaveApp(id, vals) {
+  if (cloudBuiltin(id)) return
+  const before = JSON.stringify(cloudApp(id))
+  const raw = lsGet(CLOUD_APPS_KEY, null), all = isObj(raw) ? raw : {}, v = {}
+  for (const f of CLOUD[id].fields) { const s = str(vals[f.key]).trim(); if (s) v[f.key] = s }
+  if (Object.keys(v).length) all[id] = v; else delete all[id]
+  lsSet(CLOUD_APPS_KEY, Object.keys(all).length ? all : null)
+  if (JSON.stringify(cloudApp(id)) !== before) cloudSetAuth(id, null)
+}
+
+// ---- 로그인 토큰 ----
+function cloudAuth(id) { const a = lsGet(cloudAuthKey(id), null); return isObj(a) && typeof a.refresh === 'string' && a.refresh ? a : null }
+function cloudSetAuth(id, a) { lsSet(cloudAuthKey(id), a) }
+const cloudRefreshing = {}
+/** 쓸 수 있는 접근 토큰. 만료가 1분 안이거나 force면 갱신 토큰으로 새로 받는다(동시에 부르면 한 번만) */
+async function cloudAccess(id, force = false) {
+  const a = cloudAuth(id)
+  if (!a) throw cloudError('NotAllowedError', `${CLOUD[id].name}에 로그인하지 않았습니다`)
+  if (!force && a.access && a.exp > Date.now() + 60000) return a.access
+  if (!cloudRefreshing[id]) {
+    const p = (async () => {
+      try {
+        const t = await CLOUD[id].refresh(cloudApp(id), a.refresh)
+        const cur = cloudAuth(id) || a
+        cloudSetAuth(id, { ...cur, access: t.access, exp: t.exp, ...(t.refresh ? { refresh: t.refresh } : null) })
+        return t.access
+      } catch (e) {
+        if (e && e.name === 'NotAllowedError') cloudSetAuth(id, null) // 갱신 토큰이 취소 · 만료됐다: 다시 로그인해야 한다
+        throw e
+      }
+    })()
+    cloudRefreshing[id] = p
+    const clear = () => { if (cloudRefreshing[id] === p) delete cloudRefreshing[id] }
+    p.then(clear, clear)
+  }
+  return cloudRefreshing[id]
+}
+/** 토큰을 붙여 요청한다. 401이면 토큰을 한 번 새로 받아 다시 보낸다. req: (token) => cloudFetch(...) */
+async function cloudCall(id, req) {
+  let res = await req(await cloudAccess(id))
+  if (res.status === 401 && !CLOUD[id].fatal401(res)) res = await req(await cloudAccess(id, true))
+  if (res.status === 401) throw cloudError('NotAllowedError', `${CLOUD[id].name} 권한이 없습니다` + (CLOUD[id].errText(res) ? ` (${CLOUD[id].errText(res)})` : ''))
+  return res
+}
+/** 시간 제한이 있는 fetch. 본문까지 읽어 { status, ok, headers, body, json() }를 돌려준다. 연결 실패는 NetworkError */
+async function cloudFetch(url, opt = {}) {
+  const { timeout = CLOUD_TIMEOUT, ...rest } = opt
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
+  try {
+    const r = await fetch(url, { ...rest, signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' })
+    const body = await r.text()
+    return { status: r.status, ok: r.ok, headers: r.headers, body, json() { try { return JSON.parse(body) } catch { return null } } }
+  } catch (e) {
+    throw cloudError('NetworkError', e && e.name === 'AbortError' ? '클라우드가 응답하지 않습니다(시간 초과)' : '클라우드에 연결할 수 없습니다(네트워크를 확인하세요)')
+  } finally { clearTimeout(timer) }
+}
+// PKCE(RFC 7636): 브라우저 안에서 비밀키 없이 로그인 코드를 토큰으로 바꾼다
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+function pkceVerifier() { const a = new Uint8Array(32); crypto.getRandomValues(a); return b64url(a) }
+async function pkceChallenge(v) { return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))) }
+const utf8Len = (s) => new TextEncoder().encode(s).length
+
+// ---- 클라우드 파일 = 파일 핸들처럼 생긴 것 ------------------------------------------------
+// sync-file.js · sync-connect.js가 쓰는 모양: name, getFile() → { name, size, lastModified, rev, text() },
+// queryPermission/requestPermission, 그리고 클라우드만의 save(text, stamp) → 새 파일 정보.
+// ref: { id, name, path? } — 공급자가 파일을 가리키는 값. 정보를 받을 때마다 이름 · 경로를 새로 고친다(다른 곳에서 바꿨을 수 있다).
+function cloudHandle(id, ref) {
+  const P = CLOUD[id]
+  const hd = {
+    kind: 'file', cloud: id, ref: { id: ref.id, name: ref.name || '', ...(ref.path ? { path: ref.path } : null) }, name: ref.name || '', pace: CLOUD_PACE,
+    note(m) { if (m && m.name) hd.name = hd.ref.name = m.name; if (m && m.path) hd.ref.path = m.path; return m },
+    async queryPermission() { return cloudAuth(id) ? 'granted' : 'prompt' },
+    async requestPermission() { return cloudAuth(id) ? 'granted' : 'denied' },
+    async getFile() {
+      const m = hd.note(await P.stat(hd.ref))
+      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev,
+        // 내려받은 내용의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다)
+        async text() { const r = hd.note(await P.read(hd.ref, m)); file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text } }
+      return file
+    },
+    async save(text, stamp) {
+      const m = hd.note(await P.write(hd.ref, text, stamp && stamp.r))
+      return { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev }
+    },
+  }
+  return hd
+}
+
+// ---- 이 HTML 파일이 이어 붙을 클라우드 파일 ----
+function cloudLink() { const l = lsGet(cloudLinkKey(), null); return isObj(l) && CLOUD[l.p] && typeof l.id === 'string' && l.id ? l : null }
+function cloudRemember(hd) { lsSet(cloudLinkKey(), { p: hd.cloud, id: hd.ref.id, name: hd.name, ...(hd.ref.path ? { path: hd.ref.path } : null) }) }
+function cloudForget() { lsSet(cloudLinkKey(), null) }
+
+/**
+ * 기억해 둔 클라우드 파일에 다시 잇는다. interactive가 아니면 묻지 않고, 물어야 하면 잇지 않는다.
+ * 이 파일에서 직접 이은 것이라 클라우드의 문서가 다른 문서여도(다른 기기에서 처음 연 경우) 저장 안 된 변경이 없으면 불러온다.
+ */
+function cloudResume(interactive) {
+  const link = cloudLink()
+  if (!link || F.handle) return Promise.resolve(!!(F.handle && F.handle.cloud))
+  if (cloudDraftPending()) return Promise.resolve(false) // 임시본을 어떻게 할지 먼저 고른다(이으면 클라우드 내용으로 바뀐다)
+  if (cloudResuming) return cloudResuming
+  const p = (async () => {
+    const P = CLOUD[link.p]
+    if (!cloudReady(link.p) || !cloudAuth(link.p)) return interactive ? cloudConnectFlow(link) : false
+    const hd = cloudHandle(link.p, link)
+    try { await hd.getFile() } catch (e) {
+      if (e && e.name === 'NotAllowedError') return interactive ? cloudConnectFlow(link) : false
+      if (e && e.name === 'NotFoundError') { cloudForget(); toast(`${P.name}에서 이어 둔 파일(${link.name})을 찾을 수 없어 연결을 지웠습니다`, 6000); return false }
+      if (interactive) toast(cloudErrMsg(e), 5000)
+      return false
+    }
+    if (F.handle) return false // 기다리는 동안 다른 연결이 생겼다
+    const ok = await adopt(hd, interactive, true)
+    if (ok) {
+      cloudRemember(hd)
+      if (S.doc.docId !== cloudHome && ui.banner.hidden) checkDraft() // 다른 문서를 불러왔다: 그 문서의 임시본도 살핀다
+    }
+    return ok
+  })()
+  cloudResuming = p
+  const clear = () => { if (cloudResuming === p) cloudResuming = null }
+  p.then(clear, clear)
+  return p
+}
+/** 임시본 복구 띠가 떠 있다(아직 고르지 않았다) */
+const cloudDraftPending = () => !!ui.banner && !ui.banner.hidden && !!lsGet(draftKey(), null)
+/** 임시본 안내(checkDraft)에서 고른 뒤: 복구했으면 물어 가며, 버렸으면 조용히 클라우드에 잇는다 */
+function cloudAfterDraft(restored) { if (!F.handle && cloudLink()) void cloudResume(restored) }
+// 오프라인이라 부팅 때 잇지 못했으면, 다시 온라인이 될 때 잇는다(묻지 않음 · 저장 안 된 변경이 있으면 잇지 않음)
+addEventListener('online', () => { if (S.doc && ui.banner && !F.handle && cloudLink()) void cloudResume(false) })
+// ---- 클라우드 공급자: Dropbox --------------------------------------------------------
+// 앱: https://www.dropbox.com/developers/apps → Create app → Scoped access · App folder.
+//   Permissions 탭에서 files.metadata.read · files.content.read · files.content.write를 켠다(account_info.read는 기본).
+//   Settings 탭의 App key만 쓴다. App secret은 쓰지 않고(PKCE), 리다이렉트 주소도 등록하지 않는다.
+// 로그인: PKCE + 리다이렉트 없음 → Dropbox가 허용 뒤 코드를 보여 주고, 사용자가 붙여넣는다.
+//   token_access_type=offline이라 갱신 토큰을 받고, 짧은 접근 토큰(약 4시간)은 비밀키 없이 다시 받는다.
+// 파일: 읽기 · 정보는 "id:…"로 가리킨다(이름을 바꾸거나 옮겨도 따라간다). 쓰기는 정보에서 받은 지금 경로로 한다. 버전은 rev.
+// 쓰기: mode=update(rev) + strict_conflict → 그 사이 바뀌었으면 409 path/conflict → ConflictError(기존 충돌 처리).
+const DBX_API = 'https://api.dropboxapi.com', DBX_CONTENT = 'https://content.dropboxapi.com'
+/** Dropbox-API-Arg 머리글은 ASCII만 받는다: JSON의 비ASCII 글자를 \uXXXX로 적는다 */
+const dbxArg = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+function dbxMeta(m) {
+  m = isObj(m) ? m : {}
+  return { id: str(m.id), name: str(m.name), path: str(m.path_display) || str(m.path_lower), rev: str(m.rev), size: +m.size || 0, modified: Date.parse(m.server_modified) || 0 }
+}
+const dbxSummary = (res) => { const j = res.json(); return str(j && j.error_summary) || (j && isObj(j.error) ? str(j.error['.tag']) : '') }
+/** 실패 응답 → 알맞은 오류 */
+function dbxCheck(res, what) {
+  if (res.ok) return res
+  const sum = dbxSummary(res)
+  if (res.status === 409) {
+    if (/not_found/.test(sum)) throw cloudError('NotFoundError', 'Dropbox에서 파일을 찾을 수 없습니다')
+    if (/conflict/.test(sum)) throw cloudError('ConflictError', 'Dropbox의 파일이 그 사이 다른 곳에서 바뀌었습니다')
+    if (/insufficient_space/.test(sum)) throw cloudError('QuotaExceededError', 'Dropbox 저장 공간이 부족합니다')
+  }
+  if (res.status === 429 || res.status >= 500) throw cloudError('NetworkError', 'Dropbox가 잠시 응답하지 않습니다')
+  throw new Error(`Dropbox ${what} 실패: HTTP ${res.status}${sum ? ' · ' + sum : res.body ? ' · ' + res.body.slice(0, 160) : ''}`)
+}
+async function dbxRpc(path, arg, what) {
+  const res = await cloudCall('dropbox', (tok) => cloudFetch(DBX_API + '/2/' + path, { method: 'POST',
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(arg) }))
+  return dbxCheck(res, what)
+}
+async function dbxUpload(arg, text, what) {
+  const res = await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/upload', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT,
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': dbxArg(arg) }, body: text }))
+  return dbxMeta(dbxCheck(res, what).json())
+}
+async function dbxStat(ref) {
+  const m = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_API + '/2/files/get_metadata', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ path: ref.id }) })), '파일 정보').json()
+  if (!isObj(m) || m['.tag'] !== 'file') throw cloudError('NotFoundError', 'Dropbox에서 파일을 찾을 수 없습니다')
+  return dbxMeta(m)
+}
+async function dbxToken(params, what) {
+  const res = await cloudFetch(DBX_API + '/oauth2/token', { method: 'POST', body: new URLSearchParams(params) })
+  const j = res.json() || {}
+  if (res.ok && j.access_token) return j
+  const why = str(j.error_description) || str(j.error)
+  if (res.status === 400 || res.status === 401) throw cloudError('NotAllowedError', `Dropbox ${what} 실패` + (why ? ` (${why})` : ''))
+  throw cloudError('NetworkError', `Dropbox ${what} 실패 (HTTP ${res.status})`)
+}
+
+CLOUD.dropbox = {
+  name: 'Dropbox',
+  login: 'code',
+  where: 'Dropbox 앱 폴더(앱 › 등록한 앱 이름)',
+  blurb: '등록한 앱의 폴더(Dropbox › 앱 › 앱 이름)에만 접근합니다. 로그인 뒤 나오는 코드를 붙여넣으면 됩니다.',
+  consoleUrl: 'https://www.dropbox.com/developers/apps',
+  consoleName: 'Dropbox 개발자 페이지',
+  fields: [{ key: 'appKey', label: 'App key', hint: '예: a1b2c3d4e5f6g7h' }],
+  setup: [
+    'Create app → Scoped access · App folder를 고르고 앱 이름을 정합니다.',
+    'Permissions 탭에서 files.metadata.read · files.content.read · files.content.write를 켜고 Submit을 누릅니다.',
+    'Settings 탭의 App key를 아래에 붙여넣습니다. App secret과 리다이렉트 주소는 필요 없습니다.',
+  ],
+  // 401 가운데 토큰을 새로 받아도 소용없는 것: 앱 권한(scope)을 켜지 않은 경우
+  fatal401: (res) => /missing_scope/.test(dbxSummary(res)),
+  errText: (res) => (/missing_scope/.test(dbxSummary(res)) ? '앱의 Permissions 탭에서 파일 권한을 켜세요' : dbxSummary(res)),
+  /** 로그인 1단계: 허용 페이지 주소(PKCE) */
+  async authStart(app) {
+    const verifier = pkceVerifier()
+    let challenge = verifier, method = 'plain'
+    if (crypto.subtle) { challenge = await pkceChallenge(verifier); method = 'S256' }
+    const q = new URLSearchParams({ client_id: app.appKey, response_type: 'code', token_access_type: 'offline', code_challenge: challenge, code_challenge_method: method })
+    return { verifier, url: 'https://www.dropbox.com/oauth2/authorize?' + q }
+  },
+  /** 로그인 2단계: 붙여넣은 코드 → 토큰 */
+  async authFinish(app, st, code) {
+    const j = await dbxToken({ code, grant_type: 'authorization_code', code_verifier: st.verifier, client_id: app.appKey }, '로그인')
+    if (!j.refresh_token) throw new Error('Dropbox가 갱신 토큰을 주지 않았습니다')
+    return { refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (+j.expires_in || 14400) * 1000 }
+  },
+  async refresh(app, refresh) {
+    const j = await dbxToken({ grant_type: 'refresh_token', refresh_token: refresh, client_id: app.appKey }, '토큰 갱신')
+    return { access: j.access_token, exp: Date.now() + (+j.expires_in || 14400) * 1000 }
+  },
+  async revoke(auth) {
+    if (auth.access) await cloudFetch(DBX_API + '/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + auth.access } })
+  },
+  async account() {
+    const j = (await dbxRpc('users/get_current_account', null, '계정 정보')).json() || {}
+    return str(j.email) || str(isObj(j.name) && j.name.display_name)
+  },
+  /** 앱 폴더의 HTML 파일들(최근 것부터) */
+  async list() {
+    let j = (await dbxRpc('files/list_folder', { path: '', limit: 500 }, '목록')).json() || {}
+    const all = [...(j.entries || [])]
+    for (let n = 0; j.has_more && j.cursor && n < 20; n++) {
+      j = (await dbxRpc('files/list_folder/continue', { cursor: j.cursor }, '목록')).json() || {}
+      all.push(...(j.entries || []))
+    }
+    return all.filter((e) => isObj(e) && e['.tag'] === 'file' && /\.html?$/i.test(str(e.name))).map(dbxMeta).sort((a, b) => b.modified - a.modified)
+  },
+  stat: dbxStat,
+  async read(ref) {
+    const res = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/download', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT,
+      headers: { Authorization: 'Bearer ' + tok, 'Dropbox-API-Arg': dbxArg({ path: ref.id }) } })), '내려받기')
+    let m = null
+    try { m = JSON.parse(res.headers.get('dropbox-api-result')) } catch { /* 머리글이 없으면 정보를 따로 묻는다 */ }
+    return { text: res.body, ...(isObj(m) && m.rev ? dbxMeta(m) : await dbxStat(ref)) }
+  },
+  /** 마지막으로 본 버전(rev)일 때만 쓴다. 그 사이 바뀌었으면 ConflictError */
+  write(ref, text, rev) {
+    const mode = rev ? { '.tag': 'update', update: rev } : { '.tag': 'overwrite' }
+    return dbxUpload({ path: ref.path || ref.id, mode, autorename: false, mute: true, strict_conflict: true }, text, '저장')
+  },
+  /** 앱 폴더에 새 파일(같은 이름이 있으면 Dropbox가 이름 뒤에 번호를 붙인다) */
+  create(name, text) { return dbxUpload({ path: '/' + name, mode: { '.tag': 'add' }, autorename: true, mute: true }, text, '새 파일 올리기') },
+}
+// ---- 클라우드 공급자: Google Drive ---------------------------------------------------
+// 앱: Google Cloud 콘솔 → 프로젝트 만들기 → Google Drive API 사용 설정 → OAuth 동의 화면(외부) →
+//   사용자 인증 정보 › OAuth 클라이언트 ID › 유형 "TV 및 입력 제한 기기" → 클라이언트 ID와 클라이언트 보안 비밀.
+//   동의 화면이 "테스트" 상태면 갱신 토큰이 7일마다 만료된다. "프로덕션"으로 게시하면 그렇지 않다(drive.file은 민감하지 않은 범위).
+// 로그인: 기기 코드 — offidia가 코드를 보여 주고, 사용자가 google.com/device에서 넣고 허용한다. 리다이렉트가 필요 없다.
+// 범위: drive.file — offidia가 만든 파일만 보고 고친다(다른 Drive 파일은 보이지 않는다).
+// 버전: headRevisionId(내용이 바뀔 때만 바뀐다). Drive v3는 "이 버전일 때만 써라"를 문서로 보장하지 않아,
+//   쓰기 직전에 버전을 다시 확인하고 다르면 ConflictError로 보낸다(확인과 쓰기 사이의 짧은 틈은 남는다).
+// 올리기: 5MB 이하는 한 번에(media · multipart), 넘으면 이어 올리기(resumable).
+const GD_API = 'https://www.googleapis.com/drive/v3', GD_UP = 'https://www.googleapis.com/upload/drive/v3', GD_OAUTH = 'https://oauth2.googleapis.com'
+const GD_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+const GD_FIELDS = 'id,name,size,modifiedTime,headRevisionId,version,trashed'
+const GD_SIMPLE_MAX = 5 * 1024 * 1024
+function gdMeta(m) {
+  m = isObj(m) ? m : {}
+  return { id: str(m.id), name: str(m.name), rev: str(m.headRevisionId) || (m.version != null ? 'v' + m.version : ''), size: +m.size || 0, modified: Date.parse(m.modifiedTime) || 0 }
+}
+function gdErr(res) {
+  const j = res.json(), e = j && isObj(j.error) ? j.error : {}
+  return { reason: str(Array.isArray(e.errors) && e.errors[0] && e.errors[0].reason) || str(e.status), msg: str(e.message) || str(j && j.error_description) }
+}
+function gdCheck(res, what) {
+  if (res.ok) return res
+  const { reason, msg } = gdErr(res)
+  if (res.status === 404) throw cloudError('NotFoundError', 'Google Drive에서 파일을 찾을 수 없습니다')
+  if (res.status === 403 && /storageQuota/i.test(reason)) throw cloudError('QuotaExceededError', 'Google Drive 저장 공간이 부족합니다')
+  if (res.status === 429 || res.status >= 500 || (res.status === 403 && /rate|limit/i.test(reason))) throw cloudError('NetworkError', 'Google Drive가 잠시 응답하지 않습니다')
+  if (res.status === 403) throw cloudError('NotAllowedError', 'Google Drive 권한이 없습니다' + (msg ? ` (${msg})` : ''))
+  throw new Error(`Google Drive ${what} 실패: HTTP ${res.status}${msg ? ' · ' + msg : ''}`)
+}
+async function gdCall(url, opt, what) {
+  const res = await cloudCall('gdrive', (tok) => cloudFetch(url, { ...opt, headers: { ...(opt && opt.headers), Authorization: 'Bearer ' + tok } }))
+  return gdCheck(res, what)
+}
+const gdFile = (id) => GD_API + '/files/' + encodeURIComponent(id)
+async function gdStat(ref) {
+  const m = (await gdCall(gdFile(ref.id) + '?fields=' + GD_FIELDS, {}, '파일 정보')).json()
+  if (!isObj(m) || m.trashed) throw cloudError('NotFoundError', 'Google Drive에서 파일을 찾을 수 없습니다(휴지통?)')
+  return gdMeta(m)
+}
+/** 5MB가 넘는 파일: 이어 올리기 주소를 받아 내용을 한 번에 보낸다 */
+async function gdResumable(method, url, meta, text) {
+  const start = await gdCall(url, { method, headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'text/html' }, body: JSON.stringify(meta) }, '이어 올리기')
+  const loc = start.headers.get('location')
+  if (!loc) throw new Error('Google Drive가 이어 올리기 주소를 주지 않았습니다(5MB가 넘는 파일)')
+  return gdCheck(await cloudFetch(loc, { method: 'PUT', timeout: CLOUD_UPLOAD_TIMEOUT, headers: { 'Content-Type': 'text/html; charset=UTF-8' }, body: text }), '이어 올리기').json()
+}
+async function gdToken(params) {
+  const res = await cloudFetch(GD_OAUTH + '/token', { method: 'POST', body: new URLSearchParams(params) })
+  return { res, j: res.json() || {} }
+}
+
+CLOUD.gdrive = {
+  name: 'Google Drive',
+  login: 'device',
+  where: 'Google Drive에서 offidia가 만든 파일',
+  blurb: 'offidia가 만든 파일에만 접근합니다. 화면에 나오는 코드를 google.com/device에 넣으면 됩니다.',
+  consoleUrl: 'https://console.cloud.google.com/apis/credentials',
+  consoleName: 'Google Cloud 콘솔',
+  fields: [
+    { key: 'clientId', label: '클라이언트 ID', hint: '….apps.googleusercontent.com' },
+    { key: 'clientSecret', label: '클라이언트 보안 비밀', hint: 'GOCSPX-…', secret: true },
+  ],
+  setup: [
+    '프로젝트를 만들고 “Google Drive API”를 사용 설정합니다.',
+    'OAuth 동의 화면을 “외부”로 만들고, 쓸 계정을 테스트 사용자로 넣거나 프로덕션으로 게시합니다(테스트 상태면 7일마다 다시 로그인).',
+    '사용자 인증 정보 › OAuth 클라이언트 ID › 유형 “TV 및 입력 제한 기기”로 만들고, 클라이언트 ID와 보안 비밀을 아래에 붙여넣습니다.',
+  ],
+  fatal401: () => false,
+  errText: (res) => gdErr(res).msg,
+  /** 기기 코드 1단계: 사용자에게 보일 코드 */
+  async deviceStart(app) {
+    const res = await cloudFetch(GD_OAUTH + '/device/code', { method: 'POST', body: new URLSearchParams({ client_id: app.clientId, scope: GD_SCOPE }) })
+    const j = res.json() || {}
+    if (!res.ok || !j.device_code) throw new Error('Google 로그인을 시작하지 못했습니다' + (j.error_description || j.error ? ` (${j.error_description || j.error})` : ` (HTTP ${res.status})`))
+    return { device: str(j.device_code), code: str(j.user_code), url: str(j.verification_url) || str(j.verification_uri) || 'https://www.google.com/device',
+      interval: Math.max(1, +j.interval || 5), until: Date.now() + (+j.expires_in || 1800) * 1000 }
+  },
+  /** 기기 코드 2단계: 허용했는지 묻는다 → { done } | { wait, slower } */
+  async devicePoll(app, st) {
+    const { res, j } = await gdToken({ client_id: app.clientId, client_secret: app.clientSecret, device_code: st.device, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })
+    if (res.ok && j.access_token) {
+      if (!j.refresh_token) throw new Error('Google이 갱신 토큰을 주지 않았습니다')
+      return { done: { refresh: j.refresh_token, access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 } }
+    }
+    const err = str(j.error)
+    if (err === 'authorization_pending') return { wait: true }
+    if (err === 'slow_down') return { wait: true, slower: true }
+    if (err === 'access_denied') throw new Error('Google에서 허용하지 않았습니다')
+    if (err === 'expired_token') throw new Error('코드가 만료되었습니다. 닫고 다시 시도하세요')
+    if (res.status >= 500) throw cloudError('NetworkError', 'Google이 잠시 응답하지 않습니다')
+    throw new Error('Google 로그인 실패' + (j.error_description || err ? ` (${j.error_description || err})` : ` (HTTP ${res.status})`))
+  },
+  async refresh(app, refresh) {
+    const { res, j } = await gdToken({ client_id: app.clientId, client_secret: app.clientSecret, refresh_token: refresh, grant_type: 'refresh_token' })
+    if (res.ok && j.access_token) return { access: j.access_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 }
+    const why = str(j.error_description) || str(j.error)
+    if (res.status === 400 || res.status === 401) throw cloudError('NotAllowedError', 'Google 로그인이 만료되었습니다' + (why ? ` (${why})` : ''))
+    throw cloudError('NetworkError', `Google 토큰을 갱신하지 못했습니다 (HTTP ${res.status})`)
+  },
+  async revoke(auth) { await cloudFetch(GD_OAUTH + '/revoke', { method: 'POST', body: new URLSearchParams({ token: auth.refresh }) }) },
+  async account() {
+    const j = (await gdCall(GD_API + '/about?fields=user(displayName,emailAddress)', {}, '계정 정보')).json() || {}
+    return isObj(j.user) ? str(j.user.emailAddress) || str(j.user.displayName) : ''
+  },
+  /** offidia가 만든 HTML 파일들(최근 것부터). drive.file 범위라 다른 파일은 나오지 않는다 */
+  async list() {
+    const q = new URLSearchParams({ q: "trashed=false and mimeType='text/html'", fields: `files(${GD_FIELDS})`, orderBy: 'modifiedTime desc', pageSize: '100', spaces: 'drive' })
+    const j = (await gdCall(GD_API + '/files?' + q, {}, '목록')).json() || {}
+    return (Array.isArray(j.files) ? j.files : []).filter((f) => isObj(f) && !f.trashed).map(gdMeta)
+  },
+  stat: gdStat,
+  /** 내려받은 뒤 버전을 다시 보고, 그 사이 바뀌었으면 한 번 더 받는다(내용과 버전을 맞춘다) */
+  async read(ref, known) {
+    let want = known && known.rev
+    for (let i = 0; ; i++) {
+      const res = await gdCall(gdFile(ref.id) + '?alt=media', { timeout: CLOUD_UPLOAD_TIMEOUT }, '내려받기')
+      const m = await gdStat(ref)
+      if (!want || m.rev === want || i >= 2) return { text: res.body, ...m }
+      want = m.rev
+    }
+  },
+  /** 쓰기 직전에 버전을 확인한다. 다르면 ConflictError */
+  async write(ref, text, rev) {
+    if (rev) { const cur = await gdStat(ref); if (cur.rev !== rev) throw cloudError('ConflictError', 'Google Drive의 파일이 그 사이 다른 곳에서 바뀌었습니다') }
+    const url = GD_UP + '/files/' + encodeURIComponent(ref.id) + '?fields=' + GD_FIELDS
+    if (utf8Len(text) > GD_SIMPLE_MAX) return gdMeta(await gdResumable('PATCH', url + '&uploadType=resumable', {}, text))
+    return gdMeta((await gdCall(url + '&uploadType=media', { method: 'PATCH', timeout: CLOUD_UPLOAD_TIMEOUT, headers: { 'Content-Type': 'text/html; charset=UTF-8' }, body: text }, '저장')).json())
+  },
+  async create(name, text) {
+    const meta = { name, mimeType: 'text/html' }, url = GD_UP + '/files?fields=' + GD_FIELDS
+    if (utf8Len(text) > GD_SIMPLE_MAX) return gdMeta(await gdResumable('POST', url + '&uploadType=resumable', meta, text))
+    const b = 'offidia-' + Math.random().toString(36).slice(2)
+    const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n`, text, `\r\n--${b}--\r\n`])
+    return gdMeta((await gdCall(url + '&uploadType=multipart', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT, headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body }, '새 파일 올리기')).json())
+  },
+}
+// ---- 클라우드 저장: 연결 대화상자, 로그인, 파일 고르기, 메뉴 --------------------------------
+// 흐름: 저장할 곳 고르기(드롭다운 · 처음이면 앱 키) → 로그인(한 번) → 쓸 파일 고르기(새로 올리기 또는 다른 기기에서 올린 파일)
+//   → adopt로 저장 대상으로 삼는다. 이어 둔 파일이 있으면(link) 로그인만 다시 하고 그 파일에 잇는다.
+const CLOUD_IDS = ['dropbox', 'gdrive']
+const CLOUD_LAST = 'offidia:cloud-last'
+const cloudWhen = (ms) => (ms ? new Date(ms).toLocaleString() : '')
+const cloudSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB')
+
+/** 클라우드에 잇는다. link: 다시 이을 파일(로그인만 다시). true: 연결됨 */
+async function cloudConnectFlow(link = null) {
+  let id = link && CLOUD[link.p] ? link.p : null
+  if (!(id && cloudReady(id) && cloudAuth(id))) {
+    id = await cloudDialog(id)
+    if (!id) return false
+    if (!cloudAuth(id) && !(await cloudLogin(id))) return false
+  }
+  const relink = !!(link && link.p === id)
+  const hd = relink ? cloudHandle(id, link) : await cloudChooseFile(id)
+  if (!hd) return false
+  if (F.handle && !F.handle.cloud && dirty()) { try { await flush() } catch { /* 로컬 파일에 못 써도 클라우드로 옮긴다 */ } }
+  const ok = await adopt(hd, true, relink)
+  if (!ok) return false
+  cloudRemember(hd)
+  if (S.mode === 'edit') lsSet(modeKey(), 'edit')
+  toast(`${handleLabel(hd)}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다`, 4000)
+  return true
+}
+
+/** 저장할 곳(드롭다운) · 앱 키 · 계정. 고른 공급자 id 또는 null */
+function cloudDialog(preset) {
+  const last = lsGet(CLOUD_LAST, '')
+  const sel = h('select', { class: 'cl-provider', 'aria-label': '저장할 곳' }, CLOUD_IDS.map((id) => h('option', { value: id }, CLOUD[id].name)))
+  sel.value = CLOUD[preset] ? preset : CLOUD[last] ? last : CLOUD_IDS[0]
+  const panes = CLOUD_IDS.map(cloudPane)
+  const show = () => { for (const p of panes) p.el.hidden = p.id !== sel.value }
+  sel.addEventListener('change', show)
+  show()
+  const body = h('div', { class: 'x-form cl-form' },
+    h('p', { class: 'x-note' }, '편집 내용이 클라우드의 HTML 파일에 바로 저장되고, 다른 기기에서 열어 둔 화면에도 몇 초 안에 반영됩니다. 서버나 동기화 프로그램은 쓰지 않습니다.'),
+    h('label', { class: 'x-row' }, h('span', null, '저장할 곳'), sel),
+    panes.map((p) => p.el),
+    h('p', { class: 'x-note' }, '로그인 정보와 앱 키는 이 브라우저에만 저장되고 HTML 파일 · 내보내기에는 들어가지 않습니다. 로컬 파일로 열면 같은 브라우저로 연 다른 HTML 파일도 이 저장소를 함께 쓰므로, 권한은 offidia 파일로만 좁혀 받습니다.'))
+  body.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.classList.contains('cl-key')) return
+    e.preventDefault()
+    const btn = body.closest('.modal') && body.closest('.modal').querySelector('.acts .primary')
+    if (btn) btn.click()
+  })
+  return modal({ title: '클라우드에 실시간 저장', body, actions: [{ label: '취소' }, { label: '다음', primary: true, run: () => {
+    for (const p of panes) cloudSaveApp(p.id, p.value())
+    lsSet(CLOUD_LAST, sel.value)
+    return sel.value
+  } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal'); const need = panes.find((p) => p.id === sel.value && p.first()); if (need) need.first().focus() } })
+    .then((id) => {
+      if (id && !cloudReady(id)) { toast(`${CLOUD[id].name} 앱 키를 넣어야 연결할 수 있습니다`, 4000); return cloudDialog(id) }
+      return id
+    })
+}
+/** 공급자 한 곳의 칸: 계정 줄(로그아웃) · 앱 등록 정보(코드에 키가 없을 때) */
+function cloudPane(id) {
+  const P = CLOUD[id], app = cloudApp(id), builtin = cloudBuiltin(id)
+  const acct = h('span', { class: 'cl-acct' })
+  const out = h('button', { type: 'button', class: 'cl-logout' }, '로그아웃')
+  const paint = () => {
+    const a = cloudAuth(id)
+    acct.textContent = a ? '로그인됨' + (a.account ? ' · ' + a.account : '') : '로그인 전'
+    acct.classList.toggle('on', !!a)
+    out.hidden = !a
+  }
+  out.addEventListener('click', async () => { await cloudLogout(id); paint() })
+  const inputs = builtin ? [] : P.fields.map((f) => h('input', { type: f.secret ? 'password' : 'text', class: 'cl-key', value: app[f.key] || '', placeholder: f.hint || '',
+    autocomplete: 'off', spellcheck: 'false', 'aria-label': `${P.name} ${f.label}`, dataset: { key: f.key }, 'data-lpignore': 'true', 'data-1p-ignore': 'true' }))
+  const ready = cloudReady(id)
+  const setup = builtin ? null : h('details', { class: 'cl-app', open: !ready },
+    h('summary', null, '앱 등록 정보 ', h('span', { class: 'cl-need' + (ready ? ' on' : '') }, ready ? '입력됨' : '처음 한 번 필요')),
+    h('ol', { class: 'cl-steps' }, P.setup.map((s) => h('li', null, s))),
+    h('a', { class: 'cl-link', href: P.consoleUrl, target: '_blank', rel: 'noopener noreferrer' }, P.consoleName + ' 열기 ', svgIcon('arrow-up-right')),
+    P.fields.map((f, i) => h('label', { class: 'cl-field' }, h('span', null, f.label), inputs[i])))
+  const el = h('section', { class: 'cl-prov', dataset: { provider: id } },
+    h('div', { class: 'cl-head' }, h('b', null, P.name), acct, out),
+    h('p', { class: 'x-note' }, P.blurb),
+    setup)
+  paint()
+  return { id, el, value: () => Object.fromEntries(inputs.map((i) => [i.dataset.key, i.value.trim()])), first: () => inputs.find((i) => !i.value.trim()) || null }
+}
+async function cloudLogout(id) {
+  const a = cloudAuth(id)
+  if (F.handle && F.handle.cloud === id) { disconnect(false); toast(`${CLOUD[id].name}에서 로그아웃해 연결을 끊었습니다`) }
+  cloudSetAuth(id, null)
+  if (a && CLOUD[id].revoke) { try { await CLOUD[id].revoke(a) } catch { /* 토큰은 이미 지웠다 */ } }
+}
+
+// ---- 로그인 ----
+async function cloudLogin(id) {
+  const P = CLOUD[id], app = cloudApp(id)
+  let t
+  try { t = P.login === 'device' ? await cloudDeviceLogin(id, app) : await cloudCodeLogin(id, app) } catch (e) { toast(cloudErrMsg(e), 5000); return false }
+  if (!t) return false
+  cloudSetAuth(id, t)
+  try { const name = await P.account(); if (name) cloudSetAuth(id, { ...cloudAuth(id), account: name }) } catch { /* 이름은 없어도 된다 */ }
+  return true
+}
+/** Dropbox: 허용 페이지를 새 탭에서 열고, 거기서 받은 코드를 붙여넣는다(틀리면 다시 묻는다) */
+async function cloudCodeLogin(id, app) {
+  const P = CLOUD[id], st = await P.authStart(app)
+  let err = ''
+  for (;;) {
+    const input = h('input', { type: 'text', class: 'cl-code-in', placeholder: '받은 코드를 붙여넣기', autocomplete: 'off', spellcheck: 'false', 'aria-label': '허용 코드' })
+    const body = h('div', { class: 'x-form cl-login' },
+      h('ol', { class: 'cl-steps' },
+        h('li', null, h('a', { class: 'cl-open', href: st.url, target: '_blank', rel: 'noopener noreferrer' }, `${P.name}에서 허용하기 `, svgIcon('arrow-up-right')),
+          h('div', { class: 'x-note' }, '새 탭에서 열립니다. 로그인하고 “허용”을 누르세요.')),
+        h('li', null, '허용하면 나오는 코드를 복사해 붙여넣으세요.', input)),
+      err && h('p', { class: 'cl-err', role: 'alert' }, err))
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      const btn = body.closest('.modal') && body.closest('.modal').querySelector('.acts .primary')
+      if (btn) btn.click()
+    })
+    const code = await modal({ title: `${P.name} 로그인`, body, actions: [{ label: '취소' }, { label: '로그인', primary: true, run: () => input.value.trim() }],
+      onOpen: () => input.focus() })
+    if (code == null) return null
+    if (!code) { err = '코드를 붙여넣으세요'; continue }
+    toast(`${P.name}에 로그인하는 중…`)
+    try { return await P.authFinish(app, st, code) } catch (e) { err = cloudErrMsg(e) }
+  }
+}
+/** Google: 기기 코드를 보여 주고, 사용자가 google.com/device에서 허용할 때까지 묻는다. 허용하면 창이 저절로 닫힌다 */
+async function cloudDeviceLogin(id, app) {
+  const P = CLOUD[id]
+  toast(`${P.name} 로그인을 준비하는 중…`)
+  const st = await P.deviceStart(app)
+  let result = null, stop = false, close = null
+  const wait = h('p', { class: 'cl-wait', role: 'status' }, '허용을 기다리는 중…')
+  const body = h('div', { class: 'x-form cl-login' },
+    h('ol', { class: 'cl-steps' },
+      h('li', null, h('a', { class: 'cl-open', href: st.url, target: '_blank', rel: 'noopener noreferrer' }, st.url.replace(/^https?:\/\/(www\.)?/, '') + ' 열기 ', svgIcon('arrow-up-right'))),
+      h('li', null, '아래 코드를 넣고, offidia가 만든 Drive 파일을 보고 고치도록 허용하세요.',
+        h('div', { class: 'cl-codebox' }, h('span', { class: 'cl-usercode' }, st.code),
+          h('button', { type: 'button', class: 'cl-copy', onclick: () => copyText(st.code, '코드를 복사했습니다') }, svgIcon('copy'), '복사')))),
+    wait)
+  const done = modal({ title: `${P.name} 로그인`, body, actions: [{ label: '취소' }], onOpen: (m) => { close = m.close } })
+  void (async () => {
+    let gap = st.interval * 1000
+    while (!stop && Date.now() < st.until) {
+      await new Promise((r) => setTimeout(r, gap))
+      if (stop) return
+      try {
+        const r = await P.devicePoll(app, st)
+        if (r.done) { result = r.done; if (close) close(true); return }
+        if (r.slower) gap += 5000
+      } catch (e) {
+        if (e && e.name === 'NetworkError') continue
+        wait.textContent = cloudErrMsg(e); wait.classList.add('err'); return
+      }
+    }
+    if (!stop && !result) { wait.textContent = '코드가 만료되었습니다. 닫고 다시 시도하세요.'; wait.classList.add('err') }
+  })()
+  const v = await done
+  stop = true
+  return v === true ? result : null
+}
+
+// ---- 쓸 파일 고르기 ----
+/** 새로 올리기(지금 문서) 또는 이미 있는 파일 → 클라우드 핸들. 취소 · 실패면 null */
+async function cloudChooseFile(id) {
+  const P = CLOUD[id]
+  let files
+  try { files = await P.list() } catch (e) { toast(cloudErrMsg(e), 5000); return null }
+  const def = fileSafe(S.doc.title || 'offidia') + '.html'
+  const name = h('input', { type: 'text', class: 'cl-newname', value: def, spellcheck: 'false', 'aria-label': '새 파일 이름' })
+  const radio = (v, checked) => h('input', { type: 'radio', name: 'cl-file', value: v, checked })
+  const fresh = h('label', { class: 'cl-file new' }, radio('', true), h('span', { class: 'cl-fname' }, '새 파일로 올리기'), name)
+  name.addEventListener('focus', () => { $('input', fresh).checked = true })
+  const body = h('div', { class: 'x-form cl-pick' },
+    h('p', { class: 'x-note' }, `${P.where}입니다. 지금 문서를 새로 올리거나, 다른 기기에서 올린 파일을 고르세요.`),
+    h('div', { class: 'cl-files', role: 'radiogroup', 'aria-label': '쓸 파일' }, fresh,
+      files.map((f) => h('label', { class: 'cl-file', title: f.name }, radio(f.id, false),
+        h('span', { class: 'cl-fname' }, f.name), h('span', { class: 'cl-fmeta' }, [cloudWhen(f.modified), f.size ? cloudSize(f.size) : ''].filter(Boolean).join(' · '))))),
+    !files.length && h('p', { class: 'x-note' }, '아직 올린 파일이 없습니다.'))
+  const pick = await modal({ title: `${P.name}에서 쓸 파일`, body, actions: [{ label: '취소' }, { label: '연결', primary: true, run: () => {
+    const v = ($('input[name="cl-file"]:checked', body) || {}).value
+    return v ? { id: v } : { name: name.value.trim() || def }
+  } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal') } })
+  if (!pick) return null
+  if (pick.id) return cloudHandle(id, files.find((f) => f.id === pick.id))
+  const fname = fileSafe(pick.name.replace(/\.html?$/i, '')) + '.html'
+  toast(`${P.name}에 올리는 중…`, 10000)
+  const html = F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc)
+  try { return cloudHandle(id, await P.create(fname, html)) } catch (e) { toast(cloudErrMsg(e), 5000); return null }
+}
+
+// ---- ⋯ 메뉴 ----
+function cloudMenuItem() {
+  if (F.handle && F.handle.cloud) {
+    return { label: '클라우드 연결 끊기', icon: 'cloud-off', hint: handleLabel(F.handle), action: () => {
+      disconnect(true)
+      toast('클라우드 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관됩니다', 4000)
+    } }
+  }
+  return { label: '클라우드에 연결…', icon: 'cloud', hint: 'Dropbox · Google Drive', action: async () => { if (await cloudConnectFlow(cloudLink())) setMode('edit') } }
+}
 // ---- 대화상자와 알림 -----------------------------------------------------------
-/** actions: [{label, value, primary, danger, run}] — run은 클릭(사용자 제스처) 안에서 바로 실행된다. */
-function modal({ title, body, actions = [{ label: '확인', value: true, primary: true }] }) {
+/** actions: [{label, value, primary, danger, run}] — run은 클릭(사용자 제스처) 안에서 바로 실행된다.
+ *  onOpen({ el, close }): 띄운 뒤 한 번 불린다. close(v)로 단추 없이 닫을 수 있다(기다리던 일이 끝났을 때 등). */
+function modal({ title, body, actions = [{ label: '확인', value: true, primary: true }], onOpen }) {
   closeMenu(); hideFmt()
   return new Promise((resolve) => {
     let done = false
@@ -19657,6 +20395,7 @@ function modal({ title, body, actions = [{ label: '확인', value: true, primary
     document.addEventListener('keydown', onKey, true)
     const i = actions.findIndex((a) => a.primary)
     ;(btns[i >= 0 ? i : btns.length - 1] || back).focus()
+    if (onOpen) onOpen({ el: back, close: finish })
   })
 }
 let toastEl = null, toastTimer = 0
@@ -20002,8 +20741,9 @@ function openMoreMenu(anchor) {
     { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · Word · Evernote · offidia 문서', action: openImportDialog },
     ...moreMenuDocX(),
     mermaidCdnItem(),
-    F.handle ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
-      : hasFsa && { label: '이 HTML 파일에 연결…', icon: '🔗', hint: '실시간 저장', action: async () => { if (await connectFlow()) setMode('edit') } },
+    F.handle && !F.handle.cloud ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
+      : !F.handle && hasFsa && { label: '이 HTML 파일에 연결…', icon: '🔗', hint: '실시간 저장', action: async () => { if (await connectFlow()) setMode('edit') } },
+    cloudMenuItem(), // 클라우드에 연결… / 클라우드 연결 끊기
     { section: '설정' },
     ...moreMenuExtra(anchor),
   ].filter(Boolean), { keyboard: true })
@@ -21771,7 +22511,14 @@ function moPeekOut(el) {
   if (moOn() && el && el.isConnected) { const r = el.getBoundingClientRect(); if (r.width) moGhost(el, r) }
 }
 // ---- 부팅 --------------------------------------------------------------------
-async function resumeConnection(wantEdit) {
+async function resumeConnection(wantEdit, drafted = false) {
+  if (cloudLink()) {
+    // 클라우드에 이어 둔 파일. 이 브라우저에 올리지 못한 임시본이 남아 있으면 바로 잇지 않는다:
+    // 이으면 클라우드 내용으로 화면이 바뀐다. 임시본 띠에서 복구하거나 버린 뒤에 잇는다(cloudAfterDraft).
+    const ok = !drafted && (await cloudResume(false))
+    if (wantEdit) { if (ok) setMode('edit'); else if (!drafted) toast('편집을 이어가려면 ✏️ 편집을 누르세요', 4000) }
+    return
+  }
   // 권한이 이미 "항상 허용"이면 묻지 않고 다시 연결된다 → 보기 모드에서도 파일 변경이 실시간으로 반영된다.
   const re = await rememberedHandle()
   const ok = !!re && (await adopt(re, false))
@@ -21784,6 +22531,7 @@ function boot() {
   let doc = null
   const broken = !!BOOT_BLOCK && !(doc = parseDocText(BOOT_BLOCK))
   S.doc = doc || starterDoc(broken ? uuid() : 'new-' + cyrb53(location.origin + location.pathname).toString(36))
+  cloudHome = S.doc.docId // 이 HTML 파일이 이어 붙을 클라우드 파일을 찾는 열쇠
   S.expanded = new Set(lsGet(expandKey(), [S.doc.home]))
   applyTheme()
   buildShell()
@@ -21804,8 +22552,8 @@ function boot() {
     ui.banner.hidden = false
     return
   }
-  checkDraft()
-  void resumeConnection(lsGet(modeKey(), null) === 'edit')
+  const drafted = checkDraft()
+  void resumeConnection(lsGet(modeKey(), null) === 'edit', drafted)
 }
 
 // ---- 스크립트 API: 에이전트와 도구용 ------------------------------------------------
@@ -21845,7 +22593,7 @@ window.offidia = Object.freeze({
   zip: (files) => zipBuild(files),
   ...xApi(), // isTrashed · livePages · trash · templates · history
   setMode: (m) => (m === 'edit' ? enterEdit() : exitEdit()),
-  status: () => ({ mode: S.mode, connected: !!F.handle, file: F.handle ? F.handle.name : null, dirty: dirty(),
+  status: () => ({ mode: S.mode, connected: !!F.handle, file: F.handle ? F.handle.name : null, cloud: F.handle && F.handle.cloud ? F.handle.cloud : null, dirty: dirty(),
     conflict: F.conflict ? F.conflict.kind : null, error: F.error ? String(F.error) : null, rev: S.rev, savedRev: S.savedRev }),
 })
 

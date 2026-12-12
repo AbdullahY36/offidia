@@ -122,8 +122,9 @@ function openMoreMenu(anchor) {
     { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · Word · Evernote · offidia 문서', action: openImportDialog },
     ...moreMenuDocX(),
     mermaidCdnItem(),
-    F.handle ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
-      : hasFsa && { label: '이 HTML 파일에 연결…', icon: '🔗', hint: '실시간 저장', action: async () => { if (await connectFlow()) setMode('edit') } },
+    F.handle && !F.handle.cloud ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
+      : !F.handle && hasFsa && { label: '이 HTML 파일에 연결…', icon: '🔗', hint: '실시간 저장', action: async () => { if (await connectFlow()) setMode('edit') } },
+    cloudMenuItem(), // 클라우드에 연결… / 클라우드 연결 끊기
     { section: '설정' },
     ...moreMenuExtra(anchor),
   ].filter(Boolean), { keyboard: true })
