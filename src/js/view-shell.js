@@ -55,6 +55,7 @@ function buildShell() {
   if (lsGet('offidia:side-hidden', false)) document.body.classList.add('side-hidden')
   sideNarrowInit()
   sideRzInit()
+  sidePeekInit()
 
   ui.wsName.addEventListener('input', () => { beginRun('ws'); S.doc.title = ui.wsName.textContent.replace(/\n/g, ' '); noteInput('ws'); updateDocTitle() })
   ui.wsName.addEventListener('keydown', (e) => {
@@ -109,11 +110,66 @@ const sideIcon = (ch) => h('span', { class: 'si' }, uiIcon(ch))
 const sideNarrow = () => innerWidth <= 760
 function toggleSidebar() { setSideHidden(!document.body.classList.contains('side-hidden')) }
 function setSideHidden(hidden) {
+  const docking = !hidden && sidePeeking() // 떠 있던 사이드바는 그 자리에 붙인다(다시 미끄러져 들어오지 않게)
+  sidePeekHide(hidden) // 접으면 떠 있던 것이 빠져 들어가고, 펴면 바로 걷는다
   if (document.body.classList.contains('side-hidden') === hidden) return
   if (hidden && ui.wsName.getAttribute('aria-expanded') === 'true') closeMenu()
+  if (hidden) SP.block = true // 접은 자리(사이드바 단추 · 왼쪽 끝)에 마우스가 있어도, 한 번 벗어났다 올 때까지 엿보기를 열지 않는다
   if (!hidden && sideReopenW) { setSideW(sideReopenW); sideReopenW = 0 }
-  moSide(() => document.body.classList.toggle('side-hidden', hidden)) // 움직임: 사이드바가 미끄러지고 본문은 따라 넓어진다
+  const apply = () => document.body.classList.toggle('side-hidden', hidden)
+  if (docking) apply()
+  else moSide(apply) // 움직임: 사이드바가 미끄러지고 본문은 따라 넓어진다
   if (!sideNarrow()) lsSet('offidia:side-hidden', hidden || null)
+}
+/** 접힌 사이드바 엿보기(노션처럼): 넓은 창에서 사이드바를 접어 두었을 때 화면 왼쪽 끝이나 사이드바 단추에 마우스를 올리면
+ *  사이드바가 본문 위에 떠서 나온다(body.side-peek). 사이드바와 그 단추에서 벗어나면 잠시 뒤 들어가는데, 그 사이 메뉴나
+ *  팝오버를 열었거나 너비를 끄는 중이면 그것이 끝날 때까지 둔다. 떠 있을 때 사이드바 단추나 Ctrl+\로 펴면 그 자리에 붙는다.
+ *  블록이나 페이지를 끄는 중에도 왼쪽 끝으로 가면 열려서 사이드바의 페이지 위에 놓을 수 있다. */
+const SIDE_PEEK_EDGE = 8, SIDE_PEEK_IN = 120, SIDE_PEEK_OUT = 320
+const SP = { open: 0, shut: 0, block: false }
+const sidePeeking = () => document.body.classList.contains('side-peek')
+function sidePeekInit() {
+  const cancelOpen = () => { clearTimeout(SP.open); SP.open = 0 }
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !document.body.classList.contains('side-hidden') || sideNarrow()) return
+    const t = e.target instanceof Element ? e.target : null
+    const onBtn = !!t && !!t.closest('.side-toggle'), edge = e.clientX <= SIDE_PEEK_EDGE
+    if (!onBtn && !edge && !(sidePeeking() && t && ui.sidebar.contains(t))) {
+      SP.block = false
+      cancelOpen()
+      if (sidePeeking()) sidePeekLater()
+      return
+    }
+    clearTimeout(SP.shut); SP.shut = 0
+    if (sidePeeking() || SP.block || SP.open) return
+    if (e.buttons && !document.body.classList.contains('block-dragging')) return // 글자를 고르며 끄는 중에는 열지 않는다
+    if (onBtn) sidePeekShow()
+    else SP.open = setTimeout(() => { SP.open = 0; sidePeekShow() }, SIDE_PEEK_IN) // 다른 화면으로 마우스가 지나가기만 할 때는 열지 않게
+  }, { passive: true })
+  document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) { cancelOpen(); if (sidePeeking()) sidePeekLater() } }) // 창 밖으로
+  addEventListener('resize', () => { if (sideNarrow()) sidePeekHide(false) })
+}
+function sidePeekShow() {
+  const body = document.body.classList
+  if (sidePeeking() || !body.contains('side-hidden') || sideNarrow() || ui.sidebar.classList.contains('mo-side-leaving')) return
+  if (sideReopenW) { setSideW(sideReopenW); sideReopenW = 0 }
+  moSidePeek(() => body.add('side-peek'))
+}
+function sidePeekLater() {
+  if (SP.shut) return
+  const shut = () => {
+    SP.shut = 0
+    if (!sidePeeking()) return
+    if (menu || pop || document.body.classList.contains('side-resizing')) { SP.shut = setTimeout(shut, SIDE_PEEK_OUT); return } // 열린 메뉴가 닫힐 때까지
+    sidePeekHide(true)
+  }
+  SP.shut = setTimeout(shut, SIDE_PEEK_OUT)
+}
+/** 떠 있는 사이드바를 걷는다. animate면 왼쪽으로 빠져 들어가고, 아니면 (빠지는 중이던 것까지) 바로 걷는다. */
+function sidePeekHide(animate) {
+  clearTimeout(SP.open); clearTimeout(SP.shut); SP.open = SP.shut = 0
+  if (animate && !sidePeeking()) return
+  moSidePeek(() => document.body.classList.remove('side-peek'), animate)
 }
 /** 사이드바 너비: 오른쪽 경계선의 손잡이(.side-rz)를 끌어 SIDE_MIN~sideMax() 사이로 바꾼다. 너비는 이 브라우저에 기억한다.
  *  누르기만 하면(끌지 않으면) 접는다. 끌다가 SIDE_SHUT보다 왼쪽으로 가면 접히고, 같은 끌기에서 다시 오른쪽으로 오면 펼쳐진다.

@@ -13,7 +13,7 @@
 // · 편집 단추의 이름이 바뀌면 글자 하나씩 흐림에서 나온다. 테마를 바꾸면 누른 자리에서 원으로 번진다.
 // 다시 그리는 앱이라 움직임은 "그린 뒤 이전 자리에서 새 자리로"(FLIP) 건다: 그리기 앞뒤의 renderAll 훅과
 // document의 capture/bubble 리스너(대상의 처리기가 다시 그린 뒤 bubble에서 새 요소를 찾는다)로.
-const MO = { peekShut: false, side: null, drawn: new WeakMap(), page: null, mode: null, peek: false, tree: null, sheet: null, sheetKey: '', scrolls: new WeakMap(), x: -1, y: -1, at: 0, tab: null, tick: null, fold: null }
+const MO = { peekShut: false, side: null, sidePeek: null, drawn: new WeakMap(), page: null, mode: null, peek: false, tree: null, sheet: null, sheetKey: '', scrolls: new WeakMap(), x: -1, y: -1, at: 0, tab: null, tick: null, fold: null }
 const MO_GONE = [ // body에서 빠질 때 사본으로 사라지는 것들
   '.menu', '.dbpop', '.texpop', '.menu-filter', '.fmtbar', '.db-selbar', '.modal-back', '.lightbox', '.db-lightbox', '.fm-full', '.hint-tip', '.drop-cover', '.ch-tip',
 ]
@@ -512,6 +512,26 @@ function moSide(apply) {
   if (!a) { sb.classList.remove('mo-side-leaving'); return }
   MO.side = a
   a.onfinish = () => { if (MO.side === a) MO.side = null; sb.classList.remove('mo-side-leaving') }
+}
+// ---- 접힌 사이드바 엿보기 ---------------------------------------------------------------------------
+// 본문 위에 뜬 사이드바(body.side-peek)는 왼쪽에서 서랍처럼 미끄러져 나오고, 들어갈 때는 짧게 빠진다.
+// 빠지는 동안은 mo-peek-leaving으로 숨김을 미뤄 그려 둔다. 움직이는 중에 다시 열거나 닫으면 지금 자리에서 이어 간다.
+// animate가 거짓이면(그 자리에 붙이기 · 좁은 창) 움직이던 것을 멈추고 바로 바꾼다.
+function moSidePeek(apply, animate = true) {
+  const sb = ui.sidebar, was = document.body.classList.contains('side-peek')
+  const from = MO.sidePeek ? getComputedStyle(sb).translate : 'none'
+  if (MO.sidePeek) { MO.sidePeek.cancel(); MO.sidePeek = null }
+  sb.classList.remove('mo-peek-leaving')
+  apply()
+  const now = document.body.classList.contains('side-peek')
+  if (now === was || !animate || !moOn()) return
+  const away = 'calc(-100% - 16px) 0', here = from === 'none' ? null : from
+  if (!now) sb.classList.add('mo-peek-leaving')
+  const a = now ? moAnim(sb, [{ translate: here || away }, { translate: '0 0' }], { duration: 300, easing: MO_DRAWER })
+    : moAnim(sb, [{ translate: here || '0 0' }, { translate: away }], { duration: 180, easing: MO_EASE_OUT })
+  if (!a) { sb.classList.remove('mo-peek-leaving'); return }
+  MO.sidePeek = a
+  a.onfinish = () => { if (MO.sidePeek === a) MO.sidePeek = null; sb.classList.remove('mo-peek-leaving') }
 }
 /** 옆 창 · 가운데 창을 닫을 때: 그 자리에 사본을 두고 사라지게 한다(db-peek.js dropPeek) */
 function moPeekOut(el) {

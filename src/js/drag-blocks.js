@@ -83,12 +83,25 @@ function dragUpdate(st) {
   // 인라인 데이터베이스의 본문 위: 블록을 그 DB의 행으로. 머리·보기 막대 위는 아래처럼 DB 블록의 앞뒤 자리이고,
   // 오른쪽 끝 40px은 다른 블록처럼 옆에 새 열을 만드는 자리로 남긴다.
   const dbBody = hit && hit.closest ? hit.closest('.db > .db-body') : null
-  if (dbBody && ui.blocks.contains(dbBody) && !inMovedRow(st, dbBody) && st.x < dbBody.closest('.blk').getBoundingClientRect().right - 40
+  const dbBlk = dbBody && dbBody.closest('.blk')
+  if (dbBody && ui.blocks.contains(dbBody) && !inMovedRow(st, dbBody) && st.x < dbBlk.getBoundingClientRect().right - 40
+    && !(dbBlk.parentElement === ui.blocks && sideLeftAt(st, dbBlk.getBoundingClientRect())) // 표의 고르기 칸(왼쪽 바깥)은 왼쪽에 새 열을 만드는 자리
     && blocksCanEnterDb(st.blocks, dbPageOf(dbBody.parentElement.dataset.db))) {
     st.target = blockDropOnDb(dbBody, st.x, st.y, st.line)
     autoScrollAt(st.y, () => dragUpdate(st))
     return
   }
+  blockDropAt(st, hit, () => dragUpdate(st))
+}
+/** 블록의 왼쪽 바깥, 손잡이보다 더 왼쪽까지 끌어 왔는가: 그 블록 왼쪽에 새 열을 만든다. 세로로만 옮길 때 손잡이 언저리에서
+ *  흔들려도 켜지지 않게, 끌기 시작한 자리보다 20px 넘게 왼쪽이어야 한다. 좁은 창에서는 본문 왼쪽 끝 가까이까지를 본다. */
+function sideLeftAt(st, q) {
+  return st.x < Math.max(q.left - 30, ui.scroller.getBoundingClientRect().left + 10) && (st.fromSide || st.x < st.x0 - 20)
+}
+/** 본문 위 (st.x, st.y)에 놓을 자리를 찾아 st.target과 놓을 선(st.line)을 정한다. 블록 끌기와 사이드바의 페이지 끌기가 함께 쓴다.
+ *  st = { x, y, x0, moved: 옮기는 블록 id의 Set, hasBox, line, fromSide?: 사이드바에서 끌어 옴 }. again = 자동 스크롤로 화면이 움직이면 다시 부를 것.
+ *  st.target: { before, after, indent, tail } = 줄 사이, { side, left? } = 그 블록과 나란히 새 다단, { cols, before } = 그 다단에 새 열 */
+function blockDropAt(st, hit, again) {
   // 놓을 상자를 찾는다: 페이지 → (마우스가 다단 위에 있으면) 그 열. 다단을 옮기는 중에는 다른 다단 안으로 넣지 않는다.
   const free = (el) => Array.from(el.children).filter((r) => !st.moved.has(r.dataset.id))
   let boxEl = ui.blocks, rows = free(boxEl), base = 0, tailOf = null, side = null
@@ -97,11 +110,15 @@ function dragUpdate(st) {
     if (!over) break
     const boxes = st.hasBox ? [] : rowBoxes(over), q = over.getBoundingClientRect()
     if (!boxes.length) {
-      // 맨 바깥 블록의 오른쪽 끝으로 끌면 그 옆에 새 열을 만든다(다단 만들기)
-      if (boxEl === ui.blocks && !st.hasBox && over.dataset.type !== 'columns' && !indentOf(blockById(over.dataset.id)) && st.x > q.right - 40) side = { side: over.dataset.id, rect: q, x: q.right + 2 }
+      // 맨 바깥 블록의 오른쪽 끝이나 왼쪽 바깥으로 끌면 그 옆에 새 열을 만든다(다단 만들기)
+      if (boxEl === ui.blocks && !st.hasBox && over.dataset.type !== 'columns' && !indentOf(blockById(over.dataset.id))) {
+        if (st.x > q.right - 40) side = { side: over.dataset.id, rect: q, x: q.right + 2 }
+        else if (sideLeftAt(st, q)) side = { side: over.dataset.id, left: true, rect: q, x: q.left - 4 }
+      }
       break
     }
-    // 다단 위: 열 사이 틈이나 오른쪽 끝이면 새 열을 끼우고, 아니면 그 열 안으로
+    // 다단 위: 왼쪽 바깥이면 맨 앞에, 열 사이 틈이나 오른쪽 끝이면 그 자리에 새 열을 끼우고, 아니면 그 열 안으로
+    if (boxes.length < 5 && sideLeftAt(st, q)) { side = { cols: over.dataset.id, before: boxes[0].dataset.col, rect: q, x: q.left - 4 }; break }
     const gap = hit && hit.closest ? hit.closest('.col-rz') : null
     if (boxes.length < 5 && gap && gap.closest('.blk') === over && Math.abs(st.x - st.x0) > 30) {
       const gr = gap.getBoundingClientRect()
@@ -118,7 +135,7 @@ function dragUpdate(st) {
     st.target = side
     Object.assign(st.line.style, { top: side.rect.top + 'px', left: side.x - 2 + 'px', width: '4px', height: side.rect.height + 'px' })
     st.line.hidden = false
-    autoScrollAt(st.y, () => dragUpdate(st))
+    autoScrollAt(st.y, again)
     return
   }
   let g = rows.length
@@ -139,7 +156,7 @@ function dragUpdate(st) {
   const y = B ? B.getBoundingClientRect().top - 3 : A ? A.getBoundingClientRect().bottom + 1 : box.top
   Object.assign(st.line.style, { top: y + 'px', left: box.left + dv * 26 + 'px', width: Math.max(40, box.width - dv * 26) + 'px', height: '' })
   st.line.hidden = false
-  autoScrollAt(st.y, () => dragUpdate(st))
+  autoScrollAt(st.y, again)
 }
 /** el이 옮기는 블록(또는 그 안)에 있는지 */
 function inMovedRow(st, el) {
@@ -166,20 +183,26 @@ function moveBlocksTo(ranges, t) {
   const blocks = curPage().blocks
   const moved = ranges.flatMap(([a, b]) => blocks.slice(a, b)), set = new Set(moved)
   const rest = blocks.filter((b) => !set.has(b))
-  if (t.side || t.cols) return moveIntoNewColumn(moved, rest, t)
+  if (t.side || t.cols ? !rest.some((b) => b.id === (t.side || t.cols))
+    : t.indent === indentOf(moved[0]) && blockMoveOrder(rest, moved, t).every((b, i) => b === blocks[i])) { focusSink(); return } // 제자리
+  commit(() => placeBlocks(blocks, moved, rest, t))
+  focusSink()
+}
+/** rest(옮기는 블록을 뺀 나머지) 사이 t의 자리에 moved를 끼운 순서 */
+function blockMoveOrder(rest, moved, t) {
   const tailAt = !t.before && t.tail ? rest.findIndex((b) => b.id === t.tail) : -1
   let at = t.before ? rest.findIndex((b) => b.id === t.before) : tailAt >= 0 ? subtreeEnd(rest, tailAt) : rest.length
   if (at < 0) at = rest.length
-  const next = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
-  const delta = t.indent - indentOf(moved[0])
-  if (!delta && next.every((b, i) => b === blocks[i])) { focusSink(); return } // 제자리
-  const opener = t.after ? blockById(t.after) : null
-  commit(() => {
-    for (const m of moved) setIndent(m, indentOf(m) + delta)
-    blocks.splice(0, blocks.length, ...next)
-    if (opener && isToggle(opener) && !opener.open && t.indent > indentOf(opener)) opener.open = true // 닫힌 토글 안으로 넣으면 펼친다
-  })
-  focusSink()
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+}
+/** commit 안에서: moved를 t(blockDropAt의 자리)에 놓아 blocks(지금 페이지의 블록 배열)를 바꾼다. moved는 blocks에 없던 새 블록이어도 된다. */
+function placeBlocks(blocks, moved, rest, t) {
+  if (t.side || t.cols) return spliceNewColumn(blocks, moved, rest, t)
+  const next = blockMoveOrder(rest, moved, t), delta = t.indent - indentOf(moved[0])
+  const opener = t.after ? rest.find((b) => b.id === t.after) : null
+  for (const m of moved) setIndent(m, indentOf(m) + delta)
+  blocks.splice(0, blocks.length, ...next)
+  if (opener && isToggle(opener) && !opener.open && t.indent > indentOf(opener)) opener.open = true // 닫힌 토글 안으로 넣으면 펼친다
 }
 function moveBlocksToPage(ranges, pageId) {
   const target = pageById(pageId)

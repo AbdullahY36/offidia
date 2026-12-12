@@ -36,26 +36,26 @@ function onColResize(e) {
   window.addEventListener('pointercancel', up)
 }
 /** 끌어 놓아 열 만들기. t.side: 그 블록 옆에 새 다단을 만든다. t.cols: 있는 다단에 새 열을 끼운다(t.before 열 앞, 없으면 맨 끝). */
-function moveIntoNewColumn(moved, rest, t) {
-  const blocks = curPage().blocks, m0 = indentOf(moved[0])
+/** commit 안에서: 끌어 온 블록(moved)으로 새 열을 만든다. rest = 옮기는 블록을 뺀 나머지.
+ *  t.side = 그 블록과 나란히 새 다단(t.left면 끌어 온 블록이 왼쪽 열), t.cols = 그 다단의 t.before 열 앞(없으면 맨 끝)에 새 열. */
+function spliceNewColumn(blocks, moved, rest, t) {
+  const m0 = indentOf(moved[0])
   const col = (ind) => newBlock('column', { indent: ind })
   const i = rest.findIndex((b) => b.id === (t.side || t.cols))
-  if (i < 0) return focusSink()
+  if (i < 0) return
   const d = indentOf(rest[i]), end = subtreeEnd(rest, i)
-  commit(() => {
-    for (const m of moved) setIndent(m, indentOf(m) - m0 + d + 2)
-    if (t.side) {
-      const box = newBlock('columns')
-      setIndent(box, d)
-      for (const x of rest.slice(i, end)) setIndent(x, indentOf(x) + 2)
-      blocks.splice(0, blocks.length, ...rest.slice(0, i), box, col(d + 1), ...rest.slice(i, end), col(d + 1), ...moved, ...rest.slice(end))
-    } else {
-      let at = t.before ? rest.findIndex((b) => b.id === t.before) : -1
-      if (at < 0) at = end
-      blocks.splice(0, blocks.length, ...rest.slice(0, at), col(d + 1), ...moved, ...rest.slice(at))
-    }
-  })
-  focusSink()
+  for (const m of moved) setIndent(m, indentOf(m) - m0 + d + 2)
+  if (t.side) {
+    const box = newBlock('columns'), here = rest.slice(i, end)
+    setIndent(box, d)
+    for (const x of here) setIndent(x, indentOf(x) + 2)
+    const stay = [col(d + 1), ...here], come = [col(d + 1), ...moved]
+    blocks.splice(0, blocks.length, ...rest.slice(0, i), box, ...(t.left ? [...come, ...stay] : [...stay, ...come]), ...rest.slice(end))
+  } else {
+    let at = t.before ? rest.findIndex((b) => b.id === t.before) : -1
+    if (at < 0) at = end
+    blocks.splice(0, blocks.length, ...rest.slice(0, at), col(d + 1), ...moved, ...rest.slice(at))
+  }
 }
 defineBlock('columns', {
   container: true,
