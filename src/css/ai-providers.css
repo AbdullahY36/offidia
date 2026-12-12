@@ -1,0 +1,29 @@
+/* ---- AI 프로바이더 설정 (ai-providers.js) ---- */
+.modal.ai-modal{width:min(560px,100%);max-height:88vh;overflow:auto}
+.ai-form{gap:12px}
+.ai-form .x-row select{min-width:160px}
+.ai-prov{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.ai-head{display:flex;align-items:center;gap:8px;min-width:0}
+.ai-head b{font-size:14px}
+.ai-state{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-state.on{color:var(--ok)}
+.ai-link{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px;color:var(--muted);text-decoration:none;white-space:nowrap;border-radius:4px;padding:1px 4px}
+.ai-link:hover{color:var(--fg);background:var(--hover)}
+.ai-link .icn{width:12px;height:12px}
+.ai-field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.ai-field input{font:inherit;font-size:14px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);outline:none}
+.ai-field input:focus{border-color:var(--accent)}
+.ai-field input.ai-key{font-family:var(--mono);font-size:13px;padding-right:36px}
+.ai-keybox{position:relative}
+.ai-eye{position:absolute;right:3px;top:50%;translate:0 -50%;width:28px;height:26px;display:grid;place-items:center;border:0;border-radius:5px;background:none;color:var(--faint);cursor:pointer;padding:0}
+.ai-eye:hover{background:var(--hover);color:var(--fg)}
+.ai-eye .icn{width:15px;height:15px}
+.ai-tools{display:flex;align-items:center;gap:8px;min-height:28px}
+.ai-tools button{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ai-tools button:hover:not(:disabled){background:var(--hover)}
+.ai-tools button:disabled{opacity:.5;cursor:default}
+.ai-tools button.busy{cursor:progress}
+.ai-msg{flex:1;min-width:0;font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.ai-msg.ok{color:var(--ok)}
+.ai-msg.err{color:var(--danger)}
+.ai-msg.warn{color:var(--warn)}

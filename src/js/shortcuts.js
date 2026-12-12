@@ -69,7 +69,7 @@ function openShortcutHelp() {
   mac ? null : h('p', { class: 'keys-note' }, 'Windows 입력기가 Ctrl+Shift+0을, Edge가 Ctrl+Shift+L · Ctrl+Shift+S를 먼저 가져가면 함께 적힌 다른 키(Ctrl+Alt+0 · Ctrl+Alt+L · Ctrl+Shift+X)를 쓰세요.')),
   actions: [{ label: '닫기', value: true, primary: true }] })
 }
-/** ⋯ 메뉴에 덧붙는 항목: 즐겨찾기(페이지 묶음) / 테마, 단축키(설정 묶음). */
+/** ⋯ 메뉴에 덧붙는 항목: 즐겨찾기(페이지 묶음) / 테마, 단축키, AI 프로바이더(설정 묶음). */
 function moreMenuFav() {
   const p = curPage()
   return S.mode === 'edit' && p ? { label: isFav(p) ? '즐겨찾기에서 제거' : '즐겨찾기에 추가', icon: isFav(p) ? '★' : '☆', action: () => toggleFav(p.id) } : null
@@ -79,6 +79,7 @@ function moreMenuExtra(anchor) {
   return [
     { label: '테마', icon: isDark() ? '🌙' : '☀', hint: THEME_LABEL[getTheme()] + ' · Ctrl+Shift+L', action: () => openThemeMenu(rect) },
     { label: '단축키', icon: '⌨', hint: 'Ctrl+Shift+/', action: openShortcutHelp },
+    { label: 'AI 프로바이더', icon: 'key-round', hint: aiStatusHint(), action: openAiSettings },
   ].filter(Boolean)
 }
 
