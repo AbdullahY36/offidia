@@ -135,7 +135,9 @@ function cmDo(pageId, tid, fn) {
 }
 
 // 화면
-const CM = { pop: null, editing: null, tab: 'open' } // pop: 열린 스레드 팝오버의 상태, editing: 고치는 중인 댓글 "스레드/댓글"
+// pop: 열린 스레드 팝오버의 상태, editing: 고치는 중인 댓글 "스레드/댓글",
+// compose: 제목 위 "댓글 추가"로 연 페이지 댓글 칸의 페이지 id, focusNew: 다음 그리기에서 그 칸에 초점을 준다
+const CM = { pop: null, editing: null, tab: 'open', compose: null, focusNew: false }
 const cmPopOpen = () => !!pop && pop.cls.includes('cm-pop')
 const cmBtn = (label, onclick, title, cls = '') => h('button', { class: 'cm-btn ' + cls, type: 'button', title, onmousedown: (e) => e.preventDefault(), onclick }, ico(label))
 /** 댓글 입력 칸: Enter로 보내고 Shift+Enter로 줄을 바꾼다. 칸 안의 입력·실행 취소는 문서 편집기로 새지 않게 한다. */
@@ -166,6 +168,9 @@ function cmRefresh() {
   const old = $('.cm-page', ui.page), p = curPage()
   if (!old || !p) return
   const fresh = cmRenderPageDiscussion(p, S.mode === 'edit')
+  // 쓰던 페이지 댓글 칸은 그대로 옮겨 둔다(적던 글과 초점이 남게)
+  const oldC = old.querySelector(':scope > .cm-compose'), newC = fresh && fresh.querySelector(':scope > .cm-compose')
+  if (oldC && newC) newC.replaceWith(oldC)
   if (fresh) old.replaceWith(fresh); else old.remove()
 }
 function cmItemEl(pageId, t, c, edit, first) {
@@ -207,15 +212,52 @@ function cmThreadEl(pageId, t, edit, { quote = true } = {}) {
   return box
 }
 
-// 페이지 토론: 제목 아래
+// 페이지 토론: 제목 아래. 열린 스레드는 늘 보이고, 새 댓글 칸은 제목 위 단추 줄의 "댓글 추가"를 눌렀을 때만 열린다.
+// 페이지 사용자 지정에서 페이지 맨 위 댓글을 숨기면 그 단추가 빠진다(열린 스레드는 그대로 보인다).
+const cmPageComposeOn = (p) => p.discussion !== 'off'
 function cmRenderPageDiscussion(p, edit) {
+  if (!edit && CM.compose === p.id) CM.compose = null
   const list = cmThreads(p).filter((t) => cmKind(t) === 'page' && !t.resolved)
-  if (!list.length && !edit) return null
+  const compose = edit && CM.compose === p.id
+  if (!list.length && !compose) return null
   // contenteditable=false: 빈 곳에서 끌어도 블록 사각형 선택이 시작되지 않는다(NO_RUBBER)
   const box = h('div', { class: 'cm-page', contenteditable: 'false' })
-  for (const t of list) box.append(cmThreadEl(p.id, t, edit))
-  if (edit) box.append(cmComposer(tt('댓글 추가…'), (text) => cmDo(p.id, null, (page) => cmAdd(page, {}, text)), 'message-square'))
+  for (const t of list) { const el = cmThreadEl(p.id, t, edit); el.dataset.mo = 'cm:' + t.id; box.append(el) }
+  if (compose) box.append(cmPageComposer(p.id))
   return box
+}
+function cmPageComposer(pageId) {
+  const el = cmComposer(tt('댓글 추가…'), (text) => { CM.compose = null; cmDo(pageId, null, (page) => cmAdd(page, {}, text)) }, 'message-square')
+  el.dataset.mo = 'cm-new' // 움직임: 열면 떠오르고 아래 글은 미끄러져 내려간다
+  const ta = el.querySelector('.cm-input')
+  // 비운 채로 초점이 나가면 접는다. 누른 곳에 글자 커서가 먼저 놓이도록 한 박자 뒤에.
+  ta.addEventListener('blur', () => setTimeout(() => {
+    if (ta.isConnected && document.activeElement !== ta && !ta.value.trim() && CM.compose === pageId) cmClosePageCompose()
+  }, 0))
+  return el
+}
+/** 제목 위 "댓글 추가": 제목 아래에 새 댓글 칸을 열고 초점을 준다(이미 열려 있으면 초점만) */
+function cmOpenPageCompose(pageId) {
+  const cur = ui.page.querySelector('.cm-page > .cm-compose .cm-input')
+  if (CM.compose === pageId && cur) { cur.focus({ preventScroll: true }); return }
+  CM.compose = pageId
+  CM.focusNew = true // renderPageBody가 칸을 붙이자마자 초점을 준다(자리를 재기 전에 — 보내기 줄까지 그린 크기로 미끄러지게)
+  try { renderPage() } finally { CM.focusNew = false }
+}
+/** renderPageBody가 페이지 토론을 붙인 뒤 부른다 */
+function cmAfterAppend(box) {
+  if (!CM.focusNew) return
+  CM.focusNew = false
+  const ta = box.querySelector(':scope > .cm-compose .cm-input')
+  if (ta) ta.focus({ preventScroll: true })
+}
+function cmClosePageCompose() {
+  CM.compose = null
+  const el = ui.page.querySelector('.cm-page > .cm-compose')
+  if (!el) return
+  const box = el.parentElement, rect = moOn() ? el.getBoundingClientRect() : null
+  moPageShift(ui.page, () => { el.remove(); if (!box.children.length) box.remove() })
+  if (rect && rect.height) moGhost(el, rect) // 칸은 사본으로 흐려지며 사라지고, 아래 글은 미끄러져 올라온다
 }
 // 블록 오른쪽 말풍선: 열린 블록 댓글의 개수
 function cmDecorateRow(el, b) {

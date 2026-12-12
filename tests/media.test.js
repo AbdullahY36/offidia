@@ -161,7 +161,8 @@ fs.mkdirSync(DIR, { recursive: true })
   ok(bs[0].type === 'pdf' && bs[0].src.startsWith('asset:') && !!(await page.$('.md-t-pdf .md-file[download="doc.pdf"]')), 'PDF: 내장 뷰어 + 다운로드 카드', bs[0].name)
   const pdfType = await page.evaluate(async () => (await (await fetch(document.querySelector('.md-frame iframe').src)).blob()).type)
   ok(pdfType === 'application/pdf', 'PDF blob 형식 고정', pdfType)
-  // 높이 조절
+  // 높이 조절(아래 가장자리를 끈다. 화면 아래의 알림이 그 자리를 덮을 수 있으니 먼저 걷는다)
+  await page.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.hidden = true })
   const box = await (await page.$('.md-frame')).boundingBox()
   await page.hover('.md-frame'); 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 5); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y + box.height - 205, { steps: 4 }); await page.mouse.up()

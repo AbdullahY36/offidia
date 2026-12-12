@@ -156,7 +156,7 @@ function starterDoc(docId = uuid()) {
         B('bullet', tt('글자를 선택하면 서식 도구가 나타납니다. <code>Ctrl+B</code> <code>Ctrl+I</code> <code>Ctrl+U</code> <code>Ctrl+E</code>(코드) <code>Ctrl+K</code>(링크)')),
         B('bullet', tt('<code>Tab</code> · <code>Shift+Tab</code> 으로 들여쓰고, 줄 왼쪽의 ⋮⋮ 손잡이를 끌어 블록을 옮깁니다. 손잡이를 누르면 메뉴(삭제·복제·전환·색)가 열립니다.')),
         B('bullet', tt('<code>Esc</code> 로 지금 블록을 선택하고, 빈 곳에서 끌거나 글자를 다른 블록까지 끌면 여러 블록이 선택됩니다. 선택한 블록은 한꺼번에 옮기고 복사·삭제할 수 있어요.')),
-        B('bullet', tt('<code>[[</code> 나 <code>@</code> 로 다른 페이지를 링크합니다. 링크된 페이지의 제목 아래에 <b>백링크</b>가 보여요.')),
+        B('bullet', tt('<code>[[</code> 나 <code>@</code> 로 다른 페이지를 링크합니다. 링크된 페이지의 제목 위에 <b>백링크</b>가 나와요.')),
         B('bullet', tt('<code>/표</code> <code>/보드</code> <code>/캘린더</code> 로 데이터베이스를 만듭니다. 행은 각각 페이지이고 속성(선택·날짜·숫자…)을 가집니다.')),
         B('bullet', tt('<code>Ctrl+Z</code> 실행 취소 · <code>Ctrl+Shift+Z</code> 다시 실행 · <code>Ctrl+P</code> 페이지 검색 · <code>Ctrl+S</code> 바로 저장')),
         B('h2', tt('실시간 파일 저장')),

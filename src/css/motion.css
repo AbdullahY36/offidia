@@ -65,6 +65,7 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 @keyframes mo-letter{from{opacity:0;filter:blur(10px) brightness(0)}}
 /* ---- 나가기(motion.js의 사본에만 붙는다) ---- */
 @keyframes mo-out{to{opacity:0}}
+@keyframes mo-icon-out{to{opacity:0;scale:.5}}
 @keyframes mo-pop-out{to{opacity:0;scale:.98}}
 @keyframes mo-sink{to{opacity:0;scale:.97}}
 @keyframes mo-toast-out{to{opacity:0;scale:1.03;filter:blur(10px)}}
@@ -94,6 +95,17 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
   .mo-out.peek.center .peek-box{animation:mo-sink .15s var(--ease-out) forwards}
   /* 블록 손잡이: 숨었다 나타날 때만(블록 사이를 옮겨 다닐 때는 그대로) */
   .gutter:not([hidden]){animation:mo-fade .14s var(--ease-out)}
+  /* 제목 위 단추 줄: 머리에 올리면 왼쪽부터 차례로 살짝 떠오르고, 벗어나면 한꺼번에 흐려진다 */
+  .page-tools button{translate:0 4px;transition:opacity .14s var(--ease-out),translate .14s var(--ease-out),background-color .12s var(--ease-out),color .12s var(--ease-out),scale .15s var(--ease-out)}
+  .page-head:is(:hover,.hover) .page-tools button,.page-tools:has(:focus-visible) button{translate:0 0;transition-duration:.22s,.36s,.12s,.12s,.15s}
+  .page-head:is(:hover,.hover) .page-tools button:nth-child(2){transition-delay:35ms,35ms,0s,0s,0s}
+  .page-head:is(:hover,.hover) .page-tools button:nth-child(3){transition-delay:70ms,70ms,0s,0s,0s}
+  .page-head:is(:hover,.hover) .page-tools button:nth-child(n+4){transition-delay:105ms,105ms,0s,0s,0s}
+  /* 백링크를 펼치면 항목이 차례로 떠오른다(단추는 자리 옮김으로 목록 머리까지 내려간다 — backlinks.js) */
+  .backlinks.bl-in .bl{animation:mo-item .26s var(--ease-out) backwards;animation-delay:calc(var(--i,0)*28ms + 90ms)}
+  /* 지운 아이콘은 오그라들며, 접은 백링크 목록과 닫은 댓글 칸은 흐려지며 사라진다(사본) */
+  .mo-out.page-icon{animation:mo-icon-out .2s var(--ease-out) forwards}
+  .mo-out:is(.bl-list,.cm-compose){animation:mo-out .16s var(--ease-out) forwards}
   /* 마우스를 올린 줄 · 항목의 바탕이 부드럽게 바뀐다 */
   :where(.tnode,.tnode .tw,.tnode .ta button,.menu .item,.db-tab,.gutter .g-add,.gutter .g-handle,.db-tr,.db-li,.db-card,.db-gcard,.peek-bar button){transition:background-color .12s var(--ease-out),color .12s var(--ease-out),box-shadow .12s var(--ease-out)}
 }
@@ -101,6 +113,7 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 .menu.mo-in>:nth-child(2){--mo-i:1}.menu.mo-in>:nth-child(3){--mo-i:2}.menu.mo-in>:nth-child(4){--mo-i:3}.menu.mo-in>:nth-child(5){--mo-i:4}
 .menu.mo-in>:nth-child(6){--mo-i:5}.menu.mo-in>:nth-child(7){--mo-i:6}.menu.mo-in>:nth-child(8){--mo-i:7}.menu.mo-in>:nth-child(9){--mo-i:8}
 .menu.mo-in>:nth-child(10){--mo-i:9}.menu.mo-in>:nth-child(11){--mo-i:10}.menu.mo-in>:nth-child(n+12){--mo-i:11}
+@media (hover:none){.page-tools button{translate:none}}
 /* 움직임 줄이기: 움직이는 것은 투명도로만 */
 @media (prefers-reduced-motion:reduce){
   .menu,.dbpop,.texpop,.menu-filter,.fmtbar,.db-selbar:not([hidden]),.modal-back,.modal,.peek.center,.peek.side,.toast:not([hidden]),.lightbox,.db-lightbox{animation:mo-fade .15s ease-out backwards}

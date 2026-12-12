@@ -249,9 +249,14 @@ function moUnfold(id, wasOpen) {
 // 미끄러지게, 새 항목은 차례로 떠오르게 한다. 자리는 뿌리(스크롤되는 상자) 안의 내용 기준이라 스크롤과 무관하다.
 const MO_ROWS = '.db-tr[data-row], .db-li[data-row], .db-fcard[data-row], .db-card[data-row], .db-gcard[data-row]'
 const MO_ITEMS = '.blk[data-id], ' + MO_ROWS
+// 페이지 단위로 잴 때는 data-mo 열쇠를 단 요소도 더한다: 머리(아이콘 · 단추 줄의 단추 · 제목 · 수정 시각 · 백링크),
+// 페이지 댓글, 페이지 바로 아래 상자(블록 묶음 · 행 속성 · 전체 페이지 DB — renderPage가 단다).
+// 커버를 달거나 아이콘을 넣어 머리 높이가 바뀌면 제목과 본문이 이전 자리에서 함께 미끄러진다.
+const MO_PAGE_ITEMS = MO_ITEMS + ', [data-mo]'
 const MO_FLIP_MAX = 600 // 이보다 많으면 재지 않는다(큰 문서에서 그리기가 느려지지 않게)
 /** 블록은 id, 데이터베이스 항목은 (데이터베이스 · 보기 · 행). 보기가 바뀌면 열쇠가 달라져 새 항목으로 떠오른다. */
 function moItemKey(el) {
+  if (el.dataset.mo) return 'h:' + el.dataset.mo
   if (el.classList.contains('blk')) return 'b:' + el.dataset.id
   const db = el.closest('.db'), tab = db && db.querySelector('.db-tab.on')
   return 'r:' + (db ? moDbKey(db) : '') + ':' + (tab ? tab.dataset.view : '') + ':' + el.dataset.row
@@ -303,13 +308,19 @@ function moFlipTo(from, roots, sel, keyOf) {
 }
 /** renderPage 앞뒤(블록 상자는 그때마다 새로 만들어지므로 페이지 단위로 잰다)와 renderBlocks 앞뒤(블록만 다시 그릴 때).
  *  같은 페이지를 다시 그릴 때만 — 페이지를 옮기면 페이지 들어오기가 따로 있다. 상자마다 마지막으로 그린 페이지를 기억한다. */
-function moPageBefore(box) { return box && box.firstChild ? moFlipFrom([box], MO_ITEMS, moItemKey) : null }
+function moPageBefore(box) { return box && box.firstChild ? moFlipFrom([box], MO_PAGE_ITEMS, moItemKey) : null }
 function moPageAfter(box, from) {
   const p = curPage(), id = p ? p.id : '', was = MO.drawn.get(box)
   MO.drawn.set(box, id)
-  if (was === id) moFlipTo(from, [box], MO_ITEMS, moItemKey)
+  if (was === id) moFlipTo(from, [box], MO_PAGE_ITEMS, moItemKey)
 }
 const moBlocksBefore = moPageBefore, moBlocksAfter = moPageAfter
+/** 다시 그리지 않고 페이지 일부만 고칠 때(change): 바뀐 만큼 남은 것은 미끄러지고 새것은 떠오른다 */
+function moPageShift(box, change) {
+  const from = moOn() && box && box.isConnected ? moFlipFrom([box], MO_PAGE_ITEMS, moItemKey) : null
+  change()
+  if (from) moFlipTo(from, [box], MO_PAGE_ITEMS, moItemKey)
+}
 /** refreshDb 앞뒤: 데이터베이스 하나만 다시 그릴 때(보기 바꾸기 · 정렬 · 필터 · 그룹 · 하위 항목 펼침) */
 const moDbEls = (dbId) => Array.from(document.querySelectorAll(`.db[data-db="${CSS.escape(dbId)}"]`))
 function moDbBefore(dbId) { return moOn() ? moFlipFrom(moDbEls(dbId), MO_ROWS, moItemKey) : null }
