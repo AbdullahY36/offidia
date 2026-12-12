@@ -82,6 +82,8 @@ I18N.en = {
   '사이드바 (Ctrl+\\)': 'Sidebar (Ctrl+\\)',
   '더 보기': 'More',
   '가져오기': 'Import',
+  '사이드바 너비': 'Sidebar width',
+  '끌어서 너비 조절\n클릭해서 접기': 'Drag to resize\nClick to collapse',
   '문서 아이콘 바꾸기': 'Change workspace icon',
   '문서 아이콘 추가': 'Add workspace icon',
   '문서 아이콘': 'Workspace icon',
