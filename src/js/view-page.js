@@ -12,9 +12,8 @@ function renderPageBody() {
   if (pageHeadExtras(p)) return
   const pickIcon = (anchor) => openEmojiPicker(anchor, (em) => commit(() => { p.icon = em }), { onRemove: p.icon ? () => commit(() => { p.icon = '' }) : null })
   if (p.icon) ui.page.append(h('div', { class: 'page-icon', title: edit ? '아이콘 바꾸기' : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
-  ui.page.append(h('div', { class: 'page-tools edit-only' },
-    p.icon ? h('button', { onclick: () => commit(() => { p.icon = '' }) }, withIcon('x', '아이콘 제거'))
-      : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, withIcon('smile-plus', '아이콘 추가'))))
+  ui.page.append(h('div', { class: 'page-tools edit-only' }, // 아이콘이 있으면 아이콘을 눌러 피커의 '제거'로 지운다
+    p.icon ? null : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, withIcon('smile-plus', '아이콘 추가'))))
   applyPageLook(p, edit)
   const title = h('h1', { class: 'page-title', 'data-edit': 'title', 'data-ph': '제목 없음', spellcheck: 'false' })
   title.textContent = p.title

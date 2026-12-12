@@ -189,6 +189,18 @@ const ok = H.check
   await shot('locked')
   await page.click('.lock-badge')
   p = await cur(); ok('잠김 표시 눌러 해제', p.locked === undefined && (await page.evaluate(() => document.querySelector('.page-title').isContentEditable)))
+  ok('해제하면 다시 잠금 표시', await page.isVisible('.lock-badge') && (await page.textContent('.lock-badge')).includes('다시 잠금'))
+  await page.click('.lock-badge')
+  p = await cur(); ok('다시 잠금 눌러 잠금', p.locked === true && (await page.textContent('.lock-badge')).includes('잠김'))
+  await page.click('.lock-badge')
+  p = await cur(); ok('다시 해제', p.locked === undefined && (await page.textContent('.lock-badge')).includes('다시 잠금'))
+  const lockHome = p.id
+  await page.evaluate(() => { location.hash = '#p/p-demo' })
+  await page.waitForFunction(() => { const d = window.offidia.doc(); const q = d.pages.find((x) => x.id === 'p-demo'); return document.querySelector('.page-title').textContent === q.title })
+  ok('다른 페이지에서는 다시 잠금 없음', !(await page.isVisible('.lock-badge')))
+  await page.evaluate((id) => { location.hash = '#p/' + id }, lockHome)
+  await page.waitForFunction((id) => location.hash === '#p/' + id && document.querySelector('.page-title').isContentEditable, lockHome)
+  ok('돌아와도 다시 잠금 없음', !(await page.isVisible('.lock-badge')))
 
   // ---- 회귀: 입력, 실행 취소, 슬래시 ----
   await page.click('.blk .txt'); await page.keyboard.press('End'); await page.keyboard.type(' 추가글')

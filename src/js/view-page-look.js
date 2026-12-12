@@ -104,12 +104,21 @@ function updateFavicon(p) {
 }
 
 let selSnap = null
+let relockId = null // 잠김 표시로 잠금을 푼 페이지: 다른 페이지로 갈 때까지 "다시 잠금"을 남긴다
 function initPageLook() {
   if (ui.lockBadge) return
-  ui.lockBadge = h('button', { class: 'lock-badge', hidden: true, title: '눌러서 잠금 해제', onclick: () => {
-    if (S.mode !== 'edit') { toast('편집 모드에서 잠금을 해제할 수 있습니다'); return }
-    setPageLook(S.pageId, 'locked', false)
-    toast('잠금을 해제했습니다')
+  ui.lockBadge = h('button', { class: 'lock-badge', hidden: true, onclick: () => {
+    const p = pageById(S.pageId) // 휴지통의 페이지는 잠그거나 풀 수 없다
+    if (!p) return
+    if (S.mode !== 'edit') { toast(p.locked ? '편집 모드에서 잠금을 해제할 수 있습니다' : '편집 모드에서 잠글 수 있습니다'); return }
+    if (p.locked) {
+      relockId = p.id
+      setPageLook(p.id, 'locked', false)
+      toast('잠금을 해제했습니다')
+    } else {
+      setPageLook(p.id, 'locked', true)
+      toast('다시 잠갔습니다')
+    }
   } })
   ui.status.before(ui.lockBadge)
   ui.cover = h('figure', { class: 'page-cover', hidden: true })
@@ -134,8 +143,11 @@ function applyPageLook(p, edit) {
     if (S.mode === 'edit' && !edit) tools.style.visibility = 'hidden' // 잠김
     else if (!p.cover) tools.append(h('button', { onclick: () => commit(() => { p.cover = randomCover() }) }, ico('🖼 커버 추가')))
   }
-  ui.lockBadge.hidden = !p.locked
-  ui.lockBadge.replaceChildren(...withIcon('lock', p.db ? '데이터베이스 잠김' : '잠김'))
+  if (relockId !== p.id) relockId = null
+  const relock = !p.locked && relockId === p.id && S.mode === 'edit'
+  ui.lockBadge.hidden = !p.locked && !relock
+  ui.lockBadge.title = relock ? '눌러서 다시 잠금' : '눌러서 잠금 해제'
+  ui.lockBadge.replaceChildren(...(relock ? withIcon('lock-open', '다시 잠금') : withIcon('lock', p.db ? '데이터베이스 잠김' : '잠김')))
 }
 
 // 커버
