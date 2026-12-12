@@ -236,6 +236,11 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     await page.click(`.hist-item[data-snap="${s1}"]`); await w(200)
     const marks = await ev(() => ({ chg: document.querySelectorAll('.hist-prev .blk.d-chg').length, add: document.querySelectorAll('.hist-prev .blk.d-add').length, del: document.querySelectorAll('.hist-prev .blk.d-del').length, text: document.querySelector('.hist-prev').textContent }))
     ok(marks.chg >= 1 && marks.del >= 1 && marks.text.includes('beta one') && !marks.text.includes('beta one CHANGED'), 'diff marks (chg/del) on old version preview', marks)
+    const diffStyles = await page.locator('.hist-prev .blk:is(.d-add,.d-del,.d-chg)').evaluateAll((blocks) => blocks.map((block) => {
+      const { backgroundColor, boxShadow } = getComputedStyle(block)
+      return { backgroundColor, boxShadow }
+    }))
+    ok(diffStyles.length > 0 && diffStyles.every(({ backgroundColor, boxShadow }) => backgroundColor !== 'rgba(0, 0, 0, 0)' && boxShadow === 'none'), 'history highlights have a background and no left shadow', diffStyles)
     ok(await ev(() => !document.querySelector('.hist-prev [contenteditable="true"]')), 'preview read-only')
     ok(/KB|B/.test(await ev(() => document.querySelector('.hist-foot').textContent)), 'size shown', await ev(() => document.querySelector('.hist-foot').textContent))
     await shot('s-history')

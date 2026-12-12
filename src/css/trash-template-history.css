@@ -51,10 +51,8 @@
 .d-del{background:rgba(248,81,73,.14)}
 .d-chg{background:rgba(210,153,34,.18)}
 .hist-prev .blk.d-add,.hist-prev .blk.d-del,.hist-prev .blk.d-chg{border-radius:4px}
-.hist-prev .blk.d-add{box-shadow:-3px 0 0 rgba(46,160,67,.8)}
-.hist-prev .blk.d-del{box-shadow:-3px 0 0 rgba(248,81,73,.8);opacity:.7}
+.hist-prev .blk.d-del{opacity:.7}
 .hist-prev .blk.d-del .txt{text-decoration:line-through}
-.hist-prev .blk.d-chg{box-shadow:-3px 0 0 rgba(210,153,34,.9)}
 @media (max-width:760px){.hist{flex-direction:column}.hist-list{width:auto;max-height:30%;border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px}.hist-view{min-height:0}.hist-prev{padding:10px 12px 20px 16px}.modal-back{padding:10px}}
 @media print{.x-banner,.tpl-hint{display:none!important}}
 .drop-cover{position:fixed;inset:0;z-index:70;background:rgba(35,131,226,.12);border:3px dashed var(--accent);display:grid;place-items:center;font-size:18px;color:var(--accent);pointer-events:none}
