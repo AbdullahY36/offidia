@@ -20,6 +20,7 @@ icon-cover.css
 search.css
 trash-template-history.css
 export-import.css
+import-notion.css
 ai-providers.css
 ai-chat.css
 cloud.css

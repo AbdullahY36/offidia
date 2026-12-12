@@ -10,7 +10,7 @@
 //   --all  감싸지 않은 한글 문자열을 다 보인다(기본은 앞의 몇 개)      --src <폴더>  다른 src 폴더
 //
 // 규칙(src/js/i18n.js 머리 주석과 같다)
-// - 화면 글은 tt('한국어 원문', vars?, 맥락?) 로 쓴다. 첫 인자는 문자열 리터럴(자리 표시는 {이름}). 맥락이 있으면 사전 키는 '맥락::원문'.
+// - 화면 글은 tt('한국어 원문', vars?, 맥락?) 로 쓴다(문장 가운데 요소를 끼우는 ttParts('원문', nodes, 맥락?)도 같은 키를 쓴다). 첫 인자는 문자열 리터럴(자리 표시는 {이름}). 맥락이 있으면 사전 키는 '맥락::원문'.
 // - 번역하지 않는 한글 문자열(입력 패턴, 검색 키워드 등)은 그 줄에 // i18n-ignore 를 단다. kw: 값과 이모지 사전의 키워드는 저절로 빠진다.
 // - 함수 이름 tt 를 지역 변수·매개변수로 쓰면 그 안에서 번역이 깨진다 → 오류.
 import fs from 'node:fs'
@@ -135,14 +135,15 @@ function scanFile(name, src) {
     const used = new Set()
     for (let k = 0; k < toks.length; k++) {
       const t = toks[k]
-      if (t.type === 'ident' && t.v === 'tt' && toks[k + 1] && toks[k + 1].v === '(') {
+      if (t.type === 'ident' && (t.v === 'tt' || t.v === 'ttParts') && toks[k + 1] && toks[k + 1].v === '(') {
         const prev = toks[k - 1]
         if (prev && (prev.v === '.' || (prev.type === 'ident' && prev.v === 'function'))) continue
         const a = toks[k + 2]
         const where = `${name}:${lineOf(src, t.s)}`
-        if (!a || !(a.type === 'str' || (a.type === 'tpl' && !a.exprs.length))) { errors.push(`${where}: tt()의 첫 인자가 문자열 리터럴이 아닙니다`); continue }
+        if (ignored(t.s)) continue // 받은 원문을 넘기는 감싸개(ttParts 안의 tt 등)
+        if (!a || !(a.type === 'str' || (a.type === 'tpl' && !a.exprs.length))) { errors.push(`${where}: ${t.v}()의 첫 인자가 문자열 리터럴이 아닙니다`); continue }
         let key
-        try { key = evalLit(a.raw) } catch { errors.push(`${where}: tt()의 첫 인자를 읽지 못했습니다`); continue }
+        try { key = evalLit(a.raw) } catch { errors.push(`${where}: ${t.v}()의 첫 인자를 읽지 못했습니다`); continue }
         used.add(a)
         // 셋째 인자(맥락): 괄호 깊이 0의 쉼표를 센다
         let depth = 0, commas = 0, ctx = null

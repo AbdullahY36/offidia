@@ -3,6 +3,7 @@
 // - 자리 표시: tt('속성 “{name}”이 없습니다', { name }) — {이름}이 vars의 값으로 바뀐다(vars에 없는 이름은 그대로 둔다).
 // - 복수형: 번역 값이 { one, other } 객체면 vars.n(없으면 첫 숫자 값)으로 고른다(Intl.PluralRules).
 // - 같은 원문이 자리마다 다르게 옮겨져야 하면 셋째 인자로 맥락을 준다: tt('제목', null, 'heading') → 사전 키 'heading::제목'.
+// - 문장 가운데에 요소(굵은 글씨 · 링크)를 끼우려면 ttParts('… {kind} …', { kind: h('b', null, …) }) — 같은 규칙의 사전 키를 쓴다.
 // - 첫 인자는 늘 글자 그대로(문자열 리터럴)여야 한다. node tools/i18n.mjs 가 소스에서 키를 모아 빠진 번역을 찾는다.
 // - 사전: I18N[언어] = { 원문: 번역 }. 영어는 i18n-en.js. 새 문구를 쓰면 node tools/i18n.mjs --sync 로 자리를 만든다.
 // - 언어는 이 브라우저(localStorage)에 두고, 없으면 브라우저 언어를 따른다(모르는 언어면 영어).
@@ -39,6 +40,14 @@ function tt(src, vars, ctx) {
     s = s[cat] != null ? s[cat] : s.other != null ? s.other : src
   }
   return vars ? String(s).replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) && vars[k] != null ? String(vars[k]) : m)) : s
+}
+
+/** 번역문 가운데에 요소를 끼운다(언어마다 자리가 다르다). nodes의 {이름} 자리에 그 값(요소 · 글자)이 들어간 배열 → h()의 자식으로 쓴다.
+ *  ttParts('유형은 {kind}입니다', { kind: h('b', null, tt('내부')) }) → ['유형은 ', <b>, '입니다'] */
+function ttParts(src, nodes, ctx) {
+  return String(tt(src, null, ctx)) // i18n-ignore — 받은 원문(호출한 곳에서 검사된다)을 그대로 넘긴다
+    .split(/(\{\w+\})/).filter((x) => x !== '')
+    .map((x) => { const m = /^\{(\w+)\}$/.exec(x); return m && Object.prototype.hasOwnProperty.call(nodes, m[1]) ? nodes[m[1]] : x })
 }
 
 // ---- 날짜·시간 표기: 지금 언어에 맞춘다(한국어는 예전 표기 그대로) ----

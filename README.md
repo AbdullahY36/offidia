@@ -102,6 +102,9 @@ monospace fonts, small text, full width, page lock, and light or dark themes (**
 
 **가져오기** (Import) reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
 Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
+**노션에서…** (From Notion…) in the same dialog skips the export zip: paste the secret of a Notion internal integration
+and offidia reads the pages you shared with it straight from the Notion API, including sub-pages, databases with their
+property types and relations, and uploaded images and files. The browser talks to Notion directly; there is no server in between.
 **내보내기** (Export) writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
 HTML or PDF, zipped when there is more than one file.
 

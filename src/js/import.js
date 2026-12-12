@@ -29,14 +29,20 @@ function frontMatter(text) {
   const t = m[1].match(/^title[ \t]*:[ \t]*(.+)$/m)
   return { body: text.slice(m[0].length), yaml: m[1], title: t ? t[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '' }
 }
-function importProgress(title) {
-  const msg = h('p', null, tt('준비 중…')), fill = h('i')
-  const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, title), msg, h('div', { class: 'x-bar' }, fill)))
+/** 진행 창. onCancel을 주면 취소 단추가 생긴다(누르면 한 번 부르고, 그 뒤의 글은 바꾸지 않는다) */
+function importProgress(title, onCancel = null) {
+  const msg = h('p', { class: 'x-msg' }, tt('준비 중…')), fill = h('i')
+  let stopped = false
+  const stop = onCancel ? h('div', { class: 'acts' }, h('button', { type: 'button', onclick: (e) => {
+    if (stopped) return
+    stopped = true; e.currentTarget.disabled = true; msg.textContent = tt('취소하는 중…'); onCancel()
+  } }, tt('취소'))) : null
+  const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, title), msg, h('div', { class: 'x-bar' }, fill), stop))
   document.body.append(back)
   let last = 0
   return {
     async set(text, frac) {
-      msg.textContent = text
+      if (!stopped) msg.textContent = text
       fill.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'
       if (performance.now() - last > 50) { await new Promise((r) => setTimeout(r)); last = performance.now() } // 화면이 그려질 틈
     },
@@ -453,6 +459,7 @@ function openImportDialog() {
     h('ul', { class: 'x-note' },
       h('li', null, tt('Markdown · 텍스트 (.md .markdown .txt) — 여러 개를 한꺼번에 고를 수 있습니다')),
       h('li', null, tt('노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지')),
+      h('li', null, tt('노션 API — zip 없이 통합 시크릿으로 바로 (아래 “노션에서…”). 속성 유형·관계형·아이콘·커버까지')),
       h('li', null, tt('offidia 문서 (.html · JSON) — 페이지를 이 문서에 합칩니다')),
       h('li', null, tt('CSV — 새 데이터베이스로')),
       h('li', null, tt('Word (.docx) — 제목·목록·표·서식·링크·그림')),
@@ -460,7 +467,7 @@ function openImportDialog() {
     h('label', { class: 'x-row' }, h('span', null, tt('넣을 곳')), where),
     h('label', { class: 'x-row' }, h('span', null, tt('프런트매터(--- … ---)를 코드 블록으로 보존')), fm),
     h('p', { class: 'x-note' }, tt('편집 모드에서는 파일을 이 창에 끌어다 놓아도 가져옵니다.')))
-  modal({ title: tt('가져오기'), body, actions: [{ label: tt('취소') }, { label: tt('파일 선택…'), primary: true, run: () => {
+  modal({ title: tt('가져오기'), body, actions: [{ label: tt('취소') }, { label: tt('노션에서…'), run: () => { void notionImportFlow({ parent: where.value || null }); return true } }, { label: tt('파일 선택…'), primary: true, run: () => {
     const opt = { parent: where.value || null, frontmatter: fm.checked }
     lsSet(IMPORT_KEY, { frontmatter: fm.checked })
     const input = h('input', { type: 'file', accept: IMPORT_ACCEPT, multiple: true, style: 'display:none' })
