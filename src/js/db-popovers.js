@@ -628,10 +628,14 @@ function filterValueControl(dbId, viewId, i, p, f) {
   const kind = opKind(p)
   if (kind === 'option' || kind === 'multi') return popSel([['', tt('— 옵션 —')], ...(p.type === 'status' ? Object.entries(STATUS_GROUPS).map(([g, name]) => ['g:' + g, tt('그룹: {name}', { name })]) : []), ...p.options.map((o) => [o.id, o.name || ' '])], f.value, setV)
   if (kind === 'date') {
-    if (f.value === 'today') return h('span', { class: 'row' }, h('span', { class: 'pill' }, tt('오늘')), popBtn('×', () => setV(''), 'x'))
+    if (isRelDate(f.value)) return h('span', { class: 'row' }, h('span', { class: 'pill' }, DATE_REL[f.value][0]), popBtn('×', () => setV(''), 'x'))
     const d = h('input', { type: 'date', value: datePart(f.value) })
     d.addEventListener('change', () => setV(d.value))
-    return h('span', { class: 'row' }, d, popBtn(tt('오늘'), () => setV('today')))
+    // 상대 날짜(오늘 · 1주 전 …): 거를 때마다 오늘을 기준으로 푼다
+    const rel = popSel([['', tt('상대…', null, 'date')], ...Object.entries(DATE_REL).map(([k, r]) => [k, r[0]])], '', (k) => { if (k) setV(k) })
+    rel.classList.add('rel')
+    rel.title = tt('오늘을 기준으로 거를 날짜')
+    return h('span', { class: 'row' }, d, rel)
   }
   const t = h('input', { type: 'text', class: 'fv', value: String(f.value ?? ''), placeholder: tt('값'), inputmode: kind === 'number' ? 'decimal' : null })
   bindTextCommit(t, () => { const v = viewOf(dbId, viewId); return String(((v && filterAt(v, i)) || {}).value ?? '') }, (val) => {
