@@ -34,6 +34,9 @@ window.offidia = Object.freeze({
   importFiles: (files, opt) => importFiles(files, opt),
   /** 노션 API로 가져온다(실행 취소 한 번) — opt: { token, parent?, bodies?, only?: [노션 id] } → { pages, databases, rows, files, skipped, requests } | null */
   importNotion: (opt) => notionImportApi(opt),
+  /** 다른 offidia 문서에서 고른 페이지를 가져온다(실행 취소 한 번) — src: File | HTML · JSON 글 | 문서 객체,
+   *  opt: { parent?, only?: [페이지 id — 그 하위까지], templates?, emojis? } → { pages, databases, rows, templates, emojis, skipped } | null */
+  importOffidia: (src, opt) => offidiaImportApi(src, opt),
   zip: (files) => zipBuild(files),
   ...xApi(), // isTrashed · livePages · trash · templates · history
   setMode: (m) => (m === 'edit' ? enterEdit() : exitEdit()),

@@ -1,4 +1,5 @@
-// ---- 가져오기: Markdown · 노션 내보내기 zip · 옵시디언 볼트 · offidia 문서 (Word · Evernote는 import-office.js, 옵시디언 문법은 import-obsidian.js) ----
+// ---- 가져오기: Markdown · 노션 내보내기 zip · 옵시디언 볼트 · offidia 문서 (Word · Evernote는 import-office.js, 옵시디언 문법은 import-obsidian.js,
+//      offidia 문서에서 페이지를 골라 가져오기는 import-offidia.js) ----
 // 파일들을 "경로 → 항목" 한 묶음으로 보고(zip이든 낱개 파일이든 폴더든) 나무를 세운다: 폴더 "이름/"은 "이름.md"의 하위 페이지,
 // 파일 이름 끝의 32자리 해시(노션)는 떼고, .csv는 데이터베이스(그 폴더의 .md는 행의 본문), 상대 경로 링크는 멘션으로,
 // 이미지 파일은 자산으로. 점으로 시작하는 폴더(.obsidian · .trash · .git)는 건너뛴다. 전부 한 번의 실행 취소로 되돌아간다.
@@ -616,7 +617,7 @@ function openImportDialog() {
       h('li', null, tt('노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지')),
       h('li', null, tt('노션 API — zip 없이 통합 시크릿으로 바로 (아래 “노션에서…”). 속성 유형·관계형·아이콘·커버까지')),
       h('li', null, tt('옵시디언 볼트 — 볼트 폴더(“폴더 선택…”)나 그 zip. [[위키링크]]·첨부·콜아웃·폴더 노트까지')),
-      h('li', null, tt('offidia 문서 (.html · JSON) — 페이지를 이 문서에 합칩니다')),
+      h('li', null, tt('offidia 문서 (.html · JSON) — 페이지를 골라 이 문서에 합칩니다(아래 “offidia에서…”). 파일 선택 · 끌어다 놓기로 넣으면 전부 합칩니다')),
       h('li', null, tt('CSV — 새 데이터베이스로')),
       h('li', null, tt('Word (.docx) — 제목·목록·표·서식·링크·그림')),
       h('li', null, tt('Evernote 내보내기 (.enex) — 노트마다 페이지 하나, 할 일·그림까지'))),
@@ -633,6 +634,7 @@ function openImportDialog() {
     return true
   }
   modal({ title: tt('가져오기'), body, actions: [{ label: tt('취소') }, { label: tt('노션에서…'), run: () => { void notionImportFlow({ parent: where.value || null }); return true } },
+    { label: tt('offidia에서…'), run: () => { offidiaPickFile({ parent: where.value || null }); return true } }, // 파일을 고른 뒤 페이지를 고른다(import-offidia.js)
     { label: tt('폴더 선택…'), run: () => pick(true) }, { label: tt('파일 선택…'), primary: true, run: () => pick(false) }] })
 }
 /** 끌어다 놓은 폴더(FileSystemDirectoryEntry)들 → 경로(relPath)를 단 File 목록. 점으로 시작하는 폴더는 열지 않는다(.obsidian이 있었는지만 센다) */

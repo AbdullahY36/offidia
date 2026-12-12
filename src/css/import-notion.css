@@ -15,4 +15,11 @@
 .ni-again{border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 8%,transparent);border-radius:10px;padding:8px 12px}
 .ni-again p{margin:0 0 4px;font-size:13px}
 .ni-again .x-row{margin:0}
+/* offidia 문서에서 가져오기(import-offidia.js): 고르기 나무 — 줄 모양은 위의 ni-list · ni-item */
+.oi-list{max-height:44vh}
+.oi-list .ni-item{padding-left:calc(6px + var(--d,0) * 20px);gap:6px}
+.oi-tw{flex:none;width:18px;height:18px;display:inline-grid;place-items:center;border:0;background:none;color:var(--muted);padding:0;cursor:pointer;border-radius:4px}
+button.oi-tw:hover{background:var(--line)}
+.oi-tw svg{width:14px;height:14px}
+.oi-same{color:var(--warn)}
 /* 가져오는 중 미리 보기(읽기 전용): 왼쪽 나무 · 오른쪽 본문 */

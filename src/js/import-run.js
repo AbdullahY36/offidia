@@ -1,5 +1,5 @@
 // ---- 가져오기 실행(공통): 진행 창 · 접기 · 실시간 미리 보기 · 넣기 전 확인 · 결과 ----------------------------------------
-// 모든 가져오기(파일 · zip · 옵시디언 볼트 · Word · Evernote · CSV · offidia 문서, 노션 API)가 같은 틀로 돈다.
+// 모든 가져오기(파일 · zip · 옵시디언 볼트 · Word · Evernote · CSV · offidia 문서(통째로 · 골라서), 노션 API)가 같은 틀로 돈다.
 //  - importStart(제목, o)     한 번에 하나(IMPORT_RUN). 진행 창의 "접기"로 화면 구석의 막대가 되고, 그동안 문서를 편집할 수 있다.
 //                             o.source(): 미리 보기 원본 — "미리 보기"로 지금까지 읽은 페이지를 읽기 전용으로 본다(importPreview)
 //                             o.onCancel · o.label · o.stopping: 취소 단추(importProgress)

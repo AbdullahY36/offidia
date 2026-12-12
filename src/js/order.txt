@@ -125,6 +125,7 @@ import-obsidian.js
 import-obsidian-base.js
 import-office.js
 import-notion.js
+import-offidia.js
 drop-files.js
 events.js
 motion.js
