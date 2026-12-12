@@ -255,39 +255,6 @@ npx playwright-core install chromium
 NODE_PATH=~/offidia-pw/node_modules node tools/test.mjs   # run from the repository root
 ```
 
-### Releasing
-
-Commit your changes, then run the **Publish** command (or `node tools/release.mjs`; add `--dry-run` to see what it
-would do without uploading anything). There is no version to bump by hand.
-
-**Versions** are `major.minor.revision`. `src/js/core-base.js` only holds the template `'1.4.x'`, and every build
-fills in `x` with the number of commits reachable from `HEAD` (`git rev-list --count HEAD`), so each new commit
-gives a higher version. Change the major or minor number in the template only for a big change.
-Publish stops if the latest release on GitHub is newer than `HEAD`, if that release is not an ancestor of `HEAD`
-(it was published from another branch), or if `HEAD` has already been released.
-
-Publish needs a clean `src/` and `tools/` and a logged-in [GitHub CLI](https://cli.github.com) (`gh auth login`). It:
-
-- builds `offidia.html` with the starter document, without touching the one in the repository root;
-- makes a release commit that is `HEAD` plus that `offidia.html`, outside every branch, and tags it `v<version>`;
-- pushes the tag and runs `gh release create`, attaching the same file and a first draft of the notes made from commit subjects.
-
-The tag has to contain the file because the app downloads updates from
-`raw.githubusercontent.com/cr545l/offidia/v<version>/offidia.html`. Release attachments cannot be read
-from a web page: their download host sends no CORS headers. If a run stops halfway, run it again: it picks up
-where it left off.
-
-**Release notes** are rewritten in English by the
-[Release notes](.github/workflows/release-notes.yml) workflow, which runs when a release is published.
-It sends the commit messages since the previous release, the list of changed files and the new English UI strings
-(no source code) to OpenAI and replaces the release body with the result, using only `###` headings and `-` bullets
-so the app's update dialog can show them.
-
-- The API key is the repository secret `OPEN_AI_API_KEY` (Settings › Secrets and variables › Actions).
-- Set the repository variable `OPENAI_MODEL` to choose a model; the default is in `tools/release-notes.mjs`.
-- To rewrite the notes of an existing release, run the workflow by hand with its tag (the workflow has to be on the default branch for that).
-- To try it locally: `OPENAI_API_KEY=… node tools/release-notes.mjs v1.4.41 --ai` (add `--update` to edit the release, `--show-input` to see what would be sent).
-
 ## Support
 
 If offidia is useful to you, you can buy me a coffee. It helps me keep improving it.
