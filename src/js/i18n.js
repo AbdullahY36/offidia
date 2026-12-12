@@ -121,6 +121,10 @@ function demoLocalize(text, doc) {
 /** 고른 언어를 기억하고(null = 브라우저 설정 따르기) 저장을 마친 뒤 다시 연다. */
 async function setUiLang(lang) {
   const next = lang && UI_LANGS[lang] ? lang : null
+  // 새 문서(문서 메뉴 "새 문서")는 이 HTML 파일에 없다: 다시 열면 이 파일의 문서로 돌아가므로, 저장하지 않았으면 먼저 묻는다
+  if (S.detached && !F.handle && dirty() && !(await modal({ title: tt('저장하지 않은 새 문서'),
+    body: tt('언어를 바꾸면 창을 다시 열어 이 HTML 파일의 문서로 돌아갑니다. 저장하지 않은 새 문서는 사라집니다. 먼저 Ctrl+S로 저장하세요.'),
+    actions: [{ label: tt('취소'), value: false }, { label: tt('저장하지 않고 바꾸기'), value: true, danger: true }] }))) return
   try { if (next) localStorage.setItem(UI_LANG_KEY, JSON.stringify(next)); else localStorage.removeItem(UI_LANG_KEY) } catch { /* 저장소를 못 쓰는 환경 */ }
   try {
     endRun()

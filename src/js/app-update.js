@@ -130,13 +130,14 @@ function updMenuItem() {
 /** 새 앱을 어디에 쓰는가: 'file' 연결된 로컬 파일 · 'connect' 이 파일에 먼저 연결 · 'download' 새 파일 내려받기 */
 function updMode() {
   if (F.handle && !F.handle.cloud) return 'file'
-  if (!F.handle && hasFsa && location.protocol === 'file:') return 'connect'
+  if (!F.handle && hasFsa && location.protocol === 'file:' && !S.detached) return 'connect' // 새 문서는 이 파일의 문서가 아니다: 이 파일에 잇지 않고 내려받는다
   return 'download'
 }
 function updModeNote(mode) {
   return mode === 'file' ? tt('{name}의 앱 부분을 새 버전으로 바꿉니다. 문서 내용은 그대로 둡니다.', { name: F.handle.name })
     : mode === 'connect' ? tt('이 파일에 쓰기 권한을 주면 앱 부분을 새 버전으로 바꿉니다. 문서 내용은 그대로 둡니다.')
-      : tt('지금 문서를 담은 새 버전 파일을 내려받습니다. 지금 파일 대신 그 파일을 여세요.')
+      : S.detached ? tt('지금 문서(새 문서)를 담은 새 버전 파일을 내려받습니다. 지금 열려 있는 파일은 바뀌지 않습니다.')
+        : tt('지금 문서를 담은 새 버전 파일을 내려받습니다. 지금 파일 대신 그 파일을 여세요.')
 }
 /** 릴리즈 노트(Markdown)를 읽기 좋게: 제목 줄은 굵게, 목록 줄은 점, **굵게** · `코드` · [글](주소)는 글만 남긴다. 모두 글자로 넣는다(HTML로 읽지 않는다) */
 function updNotesEl(md) {
@@ -256,12 +257,12 @@ async function updInstall(html, version) {
       downloadHtml(spliceDoc(html, docText(S.doc), S.doc.title))
       await modal({ title: tt('새 버전을 내려받았습니다'), body: h('div', null,
         h('p', null, tt('내려받은 파일에 지금 문서와 새 버전({version}) 앱이 함께 들어 있습니다.', { version })),
-        h('p', null, tt('지금 열려 있는 파일을 내려받은 파일로 바꾼 뒤 그 파일을 여세요.'))) })
+        h('p', null, S.detached ? tt('내려받은 파일을 열어 새 문서를 이어서 쓰세요.') : tt('지금 열려 있는 파일을 내려받은 파일로 바꾼 뒤 그 파일을 여세요.'))) })
       return
     }
     const handle = F.handle
     await updWrite(html)
-    if (handle.name === FILE_NAME && location.protocol === 'file:') {
+    if (!S.detached && handle.name === FILE_NAME && location.protocol === 'file:') { // 새 문서가 쓰는 파일은 이 페이지의 파일이 아니다
       toast(tt('새 버전({version})으로 다시 엽니다…', { version }), 10000)
       if (dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) // 쓰는 사이 들어온 변경: 다시 열면 복구를 묻는다
       S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다

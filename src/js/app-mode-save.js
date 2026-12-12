@@ -65,6 +65,46 @@ async function discardCarried() {
   if (S.mode === 'edit') setMode('view'); else renderAll()
   toast(tt('이 파일의 문서로 돌아왔습니다'))
 }
+/**
+ * 문서 메뉴 "새 문서…": 빈 문서에서 새로 시작한다. 새 문서는 새 docId를 받은 독립된 문서로, 파일 · 클라우드 연결이 모두 끊긴 채
+ * 시작한다. 이 HTML 파일에 기억해 둔 연결(파일 핸들 · 클라우드 파일)도 새 문서에는 이어지지 않는다(cloudHome을 새 문서의 것으로).
+ * 지금 문서와 그 연결은 지우지 않는다: 연결된 곳에 쓰던 변경은 마저 쓰고, 저장하지 못한 변경은 임시본으로 남긴다.
+ * 그래서 이 HTML 파일을 다시 열면 원래 문서와 연결로 돌아오고, 남긴 임시본도 복구할 수 있다.
+ * 새 문서는 저장할 때 새 HTML 파일이나 클라우드에 처음 저장한다(connectFlow → newDocSaveFlow).
+ */
+async function startNewDocument() {
+  const target = F.handle ? handleLabel(F.handle) : ''
+  const keep = target ? tt('지금 문서는 {target}에 저장된 채 그대로 남습니다.', { target })
+    : dirty() ? tt('지금 문서의 저장되지 않은 변경은 이 브라우저에 임시본으로 남아, 이 HTML 파일을 다시 열면 복구할 수 있습니다.')
+      : tt('지금 문서는 이 HTML 파일에 그대로 남습니다.')
+  const yes = await modal({ title: tt('새 문서'), body: h('div', null,
+    h('p', null, tt('빈 문서에서 새로 시작합니다. 새 문서는 파일 · 클라우드 연결이 모두 끊긴 독립된 문서이고, 저장할 때 새 파일이나 클라우드에 처음 저장됩니다.')),
+    h('p', null, keep)),
+  actions: [{ label: tt('취소'), value: false }, { label: tt('빈 문서에서 시작'), value: true, primary: true }] })
+  if (!yes) return
+  endRun()
+  if (F.handle && dirty() && !F.conflict) { try { await flush() } catch { /* 못 쓴 변경은 아래 임시본으로 남긴다 */ } }
+  if (dirty()) { clearTimeout(draftTimer); lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) } // 이 파일을 다시 열면 복구 띠가 뜬다
+  const job = cloudResuming
+  if (job) { job.ctl.abort(); job.stop() } // 클라우드에 다시 잇던 중이면 멈춘다(이 파일의 연결은 기억한 채)
+  cloudWantEdit = false
+  disconnect(false) // 지금 문서의 연결은 기억한 채 끊는다: 이 HTML 파일을 다시 열면 원래대로 이어진다
+  if (PEEK) dropPeek()
+  closeMenu(); closePop(); hideFmt(); hideGutter()
+  const home = newPage('')
+  S.doc = normalizeDoc({ format: FORMAT, version: 1, docId: uuid(), title: tt('새 문서'), home: home.id, modified: nowIso(), pages: [home] })
+  cloudHome = S.doc.docId // 클라우드 연결도 새 문서의 것만 찾는다
+  S.detached = true
+  S.carried = null
+  S.undo = []; S.redo = [] // 실행 취소로 지금 문서가 되살아나 새 문서의 저장 대상에 쓰이지 않게
+  S.rev++
+  S.savedRev = S.rev // 아직 쓴 것이 없다: 빈 문서를 그냥 닫아도 묻지 않는다
+  S.expanded = new Set([home.id])
+  S.pageId = home.id
+  if (S.mode !== 'edit') setMode('edit') // 보기 모드라도 연결을 묻지 않고 바로 편집한다
+  go(home.id, { replace: true, focusTitle: true })
+  toast(tt('새 문서를 시작했습니다. 저장하려면 Ctrl+S를 누르세요.'), 4000)
+}
 async function saveNow() {
   endRun()
   if (F.handle) { await flush(); if (!dirty() && !F.conflict) toast(tt('저장했습니다')); return }
@@ -77,7 +117,7 @@ function downloadCopy() {
 }
 /** 지금 문서가 담긴 HTML 전체를 이 파일 이름으로 내려받는다. 연결된 곳이 없으면 그 파일이 곧 저장본이다. */
 function downloadHtml(html) {
-  const a = h('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: FILE_NAME || fileSafe(S.doc.title) + '.html' })
+  const a = h('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: (!S.detached && FILE_NAME) || fileSafe(S.doc.title) + '.html' })
   document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   if (!F.handle) { S.savedRev = S.rev; clearDraft(); renderStatus() }

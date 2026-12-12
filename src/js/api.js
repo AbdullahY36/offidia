@@ -41,7 +41,7 @@ window.offidia = Object.freeze({
   ...xApi(), // isTrashed · livePages · trash · templates · history
   setMode: (m) => (m === 'edit' ? enterEdit() : exitEdit()),
   status: () => ({ mode: S.mode, connected: !!F.handle, file: F.handle ? F.handle.name : null, cloud: F.handle && F.handle.cloud ? F.handle.cloud : null, dirty: dirty(),
-    conflict: F.conflict ? F.conflict.kind : null, error: F.error ? String(F.error) : null, rev: S.rev, savedRev: S.savedRev }),
+    conflict: F.conflict ? F.conflict.kind : null, error: F.error ? String(F.error) : null, rev: S.rev, savedRev: S.savedRev, detached: S.detached }),
 })
 
 boot()

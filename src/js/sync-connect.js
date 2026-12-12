@@ -138,6 +138,7 @@ async function pickAndAdopt(startHandle) {
 }
 /** 연결 안내. true: 연결됨, false: 연결 없이 편집, null: 취소. */
 async function connectFlow() {
+  if (S.detached) return newDocSaveFlow()
   const name = FILE_NAME || tt('이 HTML 파일')
   const startHandle = await rememberedHandle()
   const copyPath = !startHandle && IS_WINDOWS_PATH
@@ -162,6 +163,37 @@ async function connectFlow() {
   }
   if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
   return v === 'local' ? false : null
+}
+/** 새 문서(S.detached)의 연결 안내: 지금 열린 HTML 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(그 파일의 문서를 덮어쓰지 않게).
+ *  true: 연결됨, false: 연결 없이 편집, null: 취소. */
+async function newDocSaveFlow() {
+  const v = await modal({ title: tt('새 문서 저장'), body: h('div', null,
+    h('p', null, tt('이 문서는 아직 어디에도 저장되지 않은 새 문서입니다. 새 HTML 파일로 저장하면 이후의 편집 내용이 그 파일에 실시간으로 저장됩니다.')),
+    h('p', null, tt('지금 열려 있는 HTML 파일과 그 안의 문서는 바뀌지 않습니다.'))),
+  actions: [{ label: tt('취소'), value: null }, { label: tt('연결 없이 편집'), value: 'local' }, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('새 파일로 저장…'), value: 'save', primary: true }] })
+  if (v === 'save') return (await saveAsNewFile()) ? true : null
+  if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
+  return v === 'local' ? false : null
+}
+/** 지금 문서를 담은 새 HTML 파일을 만들고(저장 위치를 고른다) 그 파일에 잇는다. 이후 편집은 그 파일에 실시간으로 저장된다. */
+async function saveAsNewFile() {
+  if (typeof window.showSaveFilePicker !== 'function') { downloadCopy(); return false }
+  let handle
+  try {
+    handle = await window.showSaveFilePicker({ id: PICKER_ID, suggestedName: fileSafe(S.doc.title) + '.html',
+      types: [{ description: tt('offidia 문서 (HTML)'), accept: { 'text/html': ['.html', '.htm'] } }] })
+  } catch (err) {
+    if (err.name !== 'AbortError') toast(tt('파일을 저장할 수 없습니다: {error}', { error: err.message }))
+    return false
+  }
+  try {
+    const w = await handle.createWritable()
+    await w.write(serializeFromPristine(S.doc))
+    await w.close()
+  } catch (err) { toast(tt('파일을 저장할 수 없습니다: {error}', { error: err.message || err.name })); return false }
+  if (!(await adopt(handle, true))) return false
+  toast(tt('{name}에 저장했습니다. 이제 이 파일에 실시간으로 저장됩니다.', { name: handle.name }), 4000)
+  return true
 }
 function disconnect(forget) {
   clearInterval(F.poll)
