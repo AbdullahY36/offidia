@@ -71,14 +71,18 @@ function zipRead(u8) {
     try { name = new TextDecoder('utf-8', { fatal: true }).decode(nameBytes) } catch { // UTF-8이 아닌 옛 한글 Windows zip
       try { name = new TextDecoder('euc-kr').decode(nameBytes) } catch { name = new TextDecoder().decode(nameBytes) }
     }
+    // 고친 시각: DOS 날짜 · 시각(현지), 확장 타임스탬프(0x5455, 유닉스 초)가 있으면 그것
+    const dt = dv.getUint16(p + 12, true), dd = dv.getUint16(p + 14, true)
+    let mtime = dd ? new Date(1980 + (dd >> 9), ((dd >> 5) & 15) - 1, dd & 31, dt >> 11, (dt >> 5) & 63, (dt & 31) * 2).getTime() : 0
     for (let x = p + 46 + nl, stop = x + xl; x + 4 <= stop;) {
       const id = dv.getUint16(x, true), sz = dv.getUint16(x + 2, true)
+      if (id === 0x5455 && sz >= 5 && (u8[x + 4] & 1)) mtime = dv.getUint32(x + 5, true) * 1000
       if (id === 1) { let q = x + 4; if (usize === 0xffffffff) { usize = big(q); q += 8 } if (csize === 0xffffffff) { csize = big(q); q += 8 } if (off === 0xffffffff) off = big(q) }
       x += 4 + sz
     }
     p += 46 + nl + xl + cl
     if (name.endsWith('/')) continue
-    out.push({ name, size: usize, bytes: async () => {
+    out.push({ name, size: usize, mtime: Number.isFinite(mtime) ? mtime : 0, bytes: async () => {
       if (flags & 1) throw new Error(tt('암호가 걸린 항목입니다'))
       const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true)
       const data = u8.subarray(start, start + csize)
@@ -98,7 +102,7 @@ async function zipReadDeep(u8, dir = '', depth = 0) {
       const at = name.lastIndexOf('/')
       try { out.push(...await zipReadDeep(await en.bytes(), at < 0 ? '' : name.slice(0, at + 1), depth + 1)); continue } catch { /* zip이 아니면 그냥 파일로 */ }
     }
-    out.push({ name, size: en.size, bytes: en.bytes })
+    out.push({ name, size: en.size, mtime: en.mtime, bytes: en.bytes })
   }
   return out
 }

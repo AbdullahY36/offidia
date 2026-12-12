@@ -133,7 +133,7 @@ async function importReadTree(entries, o, prog, R) {
   for (const [path, en] of files) {
     const ext = extOf(path)
     const kind = /^(md|markdown|txt)$/.test(ext) ? 'md' : /^html?$/.test(ext) ? 'html' : /^(csv|tsv)$/.test(ext) ? 'csv' : ''
-    if (o.obsidian && ext === 'base') { nodes.set(path, { key: path, kind: 'base', ext, path, en, title: titleOf(stemOf(path)), dir: dirOf(path), blocks: [], order: [] }); continue } // 베이스: 데이터베이스나 링크된 보기가 된다
+    if (o.obsidian && ext === 'base') { nodes.set(path, { key: path, kind: 'base', ext, path, en, mtime: en.mtime || 0, title: titleOf(stemOf(path)), dir: dirOf(path), blocks: [], order: [] }); continue } // 베이스: 데이터베이스나 링크된 보기가 된다
     if (!kind) {
       if (o.obsidian && ext === 'canvas') R.skipped.push(tt('{path} — 옵시디언 캔버스는 옮기지 못했습니다', { path }))
       else if (o.obsidian) attach.add(path)
@@ -148,7 +148,7 @@ async function importReadTree(entries, o, prog, R) {
       if (!(old.kind === 'csv' && kind !== 'html')) R.skipped.push(tt('{path} — 같은 이름의 페이지가 이미 있습니다', { path }))
       continue
     }
-    nodes.set(key, { key, kind, ext, all, path, en, title: titleOf(key), dir: dirOf(path), blocks: [], order: [] })
+    nodes.set(key, { key, kind, ext, all, path, en, mtime: en.mtime || 0, title: titleOf(key), dir: dirOf(path), blocks: [], order: [] })
   }
   // 옵시디언 폴더 노트: "폴더/폴더.md"가 있고 "폴더.md"가 없으면 그 노트가 폴더의 페이지다(노트 안의 상대 경로는 그대로 폴더 안에서 읽는다)
   const moved = new Map()
@@ -397,6 +397,7 @@ async function importApply(tree, docs, o, R) {
         let page
         if (nd.kind === 'db' || nd.kind === 'obsdb') { page = createDbPages(null, 'table', nd.title)[0]; page.db.props = page.db.props.filter((p) => p.type === 'title') }
         else { page = newPage(nd.title, null); page.blocks = []; page.icon = nd.icon || (nd.kind === 'folder' ? '📁' : '') }
+        if (o.obsidian && nd.mtime > 0) page.created = page.updated = new Date(nd.mtime).toISOString() // 볼트: 파일의 고친 시각(만든 시각은 브라우저가 알 수 없다)
         nd.page = page
         nd.id = page.id
         fresh.push(page)
@@ -509,7 +510,7 @@ async function importFiles(files, opt = {}) {
     for (const [i, f] of files.entries()) {
       importHalt(o)
       const rel = f.relPath || f.webkitRelativePath || ''
-      if (rel.includes('/')) { entries.push({ name: rel, size: f.size, dir: true, bytes: async () => new Uint8Array(await f.arrayBuffer()) }); continue } // dir: 고른 폴더 안의 파일
+      if (rel.includes('/')) { entries.push({ name: rel, size: f.size, mtime: f.lastModified || 0, dir: true, bytes: async () => new Uint8Array(await f.arrayBuffer()) }); continue } // dir: 고른 폴더 안의 파일
       await prog.set(tt('{name} 여는 중…', { name: f.name }), 0.15 * i / files.length)
       const ext = extOf(f.name)
       try {
@@ -521,7 +522,7 @@ async function importFiles(files, opt = {}) {
           if (block === null) entries.push({ name: f.name, bytes: async () => u8 }) // 보통 HTML 페이지
           else { const d = block ? parseDocText(block) : null; if (d) addDoc(d); else R.skipped.push(tt('{name} — 문서 블록이 비었거나 읽을 수 없습니다', { name: f.name })) }
         } else if (ext === 'docx' || ext === 'enex') entries.push(...await officeEntries(f.name, u8, R))
-        else entries.push({ name: f.name, bytes: async () => u8 })
+        else entries.push({ name: f.name, mtime: f.lastModified || 0, bytes: async () => u8 })
       } catch (err) { R.skipped.push(`${f.name} — ${err && err.message ? err.message : err}`) }
     }
     const tree = entries.length ? await importReadTree(entries, o, prog, R) : null
