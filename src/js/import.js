@@ -617,7 +617,7 @@ function openImportDialog() {
       h('li', null, tt('노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지')),
       h('li', null, tt('노션 API — zip 없이 통합 시크릿으로 바로 (아래 “노션에서…”). 속성 유형·관계형·아이콘·커버까지')),
       h('li', null, tt('옵시디언 볼트 — 볼트 폴더(“폴더 선택…”)나 그 zip. [[위키링크]]·첨부·콜아웃·폴더 노트까지')),
-      h('li', null, tt('offidia 문서 (.html · JSON) — 페이지를 골라 이 문서에 합칩니다(아래 “offidia에서…”). 파일 선택 · 끌어다 놓기로 넣으면 전부 합칩니다')),
+      h('li', null, tt('offidia 문서 (.html · JSON) — 고르기 창에서 페이지를 골라 이 문서에 합칩니다')),
       h('li', null, tt('CSV — 새 데이터베이스로')),
       h('li', null, tt('Word (.docx) — 제목·목록·표·서식·링크·그림')),
       h('li', null, tt('Evernote 내보내기 (.enex) — 노트마다 페이지 하나, 할 일·그림까지'))),
@@ -628,7 +628,7 @@ function openImportDialog() {
     const opt = { parent: where.value || null, frontmatter: fm.checked }
     lsSet(IMPORT_KEY, { frontmatter: fm.checked })
     const input = h('input', { type: 'file', style: 'display:none', ...(dir ? { webkitdirectory: '' } : { accept: IMPORT_ACCEPT, multiple: true }) })
-    input.addEventListener('change', () => { const list = Array.from(input.files || []); input.remove(); importFiles(list, opt) })
+    input.addEventListener('change', () => { const list = Array.from(input.files || []); input.remove(); if (dir) importFiles(list, opt); else void offidiaRouteFiles(list, opt) }) // offidia 문서는 고르기 창으로
     document.body.append(input)
     input.click() // 클릭(사용자 제스처) 안에서
     return true
@@ -637,18 +637,30 @@ function openImportDialog() {
     { label: tt('offidia에서…'), run: () => { offidiaPickFile({ parent: where.value || null }); return true } }, // 파일을 고른 뒤 페이지를 고른다(import-offidia.js)
     { label: tt('폴더 선택…'), run: () => pick(true) }, { label: tt('파일 선택…'), primary: true, run: () => pick(false) }] })
 }
-/** 끌어다 놓은 폴더(FileSystemDirectoryEntry)들 → 경로(relPath)를 단 File 목록. 점으로 시작하는 폴더는 열지 않는다(.obsidian이 있었는지만 센다) */
-async function importDirFiles(roots) {
+/** 끌어다 놓은 폴더들 → 경로(relPath)를 단 File 목록. 점으로 시작하는 폴더는 열지 않는다(.obsidian이 있었는지만 센다).
+ *  handles: 같은 폴더들의 핸들(File System Access, 약속) — 있으면 먼저 쓴다. 파일로 연 페이지(file://)에서는 Chrome이
+ *  옛 방식(FileSystemDirectoryEntry.readEntries)을 EncodingError로 막는다. 읽지 못했으면 error에 까닭을 담는다 */
+async function importDirFiles(roots, handles = []) {
   const out = []
-  let vault = false
+  let vault = false, error = ''
+  const why = (err) => (err && err.message ? err.message : String(err))
+  const hs = await Promise.all(handles)
+  if (hs.length === roots.length && hs.every((x) => x && x.kind === 'directory')) {
+    const walkH = async (hd, path) => {
+      if (hd.kind === 'file') { const f = await hd.getFile(); f.relPath = path; out.push(f); return }
+      if (hd.name.startsWith('.')) { if (hd.name === '.obsidian') vault = true; return }
+      for await (const c of hd.values()) await walkH(c, path + '/' + c.name)
+    }
+    try { for (const hd of hs) await walkH(hd, hd.name); return { files: out, vault, error } } catch (err) { out.length = 0; vault = false; error = why(err) } // 옛 방식으로 다시
+  }
   const read = (dir) => new Promise((ok) => {
     const r = dir.createReader(), all = []
-    const step = () => r.readEntries((list) => { if (!list.length) ok(all); else { all.push(...list); step() } }, () => ok(all)) // 한 번에 100개씩 준다
+    const step = () => r.readEntries((list) => { if (!list.length) ok(all); else { all.push(...list); step() } }, (err) => { error = error || why(err); ok(all) }) // 한 번에 100개씩 준다
     step()
   })
   const walk = async (en, path) => {
     if (en.isFile) {
-      const f = await new Promise((ok) => en.file(ok, () => ok(null)))
+      const f = await new Promise((ok) => en.file(ok, (err) => { error = error || why(err); ok(null) }))
       if (f) { f.relPath = path; out.push(f) }
       return
     }
@@ -656,24 +668,27 @@ async function importDirFiles(roots) {
     for (const c of await read(en)) await walk(c, path + '/' + c.name)
   }
   for (const en of roots) await walk(en, en.name)
-  return { files: out, vault }
+  return { files: out, vault, error: out.length ? '' : error }
 }
 /** 창에 끌어다 놓은 파일 중 가져올 수 있는 것이 있으면 가져온다(이미지만 있으면 기존처럼 블록으로 넣는다). */
 function importDrop(e) {
   const files = Array.from(e.dataTransfer.files || [])
-  // 폴더(옵시디언 볼트 · Markdown 폴더): 항목은 drop 처리 중에 동기로 받아 두어야 한다
-  const dirs = Array.from(e.dataTransfer.items || []).map((it) => (it.kind === 'file' && it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter((en) => en && en.isDirectory)
+  // 폴더(옵시디언 볼트 · Markdown 폴더): 항목과 핸들은 drop 처리 중에 동기로 받아 두어야 한다
+  const items = Array.from(e.dataTransfer.items || []).filter((it) => it.kind === 'file')
+  const ens = items.map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null))
+  const dirs = ens.filter((en) => en && en.isDirectory)
   if (dirs.length) {
+    const handles = items.filter((_, i) => ens[i] && ens[i].isDirectory).map((it) => (it.getAsFileSystemHandle ? it.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null)))
     if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return true }
-    importDirFiles(dirs).then(({ files: list, vault }) => {
-      if (!list.length) { toast(tt('폴더에 가져올 파일이 없습니다')); return }
+    importDirFiles(dirs, handles).then(({ files: list, vault, error }) => {
+      if (!list.length) { toast(error ? tt('폴더를 읽지 못했습니다: {error}', { error }) : tt('폴더에 가져올 파일이 없습니다'), error ? 6000 : 2800); return }
       importFiles(list, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter, obsidian: vault })
     })
     return true
   }
   if (!files.some((f) => IMPORT_KINDS.test(extOf(f.name)))) return false
   if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return true }
-  importFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter })
+  void offidiaRouteFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }) // offidia 문서는 고르기 창으로, 나머지는 importFiles
   return true
 }
 

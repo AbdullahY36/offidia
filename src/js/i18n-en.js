@@ -2437,7 +2437,7 @@ I18N.en = {
   '노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지': 'Notion export zip (“Markdown & CSV” or “HTML”) — including subpages, images, and databases',
   '노션 API — zip 없이 통합 시크릿으로 바로 (아래 “노션에서…”). 속성 유형·관계형·아이콘·커버까지': 'Notion API — straight from an integration secret, no zip (“From Notion…” below). Includes property types, relations, icons and covers',
   '옵시디언 볼트 — 볼트 폴더(“폴더 선택…”)나 그 zip. [[위키링크]]·첨부·콜아웃·폴더 노트까지': 'Obsidian vault — the vault folder (“Choose folder…”) or its zip. Includes [[wikilinks]], attachments, callouts and folder notes',
-  'offidia 문서 (.html · JSON) — 페이지를 골라 이 문서에 합칩니다(아래 “offidia에서…”). 파일 선택 · 끌어다 놓기로 넣으면 전부 합칩니다': 'offidia documents (.html · JSON) — pick pages to merge into this document (“From offidia…” below). Choosing or dropping the file merges everything',
+  'offidia 문서 (.html · JSON) — 고르기 창에서 페이지를 골라 이 문서에 합칩니다': 'offidia document (.html · JSON) — pick the pages to merge into this document',
   'offidia에서…': 'From offidia…',
   'CSV — 새 데이터베이스로': 'CSV — as a new database',
   'Word (.docx) — 제목·목록·표·서식·링크·그림': 'Word (.docx) — headings, lists, tables, formatting, links, and images',
@@ -2448,6 +2448,7 @@ I18N.en = {
   '노션에서…': 'From Notion…',
   '폴더 선택…': 'Choose folder…',
   '폴더에 가져올 파일이 없습니다': 'There are no files to import in the folder',
+  '폴더를 읽지 못했습니다: {error}': 'Couldn’t read the folder: {error}',
 
   // import-obsidian-base.js
   'YAML을 읽지 못했습니다': 'Could not read the YAML',

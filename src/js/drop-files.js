@@ -10,6 +10,17 @@ function showDropCover() {
   coverTimer = setTimeout(hideDropCover, 250)
 }
 function hideDropCover() { clearTimeout(coverTimer); if (dropCover) { dropCover.remove(); dropCover = null } }
+/** 놓은 HTML 파일이 연결할 파일인가: 지금 연결한 파일 · 이 문서가 든 파일 · 빈 셸(문서 블록이 빈 offidia) · 읽을 수 없는 문서(연결이 알린다).
+ *  다른 문서가 든 offidia 파일이나 보통 HTML이면 false(가져온다) */
+async function dropConnects(handle) {
+  if (F.handle && F.handle.isSameEntry && (await F.handle.isSameEntry(handle).catch(() => false))) return true
+  let text
+  try { text = await (await handle.getFile()).text() } catch { return true }
+  const block = extractDocBlock(text)
+  if (block === null) return false
+  const disk = block ? parseDocText(block) : null
+  return !block || !disk || disk.docId === S.doc.docId
+}
 function onWindowDrop(e) {
   if (e.defaultPrevented || !hasFiles(e)) return
   e.preventDefault()
@@ -17,8 +28,12 @@ function onWindowDrop(e) {
   const items = Array.from(e.dataTransfer.items || []).filter((it) => it.kind === 'file')
   const htmlItem = items.find((it) => /\.html?$/i.test((it.getAsFile() || {}).name || ''))
   if (htmlItem && hasFsa && htmlItem.getAsFileSystemHandle) {
+    const files = Array.from(e.dataTransfer.files || []) // drop 처리가 끝나면 비워진다
     htmlItem.getAsFileSystemHandle().then(async (handle) => { // drop 처리 중에 동기로 불러야 한다
-      if (handle && handle.kind === 'file' && (await adopt(handle, true))) { setMode('edit'); toast(tt('{name}에 연결했습니다', { name: handle.name })) }
+      if (!handle || handle.kind !== 'file') return
+      // 편집 중에 다른 offidia 문서 · 보통 HTML을 놓으면 가져온다(offidia 문서는 고르기 창). 이 문서의 파일 · 빈 셸이면 연결
+      if (S.mode === 'edit' && !(await dropConnects(handle))) { void offidiaRouteFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }); return }
+      if (await adopt(handle, true)) { setMode('edit'); toast(tt('{name}에 연결했습니다', { name: handle.name })) }
     })
     return
   }

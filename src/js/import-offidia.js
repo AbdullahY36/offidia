@@ -1,5 +1,6 @@
 // ---- offidia 문서에서 가져오기: 다른 offidia HTML 파일(또는 문서 JSON)의 페이지 나무를 보고, 고른 페이지만 이 문서에 합친다 ----
-// "파일 선택…" · 끌어다 놓기로 넣은 offidia 문서는 통째로 합친다(import.js). 여기서는 고른 페이지와 그 하위만 넣는다.
+// 가져오기 대화상자의 "offidia에서…" · "파일 선택…" · 창에 끌어다 놓기로 들어온 offidia 문서는 모두 고르기 창을 거친다(offidiaRouteFiles).
+// 고르지 않고 통째로 합치는 것은 스크립트 API importFiles(import.js)뿐이다. 여기서는 고른 페이지와 그 하위만 넣는다.
 // 고르지 않은 페이지를 가리키던 것은 정리한다: 멘션 · 링크 → 글자, 하위 페이지 블록 → 뺀다, 링크된 보기 → 고른 원본의 탭만(없으면 뺀다),
 // 관계형(대상 데이터베이스를 고르지 않음) → 이어진 행의 제목을 적은 텍스트 속성(그 관계형에 기댄 롤업은 뺀다), 버튼의 페이지 · 데이터베이스 → 비운다.
 // 데이터베이스를 고르면 행 · 행 템플릿 · 행 안의 하위 페이지까지 함께 온다. 페이지 템플릿 · 사용자 이모지는 고르면 함께 합친다.
@@ -218,14 +219,36 @@ function offidiaPickFile(opt = {}) {
 /** 파일 하나 → 고르기 → 가져오기 */
 async function offidiaImportFile(file, opt = {}) {
   if (importBusy()) return null
-  if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return null } }
   let doc
   try { doc = offidiaParse(file.name, decodeText(new Uint8Array(await file.arrayBuffer()))) } catch (err) {
     toast(tt('{name}을 열지 못했습니다: {error}', { name: file.name, error: err && err.message ? err.message : err }), 6000)
     return null
   }
-  const pick = await offidiaPickDialog(doc, file.name, opt)
+  return offidiaPickRun(doc, file.name, opt)
+}
+/** 읽은 문서 → 고르기 → 가져오기. 취소하면 null */
+async function offidiaPickRun(doc, fileName, opt = {}) {
+  if (importBusy()) return null
+  if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return null } }
+  const pick = await offidiaPickDialog(doc, fileName, opt)
   return pick ? offidiaRun(doc, pick) : null
+}
+/** "파일 선택…" · 끌어다 놓기로 들어온 파일들: offidia 문서(.html · .json)는 하나씩 고르기 창으로, 나머지는 그 뒤에 importFiles로.
+ *  offidia 문서인지는 열어 봐야 안다 — 아니면(보통 HTML · 노션 HTML · 다른 JSON · 블록이 빈 문서) 나머지와 함께 importFiles가 읽고 알린다.
+ *  폴더에서 고른 파일(경로가 있는 것)은 폴더 나무의 페이지라 열어 보지 않는다 */
+async function offidiaRouteFiles(files, opt = {}) {
+  files = Array.from(files || [])
+  if (!files.length || importBusy()) return
+  const docs = [], rest = []
+  for (const f of files) {
+    let doc = null
+    if (/^(html?|json)$/.test(extOf(f.name)) && !(f.relPath || f.webkitRelativePath)) {
+      try { doc = offidiaParse(f.name, decodeText(new Uint8Array(await f.arrayBuffer()))) } catch { /* offidia 문서가 아니다 */ }
+    }
+    if (doc) docs.push([f.name, doc]); else rest.push(f)
+  }
+  for (const [name, doc] of docs) await offidiaPickRun(doc, name, opt) // 취소해도 다음 것은 묻는다
+  if (rest.length) await importFiles(rest, opt)
 }
 /** 스크립트 API: offidia.importOffidia(원본, { parent?, only?, templates?, emojis? }) — 대화상자 없이(진행 창 · 요약은 띄운다).
  *  원본: File · offidia HTML 글 · 문서 JSON 글 · 문서 객체. only: 가져올 페이지 id 목록(그 하위까지 · 없으면 전부) */

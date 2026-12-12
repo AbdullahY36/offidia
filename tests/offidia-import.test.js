@@ -147,15 +147,54 @@ const html = (d) => `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>$
   ok(src.db.props.find((p) => p.name === 'Tasks').type === 'text' && d2.pages.filter((p) => p.parent === src.id).every((r) => !r.props || !('back' in r.props)), 'api: back-relation to the unpicked database also becomes text')
   ok(!(d2.emojis || []).filter((e) => e.name === 'party')[1] && (d2.templates || []).length === t0 + 1, 'api: templates · emojis only when asked')
 
+  // ---- 끌어다 놓기: offidia 문서는 고르기 창으로, 함께 놓은 다른 파일은 그 뒤에 ----
+  const nD = (await doc()).pages.length
+  await page.evaluate((t) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([t], 'dropped.html', { type: 'text/html' }))
+    dt.items.add(new File(['# Side note\n\nhello'], 'side.md', { type: 'text/markdown' }))
+    document.querySelector('.page').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }))
+  }, html(OTHER))
+  await title('offidia 문서에서 가져올 페이지')
+  ok(/dropped\.html/.test(await page.textContent('.oi-modal .x-note')) && (await doc()).pages.length === nD, 'drop: an offidia file opens the picker instead of merging everything')
+  await page.click('.oi-modal .ni-all input') // 모두 끄기
+  await page.click(row('Zed') + ' input')
+  await page.click('.oi-modal .acts .primary')
+  await title('가져오기 완료')
+  ok(/페이지 1개/.test(await page.textContent('.modal')), 'drop: only the picked page comes in')
+  await page.click('.modal .acts button:has-text("확인")')
+  await page.waitForFunction(() => window.offidia.doc().pages.some((p) => p.title === 'Side note'), null, { timeout: 15000 })
+  await title('가져오기 완료')
+  await page.click('.modal .acts button:has-text("확인")')
+  const dD = await doc()
+  eq('drop: … then the other dropped file is imported', dD.pages.slice(nD).map((p) => p.title).sort(), ['Side note', 'Zed'])
+
+  // ---- 파일 선택…: offidia 문서는 고르기 창으로(취소하면 그대로) ----
+  await ev('openImportDialog()')
+  await title('가져오기')
+  const [ch2] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .acts button:has-text("파일 선택…")')])
+  await ch2.setFiles({ name: 'picked.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(OTHER)) })
+  await title('offidia 문서에서 가져올 페이지')
+  ok(/picked\.json/.test(await page.textContent('.oi-modal .x-note')), 'file select: an offidia JSON opens the picker too')
+  await page.click('.modal .acts button:has-text("취소")')
+  await page.waitForTimeout(200)
+  eq('file select: cancel imports nothing', (await doc()).pages.length, dD.pages.length)
+  // 보통 HTML은 예전처럼 한 페이지로
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['<html><head><title>Web page</title></head><body><p>web body</p></body></html>'], 'web.html', { type: 'text/html' })); document.querySelector('.page').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })) })
+  await title('가져오기 완료')
+  await page.click('.modal .acts button:has-text("확인")')
+  ok((await doc()).pages.some((p) => p.title === 'Web page' && /web body/.test(JSON.stringify(p.blocks))), 'drop: a plain HTML page is imported as a page, without the picker')
+
   // ---- offidia 문서가 아닌 파일 · 같은 문서 ----
   await page.evaluate(() => window.__ev('offidiaImportFile(new File(["<html><body>hi</body></html>"], "plain.html"))'))
   await page.waitForFunction(() => /plain\.html을 열지 못했습니다: offidia 문서가 아닙니다/.test((document.querySelector('.toast') || {}).textContent || ''))
   ok(!(await page.$('.modal-back')), 'not offidia: a toast, no dialog')
+  const nS = (await doc()).pages.length
   await page.evaluate(() => { window.__p = window.__ev('offidiaImportFile(new File([window.offidia.serialize()], "same.html"))') })
   await title('offidia 문서에서 가져올 페이지')
   ok(await page.isVisible('.oi-same'), 'same document: says the picked pages will be duplicated')
   await page.click('.modal .acts button:has-text("취소")')
-  eq('same document: cancel changes nothing', [(await page.evaluate(() => window.__p)), (await doc()).pages.length], [null, d2.pages.length])
+  eq('same document: cancel changes nothing', [(await page.evaluate(() => window.__p)), (await doc()).pages.length], [null, nS])
 
   ok(!T.errs.length, 'no console errors', T.errs.slice(0, 5))
   await T.browser.close(); process.exit(H.fails() ? 1 : 0)
