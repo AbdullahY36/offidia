@@ -22,15 +22,14 @@ no server, no install, no account.
 </div>
 
 > [!NOTE]
-> The interface is in Korean for now. The screenshots and clips below use an English sample document,
-> so you will see Korean menus next to English content. Labels are translated where they appear in this README,
-> for example **편집** (Edit) and **저장됨** (Saved).
+> The interface comes in English and Korean. It follows your browser's language; to switch, open the
+> **⋯** menu and choose **Language**.
 
 ## Why offidia
 
 - **One file is the whole app.** `offidia.html` holds the editor and your document. Copy it, mail it,
   keep it on a USB stick or in git. Whoever opens it gets both the notes and the app that edits them.
-- **It saves into itself.** In Chrome or Edge, press **✏️ 편집** (Edit) and pick the same file once.
+- **It saves into itself.** In Chrome or Edge, press **✏️ Edit** and pick the same file once.
   From then on every change is written back into the file as you type. Only the document block is
   rewritten; the app code stays byte-for-byte the same.
 - **The document is plain JSON.** It sits in a `<script type="application/offidia+json">` block, so a text
@@ -51,7 +50,7 @@ a line: `#`, `-`, `1.`, `[]`, `>`, `>>` (toggle), ` ``` ` and `---`. Inside a li
 `~~strike~~`, `` `code` `` and `$$math$$` turn into formatting as you type. Select text to get the
 formatting toolbar: bold, italic, underline, strike, code, highlight, link, comment, math and colors.
 
-The top bar shows **● 저장됨 · offidia.html** (Saved · offidia.html): the edit has already been written to the file.
+The top bar shows **● Saved · offidia.html**: the edit has already been written to the file.
 
 ![Typing a heading with the slash menu, a bullet with Markdown shortcuts, a to-do, then highlighting text from the toolbar and checking the to-do](docs/media/editing.gif)
 
@@ -100,9 +99,9 @@ monospace fonts, small text, full width, page lock, and light or dark themes (**
 
 ### Bring your notes in, take them out
 
-**가져오기** (Import) reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
+**Import** reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
 Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
-**내보내기** (Export) writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
+**Export** writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
 HTML or PDF, zipped when there is more than one file.
 
 ![Importing a Markdown file: headings, to-dos, a code block, a table and a quote become a new page](docs/media/import.gif)
@@ -112,7 +111,7 @@ HTML or PDF, zipped when there is more than one file.
 Because the document is JSON inside the file, anything that can write a file can update your notes.
 Here a small script opens the same `offidia.html` through its own file handle and rewrites only the
 document block: first it adds a task, then it marks two tasks done. The open editor checks the file every
-second, reloads the change and says **파일에서 바뀐 내용을 불러왔습니다** (Loaded the changes from the file).
+second, reloads the change and says **Loaded changes from the file**.
 If both sides changed, it asks which version to keep.
 
 ![A script adds a "Write the README" task and completes two others by editing the file; the board updates without a page refresh](docs/media/agent.gif)
@@ -124,13 +123,18 @@ If both sides changed, it asks which version to keep.
 - **Trash** for deleted pages and their sub-pages, cleaned up after 30 days by default.
 - **Templates**: meeting notes, to-do list, journal, project plan, reading list and weekly plan, plus your own pages saved as templates.
 - **Mentions**: link pages with `[[` or `@`, insert dates with `@today` or `@tomorrow` and set reminders, add emoji with `:name:`.
+- **AI chat** about the current page, plus any pages you add with `@`. It uses your own OpenAI or OpenRouter
+  API key; the key and the chat history stay in your browser and are never written into the file.
+- **Cloud saving**: connect the document to Dropbox or Google Drive and it is saved there as you type,
+  straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
 - **Undo and redo**, including imports and version restores.
 
 ## Getting started
 
-1. Download [`offidia.html`](offidia.html) from this repository.
+1. Build `offidia.html`: clone this repository and run `node tools/build.mjs`. It needs only Node.js, no packages,
+   and writes `offidia.html` to the repository root.
 2. Open it in **Chrome** or **Edge**.
-3. Click **✏️ 편집** (Edit) in the top-right corner and choose the same `offidia.html` file to allow writing to it.
+3. Click **✏️ Edit** in the top-right corner and choose the same `offidia.html` file to allow writing to it.
    Your changes are now saved into the file as you type. Next time you open it, the browser only asks to confirm the permission.
 
 Firefox and Safari do not have the File System Access API, so they cannot write back into the file.
@@ -173,7 +177,7 @@ Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead o
 </script>
 ```
 
-- Every `<` inside the JSON is written as `<`, so the block can never close itself early.
+- Every `<` inside the JSON is written as `\u003c`, so the block can never close itself early.
 - A page is `{ "id", "title", "icon", "parent", "blocks": [...] }`. A database is a page with a `db` field
   (`{ "props", "views" }`); its child pages are the rows, with their values in `props`.
 - Blocks look like `{ "type": "p", "html": "…" }`, `{ "type": "code", "text": "…", "lang": "js" }` or
@@ -197,7 +201,7 @@ offidia.importFiles(files) // import File objects, like the Import dialog
 
 ## Development
 
-The `offidia.html` at the root is a build output. Edit the files in `src/` and rebuild.
+`offidia.html` is a build output and is not committed. Edit the files in `src/` and rebuild.
 
 ```text
 src/
