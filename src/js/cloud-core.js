@@ -14,8 +14,9 @@
 // · 저장 자리(localStorage. 문서 · 저장 파일 · 내보내기에는 들어가지 않는다):
 //     offidia:cloud-apps            { dropbox: { appKey }, gdrive: { clientId, clientSecret } } — 대화상자에서 넣은 앱 키
 //     offidia:cloud-auth:<공급자>    { refresh, access, exp, account } — 로그인 토큰
-//     offidia:cloud-link:<시작 docId> { p, id, name } — 이 HTML 파일로 열면 이어 붙을 클라우드 파일.
+//     offidia:cloud-link:<시작 docId> { p, id, name, auto? } — 이 HTML 파일로 열면 이어 붙을 클라우드 파일.
 //       시작 docId는 부팅 때 문서의 것(cloudHome)이다. 클라우드에서 다른 문서를 열어도 이 파일을 다시 열면 그 문서로 이어진다.
+//       auto: 열 때 묻지 않고 잇는다(띠에서 "다음부터 묻지 않고 연결"을 골랐다). 없으면 열 때마다 먼저 묻는다.
 //   file:// 로 연 HTML들은 저장소를 함께 쓴다(Chrome). 그래서 권한을 가장 좁게 받는다:
 //   Dropbox는 App folder(앱 폴더만), Google은 drive.file(offidia가 만든 파일만).
 const CLOUD_BUILTIN = { dropbox: { appKey: '' }, gdrive: { clientId: '', clientSecret: '' } }
@@ -86,17 +87,24 @@ async function cloudCall(id, req) {
   if (res.status === 401) throw cloudError('NotAllowedError', tt('{service} 권한이 없습니다', { service: CLOUD[id].name }) + (CLOUD[id].errText(res) ? ` (${CLOUD[id].errText(res)})` : ''))
   return res
 }
-/** 시간 제한이 있는 fetch. 본문까지 읽어 { status, ok, headers, body, json() }를 돌려준다. 연결 실패는 NetworkError */
+const cloudAborted = () => cloudError('AbortError', tt('클라우드 연결을 중단했습니다'))
+/**
+ * 시간 제한이 있는 fetch. 본문까지 읽어 { status, ok, headers, body, json() }를 돌려준다. 연결 실패는 NetworkError.
+ * signal: 사용자가 [중단]을 누르면 끊는다(AbortError). 내려받는 중이어도 바로 멈춘다.
+ */
 async function cloudFetch(url, opt = {}) {
-  const { timeout = CLOUD_TIMEOUT, ...rest } = opt
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
+  const { timeout = CLOUD_TIMEOUT, signal, ...rest } = opt
+  if (signal && signal.aborted) throw cloudAborted()
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout), stop = () => ctl.abort()
+  if (signal) signal.addEventListener('abort', stop)
   try {
     const r = await fetch(url, { ...rest, signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' })
     const body = await r.text()
     return { status: r.status, ok: r.ok, headers: r.headers, body, json() { try { return JSON.parse(body) } catch { return null } } }
   } catch (e) {
+    if (signal && signal.aborted) throw cloudAborted()
     throw cloudError('NetworkError', e && e.name === 'AbortError' ? tt('클라우드가 응답하지 않습니다(시간 초과)') : tt('클라우드에 연결할 수 없습니다(네트워크를 확인하세요)'))
-  } finally { clearTimeout(timer) }
+  } finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', stop) }
 }
 // PKCE(RFC 7636): 브라우저 안에서 비밀키 없이 로그인 코드를 토큰으로 바꾼다
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -108,18 +116,27 @@ const utf8Len = (s) => new TextEncoder().encode(s).length
 // sync-file.js · sync-connect.js가 쓰는 모양: name, getFile() → { name, size, lastModified, rev, text() },
 // queryPermission/requestPermission, 그리고 클라우드만의 save(text, stamp) → 새 파일 정보.
 // ref: { id, name, path? } — 공급자가 파일을 가리키는 값. 정보를 받을 때마다 이름 · 경로를 새로 고친다(다른 곳에서 바꿨을 수 있다).
-function cloudHandle(id, ref) {
+// signal: 다시 잇는 동안의 [중단](cloudResume). 끊기면 읽기가 AbortError로 멈춘다. 이은 뒤에는 null로 둔다(저장 · 감시와는 상관없다).
+// onStep('stat' | 'read'): 지금 하는 일(띠의 진행 표시)
+function cloudHandle(id, ref, signal = null) {
   const P = CLOUD[id]
+  const live = () => { if (hd.signal && hd.signal.aborted) throw cloudAborted() }
   const hd = {
     kind: 'file', cloud: id, ref: { id: ref.id, name: ref.name || '', ...(ref.path ? { path: ref.path } : null) }, name: ref.name || '', pace: CLOUD_PACE,
+    signal, onStep: null,
     note(m) { if (m && m.name) hd.name = hd.ref.name = m.name; if (m && m.path) hd.ref.path = m.path; return m },
     async queryPermission() { return cloudAuth(id) ? 'granted' : 'prompt' },
     async requestPermission() { return cloudAuth(id) ? 'granted' : 'denied' },
     async getFile() {
-      const m = hd.note(await P.stat(hd.ref))
+      live(); if (hd.onStep) hd.onStep('stat')
+      const m = hd.note(await P.stat(hd.ref, hd.signal)); live()
       const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev,
         // 내려받은 내용의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다)
-        async text() { const r = hd.note(await P.read(hd.ref, m)); file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text } }
+        async text() {
+          live(); if (hd.onStep) hd.onStep('read', m.size)
+          const r = hd.note(await P.read(hd.ref, m, hd.signal)); live()
+          file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text
+        } }
       return file
     },
     async save(text, stamp) {
@@ -132,44 +149,120 @@ function cloudHandle(id, ref) {
 
 // ---- 이 HTML 파일이 이어 붙을 클라우드 파일 ----
 function cloudLink() { const l = lsGet(cloudLinkKey(), null); return isObj(l) && CLOUD[l.p] && typeof l.id === 'string' && l.id ? l : null }
-function cloudRemember(hd) { lsSet(cloudLinkKey(), { p: hd.cloud, id: hd.ref.id, name: hd.name, ...(hd.ref.path ? { path: hd.ref.path } : null) }) }
+/** 이 HTML 파일이 이어 붙을 파일로 기억한다. auto를 주지 않으면 같은 파일일 때 원래 값(열 때 묻지 않고 잇기)을 그대로 둔다 */
+function cloudRemember(hd, auto) {
+  const old = cloudLink()
+  const on = auto != null ? !!auto : !!(old && old.auto && old.p === hd.cloud && old.id === hd.ref.id)
+  lsSet(cloudLinkKey(), { p: hd.cloud, id: hd.ref.id, name: hd.name, ...(hd.ref.path ? { path: hd.ref.path } : null), ...(on ? { auto: true } : null) })
+}
+function cloudSetAuto(on) {
+  const l = cloudLink()
+  if (!l) return
+  const { auto, ...rest } = l
+  lsSet(cloudLinkKey(), on ? { ...rest, auto: true } : rest)
+}
 function cloudForget() { lsSet(cloudLinkKey(), null) }
 
+// ---- 다시 잇기: 묻기 · 진행 · 중단 ----------------------------------------------------------
+// 이으면 화면이 클라우드의 내용으로 바뀐다. 그래서 열 때 말없이 잇지 않는다:
+// · 처음에는 위쪽 띠에서 묻는다(cloudAskBar). "다음부터 묻지 않고 연결"을 고르고 이으면 link.auto를 남겨, 다음부터는 묻지 않는다.
+// · 잇는 동안에는 띠에 무엇을 하는지(파일 확인 · 내려받기)와 [중단]을 보인다(cloudBusyBar). 중단하면 받던 요청도 끊는다.
+//   자동으로 잇던 것을 중단하면 auto를 지운다: 다음에 열 때는 다시 묻는다.
+// · 묻지 않고 잇다가 못 이으면(로그인 만료 · 오프라인 …) 띠에 이유와 [다시 시도]를 남긴다(cloudFailBar).
+let cloudDeclined = false // 이번에 "나중에" · [중단] · 닫기를 골랐다: 다시 온라인이 돼도 저절로 잇지 않는다
+let cloudWantEdit = false // 열 때 편집 모드였다: 이으면 편집 모드로 돌아간다
+/** 열 때(부팅 · 임시본을 고른 뒤): 이어 둔 클라우드 파일이 있으면 묻는다. 자동 연결을 허락했으면 묻지 않고 잇는다 */
+function cloudStartup(wantEdit = false, interactive = false) {
+  const link = cloudLink()
+  if (!link || F.handle || cloudDraftPending()) return
+  cloudWantEdit = wantEdit
+  if (link.auto) void cloudResume(interactive, { auto: true })
+  else cloudAskBar(link)
+}
+
 /**
- * 기억해 둔 클라우드 파일에 다시 잇는다. interactive가 아니면 묻지 않고, 물어야 하면 잇지 않는다.
+ * 기억해 둔 클라우드 파일에 다시 잇는다. 띠에 진행 상황과 [중단]을 보인다.
+ * interactive: 사용자가 고른 연결이라 로그인 · 충돌 대화상자를 띄워도 된다. 아니면 묻지 않고, 못 이으면 띠에 이유를 남긴다.
  * 이 파일에서 직접 이은 것이라 클라우드의 문서가 다른 문서여도(다른 기기에서 처음 연 경우) 저장 안 된 변경이 없으면 불러온다.
+ * opt.auto: 묻지 않고 잇는 자동 연결이다(중단하면 다음부터 묻는다) · opt.setAuto: 이으면 자동 연결을 이 값으로 바꾼다.
+ * 돌려주는 값: true 연결됨 · false 못 이음 · null 사용자가 중단함
  */
-function cloudResume(interactive) {
+function cloudResume(interactive, opt = {}) {
   const link = cloudLink()
   if (!link || F.handle) return Promise.resolve(!!(F.handle && F.handle.cloud))
   if (cloudDraftPending()) return Promise.resolve(false) // 임시본을 어떻게 할지 먼저 고른다(이으면 클라우드 내용으로 바뀐다)
-  if (cloudResuming) return cloudResuming
-  const p = (async () => {
-    const P = CLOUD[link.p]
-    if (!cloudReady(link.p) || !cloudAuth(link.p)) return interactive ? cloudConnectFlow(link) : false
-    const hd = cloudHandle(link.p, link)
-    try { await hd.getFile() } catch (e) {
-      if (e && e.name === 'NotAllowedError') return interactive ? cloudConnectFlow(link) : false
-      if (e && e.name === 'NotFoundError') { cloudForget(); toast(tt('{service}에서 이어 둔 파일({name})을 찾을 수 없어 연결을 지웠습니다', { service: P.name, name: link.name }), 6000); return false }
-      if (interactive) toast(cloudErrMsg(e), 5000)
-      return false
+  if (cloudResuming) return cloudResuming.done
+  const job = { link, interactive, auto: !!opt.auto, setAuto: opt.setAuto, ctl: new AbortController(), stop: null, done: null }
+  // [중단]은 기다리지 않고 바로 끝낸다(토큰을 새로 받는 중이라도). 늦게 끝난 요청은 끊긴 신호를 보고 손대지 않는다
+  job.done = Promise.race([cloudResumeRun(job), new Promise((r) => { job.stop = () => r(null) })])
+  cloudResuming = job
+  const clear = () => { if (cloudResuming === job) cloudResuming = null }
+  job.done.then(clear, clear)
+  return job.done
+}
+async function cloudResumeRun(job) {
+  const { link, interactive } = job, P = CLOUD[link.p], sig = job.ctl.signal
+  const fail = (msg, login = false) => { if (!sig.aborted) cloudFailBar(link, msg, login); return false }
+  const quiet = (r) => { if (!sig.aborted) cloudBarHide(); return r }
+  // 로그인부터 다시: 연결 대화상자로 넘긴다. 이으면 띠에서 고른 것(묻지 않기 · 편집 모드)을 마저 한다
+  const relogin = async () => { quiet(); const ok = await cloudConnectFlow(link); if (ok) cloudResumed(job); return ok }
+  if (!cloudReady(link.p) || !cloudAuth(link.p)) {
+    if (interactive) return relogin()
+    return fail(tt('{service}에 다시 로그인해야 합니다', { service: P.name }), true)
+  }
+  const hd = cloudHandle(link.p, link, sig)
+  hd.onStep = (step, size) => cloudBusyBar(link, step, size)
+  cloudBusyBar(link, 'stat')
+  try { await hd.getFile() } catch (e) {
+    if (sig.aborted) return null
+    if (e && e.name === 'NotAllowedError') {
+      if (interactive) return relogin()
+      return fail(tt('{service} 로그인이 만료되었습니다', { service: P.name }), true)
     }
-    if (F.handle) return false // 기다리는 동안 다른 연결이 생겼다
-    const ok = await adopt(hd, interactive, true)
-    if (ok) {
-      cloudRemember(hd)
-      if (S.doc.docId !== cloudHome && ui.banner.hidden) checkDraft() // 다른 문서를 불러왔다: 그 문서의 임시본도 살핀다
-    }
-    return ok
-  })()
-  cloudResuming = p
-  const clear = () => { if (cloudResuming === p) cloudResuming = null }
-  p.then(clear, clear)
-  return p
+    if (e && e.name === 'NotFoundError') { quiet(); cloudForget(); toast(tt('{service}에서 이어 둔 파일({name})을 찾을 수 없어 연결을 지웠습니다', { service: P.name, name: link.name }), 6000); return false }
+    if (interactive) { quiet(); toast(cloudErrMsg(e), 5000); return false }
+    return fail(cloudErrMsg(e))
+  }
+  if (sig.aborted) return null
+  if (F.handle) return quiet(false) // 기다리는 동안 다른 연결이 생겼다
+  const before = docText(S.doc)
+  const ok = await adopt(hd, interactive, true)
+  hd.signal = null; hd.onStep = null // 여기부터는 저장 · 감시: [중단]과 상관없다
+  if (!ok) {
+    if (sig.aborted) return null
+    if (interactive) return quiet(false) // adopt가 이유를 알렸다
+    return fail(tt('확인할 것이 있어 바로 잇지 못했습니다'))
+  }
+  quiet() // 대개 adopt가 이미 걷었다(disconnect)
+  cloudRemember(hd)
+  const changed = docText(S.doc) !== before
+  toast(changed ? tt('{target}의 최신 내용을 불러왔습니다', { target: handleLabel(hd) }) : tt('{target}에 연결했습니다', { target: handleLabel(hd) }), 3500)
+  cloudResumed(job)
+  if (S.doc.docId !== cloudHome && !bannerKind()) checkDraft() // 다른 문서를 불러왔다: 그 문서의 임시본도 살핀다
+  return true
+}
+/** 다시 이은 뒤: 띠에서 고른 "다음부터 묻지 않고 연결"을 남기고, 열 때 편집 모드였으면 돌아간다 */
+function cloudResumed(job) {
+  if (job.setAuto != null) cloudSetAuto(job.setAuto)
+  cloudDeclined = false
+  if (cloudWantEdit) { cloudWantEdit = false; if (S.mode !== 'edit') setMode('edit') }
+}
+/** 띠의 [중단]: 잇던 것을 멈추고 지금 화면(이 파일의 내용)에 머문다 */
+function cloudStop() {
+  const job = cloudResuming
+  if (!job) return
+  job.ctl.abort(); job.stop()
+  cloudDeclined = true; cloudWantEdit = false
+  cloudBarHide()
+  if (job.auto) { cloudSetAuto(false); toast(tt('클라우드 연결을 중단했습니다. 다음에 열 때는 연결할지 먼저 묻습니다.'), 5000) }
+  else toast(tt('클라우드 연결을 중단했습니다'), 3500)
 }
 /** 임시본 복구 띠가 떠 있다(아직 고르지 않았다) */
-const cloudDraftPending = () => !!ui.banner && !ui.banner.hidden && !!lsGet(draftKey(), null)
-/** 임시본 안내(checkDraft)에서 고른 뒤: 복구했으면 물어 가며, 버렸으면 조용히 클라우드에 잇는다 */
-function cloudAfterDraft(restored) { if (!F.handle && cloudLink()) void cloudResume(restored) }
-// 오프라인이라 부팅 때 잇지 못했으면, 다시 온라인이 될 때 잇는다(묻지 않음 · 저장 안 된 변경이 있으면 잇지 않음)
-addEventListener('online', () => { if (S.doc && ui.banner && !F.handle && cloudLink()) void cloudResume(false) })
+const cloudDraftPending = () => bannerKind() === 'draft'
+/** 임시본 안내(checkDraft)에서 고른 뒤: 열 때처럼 묻는다(자동 연결이면 잇는다). 복구했으면 저장 안 된 변경이 있으니 물어 가며 잇는다 */
+function cloudAfterDraft(restored) { if (!F.handle && cloudLink()) cloudStartup(false, restored) }
+// 오프라인이라 자동 연결을 하지 못했으면, 다시 온라인이 될 때 잇는다(자동 연결일 때만 · 이번에 거절했으면 잇지 않음)
+addEventListener('online', () => {
+  const link = S.doc && ui.banner && !F.handle && !cloudDeclined && cloudLink()
+  if (link && link.auto && (!bannerKind() || bannerKind() === 'cloud-fail')) void cloudResume(false, { auto: true })
+})

@@ -1,10 +1,10 @@
 // ---- 부팅 --------------------------------------------------------------------
 async function resumeConnection(wantEdit, drafted = false) {
   if (cloudLink()) {
-    // 클라우드에 이어 둔 파일. 이 브라우저에 올리지 못한 임시본이 남아 있으면 바로 잇지 않는다:
-    // 이으면 클라우드 내용으로 화면이 바뀐다. 임시본 띠에서 복구하거나 버린 뒤에 잇는다(cloudAfterDraft).
-    const ok = !drafted && (await cloudResume(false))
-    if (wantEdit) { if (ok) setMode('edit'); else if (!drafted) toast(tt('편집을 이어가려면 ✏️ 편집을 누르세요'), 4000) }
+    // 클라우드에 이어 둔 파일. 이으면 화면이 클라우드 내용으로 바뀌므로 띠에서 먼저 묻는다(자동 연결을 허락했으면
+    // 묻지 않고 잇되, 진행 상황과 [중단]을 띠에 보인다). 이 브라우저에 올리지 못한 임시본이 남아 있으면
+    // 임시본 띠에서 복구하거나 버린 뒤에 묻는다(cloudAfterDraft).
+    if (!drafted) cloudStartup(wantEdit)
     return
   }
   // 권한이 이미 "항상 허용"이면 묻지 않고 다시 연결된다 → 보기 모드에서도 파일 변경이 실시간으로 반영된다.
@@ -35,9 +35,8 @@ function boot() {
   changeHooks.push(onDocChanged)
   initInputExtras()
   if (broken) {
-    ui.banner.replaceChildren(h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' },
-      tt('이 파일의 문서 블록(#{id})을 읽을 수 없어 시작 문서를 보여 줍니다. 텍스트 편집기로 JSON을 확인하세요. 이 상태에서는 파일에 연결해도 덮어쓰지 않습니다.', { id: DOC_BLOCK_ID })))
-    ui.banner.hidden = false
+    showBanner('broken', [h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' },
+      tt('이 파일의 문서 블록(#{id})을 읽을 수 없어 시작 문서를 보여 줍니다. 텍스트 편집기로 JSON을 확인하세요. 이 상태에서는 파일에 연결해도 덮어쓰지 않습니다.', { id: DOC_BLOCK_ID }))])
     return
   }
   const drafted = checkDraft()
