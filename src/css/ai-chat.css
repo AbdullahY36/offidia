@@ -35,6 +35,8 @@ body.ai-open .ai-fab{display:none}
 .ai-sug .icn{width:17px;height:17px;flex:none;color:var(--accent)}
 .ai-nokey{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .ai-nokey p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.ai-notools{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.ai-model-btn.no-tools{color:var(--warn)}
 .ai-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
 .ai-pill:hover{background:var(--hover)}
 .ai-pill .icn{width:14px;height:14px}

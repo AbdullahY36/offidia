@@ -11,7 +11,9 @@
 // · 응답: 받는 대로 그린다. 복사 · 다시 생성 · 페이지에 추가(편집 모드, 마지막으로 글을 고치던 블록 뒤 또는 페이지 끝).
 // 창을 닫아도 받던 응답 · 작업은 이어 간다(허용을 기다리면 알림). 창 모양(띄움/고정, 너비)만 이 브라우저에 기억한다.
 const AC = { fab: null, el: null, open: false, mode: 'float', w: 400, chat: null, cur: true, extra: [], busy: null, lastBlock: null, live: null, frame: 0, pinned: true, perm: 'ask', p: {} }
-const AI_NO_TOOLS = new Set() // 도구 호출을 못 하는 '프로바이더:모델'(이 탭에서 한 번 거절당하면 다시 tools를 보내지 않는다)
+const AI_NOTOOLS_NOTE = tt('이 모델은 도구 호출을 지원하지 않아 페이지를 직접 읽거나 바꿀 수 없습니다. 작업을 맡기려면 도구를 지원하는 모델로 바꾸세요.')
+/** 지금 모델이 도구를 못 쓰는 줄 알면(못 씀 · 채팅 불가) 그 판정. 모르거나 쓰면 '' */
+const aiNoToolsNow = (p) => { const t = p ? aiToolSupport(p.id, aiModelOf(p)).tools : ''; return t === 'no' || t === 'nochat' ? t : '' }
 const AI_PERM_UI = {
   ask: { icon: 'pen-line', label: tt('편집 전 묻기'), hint: tt('페이지를 바꾸기 전에 허용을 묻습니다') },
   auto: { icon: 'zap', label: tt('편집 자동 허용'), hint: tt('이 대화에서는 묻지 않고 바꿉니다') },
@@ -202,6 +204,11 @@ function aiHelloEl() {
     p ? null : h('div', { class: 'ai-nokey' },
       h('p', null, tt('AI를 쓰려면 OpenAI 또는 OpenRouter API 키가 필요합니다. 키는 이 브라우저에만 저장됩니다.')),
       h('button', { type: 'button', class: 'ai-pill', onclick: aiOpenSettings }, svgIcon('key-round'), tt('AI 프로바이더 설정'))),
+    // 도구를 못 쓰는 모델이면 미리 알린다(질문에 답만 한다)
+    p && aiNoToolsNow(p) ? h('div', { class: 'ai-nokey ai-notools' },
+      h('p', null, aiNoToolsNow(p) === 'nochat' ? tt('지금 모델({model})은 채팅 모델이 아닙니다. 설정에서 다른 모델을 고르세요.', { model: aiModelOf(p) })
+        : tt('지금 모델({model})은 도구를 못 써서 질문에 답만 하고 페이지를 읽거나 바꾸지 못합니다. 작업을 맡기려면 도구를 쓰는 모델로 바꾸세요.', { model: aiModelOf(p) })),
+      h('button', { type: 'button', class: 'ai-pill', onclick: aiOpenSettings }, svgIcon('settings'), tt('모델 바꾸기'))) : null,
     h('div', { class: 'ai-sugs' }, list))
 }
 const aiMostlyKorean = (t) => { const ko = (t.match(/[가-힯]/g) || []).length, en = (t.match(/[a-z]/gi) || []).length; return ko * 2 >= en }
@@ -303,8 +310,14 @@ function aiPaintChips() {
       AC.cur || AC.extra.length ? null : h('span', null, tt('페이지 추가'))))
 }
 function aiPaintModel() {
-  const p = aiProvider()
-  AC.p.model.replaceChildren(svgIcon('sparkles'), h('span', null, p ? `${p.name} · ${aiModelOf(p)}` : tt('프로바이더 설정 필요')), svgIcon('chevron-down'))
+  const p = aiProvider(), s = p && aiToolSupport(p.id, aiModelOf(p)), bad = aiNoToolsNow(p)
+  // 그대로면 다시 그리지 않는다: 창에 초점이 들어올 때(focusin)도 부르는데, 누르는 중인 글자를 갈아 끼우면 click이 오지 않는다
+  const sig = p ? `${p.id}|${aiModelOf(p)}|${s.tools}|${s.from}` : ''
+  if (AC.p.model.dataset.sig === sig && AC.p.model.firstChild) return
+  AC.p.model.dataset.sig = sig
+  AC.p.model.replaceChildren(svgIcon(bad ? 'ban' : 'sparkles'), h('span', null, p ? `${p.name} · ${aiModelOf(p)}` : tt('프로바이더 설정 필요')), svgIcon('chevron-down'))
+  AC.p.model.classList.toggle('no-tools', !!bad)
+  AC.p.model.title = tt('프로바이더 · 모델') + (s ? ' · ' + AI_TOOLS_UI[s.tools].text : '')
 }
 /** 허용을 묻는 중에 입력칸에 글이 있으면: 보내기 = 거부하고 그 말을 전하기 */
 const aiFeedbackReady = () => !!(AC.busy && AC.busy.wait && AC.p.input && AC.p.input.value.trim())
@@ -368,13 +381,13 @@ function aiSend(text) {
 /** 에이전트 루프: 묻고 → 도구를 부르면 실행해 결과를 붙이고 → 다시 묻는다. 도구 없이 답하거나, 실패 · 멈춤 · 거부이거나,
  *  AI_MAX_STEPS번이면 끝. 맥락 페이지는 단계마다 다시 읽는다(도구가 바꿨을 수 있다). */
 async function aiRun(p, pages) {
-  const chat = AC.chat, model = aiModelOf(p), key = p.id + ':' + model
+  const chat = AC.chat, model = aiModelOf(p)
   const ctl = typeof AbortController === 'function' ? new AbortController() : null
   const busy = AC.busy = { ctl, chat, msg: null, phase: 'stream', wait: null }
   try {
     for (let step = 1; ; step++) {
       const perm = AI_PERMS.includes(chat.perm) ? chat.perm : 'ask'
-      const tools = AI_NO_TOOLS.has(key) ? null : aiToolSpecs(perm)
+      const tools = aiNoToolsNow(p) ? null : aiToolSpecs(perm) // 도구를 못 쓰는 줄 아는 모델에는 보내지 않는다
       const history = aiApiMessages(chat.messages)
       const msg = { role: 'assistant', content: '', at: nowIso(), model: `${p.name} · ${model}` }
       chat.messages.push(msg)
@@ -389,7 +402,11 @@ async function aiRun(p, pages) {
         else msg.error = (e && e.message) || tt('응답을 받지 못했습니다')
         break
       }
-      if (r.noTools) { AI_NO_TOOLS.add(key); msg.note = tt('이 모델은 도구 호출을 지원하지 않아 페이지를 직접 읽거나 바꿀 수 없습니다. 작업을 맡기려면 도구를 지원하는 모델로 바꾸세요.') }
+      // 써 본 결과를 기억한다(모델을 고를 때 보인다). 도구 없이 답하면 대화마다 한 번 알린다
+      if (r.noTools) aiLearnTools(p.id, model, 'no')
+      else if (r.toolsOk && aiToolSupport(p.id, model).from !== 'tried') aiLearnTools(p.id, model, 'yes')
+      if ((r.noTools || !tools) && !chat.messages.some((m) => m.note === AI_NOTOOLS_NOTE)) msg.note = AI_NOTOOLS_NOTE
+      if (r.noTools && AC.chat === chat) aiPaintModel()
       if (!r.toolCalls.length) { if (!msg.content.trim()) msg.error = tt('빈 응답을 받았습니다'); break }
       msg.tool_calls = r.toolCalls
       busy.phase = 'tools'
@@ -508,7 +525,8 @@ function aiModelMenu(anchor) {
   for (const id of AI_IDS) {
     const p = aiProvider(id)
     if (!p) continue
-    items.push({ label: `${p.name} · ${aiModelOf(p)}`, hint: p.model ? tt('설정한 모델') : tt('기본 모델'), icon: 'sparkles', checked: cur && cur.id === id,
+    const t = aiToolSupport(id, aiModelOf(p)).tools
+    items.push({ label: `${p.name} · ${aiModelOf(p)}`, hint: (p.model ? tt('설정한 모델') : tt('기본 모델')) + ' · ' + AI_TOOLS_UI[t].short, icon: t === 'no' || t === 'nochat' ? 'ban' : 'sparkles', checked: cur && cur.id === id,
       action: () => { aiSaveSettings({ ...s, active: id }); aiPaintModel(); if (!AC.chat || !AC.chat.messages.length) aiRender() } })
   }
   if (items.length === 1) items.push({ label: tt('키가 있는 프로바이더가 없습니다'), off: true })

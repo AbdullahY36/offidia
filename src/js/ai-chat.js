@@ -120,9 +120,9 @@ async function aiReadError(r) {
   if (r.status === 404 || (r.status === 400 && /model/i.test(msg))) text += ' — ' + tt('AI 프로바이더 설정에서 모델 이름을 확인하세요')
   return { status: r.status, msg, text }
 }
-/** 대화 요청 하나(에이전트 루프의 한 단계). onDelta(글 조각)로 받은 만큼 넘기고, 끝나면 { text, toolCalls, noTools }를 돌려준다.
+/** 대화 요청 하나(에이전트 루프의 한 단계). onDelta(글 조각)로 받은 만큼 넘기고, 끝나면 { text, toolCalls, noTools, toolsOk }를 돌려준다.
  *  tools를 주면 함수 호출을 받는다(스트림에서는 조각으로 오므로 index마다 이어 붙인다). 도구를 못 쓰는 모델이면 tools 없이 다시
- *  보내고 noTools: true. 실패하면 사람이 읽을 메시지를 담은 Error를 던진다. */
+ *  보내고 noTools: true, 받아 주었으면 toolsOk: true. 실패하면 사람이 읽을 메시지를 담은 Error를 던진다. */
 async function aiChatStream(p, model, messages, { signal, onDelta, tools = null }) {
   let stream = true, useTools = !!(tools && tools.length), noTools = false
   const send = () => fetch(p.base + '/chat/completions', { method: 'POST', headers: aiHeaders(p), body: JSON.stringify({ model, messages, stream, ...(useTools ? { tools } : null) }),
@@ -133,7 +133,7 @@ async function aiChatStream(p, model, messages, { signal, onDelta, tools = null 
       r = await send()
       if (r.ok) break
       const err = await aiReadError(r)
-      if (tries < 3 && useTools && (r.status === 400 || r.status === 404) && /\btools?\b|tool[ _]use|function[ _]call/i.test(err.msg)) { useTools = false; noTools = true; continue } // 도구를 못 쓰는 모델
+      if (tries < 3 && useTools && (r.status === 400 || r.status === 404) && AI_NOTOOLS_RE.test(err.msg)) { useTools = false; noTools = true; continue } // 도구를 못 쓰는 모델
       if (tries < 3 && stream && r.status === 400 && /stream/i.test(err.msg)) { stream = false; continue } // 스트리밍을 막아 둔 모델(조직 인증 전 등)
       throw aiFail(err.text, err.status)
     }
@@ -158,7 +158,7 @@ async function aiChatStream(p, model, messages, { signal, onDelta, tools = null 
       else if (isObj(f.arguments)) c.function.arguments = JSON.stringify(f.arguments)
     }
   }
-  const done = () => ({ text, toolCalls: aiCleanCalls(calls.filter(Boolean)), noTools })
+  const done = () => ({ text, toolCalls: aiCleanCalls(calls.filter(Boolean)), noTools, toolsOk: useTools })
   const pickError = (j) => (j && j.error ? aiFail(str(isObj(j.error) ? j.error.message : j.error) || tt('프로바이더가 오류를 돌려주었습니다')) : null)
   if (!/event-stream/i.test(r.headers.get('content-type') || '') || !r.body) {
     let j = null

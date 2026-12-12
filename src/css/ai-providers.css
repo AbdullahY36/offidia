@@ -27,3 +27,16 @@
 .ai-msg.ok{color:var(--ok)}
 .ai-msg.err{color:var(--danger)}
 .ai-msg.warn{color:var(--warn)}
+/* 모델이 도구를 쓰는지(모델 칸 아래 한 줄) */
+.ai-cap{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:-2px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.ai-cap .icn{width:14px;height:14px;flex:none}
+.ai-cap[data-tools="yes"]{color:var(--ok)}
+.ai-cap[data-tools="no"],.ai-cap[data-tools="nochat"]{color:var(--danger)}
+.ai-cap[data-tools="unknown"]{color:var(--warn)}
+.ai-cap-t{min-width:0}
+.ai-cap-from{color:var(--faint)}
+.ai-cap-from::before{content:'· '}
+.ai-probe{margin-left:auto;border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;padding:1px 4px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.ai-probe:hover:not(:disabled){background:var(--hover)}
+.ai-probe:disabled{color:var(--faint);cursor:default}
+.ai-probe.busy{cursor:progress}
