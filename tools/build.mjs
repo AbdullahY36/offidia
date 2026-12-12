@@ -3,7 +3,7 @@
 //
 //   node tools/build.mjs              src를 묶어 저장소 루트의 offidia.html 을 쓴다
 //   node tools/build.mjs --check      루트 offidia.html 이 src와 같은지만 본다(다르면 종료 코드 1). 커밋 전에 돌린다
-//   node tools/build.mjs --keep-doc   지금 offidia.html 에 들어 있는 문서(#offidia-doc)는 그대로 두고 앱만 새로 묶는다
+//   node tools/build.mjs --keep-doc   지금 offidia.html 에 들어 있는 문서(#offidia-doc)와 제목(<title>)은 그대로 두고 앱만 새로 묶는다
 //   node tools/build.mjs --reset-doc  지금 offidia.html 의 문서를 버리고 시작 문서(src/doc.json)로 묶는다
 //   --out <파일>  결과를 다른 곳에 쓴다      --src <폴더>  다른 src 폴더를 쓴다
 //
@@ -143,8 +143,12 @@ let html = built.html
 if (existing != null && existingDoc != null && existingDoc !== built.doc) {
   if (opt.keepDoc) {
     html = assemble(opt.src, existingDoc).html
+    // 앱은 문서 블록과 함께 <title>(문서 제목, 이미 이스케이프됨)도 다시 쓴다. 문서만 살리면 제목이 뼈대의 것으로 돌아가므로 같이 옮긴다.
+    // 첫 <title> 이 head 의 것이다(JS 안의 내보내기용 <title> 은 그 뒤에 온다).
+    const title = /<title>([^<]*)<\/title>/.exec(existing)
+    if (title) html = html.replace(/<title>[^<]*<\/title>/, () => title[0])
     if (existingDoc.trim()) { try { JSON.parse(existingDoc) } catch (e) { console.warn('경고: 보존한 문서가 JSON으로 읽히지 않습니다: ' + e.message) } }
-    console.log('문서 보존: 기존 파일의 #offidia-doc 을 그대로 두었습니다(배포본과 다르므로 --check 는 통과하지 않습니다).')
+    console.log('문서 보존: 기존 파일의 #offidia-doc 과 <title> 을 그대로 두었습니다(배포본과 다르므로 --check 는 통과하지 않습니다).')
   } else if (!opt.resetDoc) {
     die(`${rel(opt.out)} 에 src/doc.json 과 다른 문서가 들어 있어 덮어쓰지 않았습니다.\n` +
       '  문서를 그대로 두고 앱만 새로 묶으려면:  node tools/build.mjs --keep-doc\n' +
