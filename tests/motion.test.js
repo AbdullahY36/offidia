@@ -8,11 +8,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const DOC = {
   format: 'offidia/notes', version: 1, title: '움직임', home: 'a',
   pages: [
-    { id: 'a', title: '첫 페이지', parent: null, blocks: [
+    { id: 'a', title: '첫 페이지', parent: null, fav: 1, blocks: [
       { id: 'tg', type: 'toggle', html: '토글' }, { id: 'tg1', type: 'p', html: '안 1', indent: 1 }, { id: 'tg2', type: 'p', html: '안 2', indent: 1 },
       { id: 'td', type: 'todo', html: '할 일' },
       { id: 'dbb', type: 'database', db: 'db1' }] },
     { id: 'b', title: '둘째 페이지', parent: null, blocks: [{ id: 'bp', type: 'p', html: '둘째' }] },
+    { id: 'a1', title: '하위 페이지', parent: 'a', blocks: [] },
+    { id: 'a2', title: '손자 페이지', parent: 'a1', blocks: [] },
     { id: 'db1', title: '표', parent: 'a', blocks: [], db: { props: [{ id: 'title', name: '이름', type: 'title' }, { id: 'ck', name: '끝', type: 'checkbox' }],
       views: [{ id: 'v1', name: '표', type: 'table' }, { id: 'v2', name: '목록', type: 'list' }, { id: 'v3', name: '차트', type: 'chart' }] } },
     { id: 'r1', title: '행', parent: 'db1', props: {}, blocks: [] },
@@ -130,12 +132,50 @@ const DOC = {
   await sleep(450)
 
   // --- 사이드바 트리: 펼치거나 접으면 아래 줄이 미끄러진다
-  const tw0 = await ev(() => document.querySelector('.tree .tnode[data-id="a"] .tw').classList.contains('open'))
-  await page.click('.tree .tnode[data-id="a"] .tw')
-  await sleep(20)
-  const tr = await ev(() => ({ tw: document.querySelector('.tree .tnode[data-id="a"] .tw').classList.contains('open'), b: document.querySelector('.tree .tnode[data-id="b"]').getAnimations().length, kid: (() => { const k = document.querySelector('.tree .tnode[data-id="db1"]'); return k ? k.getAnimations().length : -1 })() }))
-  ok(tr.tw !== tw0 && tr.b > 0 && (!tr.tw || tr.kid > 0), '사이드바 트리: 펼치고 접으면 줄이 미끄러지고 새 줄이 떠오른다', { tw0, ...tr })
-  await sleep(450)
+  async function treeFold(root, control, { closing = false, next = '' } = {}) {
+    if (next) await page.locator(next).waitFor()
+    const oldTop = next ? await page.locator(next).evaluate((el) => el.getBoundingClientRect().top) : null
+    await page.click(control)
+    const state = await ev(({ root, next }) => {
+      const branch = document.querySelector(root + ' .mo-tree-branch')
+      const animation = branch?.getAnimations()[0]
+      if (!animation) return null
+      animation.currentTime = 0
+      const firstTop = next ? document.querySelector(next).getBoundingClientRect().top : null
+      return { firstTop, inert: branch.inert, rows: branch.children.length, frames: animation.effect.getKeyframes().map((k) => k.height) }
+    }, { root, next })
+    ok(state && state.rows > 0 && state.inert === closing && state.frames[closing ? 1 : 0] === '0px', '사이드바: 하위 목록의 높이가 움직인다', { control, state })
+    if (next) ok(state && Math.abs(state.firstTop - oldTop) < 1, '사이드바: 뒤따르는 줄의 시작 위치가 튀지 않는다', { control, oldTop, state })
+    await page.waitForSelector(root + ' .mo-tree-branch', { state: 'detached' })
+  }
+  const rootToggle = '.tree [data-id="a"] .tw'
+  const nextRoot = '.tree [data-id="b"]'
+  if (!(await page.locator(rootToggle).evaluate((el) => el.classList.contains('open')))) await treeFold('.tree', rootToggle, { next: nextRoot })
+  await treeFold('.tree', '.tree [data-id="a1"] .tw')
+  await treeFold('.tree', '.tree [data-id="a1"] .tw', { closing: true })
+  await treeFold('.tree', rootToggle, { closing: true, next: nextRoot })
+  ok(!(await page.$('.tree [data-id="a1"]')), '최상위 페이지를 접으면 하위 페이지가 목록에서 빠진다')
+  const reversal = await ev((selector) => {
+    const toggle = () => document.querySelector(selector).click()
+    const branch = () => document.querySelector('.tree .mo-tree-branch')
+    toggle()
+    branch().getAnimations()[0].currentTime = 100
+    const height = branch().getBoundingClientRect().height
+    toggle()
+    const closing = branch().getAnimations()[0]
+    closing.currentTime = 0
+    return { height, reversed: branch().getBoundingClientRect().height, inert: branch().inert }
+  }, rootToggle)
+  ok(reversal.inert && Math.abs(reversal.height - reversal.reversed) < 1, '사이드바: 전환 중에 닫아도 현재 높이에서 이어진다', reversal)
+  await page.waitForSelector('.tree .mo-tree-branch', { state: 'detached' })
+  const favToggle = '.side-top [data-id="a"][data-fav] .tw'
+  await treeFold('.side-top', favToggle)
+  await treeFold('.side-top', favToggle, { closing: true })
+  await treeFold('.side-top', '.side-top .side-label:first-child', { closing: true })
+  await treeFold('.side-top', '.side-top .side-label:first-child')
+  const recentToggle = '.side-top .side-label:has-text("최근")'
+  await treeFold('.side-top', recentToggle, { closing: true })
+  await treeFold('.side-top', recentToggle)
 
   // --- 사이드바 닫고 열기: 사이드바가 미끄러지고, 본문은 남은 너비를 따라 이어서 움직인다
   // (가운데 정렬 본문은 사이드바 너비의 절반만 움직인다 — 첫 프레임에 튀면 안 된다)

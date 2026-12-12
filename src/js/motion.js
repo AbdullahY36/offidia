@@ -361,6 +361,67 @@ const moTreeKey = (el) => el.dataset.id
 function moTreeBefore() { return ui.tree && ui.tree.firstChild ? moFlipFrom([ui.tree], '.tnode[data-id]', moTreeKey) : null }
 function moTreeAfter(from) { if (from) moFlipTo(from, [ui.tree], '.tnode[data-id]', moTreeKey) }
 
+// 접히는 행이 차지하던 높이를 줄여 아래 행이 빈 공간으로 튀지 않게 한다.
+const MO_TREE_FOLD = new WeakMap()
+function moTreeFold(anchor, redraw) {
+  if (!moOn() || !anchor) return redraw()
+  const root = anchor.closest('.tree, .side-top')
+  if (!root) return redraw()
+  const section = anchor.classList.contains('side-label')
+  const level = (row) => Number(row.style.getPropertyValue('--d'))
+  const branch = (head) => {
+    const rows = []
+    for (let row = head.nextElementSibling; row?.matches('.tnode') && (section || level(row) > level(head)); row = row.nextElementSibling) rows.push(row)
+    return rows
+  }
+  const arrow = (head) => head.querySelector(section ? '.fold .icn' : '.tw .icn')
+  const before = arrow(anchor)
+  const angle = before && getComputedStyle(before).transform
+  const pending = MO_TREE_FOLD.get(root)
+  const reversing = pending?.anchor === anchor
+  const height = reversing ? pending.box.getBoundingClientRect().height : null
+  const opacity = reversing ? Number(getComputedStyle(pending.box).opacity) : null
+  const scroll = root.scrollTop
+  pending?.finish()
+  const index = Array.from(root.children).indexOf(anchor)
+  const old = branch(anchor)
+  redraw()
+  const head = root.children[index]
+  if (!head) return
+  const icon = arrow(head)
+  if (icon && angle) {
+    const transform = getComputedStyle(icon).transform
+    if (angle !== transform) moAnim(icon, [{ transform: angle }, { transform }], { duration: 240, easing: MO_EASE_OUT })
+  }
+  const opening = old.length === 0
+  const rows = opening ? branch(head) : old
+  if (!rows.length) return
+  const box = h('div', { class: 'mo-tree-branch' })
+  if (!opening) {
+    box.inert = true
+    box.setAttribute('aria-hidden', 'true')
+    for (const row of rows) { delete row.dataset.id; delete row.dataset.fav }
+  }
+  head.after(box)
+  box.append(...rows)
+  const size = box.offsetHeight + 'px'
+  const from = height === null ? (opening ? '0px' : size) : height + 'px'
+  const animation = moAnim(box, [
+    { height: from, opacity: opacity ?? (opening ? 0 : 1) },
+    { height: opening ? size : '0px', opacity: opening ? 1 : 0 },
+  ], { duration: 240, easing: MO_EASE_OUT })
+  const finish = () => {
+    if (MO_TREE_FOLD.get(root)?.box !== box) return
+    MO_TREE_FOLD.delete(root)
+    if (opening) box.replaceWith(...rows); else box.remove()
+    animation?.cancel()
+  }
+  MO_TREE_FOLD.set(root, { anchor: head, box, finish })
+  if (animation) animation.onfinish = animation.oncancel = finish
+  else finish()
+  root.scrollTop = scroll
+}
+
 // ---- 사이드바 열고 닫기 ---------------------------------------------------------------------------
 // 사이드바 자체의 왼쪽 여백(margin-left)을 0 ↔ -너비로 움직인다. 본문은 남은 너비를 따라 매 프레임 다시 놓이므로,
 // 가운데 정렬된 글(사이드바 너비의 절반만 움직인다) · 전체 너비 글 · 위 막대 · 커버가 저마다 제 속도로 이어서 움직인다.

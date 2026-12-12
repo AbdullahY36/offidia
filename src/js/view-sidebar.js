@@ -5,13 +5,14 @@ function expandAncestors(id) {
   if (!p) return
   for (const a of ancestors(p)) S.expanded.add(a.id)
 }
-function toggleExpand(id) {
+function toggleExpand(id, anchor) {
   if (S.expanded.has(id)) S.expanded.delete(id); else S.expanded.add(id)
   lsSet(expandKey(), [...S.expanded])
-  renderTree()
+  if (anchor) moTreeFold(anchor, () => renderTree(false))
+  else renderTree()
 }
-function renderTree() {
-  const mo = moTreeBefore() // 움직임: 줄들의 이전 자리
+function renderTree(animate = true) {
+  const mo = animate ? moTreeBefore() : null // 움직임: 줄들의 이전 자리
   ui.tree.textContent = ''
   const dbIds = new Set(S.doc.pages.filter((p) => p.db).map((p) => p.id))
   const cur = curPage(), curDb = cur && dbIds.has(cur.parent) ? cur.parent : null
@@ -28,7 +29,7 @@ function renderTree() {
       const has = kids.has(p.id), open = S.expanded.has(p.id)
       ui.tree.append(h('div', { class: 'tnode' + (p.id === S.pageId || p.id === curDb ? ' on' : ''), style: `--d:${depth}`, dataset: { id: p.id },
         onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
-        h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id) } }, has ? svgIcon('chevron-right') : ''),
+        h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id, e.currentTarget.parentElement) } }, has ? svgIcon('chevron-right') : ''),
         h('span', { class: 'ti' }, pageIcon(p)),
         h('span', { class: 'tt' }, p.title || tt('제목 없음')),
         h('span', { class: 'ta' },

@@ -48,6 +48,8 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 /* ---- 사이드바: 지금 페이지 표시는 따로 그린 판(::before)이라 이전 줄에서 미끄러져 올 수 있다 ---- */
 .tnode.on{background:transparent;position:relative;isolation:isolate}
 .tnode.on::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--press);pointer-events:none}
+.mo-tree-branch{overflow:clip}
+.mo-tree-branch[inert]{pointer-events:none}
 .db-tab.on::after{transform-origin:0 50%}
 
 /* ---- 글자 하나씩(단추 이름이 바뀔 때): 흐림과 어둠에서 ---- */
@@ -123,6 +125,7 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 @media (prefers-reduced-motion:reduce){
   .menu,.dbpop,.texpop,.menu-filter,.fmtbar,.db-selbar:not([hidden]),.modal-back,.modal,.peek.center,.peek.side,.toast:not([hidden]),.lightbox,.db-lightbox,.fm-full,.drop-cover,.ch-tip,.banner:not([hidden]),.ai-fab{animation:mo-fade .15s ease-out backwards}
   .mo-ch{animation:none}
+  .tnode .tw .icn,.side-top .side-label .fold .icn{transition:none}
 }
 /* 테마 바꾸기: 누른 자리에서 새 테마가 원으로 번진다(View Transitions) */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}

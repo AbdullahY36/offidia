@@ -27,11 +27,11 @@ function renderSideTop() {
   if (!favOpen || favOpen.doc !== S.doc.docId) { favOpen = new Set(lsGet(favOpenKey(), [])); favOpen.doc = S.doc.docId }
   const fold = lsGet(SIDE_FOLD_KEY, {}) || {}
   const out = []
-  const label = (key, text) => h('div', { class: 'side-label', title: fold[key] ? tt('펼치기') : tt('접기'), onclick: () => {
+  const label = (key, text) => h('div', { class: 'side-label', title: fold[key] ? tt('펼치기') : tt('접기'), onclick: (e) => {
     const f = lsGet(SIDE_FOLD_KEY, {}) || {}
     if (f[key]) delete f[key]; else f[key] = true
     lsSet(SIDE_FOLD_KEY, Object.keys(f).length ? f : null)
-    renderSideTop()
+    moTreeFold(e.currentTarget, renderSideTop)
   } }, text, h('span', { class: 'fold' + (fold[key] ? ' shut' : '') }, svgIcon('chevron-down')))
   const cur = curPage()
   const node = (p, depth, top) => {
@@ -44,7 +44,7 @@ function renderSideTop() {
         e.stopPropagation()
         if (favOpen.has(p.id)) favOpen.delete(p.id); else favOpen.add(p.id)
         lsSet(favOpenKey(), favOpen.size ? [...favOpen] : null)
-        renderSideTop()
+        moTreeFold(e.currentTarget.parentElement, renderSideTop)
       } }, has ? svgIcon('chevron-right') : ''),
       h('span', { class: 'ti' }, pageIcon(p)),
       h('span', { class: 'tt' }, p.title || tt('제목 없음')),
