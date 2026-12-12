@@ -6,7 +6,8 @@ cmake_minimum_required(VERSION 3.20)
 # 글을 쓴 offidia.html 에는 src/doc.json 과 다른 문서가 들어 있다. --keep-doc 은 그 둘을 그대로 두고
 # 앱(CSS/JS/뼈대)만 src 에서 새로 묶는다. 옵션 없이 돌리면 이 경우 덮어쓰지 않고 멈추고(종료 코드 3),
 # --reset-doc 은 문서를 버린다 — 둘 다 이 커맨드의 용도가 아니다.
-# 배포본(커밋할 offidia.html)을 시작 문서로 되돌리려면 직접 node tools/build.mjs --reset-doc 을 쓸 것.
+# offidia.html 을 시작 문서(src/doc.json)로 되돌리려면 직접 node tools/build.mjs --reset-doc 을 쓸 것.
+# offidia.html 은 버전 관리하지 않는다(.gitignore). 없으면 이 커맨드가 시작 문서로 새로 만든다.
 #
 # 커맨드는 저장소 루트의 .hecaton/.command 에서만 스캔된다. 워크트리 안의 사본은 git 배포용이니 둘을 같이 고칠 것.
 # 대상은 WORKTREE_PATH(커맨드를 실행한 워크스페이스)의 src/ 와 offidia.html 이다.

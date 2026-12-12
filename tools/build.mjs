@@ -2,14 +2,14 @@
 // src/ → offidia.html (빌드). Node 내장 모듈만 쓴다. 변환·축소 없이 정해진 순서대로 이어 붙이기만 한다.
 //
 //   node tools/build.mjs              src를 묶어 저장소 루트의 offidia.html 을 쓴다
-//   node tools/build.mjs --check      루트 offidia.html 이 src와 같은지만 본다(다르면 종료 코드 1). 커밋 전에 돌린다
+//   node tools/build.mjs --check      루트 offidia.html 이 src와 같은지만 본다(다르면 종료 코드 1)
 //   node tools/build.mjs --keep-doc   지금 offidia.html 에 들어 있는 문서(#offidia-doc)와 제목(<title>)은 그대로 두고 앱만 새로 묶는다
 //   node tools/build.mjs --reset-doc  지금 offidia.html 의 문서를 버리고 시작 문서(src/doc.json)로 묶는다
 //   --out <파일>  결과를 다른 곳에 쓴다      --src <폴더>  다른 src 폴더를 쓴다
 //
 // 개발 안내
-// - 고치는 곳은 src/ 다. 루트의 offidia.html 은 빌드 결과물(배포본)이니 직접 고치지 않는다.
-//   고친 뒤 node tools/build.mjs 로 다시 묶고, src와 offidia.html 을 함께 커밋한다.
+// - 고치는 곳은 src/ 다. 루트의 offidia.html 은 빌드 결과물이니 직접 고치지 않는다.
+//   offidia.html 은 버전 관리하지 않는다(.gitignore). 커밋하는 것은 src/ 뿐이고, 받은 쪽은 node tools/build.mjs 로 만든다.
 // - 구조
 //     src/index.html    뼈대(head, 머리 주석, body). <!--@build:doc--> <!--@build:css--> <!--@build:js--> 줄이
 //                       각각 문서, CSS, JS가 들어갈 자리다. 스크립트를 감싸는 'use strict'; (() => { … })(); 도 여기 있다.
@@ -25,10 +25,12 @@
 //   새 기능은 관련 있는 조각 바로 뒤에 새 파일로 두면 병행 작업끼리 덜 겹친다.
 // - 문서 보존: 앱은 편집 모드에서 자기 파일의 #offidia-doc 블록을 다시 쓴다. 그래서 루트 offidia.html 을 열어
 //   글을 썼다면 그 안의 문서는 src/doc.json 과 다르다. 이때 빌드는 덮어쓰지 않고 멈춘다.
-//   문서를 살리려면 --keep-doc, 버리고 배포본으로 되돌리려면 --reset-doc. (커밋할 배포본은 --check 를 통과해야 한다.)
-// - 단일 offidia.html 로 들어온 변경(다른 브랜치의 머지 결과 등)은 node tools/split.mjs offidia.html 로 src에 다시 펼친다.
+//   문서를 살리려면 --keep-doc, 버리고 시작 문서로 되돌리려면 --reset-doc.
+// - 단일 offidia.html 로 받은 변경(앱 코드를 직접 고친 사본 등)은 node tools/split.mjs <파일> 로 src에 다시 펼친다.
 // - 아이콘: 화면 아이콘은 src/js/icons-data.js(Lucide 중 쓰는 것만, 자동 생성)의 SVG 다. 새 아이콘 이름을 쓰면
 //   node tools/icons.mjs <icons.json> 으로 다시 만든다. 쓰는데 묶음에 없는 이름이 있으면 빌드가 멈춘다.
+// - 이모지 그림: 이모지 아이콘은 src/js/twemoji-data.js(소스에 적힌 이모지의 Twemoji SVG를 압축한 것, 자동 생성)로 그린다.
+//   EMOJI_DATA 등에 새 이모지를 적으면 node tools/twemoji.mjs <svg 폴더> 로 다시 만든다. 빠진 것은 경고만 한다(글꼴로 그려진다).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -37,6 +39,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { MARK, assemble, extractDoc } from './assemble.mjs'
 import { missingIcons } from './icons.mjs'
+import { missingEmoji } from './twemoji.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -88,6 +91,11 @@ for (const [name, where] of decl) if (where.length > 1) errors.push(`최상위 �
 
 // 아이콘: 소스가 부르는 이름이 icons-data.js 에 다 있어야 한다(없으면 빈 아이콘이 된다). 더하려면 node tools/icons.mjs <icons.json>
 for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(`icons-data.js 에 없는 아이콘: ${name} (${where.join(', ')}) — node tools/icons.mjs 로 다시 만드세요`)
+// 이모지 그림: 소스에 적힌 이모지가 twemoji-data.js 에 없으면 글꼴로 그려진다(멈추지는 않는다). 더하려면 node tools/twemoji.mjs <svg 폴더>
+{
+  const miss = missingEmoji(opt.src)
+  if (miss.length) console.warn(`알림: twemoji-data.js 에 없는 이모지 ${miss.length}개(글꼴로 그려집니다): ${miss.slice(0, 12).map(([em, w]) => `${em} ${w[0]}`).join(', ')}${miss.length > 12 ? ' …' : ''} — node tools/twemoji.mjs 로 다시 만드세요`)
+}
 
 // 문법: 뼈대의 껍데기까지 합친 스크립트 전체를 node --check 로 본다. 오류 줄은 조각 파일의 줄로 바꿔 알려 준다.
 {

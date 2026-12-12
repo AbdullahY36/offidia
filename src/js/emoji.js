@@ -292,7 +292,8 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
     const input = h('input', { type: 'text', placeholder: '검색 (예: 책, 하트, rocket)', spellcheck: 'false', 'aria-label': '이모지 검색' })
     const cats = h('div', { class: 'ep-cats' })
     const scroll = h('div', { class: 'ep-scroll' })
-    const grid = (list) => h('div', { class: 'emoji-grid' }, list.map((e) => h('button', { title: e[1] || null, onclick: () => pick(e[0]) }, e[0])))
+    const cell = lazyEmoji(scroll) // 그림은 보이게 될 칸에만 넣는다
+    const grid = (list) => h('div', { class: 'emoji-grid' }, list.map((e) => h('button', { title: e[1] || null, onclick: () => pick(e[0]) }, cell(e[0]))))
     const jump = (key) => { const s = scroll.querySelector(`[data-cat="${key}"]`); if (s) scroll.scrollTop = s.offsetTop }
     const paint = () => {
       const q = input.value.trim()
@@ -311,8 +312,9 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
       const mine = customEmojis() // 최근 사용 다음, 분류 앞. 편집 모드에서는 비어 있어도 + 단추로 추가할 수 있게 보인다
       if (mine.length || S.mode === 'edit') scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'custom' } }, '사용자 이모지'), customEmojiGrid(mine, pick, { add: true }))
       for (const [key, , label] of EMOJI_CATS) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: key } }, label), grid(EMOJI_DATA.filter((e) => e[2] === key)))
+      if (emojiArt.state !== 'off') scroll.append(h('div', { class: 'ep-credit' }, '이모지 그림: Twemoji (Twitter, Inc and other contributors) · CC-BY 4.0'))
       cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, svgIcon('clock')), mine.length && h('button', { title: '사용자 이모지', onclick: () => jump('custom') }, svgIcon('star')),
-        ...EMOJI_CATS.map(([key, em, label]) => h('button', { title: label, onclick: () => jump(key) }, em))].filter(Boolean))
+        ...EMOJI_CATS.map(([key, em, label]) => h('button', { title: label, onclick: () => jump(key) }, emojiNode(em)))].filter(Boolean))
     }
     input.addEventListener('input', paint)
     input.addEventListener('keydown', (e) => {
