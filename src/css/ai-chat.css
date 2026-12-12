@@ -87,7 +87,7 @@ body.ai-open .ai-fab{display:none}
 .ai-chip a{display:inline-flex;align-items:center;gap:4px;min-width:0;color:var(--fg);text-decoration:none;padding:0 2px 0 6px}
 .ai-chip .ai-pi{flex:none;display:inline-flex;font-size:13px}
 .ai-chip .ai-pi .icon-img{width:14px;height:14px;border-radius:3px;object-fit:cover}
-.ai-chip .ai-pi .emo{width:14px;height:14px}
+.ai-chip .ai-pi .emo,.ai-chip .ai-pi .pgi{width:14px;height:14px}
 .ai-chip .ai-pt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-x{width:20px;height:20px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--faint);border-radius:4px;cursor:pointer;padding:0;margin-right:1px}
 .ai-x:hover{background:var(--hover);color:var(--fg)}

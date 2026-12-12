@@ -288,11 +288,20 @@ function searchEmoji(q) {
   if (!terms.length) return []
   return EMOJI_DATA.filter((e) => e[0] === terms[0] || terms.every((t) => e[1].includes(t)))
 }
-/** 아이콘 고르기: 이모지(검색·분류·최근·무작위)와 이미지 올리기. onPick(이모지 | 'asset:키' | 'https://…') */
+const ICON_TAB_KEY = 'offidia:icon-tab'
+/** 아이콘 고르기: 이모지(검색·분류·최근·무작위), 선 아이콘(Lucide — 검색·색·최근), 이미지 올리기.
+ *  onPick(이모지 | 'icon:이름:색' | 'asset:키' | 'https://…'). 처음 보이는 탭은 지난번에 고른 쪽(이모지 · 아이콘) */
 function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {}) {
   const pick = (em) => {
     closeMenu()
-    if (!isIconImg(em)) lsSet(RECENT_EMOJI_KEY, [em, ...lsGet(RECENT_EMOJI_KEY, []).filter((x) => x !== em)].slice(0, 20))
+    if (isPageIcon(em)) {
+      const name = pageIconOf(em).name
+      lsSet(PI_RECENT_KEY, [em, ...lsGet(PI_RECENT_KEY, []).filter((x) => isPageIcon(x) && pageIconOf(x).name !== name)].slice(0, 20))
+      lsSet(ICON_TAB_KEY, 'icon')
+    } else if (!isIconImg(em)) {
+      lsSet(RECENT_EMOJI_KEY, [em, ...lsGet(RECENT_EMOJI_KEY, []).filter((x) => x !== em)].slice(0, 20))
+      lsSet(ICON_TAB_KEY, 'emoji')
+    }
     onPick(em)
   }
   const emojiTab = () => {
@@ -338,10 +347,71 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
         pick(pool[Math.floor(Math.random() * pool.length)][0])
       } }, svgIcon('dices'))), cats, scroll)
   }
+  const iconTab = () => {
+    const input = h('input', { type: 'text', placeholder: tt('검색 (예: 집, 달력, rocket)'), spellcheck: 'false', 'aria-label': tt('아이콘 검색') })
+    let color = lsGet(PI_COLOR_KEY, '')
+    if (!COLOR_NAMES.includes(color)) color = ''
+    const scroll = h('div', { class: 'ep-scroll pi-scroll' })
+    // 칸이 2천 개 넘으므로 그림은 보이게 될 칸에만 넣는다. 전체 · 검색 결과 칸(data-all)은 지금 고른 색으로 그린다
+    const valueOf = (b) => (b.dataset.all ? pageIconValue(b.dataset.n, color) : b.dataset.v)
+    const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver((ents) => {
+      for (const en of ents) if (en.isIntersecting) { io.unobserve(en.target); en.target.replaceChildren(pageIconNode(valueOf(en.target))) }
+    }, { root: scroll, rootMargin: '200px 0px' }) : null
+    const cell = (v, all) => {
+      const name = pageIconOf(v).name
+      const b = h('button', { type: 'button', title: name, dataset: all ? { n: name, all: '1' } : { v, n: name }, onclick: () => pick(valueOf(b)) })
+      if (io) io.observe(b); else b.append(pageIconNode(valueOf(b)))
+      return b
+    }
+    const grid = (list, all) => h('div', { class: 'emoji-grid pi-grid' }, list.map((v) => cell(v, all)))
+    const sws = h('div', { class: 'pi-colors', role: 'radiogroup', 'aria-label': tt('아이콘 색') })
+    const paintSws = () => { for (const b of sws.children) { const on = b.dataset.c === color; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) } }
+    sws.append(...['', ...COLOR_NAMES].map((c) => h('button', { class: 'pi-sw', type: 'button', role: 'radio', dataset: { c }, title: c ? COLOR_LABEL[c] : tt('기본'), 'aria-label': c ? COLOR_LABEL[c] : tt('기본'), onclick: () => {
+      color = c
+      lsSet(PI_COLOR_KEY, c)
+      paintSws()
+      for (const s of scroll.querySelectorAll('[data-all] .pgi')) { if (c) s.dataset.c = c; else delete s.dataset.c }
+    } })))
+    paintSws()
+    const paint = () => {
+      scroll.textContent = ''
+      scroll.scrollTop = 0
+      if (piArt.state !== 'ready') {
+        scroll.append(h('div', { class: 'ep-none' }, piArt.state === 'off' ? tt('이 브라우저에서는 아이콘 묶음을 풀 수 없습니다') : tt('아이콘을 불러오는 중…')))
+        if (piArt.state !== 'off') loadPageIcons().then(() => { if (scroll.isConnected) paint() })
+        return
+      }
+      const q = input.value.trim()
+      if (q) {
+        const hits = searchPageIcons(q)
+        scroll.append(hits.length ? grid(hits.map((n) => pageIconValue(n)), true) : h('div', { class: 'ep-none' }, tt('결과 없음')))
+        return
+      }
+      const recent = lsGet(PI_RECENT_KEY, []).filter((v) => isPageIcon(v) && pageIconOf(v).name)
+      if (recent.length) scroll.append(h('div', { class: 'ep-sec' }, tt('최근 사용')), grid(recent, false))
+      scroll.append(h('div', { class: 'ep-sec' }, tt('추천')), grid(PI_FEATURED.map((n) => pageIconValue(n)), true),
+        h('div', { class: 'ep-sec' }, tt('모든 아이콘')), grid(PI_NAMES.map((n) => pageIconValue(n)), true),
+        h('div', { class: 'ep-credit' }, tt('아이콘: Lucide (Lucide Contributors) · ISC License')))
+    }
+    input.addEventListener('input', paint)
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      const hit = searchPageIcons(input.value)[0]
+      if (hit) pick(pageIconValue(hit, color))
+    })
+    paint()
+    return h('div', null,
+      h('div', { class: 'ep-search' }, input, h('button', { class: 'ep-rand', title: tt('무작위'), onclick: () => {
+        if (piArt.state === 'ready') pick(pageIconValue(PI_NAMES[Math.floor(Math.random() * PI_NAMES.length)], color))
+      } }, svgIcon('dices'))), sws, scroll)
+  }
   const uploadTab = () => h('div', { class: 'ep-up' },
     h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { if (f[0]) onPick(await iconToAsset(f[0])) }) } }, tt('이미지 올리기')),
     urlRow(tt('또는 이미지 주소 붙여넣기…'), (v) => pick(v)),
     h('small', null, tt('올린 이미지는 정사각형으로 줄여 이 HTML 파일 안에 담깁니다(권장 280×280). 주소로 넣은 이미지는 인터넷에 연결되어 있을 때만 보입니다.')))
-  openPicker(anchor, [{ label: tt('이모지'), build: emojiTab, focus: 'input' }, image && { label: tt('이미지 올리기'), build: uploadTab }].filter(Boolean), { onRemove })
+  loadPageIcons() // 아이콘 탭을 열기 전에 미리 풀어 둔다
+  openPicker(anchor, [{ label: tt('이모지'), build: emojiTab, focus: 'input' }, { label: tt('아이콘'), build: iconTab, focus: 'input' },
+    image && { label: tt('이미지 올리기'), build: uploadTab }].filter(Boolean), { onRemove, start: lsGet(ICON_TAB_KEY, '') === 'icon' ? 1 : 0 })
 }
 

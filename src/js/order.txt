@@ -7,6 +7,8 @@ icons.js
 logo.js
 twemoji-data.js
 twemoji.js
+icon-pack-data.js
+page-icons.js
 core-fileformat.js
 core-sanitize.js
 core-model.js

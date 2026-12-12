@@ -57,6 +57,7 @@ function iconName(v) {
 function uiIcon(v) {
   if (v == null || v === '' || v === false) return null
   if (typeof v !== 'string') return v
+  if (isPageIcon(v)) return pageIconNode(v) // 페이지 아이콘으로 고른 선 아이콘('icon:이름:색')
   const name = iconName(v)
   return name ? svgIcon(name) : emojiNode(v)
 }

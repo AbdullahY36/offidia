@@ -106,16 +106,20 @@ function exportPageMd(p, ctx) {
 
 // 읽기 전용 HTML: 편집기 없이 내용과 스타일만. 인쇄(PDF)도 같은 마크업을 쓴다. 클래스 이름(page-title, page-body,
 // collection-content …)은 노션의 HTML 내보내기와 맞춰서, 다시 가져올 때 같은 변환기를 탄다.
+/** 선 아이콘의 색: 글자 색 이름 → 글자 색 변수(밝은 · 어두운 화면 모두 exportCss 의 변수를 따른다) */
+const exportIconCss = () => COLOR_NAMES.map((c) => '.xdoc svg.icon-svg[data-c=' + c + ']{color:var(--t-' + c + ')}').join('')
 function exportCss() {
   const vars = (k) => COLOR_NAMES.map((c) => `--t-${c}:${PALETTE.t[c][k]};--b-${c}:${PALETTE.b[c][k]}`).join(';')
-  return `.xdoc{--fg:#37352f;--muted:#787774;--line:#e3e2de;--soft:#f7f6f3;--bg:#fff;--accent:#0b6bcb;${vars(0)};margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
-@media screen and (prefers-color-scheme:dark){.xdoc:not(.print-root){--fg:#e3e2e0;--muted:#9b9a97;--line:#373737;--soft:#252525;--bg:#191919;--accent:#6aa9e9;${vars(1)}}}
+  return `.xdoc{--fg:#37352f;--muted:#787774;--pgi:${PI_HEX[''][0]};--line:#e3e2de;--soft:#f7f6f3;--bg:#fff;--accent:#0b6bcb;${vars(0)};margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+@media screen and (prefers-color-scheme:dark){.xdoc:not(.print-root){--fg:#e3e2e0;--muted:#9b9a97;--pgi:${PI_HEX[''][1]};--line:#373737;--soft:#252525;--bg:#191919;--accent:#6aa9e9;${vars(1)}}}
 .xdoc *{box-sizing:border-box}
 .xdoc .xp{max-width:780px;margin:0 auto;padding:56px 28px 96px}
 .xdoc .xcrumbs{font-size:13px;color:var(--muted);margin-bottom:22px}
 .xdoc .xcrumbs a{color:inherit;text-decoration:none}.xdoc .xcrumbs a:hover{text-decoration:underline}
 .xdoc .page-header-icon{font-size:56px;line-height:1.15;margin-bottom:4px}
 .xdoc img.icon-img{width:1em;height:1em;object-fit:cover;border-radius:.15em;vertical-align:-.12em}
+.xdoc svg.icon-svg{width:1em;height:1em;vertical-align:-.12em;color:var(--pgi)}
+${exportIconCss()}
 .xdoc .page-cover-image{display:block;width:100%;height:220px;object-fit:cover;border-radius:6px;margin-bottom:18px;break-inside:avoid}
 .xdoc video,.xdoc audio{max-width:100%}
 .xdoc .page-title{font-size:38px;line-height:1.2;margin:0 0 20px;font-weight:700}
@@ -178,8 +182,13 @@ function exportDbHtml(dbp, ctx, lk = '') {
   }
   return `<table class="collection-content"><thead><tr>${props.map((p) => `<th>${escapeHtml(p.name)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${props.map((p) => td(r, p)).join('')}</tr>`).join('')}</tbody></table>`
 }
-/** 아이콘: 이모지는 글자로, 이미지 아이콘은 <img>(이미지를 빼고 내보낼 때는 fallback 글자) */
+/** 아이콘: 이모지는 글자로, 이미지 아이콘은 <img>(이미지를 빼고 내보낼 때는 fallback 글자), 선 아이콘은 <svg>.
+ *  선 아이콘은 data-icon 에 값을 남겨 offidia 로 다시 가져올 때 그대로 살린다 */
 function exportIcon(icon, fallback, ctx) {
+  if (isPageIcon(icon)) {
+    const c = pageIconOf(icon).color
+    return pageIconSvg(icon, { attrs: 'class="icon-svg"' + (c ? ' data-c="' + c + '"' : '') + ' data-icon="' + escapeHtml(icon) + '"' }) || escapeHtml(fallback)
+  }
   if (!isIconImg(icon)) return escapeHtml(icon || fallback)
   const src = str(icon).startsWith('asset:') && !ctx.images ? '' : safeSrc(resolveSrc(icon))
   return src ? `<img class="icon-img" src="${escapeHtml(src)}" alt="">` : escapeHtml(fallback)
@@ -350,6 +359,7 @@ function endPrint() {
 }
 async function exportPdf(o) {
   endPrint()
+  await pageIconsReady()
   const set = exportSet(o.scope), ids = new Set(set.map((p) => p.id))
   const ctx = { images: o.images, openAll: true, link: (id) => (ids.has(id) ? '#x-' + encodeURIComponent(id) : null) }
   printRoot = h('div', { class: 'xdoc print-root', 'data-transient': true, dataset: { title: document.title } })
@@ -366,6 +376,7 @@ async function runExport(o) {
   o = exportOpts(o)
   try {
     if (o.format === 'pdf') { await exportPdf(o); return }
+    await pageIconsReady() // 선 아이콘의 SVG 글을 쓰려면 묶음이 풀려 있어야 한다
     const files = exportBuild(o)
     if (files.length === 1) {
       const f = files[0], ext = f.name.split('.').pop()

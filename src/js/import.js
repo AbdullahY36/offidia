@@ -77,7 +77,9 @@ function importReadHtml(nd, text) {
   const title = tEl ? tEl.textContent.replace(/\s+/g, ' ').trim() : ''
   if (title) { nd.title = title; nd.exact = true }
   const ic = doc.querySelector('.page-header-icon .icon')
-  if (ic) { const t = ic.textContent.trim(); if (t && [...t].length <= 4) nd.icon = t }
+  const line = ic && ic.querySelector('[data-icon]') // offidia 가 내보낸 선 아이콘
+  if (line && isPageIcon(line.getAttribute('data-icon'))) nd.icon = line.getAttribute('data-icon')
+  else if (ic) { const t = ic.textContent.trim(); if (t && [...t].length <= 4) nd.icon = t }
   let body = doc.querySelector('.page-body')
   if (!body) {
     body = doc.body

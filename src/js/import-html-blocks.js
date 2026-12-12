@@ -234,7 +234,9 @@ function htmlToBlocks(html) {
   function callout(el, ctx) {
     const ic = el.querySelector('.icon')
     let icon = ''
-    if (ic) { const t = ic.textContent.trim(); if (t && [...t].length <= 4) icon = t; ic.remove() }
+    const line = ic && ic.querySelector('[data-icon]') // offidia 가 내보낸 선 아이콘
+    if (line && isPageIcon(line.getAttribute('data-icon'))) { icon = line.getAttribute('data-icon'); ic.remove() }
+    else if (ic) { const t = ic.textContent.trim(); if (t && [...t].length <= 4) icon = t; ic.remove() }
     wrap(el, ctx, 'callout', icon)
   }
   function details(el, ctx) {

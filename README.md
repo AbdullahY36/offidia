@@ -93,8 +93,9 @@ type and date. Backlinks, favorites and recently visited pages keep related note
 
 ### Make it yours
 
-Covers (colors, gradients, your own images) with adjustable position, emoji or image icons, serif or
-monospace fonts, small text, full width, page lock, and light or dark themes (**Ctrl+Shift+L**).
+Covers (colors, gradients, your own images) with adjustable position, emoji, line icons (the full Lucide set, in any
+text color) or image icons, serif or monospace fonts, small text, full width, page lock, and light or dark themes
+(**Ctrl+Shift+L**).
 
 ![Adding a gradient cover to a page, then switching the theme to dark from the more menu](docs/media/look.gif)
 
@@ -104,7 +105,8 @@ monospace fonts, small text, full width, page lock, and light or dark themes (**
 Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
 **노션에서…** (From Notion…) in the same dialog skips the export zip: paste the secret of a Notion internal integration
 and offidia reads the pages you shared with it straight from the Notion API, including sub-pages, databases with their
-property types and relations, and uploaded images and files. The browser talks to Notion directly; there is no server in between.
+property types and relations, and uploaded images and files. Notion's built-in icons become the closest line icon in
+the same color. The browser talks to Notion directly; there is no server in between.
 **내보내기** (Export) writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
 HTML or PDF, zipped when there is more than one file.
 
@@ -212,7 +214,7 @@ tools/
   build.mjs     src/ → offidia.html
   split.mjs     offidia.html → src/ (for changes that arrive as a single file)
   test.mjs      runs tests/*.test.js in headless Chromium
-  icons.mjs     regenerates the bundled Lucide icon subset
+  icons.mjs     regenerates the bundled Lucide icons (the UI subset, and with tags.json the full page-icon set)
 ```
 
 ```bash

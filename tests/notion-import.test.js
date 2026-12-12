@@ -86,8 +86,10 @@ setKids(COLPAGE, [para('In column')], 'page_id')
 setKids(LOOSE, [para('Loose body')], 'page_id')
 pageObj(HOME, { type: 'workspace', workspace: true }, 'Home', { icon: { type: 'emoji', emoji: '🏠' }, cover: { type: 'external', external: { url: 'https://example.com/home-cover.jpg' } } })
 pageObj(CHILD, { type: 'page_id', page_id: HOME }, 'Child', { icon: hosted('icon.png'), cover: { type: 'external', external: { url: 'https://example.com/cover.jpg' } } })
-pageObj(COLPAGE, { type: 'block_id', block_id: col2.id }, 'Column Page')
-pageObj(LOOSE, { type: 'workspace', workspace: true }, 'Loose')
+// 노션 기본 아이콘: 지금 모양({type:'icon'}), 예전 모양(notion.so/icons 주소), 비슷한 것이 없는 이름
+pageObj(COLPAGE, { type: 'block_id', block_id: col2.id }, 'Column Page', { icon: { type: 'icon', icon: { name: 'graduate', color: 'lightgray' } } })
+pageObj(LOOSE, { type: 'workspace', workspace: true }, 'Loose', { icon: { type: 'external', external: { url: 'https://www.notion.so/icons/document_blue.svg?mode=light' } } })
+const ODD_ICON = { type: 'icon', icon: { name: 'qqzx-blorp', color: 'red' } }
 // 데이터베이스
 const DSPROPS_TASKS = {
   Name: { id: 'title', name: 'Name', type: 'title', title: {} },
@@ -141,14 +143,14 @@ setKids(RT1, [para('Row body')], 'page_id')
 const DBS = {
   [dl(DB_TASKS)]: { object: 'database', id: DB_TASKS, title: [rt('Tasks')], parent: { type: 'page_id', page_id: HOME }, is_inline: true, in_trash: false, icon: { type: 'emoji', emoji: '✅' }, cover: null,
     created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_TASKS, name: 'Tasks' }] },
-  [dl(DB_PROJ)]: { object: 'database', id: DB_PROJ, title: [rt('Projects')], parent: { type: 'workspace', workspace: true }, is_inline: false, in_trash: false, icon: null, cover: null,
+  [dl(DB_PROJ)]: { object: 'database', id: DB_PROJ, title: [rt('Projects')], parent: { type: 'workspace', workspace: true }, is_inline: false, in_trash: false, icon: ODD_ICON, cover: null,
     created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_PROJ, name: 'Projects' }] },
 }
 const DSS = {
   [dl(DS_TASKS)]: { object: 'data_source', id: DS_TASKS, title: [rt('Tasks')], parent: { type: 'database_id', database_id: DB_TASKS }, database_parent: { type: 'page_id', page_id: HOME },
     properties: DSPROPS_TASKS, in_trash: false, icon: { type: 'emoji', emoji: '✅' } },
   [dl(DS_PROJ)]: { object: 'data_source', id: DS_PROJ, title: [rt('Projects')], parent: { type: 'database_id', database_id: DB_PROJ }, database_parent: { type: 'workspace', workspace: true },
-    properties: DSPROPS_PROJ, in_trash: false, icon: null },
+    properties: DSPROPS_PROJ, in_trash: false, icon: ODD_ICON },
 }
 const QUERY = { [dl(DS_TASKS)]: ROWS_TASKS, [dl(DS_PROJ)]: ROWS_PROJ }
 const SEARCH = [PAGES[dl(HOME)], PAGES[dl(CHILD)], DSS[dl(DS_TASKS)], PAGES[dl(COLPAGE)], PAGES[dl(LOOSE)], ...ROWS_TASKS, DSS[dl(DS_PROJ)], ...ROWS_PROJ]
@@ -238,6 +240,7 @@ function fakeNotion() {
   const summary = await page.textContent('.modal')
   ok(/페이지 4개/.test(summary) && /데이터베이스 2개\(행 5개\)/.test(summary) && /파일 4개/.test(summary), 'summary: counts pages · databases · rows · files', summary)
   ok(/form/.test(summary) && /expired\.bin/.test(summary) && /Btn/.test(summary), 'summary: lists skipped block · failed file · button property', summary)
+  ok(/노션 기본 아이콘 2개/.test(summary) && /qqzx-blorp/.test(summary), 'summary: counts native icons and lists the one with no match', summary)
   await btn('확인').click()
 
   // ---- 요청 ----
@@ -257,6 +260,7 @@ function fakeNotion() {
   ok(home.parent === null && loose.parent === null && projects.parent === null, 'tree: roots are top-level')
   ok(child.parent === home.id && colp.parent === home.id && tasks.parent === home.id, 'tree: sub-pages and inline DB under Home', [child.parent, colp.parent, tasks.parent, home.id])
   eq('look: emoji icon and external cover', [home.icon, home.cover], ['🏠', 'https://example.com/home-cover.jpg'])
+  eq('look: native Notion icons become line icons (lightgray → gray, old URL form, no match → none)', [colp.icon, loose.icon, projects.icon], ['icon:graduation-cap:gray', 'icon:file-text:blue', ''])
   ok(/^asset:img-/.test(child.icon) && d.assets[child.icon.slice(6)] && /^data:image\/png/.test(d.assets[child.icon.slice(6)]), 'look: hosted icon is downloaded into an asset', child.icon)
   eq('look: created / edited time from Notion', [home.created, home.updated], [T0, T1E])
 
@@ -363,7 +367,7 @@ function fakeNotion() {
   await modalTitle('노션 가져오기 완료')
   await btn('확인').click()
   const res = await pApi
-  ok(res && res.pages === 1 && res.databases === 0 && res.requests > 0, 'api: importNotion({ only }) imports just that page', res)
+  ok(res && res.pages === 1 && res.databases === 0 && res.icons === 1 && res.requests > 0, 'api: importNotion({ only }) imports just that page', res)
   const d2 = await doc(), looses = d2.pages.filter((p) => p.title === 'Loose')
   const sub = looses.find((p) => p.parent === homeId)
   ok(looses.length === 2 && sub, 'api: parent puts it under the given page', looses.map((p) => p.parent))

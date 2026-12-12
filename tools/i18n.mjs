@@ -19,7 +19,7 @@ import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HANGUL = /[가-힣ㄱ-ㆎ]/
-const SKIP_FILES = new Set(['icons-data.js', 'twemoji-data.js'])
+const SKIP_FILES = new Set(['icons-data.js', 'twemoji-data.js', 'icon-pack-data.js'])
 const KEYWORDS_BEFORE_REGEX = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await', 'instanceof'])
 
 // ---- 아주 작은 JS 어휘 분석: 문자열 · 템플릿 · 이름 · 기호. 주석과 정규식은 건너뛴다 ----

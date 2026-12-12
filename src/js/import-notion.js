@@ -271,9 +271,44 @@ async function notionFileSrc(C, f, kind, label) {
   if (f.type === 'file') return notionFetchAsset(C, str(isObj(f.file) ? f.file.url : ''), kind, label)
   return ''
 }
+// 노션 기본 아이콘(노션 아이콘 고르기의 "아이콘" 탭)은 그림 파일이 아니라 이름 · 색이다({type:'icon', icon:{name, color}}, 예전에는
+// https://www.notion.so/icons/이름_색.svg 주소). 그림은 노션의 것이라 담지 않고 offidia 선 아이콘(Lucide) 중 가장 가까운 것으로 바꾼다:
+// 아래 표(뜻은 같은데 이름이 다른 것) → 같은 이름 · 예전 이름 → 이름 낱말로 검색(pageIconFor). 색은 같은 이름의 글자 색으로
+// (노션 gray는 기본 색, lightgray는 회색).
+// 표는 노션 아이콘 그림과 나란히 놓고 맞춰 본 것이다(노션은 이름 목록을 내놓지 않는다). 노션 이름이 다른 것을 뜻하는 것도 있다:
+// check는 수표, mobile은 아기 침대 위 모빌, token은 동그라미 속 별.
+const NOTION_ICON_MAP = {
+  document: 'file-text', drafts: 'file-pen-line', compose: 'square-pen', chat: 'message-circle', comment: 'message-circle-plus',
+  conversation: 'messages-square', thought: 'message-circle-more', people: 'users', graduate: 'graduation-cap', sync: 'refresh-cw',
+  warning: 'triangle-alert', alert: 'circle-alert', 'exclamation-mark': 'circle-alert', fire: 'flame', attachment: 'paperclip', music: 'eighth-notes',
+  mobile: 'baby', check: 'banknote', checkmark: 'circle-check', 'checkmark-square': 'square-check', token: 'circle-star', library: 'landmark',
+  notification: 'bell-dot', tree: 'tree-deciduous', airplane: 'plane', train: 'train-front', close: 'x', add: 'circle-plus',
+  translate: 'languages', flash: 'zap', emoji: 'face-slightly-smiling', robot: 'bot', location: 'navigation', gear: 'settings', redirect: 'arrow-big-right',
+  'arrow-right': 'circle-arrow-right', 'arrow-left': 'circle-arrow-left', grid: 'layout-grid', timeline: 'chart-gantt', movie: 'clapperboard',
+  'video-camera': 'video', 'playback-play': 'play', 'photo-landscape': 'image', delete: 'trash-2', 'question-mark': 'circle-help',
+  'help-alternate': 'circle-help', 'star-of-life': 'asterisk', 'user-circle': 'circle-user', profile: 'circle-user-round', shop: 'store',
+  bag: 'shopping-bag', print: 'printer', computer: 'monitor', cursor: 'mouse-pointer-2', verified: 'badge-check', 'book-closed': 'book',
+  column: 'columns-2', row: 'rows-2', 'calendar-month': 'calendar-days', 'clock-alternate': 'clock', 'first-aid': 'briefcase-medical',
+  'heart-outline': 'heart', 'bookmark-outline': 'bookmark',
+}
+const NOTION_ICON_COLOR = { gray: '', lightgray: 'gray' } // 나머지(brown … red)는 같은 이름
+const NOTION_ICON_URL = /^https:\/\/(?:www\.)?notion\.so\/icons\/([a-z0-9_-]+?)_(gray|lightgray|brown|yellow|orange|green|blue|purple|pink|red)\.svg(?:[?#].*)?$/i
+/** 노션 기본 아이콘 이름 · 색 → 'icon:이름:색'(비슷한 것이 없으면 ''과 건너뛴 항목) */
+async function notionNativeIcon(C, name, color, label) {
+  await loadPageIcons()
+  const key = str(name).toLowerCase().trim().replace(/[\s_]+/g, '-')
+  const hit = (Object.hasOwn(NOTION_ICON_MAP, key) && pageIconName(NOTION_ICON_MAP[key])) || pageIconFor(key)
+  if (!hit) { C.skipped.push(tt('{label}의 아이콘 — 노션 아이콘 “{name}”과 비슷한 아이콘을 찾지 못했습니다', { label, name: str(name) })); return '' }
+  C.stats.icons++
+  const c = str(color).toLowerCase()
+  return pageIconValue(hit, Object.hasOwn(NOTION_ICON_COLOR, c) ? NOTION_ICON_COLOR[c] : c)
+}
 async function notionIcon(C, ic, label) {
   if (!isObj(ic)) return ''
   if (ic.type === 'emoji') return str(ic.emoji)
+  if (ic.type === 'icon') return isObj(ic.icon) ? notionNativeIcon(C, ic.icon.name, ic.icon.color, label) : ''
+  const nat = ic.type === 'external' && NOTION_ICON_URL.exec(str(isObj(ic.external) ? ic.external.url : ''))
+  if (nat) return notionNativeIcon(C, nat[1], nat[2], label)
   if (ic.type === 'custom_emoji') return notionFetchAsset(C, str(isObj(ic.custom_emoji) ? ic.custom_emoji.url : ''), 'image', tt('{label}의 아이콘', { label }))
   return notionFileSrc(C, ic, 'image', tt('{label}의 아이콘', { label }))
 }
@@ -292,7 +327,7 @@ function notionCtx(token) {
   return { token, ctl, signal: ctl.signal, calls: 0, waits: 0, salt: Math.random().toString(36).slice(2, 6), prog: null, o: { bodies: true },
     known: new Map(), sources: new Map(), dbIds: new Set(), blockPage: new Map(), roots: [],
     nodes: new Map(), dbs: new Map(), order: [], assets: {}, files: new Map(), skipped: [],
-    stats: { pages: 0, dbs: 0, rows: 0, files: 0 }, est: 1, n: 0 }
+    stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0 }, est: 1, n: 0 }
 }
 /** 통합이 볼 수 있는 페이지 · 데이터 소스를 모두 찾고, 그중 부모가 보이지 않는 것을 맨 위 항목(C.roots)으로 */
 async function notionScan(C) {
@@ -746,9 +781,10 @@ async function notionRun(C, pick) {
   const s = { pages: kinds('page'), dbs: kinds('db'), rows: kinds('row'), files: C.stats.files }, got = [s.pages ? tt('페이지 {n}개', { n: s.pages }) : '', s.dbs ? tt('데이터베이스 {n}개({rows})', { n: s.dbs, rows: tt('행 {n}개', { n: s.rows }) }) : '', s.files ? tt('파일 {n}개', { n: s.files }) : ''].filter(Boolean)
   await modal({ title: got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다'), body: h('div', null,
     h('p', null, got.length ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
+    C.stats.icons ? h('p', { class: 'x-msg' }, tt('노션 기본 아이콘 {n}개는 비슷한 선 아이콘으로 바꿨습니다. 아이콘을 누르면 다른 아이콘으로 바꿀 수 있습니다.', { n: C.stats.icons })) : null,
     C.skipped.length ? h('details', { class: 'x-skip', open: C.skipped.length <= 8 }, h('summary', null, tt('건너뛴 항목 {n}개', { n: C.skipped.length })),
       h('ul', null, C.skipped.slice(0, 300).map((x) => h('li', null, x)))) : null) })
-  return { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, skipped: C.skipped.slice(), requests: C.calls }
+  return { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls }
 }
 /** 대화상자 흐름: 시크릿 → 고르기 → 가져오기. opt: { parent } */
 async function notionImportFlow(opt = {}) {
