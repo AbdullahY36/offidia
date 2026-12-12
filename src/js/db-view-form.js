@@ -133,7 +133,7 @@ function submitForm(dbId, viewId) {
   if (Object.keys(errs).length) { refreshForm(dbId); const bad = document.querySelector('.fm-full .fm-field.err, ' + dbRootSel(dbId, viewId) + ' .fm-field.err'); if (bad) { bad.scrollIntoView({ block: 'center' }); const i = bad.querySelector('input,button'); if (i) i.focus({ preventScroll: true }) } return }
   const row = newRowPage(dbId)
   st.vals = {}; st.done = true; st.last = row.id
-  commit(() => { const d = dbPageOf(dbId); for (const [pid, v] of out) setPropVal(row, propById(d, pid), v); templateForNewRow(d, row, null); insertRowPage(dbId, row) }) // 기본 템플릿: 답하지 않은 속성과 본문만 채운다
+  commit(() => { const d = dbPageOf(dbId); for (const [pid, v] of out) setPropVal(row, propById(d, pid), v); templateForNewRow(d, row, null); insertRowPage(dbId, row); autoOnAdd(dbId, row) }) // 기본 템플릿: 답하지 않은 속성과 본문만 채운다
   refreshForm(dbId, true)
   toast('제출했습니다 — 행이 추가되었습니다')
 }

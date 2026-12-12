@@ -94,7 +94,7 @@ function moveBlockBy(id, dir) {
 }
 /** 화면에 보이는 이웃 블록의 id (숨은 토글 자식은 건너뜀). */
 function visibleNeighbor(id, dir) {
-  const rows = $$('.blk', ui.blocks).filter((r) => r.dataset.id === id || !(BLOCK_DEFS[r.dataset.type] || {}).container) // 다단 껍데기는 건너뛴다
+  const rows = $$('.blk[data-id]', ui.blocks).filter((r) => r.dataset.id === id || !(BLOCK_DEFS[r.dataset.type] || {}).container) // 다단 껍데기는 건너뛴다(피드 안의 줄은 data-id가 없다)
   const i = rows.findIndex((r) => r.dataset.id === id)
   const r = rows[i + dir]
   return r ? r.dataset.id : null

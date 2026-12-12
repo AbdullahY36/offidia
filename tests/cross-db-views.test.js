@@ -181,7 +181,7 @@ const errs = []
   const vpTxt = await page.locator('.dbpop .vpop').innerText()
   ok(/열기 방식/.test(vpTxt) && !/속성 표시/.test(vpTxt) && /CSV 합치기/.test(vpTxt), '차트 보기 설정: 열기 방식 있음 · 속성 표시 없음 · CSV 합치기 있음')
   const cols = await page.locator('.dbpop .vpop .layouts').first().evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)
-  ok(cols === 4 && await page.locator('.dbpop .vpop .layouts').first().locator('.lay').count() === 8, '레이아웃 8개, 4열: ' + cols)
+  ok(cols === 4 && await page.locator('.dbpop .vpop .layouts').first().locator('.lay').count() === 9, '레이아웃 9개(피드 포함), 4열: ' + cols)
   await page.locator('.dbpop .vpop .layouts').nth(1).locator('button').nth(1).click(); await w()
   ok(JSON.stringify((await lv('lv2')).chart) !== JSON.stringify(doc.pages[0].blocks[2].views[1].chart), '차트 설정 변경이 링크된 보기에 저장: ' + JSON.stringify((await lv('lv2')).chart).slice(0, 80))
   await esc()

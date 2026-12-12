@@ -1,0 +1,18 @@
+/* 피드 보기: 행마다 카드 한 장, 본문은 읽기 전용 */
+.db-feed{display:flex;flex-direction:column;gap:14px;padding:12px 0;max-width:760px}
+.db-fcard{border-radius:8px;box-shadow:0 0 0 1px var(--line),0 2px 4px rgba(15,15,15,.05);padding:14px 18px 10px;cursor:pointer;background:var(--bg)}
+.db-fcard:hover{box-shadow:0 0 0 1px var(--line),0 3px 10px rgba(15,15,15,.1)}
+.db-fcard.sel{box-shadow:0 0 0 2px var(--accent)}
+.fd-head{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:600;line-height:1.3;word-break:break-word}
+.fd-ic{flex:none;display:inline-flex}
+.fd-ic img{width:22px;height:22px;object-fit:cover;border-radius:3px}
+.fd-props{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px;color:var(--muted)}
+.fd-p{display:inline-flex;gap:6px;align-items:center;min-width:0}
+.fd-pn{color:var(--faint)}
+.fd-wrap{position:relative;max-height:420px;overflow:hidden;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.fd-wrap.more::after{content:'';position:absolute;left:0;right:0;bottom:0;height:72px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.db-fcard:hover .fd-wrap.more::after{background:linear-gradient(transparent,var(--bg))}
+.fd-body{font-size:15px;pointer-events:none}
+.fd-body .blk{--gutter:0px}
+.fd-body [data-ph]:empty::before,.fd-body .txt:empty::before{content:none!important;display:none!important}
+.db-feed>.db-add-row{max-width:760px}

@@ -29,9 +29,11 @@ db-view-calendar.css
 db-view-chart.css
 db-view-form.css
 db-view-timeline.css
+db-view-feed.css
 db-subitems-deps.css
 db-row-props.css
 db-popovers.css
+db-automations.css
 db-colorder-multiselect.css
 db-peek.css
 db-linked-templates-csv.css

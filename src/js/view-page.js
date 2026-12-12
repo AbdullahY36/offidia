@@ -18,7 +18,7 @@ function renderPage() {
   if (p.updated && !p.db) ui.page.append(h('div', { class: 'page-meta' }, '마지막 수정 ' + new Date(p.updated).toLocaleString()))
   const backlinks = renderBacklinks(p)
   if (backlinks) ui.page.append(backlinks)
-  const discussion = cmRenderPageDiscussion(p, edit)
+  const discussion = p.discussion === 'off' && !cmThreads(p).some((t) => cmKind(t) === 'page' && !t.resolved) ? null : cmRenderPageDiscussion(p, edit)
   if (discussion) ui.page.append(discussion)
   ui.blocks = h('div', { class: 'blocks' })
   if (p.db) { // 전체 페이지 데이터베이스: 블록 대신 보기

@@ -1,10 +1,10 @@
-// ---- 가져오기: Markdown · 노션 내보내기 zip · offidia 문서 --------------------------------
+// ---- 가져오기: Markdown · 노션 내보내기 zip · offidia 문서 (Word · Evernote는 import-office.js) ----------------
 // 파일들을 "경로 → 항목" 한 묶음으로 보고(zip이든 낱개 파일이든) 나무를 세운다: 폴더 "이름/"은 "이름.md"의 하위 페이지,
 // 파일 이름 끝의 32자리 해시(노션)는 떼고, .csv는 데이터베이스(그 폴더의 .md는 행의 본문), 상대 경로 링크는 멘션으로,
 // 이미지 파일은 자산으로. 전부 한 번의 실행 취소로 되돌아간다.
 const IMPORT_KEY = 'offidia:import'
 const IMPORT_IMG = 'https://offidia-import.invalid/' // 아직 자산이 되지 않은 이미지의 임시 주소(경로를 실어 둔다)
-const IMPORT_ACCEPT = '.md,.markdown,.txt,.zip,.json,.html,.htm,.csv,.tsv'
+const IMPORT_ACCEPT = '.md,.markdown,.txt,.zip,.json,.html,.htm,.csv,.tsv,.docx,.enex'
 const extOf = (name) => (str(name).match(/\.([^./\\]+)$/) || ['', ''])[1].toLowerCase()
 const dirOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 const stemOf = (path) => path.replace(/\.[^./]+$/, '')
@@ -421,7 +421,8 @@ async function importFiles(files, opt = {}) {
           const block = extractDocBlock(decodeText(u8))
           if (block === null) entries.push({ name: f.name, bytes: async () => u8 }) // 보통 HTML 페이지
           else { const d = block ? parseDocText(block) : null; if (d) docs.push(d); else R.skipped.push(`${f.name} — 문서 블록이 비었거나 읽을 수 없습니다`) }
-        } else entries.push({ name: f.name, bytes: async () => u8 })
+        } else if (ext === 'docx' || ext === 'enex') entries.push(...await officeEntries(f.name, u8, R))
+        else entries.push({ name: f.name, bytes: async () => u8 })
       } catch (err) { R.skipped.push(`${f.name} — ${err && err.message ? err.message : err}`) }
     }
     const tree = entries.length ? await importReadTree(entries, o, prog, R) : null
@@ -453,7 +454,9 @@ function openImportDialog() {
       h('li', null, 'Markdown · 텍스트 (.md .markdown .txt) — 여러 개를 한꺼번에 고를 수 있습니다'),
       h('li', null, '노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지'),
       h('li', null, 'offidia 문서 (.html · JSON) — 페이지를 이 문서에 합칩니다'),
-      h('li', null, 'CSV — 새 데이터베이스로')),
+      h('li', null, 'CSV — 새 데이터베이스로'),
+      h('li', null, 'Word (.docx) — 제목·목록·표·서식·링크·그림'),
+      h('li', null, 'Evernote 내보내기 (.enex) — 노트마다 페이지 하나, 할 일·그림까지')),
     h('label', { class: 'x-row' }, h('span', null, '넣을 곳'), where),
     h('label', { class: 'x-row' }, h('span', null, '프런트매터(--- … ---)를 코드 블록으로 보존'), fm),
     h('p', { class: 'x-note' }, '편집 모드에서는 파일을 이 창에 끌어다 놓아도 가져옵니다.'))
@@ -470,7 +473,7 @@ function openImportDialog() {
 /** 창에 끌어다 놓은 파일 중 가져올 수 있는 것이 있으면 가져온다(이미지만 있으면 기존처럼 블록으로 넣는다). */
 function importDrop(e) {
   const files = Array.from(e.dataTransfer.files || [])
-  if (!files.some((f) => /^(md|markdown|txt|zip|json|csv|tsv|html?)$/.test(extOf(f.name)))) return false
+  if (!files.some((f) => /^(md|markdown|txt|zip|json|csv|tsv|html?|docx|enex)$/.test(extOf(f.name)))) return false
   if (S.mode !== 'edit') { toast('가져오려면 편집 모드로 바꾸세요'); return true }
   importFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter })
   return true

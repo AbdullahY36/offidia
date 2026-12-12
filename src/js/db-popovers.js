@@ -673,7 +673,10 @@ function openViewSettings(dbId, viewId, anchor) {
         const fs = dbp.db.props.filter((p) => p.type === 'files')
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '미리보기'), popSel([['', '페이지 커버 · 내용'], ...fs.map((p) => [p.id, `📎 ${p.name}`]), ['none', '없음']], view.cover || '',
           (c) => popCommit(() => { const v = viewOf(dbId, viewId); if (c) v.cover = c; else delete v.cover }))))
+        box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '카드 크기'), popSel([['small', '작게'], ['', '보통'], ['large', '크게']], view.card || '',
+          (c) => popCommit(() => { const v = viewOf(dbId, viewId); if (c) v.card = c; else delete v.card }))))
       }
+      if (view.type === 'feed') box.append(feedSettingsRow(dbId, viewId))
       if (view.type === 'calendar') {
         const ds = dbp.db.props.filter((p) => p.type === 'date')
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '날짜 기준'), popSel(ds.map((p) => [p.id, p.name]), view.date, (d) => popCommit(() => { viewOf(dbId, viewId).date = d }))))

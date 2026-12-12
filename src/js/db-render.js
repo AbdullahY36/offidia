@@ -59,6 +59,7 @@ function renderDbBar(dbp, view, edit, lk = '') {
     edit && h('button', { class: 'db-sort' + (view.sorts.length ? ' on' : ''), onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, '정렬'),
     edit && GROUP_VIEWS.has(view.type) && h('button', { class: 'db-group' + (view.group ? ' on' : ''), onclick: (e) => openGroupPop(dbp.id, view.id, e.currentTarget) }, '그룹'),
     searchBox(dbp),
+    autoBarButton(dbp, edit),
     h('button', { class: 'db-more', title: '보기 설정', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, '⋯'),
     edit && h('button', { class: 'db-new', onclick: () => newRowFromBar(dbp.id, view.id) }, '새로 만들기'),
     edit && h('button', { class: 'db-new-more', title: '템플릿', 'aria-label': '템플릿', onclick: (e) => openTemplateMenu(dbp.id, view.id, e.currentTarget) }, '▾'))

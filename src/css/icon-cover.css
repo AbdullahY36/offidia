@@ -41,3 +41,7 @@
 .search .res{padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;gap:8px}
 .search .res.active{background:var(--hover)}
 .search .res small{display:block;color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 사용자 이모지 */
+.ep-custom button img{width:22px;height:22px;object-fit:cover;border-radius:3px;vertical-align:middle}
+.ep-custom .ep-add{color:var(--faint);font-size:18px;box-shadow:inset 0 0 0 1px var(--line)}
+.ep-custom .ep-add:hover{color:var(--fg)}

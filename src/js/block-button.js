@@ -187,6 +187,7 @@ function runButton(id) {
       const row = newRowPage(a.db)
       row.title = btnFill(a.title)
       insertRowPage(a.db, row)
+      autoOnAdd(a.db, row)
       rows++
       if (a.open) goTo = row.id
     }

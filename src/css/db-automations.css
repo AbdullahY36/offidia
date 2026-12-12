@@ -1,0 +1,19 @@
+/* 데이터베이스 자동화: 막대의 ⚡ 단추, 목록 · 편집 팝오버 */
+.db-tools .db-auto{border:0;background:none;color:var(--faint);border-radius:4px;padding:2px 6px;cursor:pointer;font-size:13px;white-space:nowrap}
+.db-tools .db-auto:hover{background:var(--hover);color:var(--fg)}
+.db-tools .db-auto.on{color:var(--accent)}
+.auto-pop{min-width:320px}
+.auto-empty{padding:4px 6px 8px;color:var(--muted);font-size:13px;line-height:1.5}
+.auto-item{display:flex;align-items:center;gap:6px;padding:4px 2px;border-radius:5px}
+.auto-item:hover{background:var(--hover)}
+.auto-item.off .auto-txt{opacity:.55}
+.auto-txt{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}
+.auto-txt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto-txt small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbpop .auto-name{width:100%;margin-bottom:4px}
+.dbpop .row.auto-act{gap:6px}
+.dbpop .row.auto-act select{flex:1;min-width:0}
+.dbpop .row.auto-act input[type=text]{flex:1;min-width:0}
+.auto-eq{color:var(--faint);flex:none}
+.auto-date{display:flex;gap:4px;flex:1;min-width:0}
+.auto-date select,.auto-date input{flex:1;min-width:0}

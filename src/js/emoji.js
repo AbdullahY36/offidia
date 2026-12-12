@@ -300,23 +300,27 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
       scroll.scrollTop = 0
       cats.hidden = !!q
       if (q) {
-        const hits = searchEmoji(q)
-        scroll.append(hits.length ? grid(hits) : h('div', { class: 'ep-none' }, '결과 없음'))
+        const hits = searchEmoji(q), mine = searchCustomEmoji(q)
+        if (mine.length) scroll.append(h('div', { class: 'ep-sec' }, '사용자 이모지'), customEmojiGrid(mine, pick))
+        if (hits.length) scroll.append(grid(hits)); else if (!mine.length) scroll.append(h('div', { class: 'ep-none' }, '결과 없음'))
         return
       }
       const known = new Map(EMOJI_DATA.map((e) => [e[0], e]))
       const recent = lsGet(RECENT_EMOJI_KEY, []).filter((x) => typeof x === 'string' && x).map((x) => known.get(x) || [x, '', ''])
       if (recent.length) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'recent' } }, '최근 사용'), grid(recent))
+      const mine = customEmojis() // 최근 사용 다음, 분류 앞. 편집 모드에서는 비어 있어도 + 단추로 추가할 수 있게 보인다
+      if (mine.length || S.mode === 'edit') scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'custom' } }, '사용자 이모지'), customEmojiGrid(mine, pick, { add: true }))
       for (const [key, , label] of EMOJI_CATS) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: key } }, label), grid(EMOJI_DATA.filter((e) => e[2] === key)))
-      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, '🕒'),
+      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, '🕒'), mine.length && h('button', { title: '사용자 이모지', onclick: () => jump('custom') }, '★'),
         ...EMOJI_CATS.map(([key, em, label]) => h('button', { title: label, onclick: () => jump(key) }, em))].filter(Boolean))
     }
     input.addEventListener('input', paint)
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing) return
       e.preventDefault()
-      const hit = searchEmoji(input.value)[0]
-      if (hit) pick(hit[0])
+      const mine = searchCustomEmoji(input.value)[0], hit = searchEmoji(input.value)[0]
+      if (mine) pick(mine.src) // 사용자 이모지 칸이 결과 맨 위에 보이므로 Enter도 그것을 고른다
+      else if (hit) pick(hit[0])
     })
     paint()
     return h('div', null,

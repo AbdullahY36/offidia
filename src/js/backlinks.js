@@ -11,15 +11,17 @@ function backlinksOf(id) {
 }
 const BL_OPEN = new Set()
 function renderBacklinks(p) {
+  if (p.backlinks === 'off') return null
   const list = backlinksOf(p.id)
   if (!list.length) return null
-  const open = BL_OPEN.has(p.id)
+  const fixed = p.backlinks === 'open', open = fixed || BL_OPEN.has(p.id)
   const box = h('div', { class: 'backlinks' + (open ? ' open' : '') },
     h('button', { class: 'bl-toggle', title: '이 페이지를 링크한 페이지', onclick: () => {
+      if (fixed) return
       if (BL_OPEN.has(p.id)) BL_OPEN.delete(p.id); else BL_OPEN.add(p.id)
       const nb = renderBacklinks(p)
       if (nb) box.replaceWith(nb)
-    } }, h('span', { class: 'bl-ic' }, '↙'), `백링크 ${list.length}개`, h('span', { class: 'bl-tw' }, open ? '▾' : '▸')))
+    } }, h('span', { class: 'bl-ic' }, '↙'), `백링크 ${list.length}개`, fixed ? null : h('span', { class: 'bl-tw' }, open ? '▾' : '▸')))
   if (open) {
     box.append(h('div', { class: 'bl-list' }, list.map((q) => h('a', { class: 'bl', href: '#p/' + q.id },
       h('span', { class: 'bl-i' }, pageIcon(q)), h('span', { class: 'bl-t' }, q.title || '제목 없음'),

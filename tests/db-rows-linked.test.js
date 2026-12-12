@@ -52,6 +52,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   console.log('# 1. 열 순서')
   const h0 = await heads()
   const drag = async (fromSel, toSel, { toX = 0.2, toY = 0.5, steps = 6 } = {}) => {
+    // 팝오버 목록이 길면 안에서 스크롤된다: 사용자처럼 대상이 보이게 한 뒤 끈다
+    await (await page.$(toSel)).scrollIntoViewIfNeeded(); await (await page.$(fromSel)).scrollIntoViewIfNeeded()
     const a = await (await page.$(fromSel)).boundingBox(), b = await (await page.$(toSel)).boundingBox()
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
     await page.mouse.down()

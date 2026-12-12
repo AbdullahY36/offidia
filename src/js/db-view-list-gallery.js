@@ -19,7 +19,7 @@ function firstImage(row) {
   return b ? resolveSrc(b.src) : ''
 }
 function galleryView(dbp, view, rows, edit) {
-  const body = h('div', { class: 'db-body db-gallery' })
+  const body = h('div', { class: 'db-body db-gallery' + (view.card === 'small' || view.card === 'large' ? ' cs-' + view.card : '') })
   const shown = visibleProps(dbp, view).filter((p) => p.type !== 'title')
   // 카드 미리보기: 기본은 페이지 커버(없으면 첫 이미지나 앞부분 글), view.cover가 파일 속성 id면 그 속성의 첫 이미지, 'none'이면 없음
   const cp = view.cover && view.cover !== 'none' ? propById(dbp, view.cover) : null

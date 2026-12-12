@@ -12,6 +12,7 @@ function propVal(row, p) {
 }
 function setPropVal(row, p, v) {
   if (READONLY_TYPES.has(p.type)) return
+  const before = AUTO.busy ? '' : JSON.stringify(propVal(row, p) ?? null) // 자동화: 값이 정말 바뀌었는지 볼 때 쓴다
   if (p.type === 'title') row.title = str(v).replace(/\n/g, ' ')
   else if (p.type === 'relation') setRelation(row, p, v)
   else {
@@ -22,6 +23,7 @@ function setPropVal(row, p, v) {
     if (empty) delete row.props[p.id]; else row.props[p.id] = v
   }
   row.updated = nowIso()
+  if (!AUTO.busy) autoOnEdit(row, p, before)
 }
 const pad2 = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`

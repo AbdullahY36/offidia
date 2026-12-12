@@ -45,7 +45,7 @@
   "docId": "new-iir41rm0da",
   "title": "내 노트",
   "home": "p-start",
-  "modified": "2026-12-11T22:31:56.497Z",
+  "modified": "2026-12-11T23:55:37.588Z",
   "pages": [
     {"id":"p-start","title":"시작하기","icon":"👋","parent":null,"created":"2026-12-11T04:33:06.478Z","updated":"2026-12-11T22:31:27.009Z", "blocks": [
       {"id":"b-ff4niqqx","type":"p","html":"offidia는 \u003cb>HTML 파일 하나\u003c/b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요."},
@@ -184,7 +184,7 @@
       {"id":"b-help076","type":"bullet","html":"\u003ccode>Ctrl+Shift+L\u003c/code> 로 라이트 · 다크를 바꿉니다. \u003cb>⋯ → 테마\u003c/b> 에서 시스템 설정을 따르게 할 수 있습니다. 인쇄와 PDF는 언제나 밝은 바탕으로 나옵니다."},
       {"id":"b-help077","type":"p","html":""}
     ]},
-    {"id":"p-help-db","title":"데이터베이스","icon":"🗂️","parent":"p-start","created":"2026-12-12T00:00:00.000Z","fullWidth":true,"updated":"2026-12-11T22:31:56.497Z", "blocks": [
+    {"id":"p-help-db","title":"데이터베이스","icon":"🗂️","parent":"p-start","created":"2026-12-12T00:00:00.000Z","fullWidth":true,"updated":"2026-12-11T23:55:37.588Z", "blocks": [
       {"id":"b-help078","type":"p","html":"데이터베이스는 페이지들을 표로 모은 것입니다. 행 하나하나가 페이지이고, 같은 내용을 여러 \u003cb>보기\u003c/b>로 볼 수 있습니다. \u003ccode>/표 보기\u003c/code> \u003ccode>/보드 보기\u003c/code> 처럼 슬래시 메뉴의 \u003cb>데이터베이스\u003c/b> 묶음에서 만듭니다."},
       {"id":"b-help079","type":"database","db":"p-help-tasks"},
       {"id":"b-help080","type":"p","html":"위 예시의 탭(표 · 보드 · 캘린더 · 타임라인 · 차트)을 눌러 보세요. 편집 모드에서 값을 바꾸면 모든 보기에 함께 반영됩니다."},
@@ -243,7 +243,10 @@
     ]},
     {"id":"p-laxx5s3l","title":"","icon":"","parent":"p-v2d9mifp","created":"2026-12-11T07:03:51.337Z","props":{}, "blocks": [
     ]},
-    {"id":"p-keya6b1g","title":"","icon":"","parent":"p-start","created":"2026-12-11T08:09:27.479Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-ktrmg8v2","name":"날짜","type":"date"},{"id":"c-wd3pk9na","name":"상태","type":"status","options":[{"id":"o-jgmsz535","name":"시작 전","color":"default","group":"todo"},{"id":"o-4v1jvkte","name":"진행 중","color":"blue","group":"doing"},{"id":"o-x0vsvbks","name":"완료","color":"green","group":"done"}]}],"views":[{"id":"v-w222f9sy","name":"캘린더","type":"calendar","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-ktrmg8v2","group":"c-wd3pk9na"}]}, "blocks": [
+    {"id":"p-keya6b1g","title":"","icon":"😁","parent":"p-start","created":"2026-12-11T08:09:27.479Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-ktrmg8v2","name":"날짜","type":"date"},{"id":"c-wd3pk9na","name":"상태","type":"status","options":[{"id":"o-jgmsz535","name":"시작 전","color":"default","group":"todo"},{"id":"o-4v1jvkte","name":"진행 중","color":"blue","group":"doing"},{"id":"o-x0vsvbks","name":"완료","color":"green","group":"done"}]}],"views":[{"id":"v-w222f9sy","name":"캘린더","type":"calendar","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-ktrmg8v2","group":"c-wd3pk9na"},{"id":"v-oul6qr0p","name":"목록","type":"list","sorts":[],"filters":[],"hidden":[],"widths":{}},{"id":"v-ejao4m1w","name":"보드","type":"board","sorts":[],"filters":[],"hidden":[],"widths":{},"group":"c-wd3pk9na"},{"id":"v-844z7hp1","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{"c-wd3pk9na":260}}]},"updated":"2026-12-11T23:54:54.383Z","cover":"preset:dusk", "blocks": [
+    ]},
+    {"id":"p-dxxxa1qh","title":"","icon":"","parent":"p-keya6b1g","created":"2026-12-11T23:54:23.093Z","props":{"c-ktrmg8v2":"2026-11-30","c-wd3pk9na":"o-x0vsvbks"},"updated":"2026-12-11T23:54:27.315Z", "blocks": [
+      {"id":"b-jinkj9tt","type":"p","html":""}
     ]}
   ],
   "history": [
@@ -786,6 +789,10 @@ body.col-resizing,body.col-resizing *{cursor:col-resize!important;user-select:no
 .search .res{padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;gap:8px}
 .search .res.active{background:var(--hover)}
 .search .res small{display:block;color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 사용자 이모지 */
+.ep-custom button img{width:22px;height:22px;object-fit:cover;border-radius:3px;vertical-align:middle}
+.ep-custom .ep-add{color:var(--faint);font-size:18px;box-shadow:inset 0 0 0 1px var(--line)}
+.ep-custom .ep-add:hover{color:var(--fg)}
 /* ---- 검색 필터 · 정렬 · 일치 강조 ---- */
 .modal.search{width:min(680px,100%)}
 .search .sf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
@@ -971,6 +978,10 @@ body.db-resizing,body.db-resizing *{cursor:col-resize!important;user-select:none
 .db-gcard .ptxt{padding:10px 12px;font-size:11px;color:var(--muted);white-space:pre-wrap;line-height:1.5}
 .db-gcard .ct{padding:0 12px 2px}
 .db-gcard .cp{padding:1px 12px}
+.db-gallery.cs-small,.db-gallery-g.cs-small .db-gallery{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.db-gallery.cs-small .db-gcard .prev,.db-gallery-g.cs-small .db-gcard .prev{height:96px}
+.db-gallery.cs-large,.db-gallery-g.cs-large .db-gallery{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.db-gallery.cs-large .db-gcard .prev,.db-gallery-g.cs-large .db-gcard .prev{height:210px}
 .db-gcard.add{display:grid;place-items:center;min-height:120px;color:var(--faint);box-shadow:inset 0 0 0 1px var(--line);background:none;padding:0}
 /* 목록 */
 .db-list{padding:4px 0}
@@ -1168,6 +1179,24 @@ path.ch-mark:hover,.ch-mark:hover .ch-dot{opacity:.8}
 .tl-gl .tg:hover{background:var(--hover);color:var(--fg)}
 @media print{.tl-gl .tg{display:none!important}}
 @media (max-width:760px){.fm-card{padding:16px 16px 20px}.fm-card .fm-title{font-size:22px}}
+/* 피드 보기: 행마다 카드 한 장, 본문은 읽기 전용 */
+.db-feed{display:flex;flex-direction:column;gap:14px;padding:12px 0;max-width:760px}
+.db-fcard{border-radius:8px;box-shadow:0 0 0 1px var(--line),0 2px 4px rgba(15,15,15,.05);padding:14px 18px 10px;cursor:pointer;background:var(--bg)}
+.db-fcard:hover{box-shadow:0 0 0 1px var(--line),0 3px 10px rgba(15,15,15,.1)}
+.db-fcard.sel{box-shadow:0 0 0 2px var(--accent)}
+.fd-head{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:600;line-height:1.3;word-break:break-word}
+.fd-ic{flex:none;display:inline-flex}
+.fd-ic img{width:22px;height:22px;object-fit:cover;border-radius:3px}
+.fd-props{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px;color:var(--muted)}
+.fd-p{display:inline-flex;gap:6px;align-items:center;min-width:0}
+.fd-pn{color:var(--faint)}
+.fd-wrap{position:relative;max-height:420px;overflow:hidden;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.fd-wrap.more::after{content:'';position:absolute;left:0;right:0;bottom:0;height:72px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.db-fcard:hover .fd-wrap.more::after{background:linear-gradient(transparent,var(--bg))}
+.fd-body{font-size:15px;pointer-events:none}
+.fd-body .blk{--gutter:0px}
+.fd-body [data-ph]:empty::before,.fd-body .txt:empty::before{content:none!important;display:none!important}
+.db-feed>.db-add-row{max-width:760px}
 /* 하위 항목 · 종속성 */
 .db-sub-ind{display:inline-block;flex:none;height:1px;vertical-align:middle}
 .db-sub-tg{display:inline-block;border:0;background:none;color:var(--faint);border-radius:4px;width:20px;height:20px;padding:0;margin-right:2px;font-size:12px;line-height:20px;flex:none;vertical-align:middle;text-align:center}
@@ -1264,6 +1293,25 @@ button.db-sub-tg:hover{background:var(--hover);color:var(--fg)}
 .db-ghost{position:fixed;left:0;top:0;z-index:70;pointer-events:none;background:var(--bg);box-shadow:var(--shadow);border-radius:6px;padding:4px 10px;font-size:14px;opacity:.88;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .db-drop-line{position:fixed;z-index:60;height:3px;background:var(--accent);opacity:.7;border-radius:2px;pointer-events:none}
 body.db-dragging,body.db-dragging *{cursor:grabbing!important;user-select:none!important}
+/* 데이터베이스 자동화: 막대의 ⚡ 단추, 목록 · 편집 팝오버 */
+.db-tools .db-auto{border:0;background:none;color:var(--faint);border-radius:4px;padding:2px 6px;cursor:pointer;font-size:13px;white-space:nowrap}
+.db-tools .db-auto:hover{background:var(--hover);color:var(--fg)}
+.db-tools .db-auto.on{color:var(--accent)}
+.auto-pop{min-width:320px}
+.auto-empty{padding:4px 6px 8px;color:var(--muted);font-size:13px;line-height:1.5}
+.auto-item{display:flex;align-items:center;gap:6px;padding:4px 2px;border-radius:5px}
+.auto-item:hover{background:var(--hover)}
+.auto-item.off .auto-txt{opacity:.55}
+.auto-txt{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}
+.auto-txt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto-txt small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbpop .auto-name{width:100%;margin-bottom:4px}
+.dbpop .row.auto-act{gap:6px}
+.dbpop .row.auto-act select{flex:1;min-width:0}
+.dbpop .row.auto-act input[type=text]{flex:1;min-width:0}
+.auto-eq{color:var(--faint);flex:none}
+.auto-date{display:flex;gap:4px;flex:1;min-width:0}
+.auto-date select,.auto-date input{flex:1;min-width:0}
 /* 열 순서 끌기 · 여러 행 선택 */
 .dbpop .ptog .grip{color:var(--faint);cursor:grab;font-size:12px;letter-spacing:-2px;padding:0 4px 0 0;user-select:none;touch-action:none}
 .dbpop .ptog.dragging{opacity:.5}
@@ -1663,7 +1711,7 @@ function docText(doc) {
 function usedAssets(doc) {
   const used = new Set()
   const re = /"asset:([^"\\]+)"/g
-  const s = JSON.stringify(doc.pages) + extraAssetText(doc)
+  const s = JSON.stringify(doc.pages) + extraAssetText(doc) + (doc.emojis ? JSON.stringify(doc.emojis) : '') // 사용자 이모지의 그림도 쓰는 자산
   let m
   while ((m = re.exec(s))) used.add(m[1])
   return used
@@ -1881,6 +1929,7 @@ function normalizeDoc(raw) {
     }
   }
   normalizeExtras(doc, raw, fixId) // 휴지통 · 페이지 템플릿 · 버전 기록
+  normalizeEmojis(doc) // 사용자 이모지
   normalizeDbExtras(doc, byId) // 링크된 보기(블록의 views), 새 행 템플릿
   if (!doc.pages.length) doc.pages.push(newPage('새 페이지'))
   syncEnforce(doc, syncState(doc)) // 동기화 블록: 사본에 원본 내용을 펼친다
@@ -2324,7 +2373,7 @@ function renderPage() {
   if (p.updated && !p.db) ui.page.append(h('div', { class: 'page-meta' }, '마지막 수정 ' + new Date(p.updated).toLocaleString()))
   const backlinks = renderBacklinks(p)
   if (backlinks) ui.page.append(backlinks)
-  const discussion = cmRenderPageDiscussion(p, edit)
+  const discussion = p.discussion === 'off' && !cmThreads(p).some((t) => cmKind(t) === 'page' && !t.resolved) ? null : cmRenderPageDiscussion(p, edit)
   if (discussion) ui.page.append(discussion)
   ui.blocks = h('div', { class: 'blocks' })
   if (p.db) { // 전체 페이지 데이터베이스: 블록 대신 보기
@@ -2511,6 +2560,7 @@ function toggleOpen(id) {
 // 모델(페이지 필드, 모두 선택이고 꺼져 있으면 저장하지 않는다)
 //  - cover: 'preset:이름'(기본 제공) | 'asset:키'(파일에 담긴 이미지) | 'https://…'(링크) · coverPos: 세로 위치 0~100(기본 50)
 //  - font: 'serif' | 'mono' · smallText · fullWidth · locked: true
+//  - 페이지 사용자 지정: backlinks: 'open'(펼쳐 두기) | 'off'(숨기기) — 없으면 접어 둔 단추, discussion: 'off' — 페이지 맨 위 댓글 칸 숨기기
 //  - icon: 이모지 또는 이미지('asset:키' | 'https://…'). 이미지 아이콘은 iconNode()가 <img>로 그린다.
 const PAGE_FONTS = [['', '기본', ''], ['serif', '세리프', 'Georgia,"Noto Serif KR","Nanum Myeongjo",Batang,serif'], ['mono', '고정폭', 'var(--mono)']]
 const COVER_PRESETS = {
@@ -2530,6 +2580,8 @@ function normalizePageLook(page) {
   if (cover && Number.isFinite(pos) && Math.round(pos) !== 50) page.coverPos = Math.max(0, Math.min(100, Math.round(pos))); else delete page.coverPos
   if (page.font !== 'serif' && page.font !== 'mono') delete page.font
   for (const k of ['smallText', 'fullWidth', 'locked']) { if (page[k]) page[k] = true; else delete page[k] }
+  if (page.backlinks !== 'open' && page.backlinks !== 'off') delete page.backlinks
+  if (page.discussion !== 'off') delete page.discussion
 }
 const pageLocked = (p = curPage()) => !!(p && (p.locked || trashedPage(p.id) === p))
 /** 데이터베이스 잠금: 행(값)은 고칠 수 있고 보기·속성 구조만 막는다. */
@@ -2740,6 +2792,9 @@ function openPicker(anchor, tabs, { onRemove = null } = {}) {
   placePopup(el, rect)
   show(tabs[0])
   placePopup(el, rect)
+  // 다시 배치하며 body에 옮겨 붙이면 초점이 풀리므로 첫 탭의 입력 칸에 다시 준다
+  const f0 = tabs[0].focus && body.querySelector(tabs[0].focus)
+  if (f0) f0.focus({ preventScroll: true })
 }
 /** 이미지 주소 입력 줄. http(s) 주소만 받는다. */
 function urlRow(placeholder, onUrl) {
@@ -2787,7 +2842,24 @@ function pageLookItems(anchor) {
     !p.db && !p.locked && tog('작은 텍스트', 'ᴀ', 'smallText'),
     !p.db && !p.locked && tog('전체 너비', '↔', 'fullWidth'),
     tog(p.db ? '데이터베이스 잠금' : '페이지 잠금', p.locked ? '🔒' : '🔓', 'locked', p.db ? '보기와 속성 구조를 바꾸지 못하게' : '실수로 고치지 못하게'),
+    !p.db && !p.locked && { label: '페이지 사용자 지정', icon: '⚙', hint: '백링크 · 페이지 댓글', action: () => openPageCustomize(anchor) },
   ].filter(Boolean)
+}
+/** 페이지 사용자 지정: 백링크(접어 두기·펼쳐 두기·숨기기), 페이지 맨 위 댓글(보이기·숨기기) */
+function openPageCustomize(anchor) {
+  const p = curPage()
+  if (!p) return
+  const mark = (on) => (on ? '  ✓' : '')
+  const set = (key, val) => () => { setPageLook(p.id, key, val); openPageCustomize(anchor) }
+  openMenu(anchor.getBoundingClientRect(), [
+    { section: '백링크' },
+    { label: '접어 두기' + mark(!p.backlinks), icon: '▸', hint: '개수만 보이고 눌러서 펼침', action: set('backlinks', '') },
+    { label: '펼쳐 두기' + mark(p.backlinks === 'open'), icon: '▾', action: set('backlinks', 'open') },
+    { label: '숨기기' + mark(p.backlinks === 'off'), icon: '⊘', action: set('backlinks', 'off') },
+    { section: '페이지 맨 위 댓글' },
+    { label: '보이기' + mark(p.discussion !== 'off'), icon: '💬', action: set('discussion', '') },
+    { label: '숨기기' + mark(p.discussion === 'off'), icon: '⊘', hint: '열린 댓글이 있으면 그대로 보입니다', action: set('discussion', 'off') },
+  ], { keyboard: true })
 }
 function decorateMoreMenu(anchor) {
   const m = menu, p = curPage()
@@ -3181,7 +3253,7 @@ function moveBlockBy(id, dir) {
 }
 /** 화면에 보이는 이웃 블록의 id (숨은 토글 자식은 건너뜀). */
 function visibleNeighbor(id, dir) {
-  const rows = $$('.blk', ui.blocks).filter((r) => r.dataset.id === id || !(BLOCK_DEFS[r.dataset.type] || {}).container) // 다단 껍데기는 건너뛴다
+  const rows = $$('.blk[data-id]', ui.blocks).filter((r) => r.dataset.id === id || !(BLOCK_DEFS[r.dataset.type] || {}).container) // 다단 껍데기는 건너뛴다(피드 안의 줄은 data-id가 없다)
   const i = rows.findIndex((r) => r.dataset.id === id)
   const r = rows[i + dir]
   return r ? r.dataset.id : null
@@ -3376,6 +3448,7 @@ function runButton(id) {
       const row = newRowPage(a.db)
       row.title = btnFill(a.title)
       insertRowPage(a.db, row)
+      autoOnAdd(a.db, row)
       rows++
       if (a.open) goTo = row.id
     }
@@ -6410,7 +6483,7 @@ function applyColorSlash(c, ctx) {
 // 줄 왼쪽 빈 곳으로 마우스를 옮겨도 사라지지 않으므로 손잡이에 닿을 수 있다.
 let gutterId = null
 /** 화면의 모든 블록 줄(문서 순서). 다단의 열 안에 든 줄도 포함한다. */
-const blockRows = () => (ui.blocks ? $$('.blk', ui.blocks) : [])
+const blockRows = () => (ui.blocks ? $$('.blk[data-id]', ui.blocks) : [])
 const rowEl = (id) => blockRows().find((r) => r.dataset.id === id) || null
 /** 줄 안의 열 상자들(다단 블록). 보통 블록은 빈 배열. 상자의 자식은 모두 블록 줄이다. */
 const rowBoxes = (row) => (row.dataset.type === 'columns' ? $$(':scope > .cols > .col', row) : [])
@@ -9211,23 +9284,27 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
       scroll.scrollTop = 0
       cats.hidden = !!q
       if (q) {
-        const hits = searchEmoji(q)
-        scroll.append(hits.length ? grid(hits) : h('div', { class: 'ep-none' }, '결과 없음'))
+        const hits = searchEmoji(q), mine = searchCustomEmoji(q)
+        if (mine.length) scroll.append(h('div', { class: 'ep-sec' }, '사용자 이모지'), customEmojiGrid(mine, pick))
+        if (hits.length) scroll.append(grid(hits)); else if (!mine.length) scroll.append(h('div', { class: 'ep-none' }, '결과 없음'))
         return
       }
       const known = new Map(EMOJI_DATA.map((e) => [e[0], e]))
       const recent = lsGet(RECENT_EMOJI_KEY, []).filter((x) => typeof x === 'string' && x).map((x) => known.get(x) || [x, '', ''])
       if (recent.length) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'recent' } }, '최근 사용'), grid(recent))
+      const mine = customEmojis() // 최근 사용 다음, 분류 앞. 편집 모드에서는 비어 있어도 + 단추로 추가할 수 있게 보인다
+      if (mine.length || S.mode === 'edit') scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'custom' } }, '사용자 이모지'), customEmojiGrid(mine, pick, { add: true }))
       for (const [key, , label] of EMOJI_CATS) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: key } }, label), grid(EMOJI_DATA.filter((e) => e[2] === key)))
-      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, '🕒'),
+      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, '🕒'), mine.length && h('button', { title: '사용자 이모지', onclick: () => jump('custom') }, '★'),
         ...EMOJI_CATS.map(([key, em, label]) => h('button', { title: label, onclick: () => jump(key) }, em))].filter(Boolean))
     }
     input.addEventListener('input', paint)
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing) return
       e.preventDefault()
-      const hit = searchEmoji(input.value)[0]
-      if (hit) pick(hit[0])
+      const mine = searchCustomEmoji(input.value)[0], hit = searchEmoji(input.value)[0]
+      if (mine) pick(mine.src) // 사용자 이모지 칸이 결과 맨 위에 보이므로 Enter도 그것을 고른다
+      else if (hit) pick(hit[0])
     })
     paint()
     return h('div', null,
@@ -9243,6 +9320,73 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
   openPicker(anchor, [{ label: '이모지', build: emojiTab, focus: 'input' }, image && { label: '이미지 올리기', build: uploadTab }].filter(Boolean), { onRemove })
 }
 
+// ---- 사용자 이모지 -------------------------------------------------------------------
+// 그림을 올려 이름을 붙여 두면 아이콘 고르기의 "사용자 이모지" 칸에 나오고, 이름으로 검색된다(페이지·콜아웃 아이콘).
+// 모델(문서 맨 위, 선택): emojis: [{ name, src }]  — src는 'asset:키'(파일에 담긴 그림) 또는 https 주소.
+// 설정에 가까운 변경이라 실행 취소에 남기지 않는다(quietTouch). 그림 자산은 usedAssets가 이 목록도 세므로 지워지지 않는다.
+function emojiNameOk(n) { return /^[\p{L}\p{N}_+-]{1,32}$/u.test(n) }
+function normalizeEmojis(doc) {
+  const seen = new Set(), out = []
+  for (const e of Array.isArray(doc.emojis) ? doc.emojis : []) {
+    if (!isObj(e)) continue
+    const name = str(e.name).trim().toLowerCase(), src = str(e.src)
+    if (!emojiNameOk(name) || seen.has(name)) continue
+    const ok = src.startsWith('asset:') ? !!doc.assets[src.slice(6)] : isRemote(safeSrc(src))
+    if (!ok) continue
+    seen.add(name)
+    out.push({ name, src })
+  }
+  if (out.length) doc.emojis = out; else delete doc.emojis
+}
+const customEmojis = () => (Array.isArray(S.doc.emojis) ? S.doc.emojis : [])
+function searchCustomEmoji(q) {
+  const k = str(q).trim().toLowerCase().replace(/^:|:$/g, '')
+  if (!k) return []
+  return customEmojis().filter((e) => e.name.includes(k)).sort((a, b) => (b.name.startsWith(k) - a.name.startsWith(k)) || a.name.localeCompare(b.name))
+}
+/** 고르기 창의 "사용자 이모지" 칸. 편집 모드에서는 + 단추(새로 추가)와 오른쪽 클릭 메뉴(이름 바꾸기·삭제)를 단다. */
+function customEmojiGrid(list, pick, { add = false } = {}) {
+  const edit = S.mode === 'edit'
+  const grid = h('div', { class: 'emoji-grid ep-custom' }, list.map((e) => h('button', { title: `:${e.name}:`, dataset: { emoji: e.name }, onclick: () => pick(e.src),
+    oncontextmenu: edit ? (ev) => { ev.preventDefault(); customEmojiMenu(e.name, ev.currentTarget.getBoundingClientRect()) } : null }, iconNode(e.src))))
+  if (add && edit) grid.append(h('button', { class: 'ep-add', title: '사용자 이모지 추가 (그림을 올리고 이름 붙이기)', onclick: (ev) => addCustomEmoji(ev.currentTarget.getBoundingClientRect()) }, '+'))
+  return grid
+}
+function addCustomEmoji(rect) {
+  closeMenu()
+  pickImages(async (files) => {
+    const f = files && files[0]
+    if (!f) return
+    const src = await iconToAsset(f)
+    const base = str(f.name).replace(/\.[^.]+$/, '').toLowerCase().replace(/[^\p{L}\p{N}_+-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 32)
+    promptPop(rect, '이모지 이름 (글자·숫자·_ - 32자까지, 예: 회사로고)', base, (v) => saveCustomEmoji(v, src))
+  })
+}
+function saveCustomEmoji(nameRaw, src) {
+  const name = str(nameRaw).trim().toLowerCase().replace(/^:|:$/g, '')
+  if (!emojiNameOk(name)) { toast('이름은 글자·숫자·_ - 로 32자까지 쓸 수 있습니다'); return false }
+  const list = customEmojis().filter((e) => e.name !== name)
+  S.doc.emojis = [...list, { name, src }]
+  quietTouch()
+  toast(`사용자 이모지 :${name}: 를 추가했습니다`)
+  return true
+}
+function customEmojiMenu(name, rect) {
+  openMenu(rect, [{ section: `:${name}:` },
+    { label: '이름 바꾸기', icon: '✎', action: () => promptPop(rect, '새 이름', name, (v) => {
+      const e = customEmojis().find((x) => x.name === name)
+      const nv = str(v).trim().toLowerCase()
+      if (!e || nv === name) return
+      if (customEmojis().some((x) => x.name === nv)) { toast('같은 이름의 사용자 이모지가 이미 있습니다'); return }
+      if (saveCustomEmoji(nv, e.src)) { S.doc.emojis = customEmojis().filter((x) => x.name !== name); if (!S.doc.emojis.length) delete S.doc.emojis; quietTouch() }
+    }) },
+    { label: '삭제', icon: '🗑', danger: true, hint: '이미 아이콘으로 쓴 곳은 그대로', action: () => {
+      S.doc.emojis = customEmojis().filter((x) => x.name !== name)
+      if (!S.doc.emojis.length) delete S.doc.emojis
+      quietTouch()
+      toast(`:${name}: 를 지웠습니다`)
+    } }], { keyboard: true })
+}
 // ---- 이모지, 코드 언어, 페이지 메뉴 -----------------------------------------------
 const LANGS = ['plain text', 'javascript', 'typescript', 'python', 'html', 'css', 'json', 'bash', 'powershell', 'sql',
   'java', 'kotlin', 'c', 'cpp', 'csharp', 'go', 'rust', 'swift', 'markdown', 'yaml']
@@ -9471,11 +9615,13 @@ function normalizeDb(raw) {
     if (v.byGroup && out.group) out.groupCfg = { ...(isObj(v.groupCfg) ? v.groupCfg : {}), by: 'group' } // (예전 형식 byGroup) 상태 그룹 묶기는 groupCfg.by = 'group'
     delete out.byGroup
     if (v.cover === 'none' || ids.has(v.cover)) out.cover = v.cover; else delete out.cover // 갤러리: 카드 미리보기(없음 | 파일 속성. 기본은 페이지 커버·내용)
+    if (v.card === 'small' || v.card === 'large') out.card = v.card; else delete out.card // 갤러리: 카드 크기(기본 보통)
+    if (isObj(v.feed) && v.feed.body === false) out.feed = { body: false }; else delete out.feed // 피드: 본문 숨기기
     return out
   })
   for (const v of views) normViewGroupCalc(v, props)
   if (!views.length) views.push(makeView('table', props, 'v0'))
-  return hierNormDb({ ...raw, props, views }) // 하위 항목 · 종속성 설정
+  return normAutomations(hierNormDb({ ...raw, props, views })) // 하위 항목 · 종속성 설정, 자동화
 }
 function makeView(type, props, id = uid('v')) {
   const v = { id, name: VIEW_TYPES[type].label, type, sorts: [], filters: [], hidden: [], widths: {} }
@@ -10521,6 +10667,7 @@ function propVal(row, p) {
 }
 function setPropVal(row, p, v) {
   if (READONLY_TYPES.has(p.type)) return
+  const before = AUTO.busy ? '' : JSON.stringify(propVal(row, p) ?? null) // 자동화: 값이 정말 바뀌었는지 볼 때 쓴다
   if (p.type === 'title') row.title = str(v).replace(/\n/g, ' ')
   else if (p.type === 'relation') setRelation(row, p, v)
   else {
@@ -10531,6 +10678,7 @@ function setPropVal(row, p, v) {
     if (empty) delete row.props[p.id]; else row.props[p.id] = v
   }
   row.updated = nowIso()
+  if (!AUTO.busy) autoOnEdit(row, p, before)
 }
 const pad2 = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
@@ -11412,6 +11560,7 @@ function renderDbBar(dbp, view, edit, lk = '') {
     edit && h('button', { class: 'db-sort' + (view.sorts.length ? ' on' : ''), onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, '정렬'),
     edit && GROUP_VIEWS.has(view.type) && h('button', { class: 'db-group' + (view.group ? ' on' : ''), onclick: (e) => openGroupPop(dbp.id, view.id, e.currentTarget) }, '그룹'),
     searchBox(dbp),
+    autoBarButton(dbp, edit),
     h('button', { class: 'db-more', title: '보기 설정', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, '⋯'),
     edit && h('button', { class: 'db-new', onclick: () => newRowFromBar(dbp.id, view.id) }, '새로 만들기'),
     edit && h('button', { class: 'db-new-more', title: '템플릿', 'aria-label': '템플릿', onclick: (e) => openTemplateMenu(dbp.id, view.id, e.currentTarget) }, '▾'))
@@ -11635,7 +11784,7 @@ function firstImage(row) {
   return b ? resolveSrc(b.src) : ''
 }
 function galleryView(dbp, view, rows, edit) {
-  const body = h('div', { class: 'db-body db-gallery' })
+  const body = h('div', { class: 'db-body db-gallery' + (view.card === 'small' || view.card === 'large' ? ' cs-' + view.card : '') })
   const shown = visibleProps(dbp, view).filter((p) => p.type !== 'title')
   // 카드 미리보기: 기본은 페이지 커버(없으면 첫 이미지나 앞부분 글), view.cover가 파일 속성 id면 그 속성의 첫 이미지, 'none'이면 없음
   const cp = view.cover && view.cover !== 'none' ? propById(dbp, view.cover) : null
@@ -12392,7 +12541,7 @@ function submitForm(dbId, viewId) {
   if (Object.keys(errs).length) { refreshForm(dbId); const bad = document.querySelector('.fm-full .fm-field.err, ' + dbRootSel(dbId, viewId) + ' .fm-field.err'); if (bad) { bad.scrollIntoView({ block: 'center' }); const i = bad.querySelector('input,button'); if (i) i.focus({ preventScroll: true }) } return }
   const row = newRowPage(dbId)
   st.vals = {}; st.done = true; st.last = row.id
-  commit(() => { const d = dbPageOf(dbId); for (const [pid, v] of out) setPropVal(row, propById(d, pid), v); templateForNewRow(d, row, null); insertRowPage(dbId, row) }) // 기본 템플릿: 답하지 않은 속성과 본문만 채운다
+  commit(() => { const d = dbPageOf(dbId); for (const [pid, v] of out) setPropVal(row, propById(d, pid), v); templateForNewRow(d, row, null); insertRowPage(dbId, row); autoOnAdd(dbId, row) }) // 기본 템플릿: 답하지 않은 속성과 본문만 채운다
   refreshForm(dbId, true)
   toast('제출했습니다 — 행이 추가되었습니다')
 }
@@ -12831,6 +12980,65 @@ function formSettings(box, dbp, view, dbId) {
 const VIEW_SETTINGS = { chart: chartSettings, form: formSettings, timeline: timelineSettings }
 Object.assign(VIEW_RENDER, { chart: chartView, form: formView, timeline: timelineView })
 
+// ---- 피드 보기 -------------------------------------------------------------------
+// 행마다 카드 한 장을 위에서 아래로: 아이콘·제목, 값이 있는 속성, 그리고 행 본문(읽기 전용).
+// 본문이 길면 아래를 흐리게 잘라 두고, 카드를 누르면 행을 연다(보기의 "페이지 열기" 설정을 따른다).
+// 보기 필드(선택): view.feed = { body: false } — 본문을 숨긴다. 없으면 본문을 보인다.
+// 본문은 renderRange로 그린 뒤 편집 표시(data-id·contenteditable)를 걷어 내고 inert로 막는다:
+// 편집기·거터·블록 선택은 data-id가 있는 줄만 다루므로 피드 안의 줄은 지금 페이지의 블록으로 잡히지 않는다.
+Object.assign(VIEW_TYPES, { feed: { label: '피드', icon: '☷' } })
+const FEED_MAX_BLOCKS = 60
+function feedView(dbp, view, rows, edit) {
+  const body = h('div', { class: 'db-body db-feed' })
+  const shown = visibleProps(dbp, view).filter((p) => p.type !== 'title')
+  const showBody = !(isObj(view.feed) && view.feed.body === false)
+  const mk = (r) => {
+    const props = shown.filter((p) => !isEmptyVal(r, p))
+    const card = h('div', { class: 'db-fcard', dataset: { row: r.id }, onclick: (e) => rowClick(e, r.id, e.currentTarget) },
+      h('div', { class: 'fd-head' }, h('span', { class: 'fd-ic' }, iconNode(r.icon || '📄')),
+        h('span', { class: 'fd-t' }, r.title || h('span', { class: 'faint' }, '제목 없음'))),
+      props.length ? h('div', { class: 'fd-props' }, props.map((p) => h('span', { class: 'fd-p t-' + p.type, title: p.name },
+        h('span', { class: 'fd-pn' }, p.name), h('span', { class: 'fd-pv' }, renderValue(r, p))))) : null)
+    const fb = showBody ? feedBody(r) : null
+    if (fb) card.append(fb)
+    return card
+  }
+  groupedBody(dbp, view, rows, edit, body, mk, {})
+  if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
+  if (edit) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, '+ 새로 만들기'))
+  return body
+}
+/** 행 본문의 읽기 전용 그림(내용이 없으면 null). 안쪽 데이터베이스는 이름만 보인다(피드 안에 보기를 다시 그리지 않는다). */
+function feedBody(r) {
+  const blocks = Array.isArray(r.blocks) ? r.blocks : []
+  if (!blocks.some((b) => b.type !== 'p' || htmlToText(b.html || '').trim())) return null
+  const list = blocks.slice(0, FEED_MAX_BLOCKS).map((b) => {
+    if (b.type !== 'database') return b
+    const d = dbPageOf(b.db)
+    return { id: b.id, type: 'p', indent: b.indent, html: escapeHtml('🗂 ' + ((d && d.title) || '데이터베이스')) }
+  })
+  const box = h('div', { class: 'fd-body' })
+  try { renderRange(box, list, 0, list.length, 0, false) } catch (err) { console.error(err); return null }
+  for (const el of box.querySelectorAll('[data-id]')) { el.dataset.fid = el.dataset.id; delete el.dataset.id }
+  for (const el of box.querySelectorAll('[contenteditable]')) el.removeAttribute('contenteditable')
+  for (const el of box.querySelectorAll('[data-edit]')) el.removeAttribute('data-edit')
+  box.inert = true
+  const wrap = h('div', { class: 'fd-wrap' + (blocks.length > FEED_MAX_BLOCKS ? ' more' : '') }, box)
+  onSized(wrap, () => { if (wrap.scrollHeight > wrap.clientHeight + 4) wrap.classList.add('more') })
+  return wrap
+}
+Object.assign(VIEW_RENDER, { feed: feedView })
+/** 보기 설정의 피드 줄: 본문 보이기 */
+function feedSettingsRow(dbId, viewId) {
+  const view = viewOf(dbId, viewId)
+  const ck = h('input', { type: 'checkbox' })
+  ck.checked = !(isObj(view.feed) && view.feed.body === false)
+  ck.addEventListener('change', () => popCommit(() => {
+    const v = viewOf(dbId, viewId)
+    if (ck.checked) delete v.feed; else v.feed = { body: false }
+  }))
+  return h('label', { class: 'row ptog' }, ck, h('span', null, '페이지 본문 보이기'))
+}
 // ---- 하위 항목 · 종속성 ------------------------------------------------------------------
 // DB 수준(선택 필드 — 없으면 꺼짐. 1.3.0 문서와 호환):
 //  - db.subitems = { parent: 속성 id, children: 속성 id }   자기 DB를 향한 양방향 관계형 쌍(상위 항목 / 하위 항목)
@@ -14165,7 +14373,10 @@ function openViewSettings(dbId, viewId, anchor) {
         const fs = dbp.db.props.filter((p) => p.type === 'files')
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '미리보기'), popSel([['', '페이지 커버 · 내용'], ...fs.map((p) => [p.id, `📎 ${p.name}`]), ['none', '없음']], view.cover || '',
           (c) => popCommit(() => { const v = viewOf(dbId, viewId); if (c) v.cover = c; else delete v.cover }))))
+        box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '카드 크기'), popSel([['small', '작게'], ['', '보통'], ['large', '크게']], view.card || '',
+          (c) => popCommit(() => { const v = viewOf(dbId, viewId); if (c) v.card = c; else delete v.card }))))
       }
+      if (view.type === 'feed') box.append(feedSettingsRow(dbId, viewId))
       if (view.type === 'calendar') {
         const ds = dbp.db.props.filter((p) => p.type === 'date')
         box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '날짜 기준'), popSel(ds.map((p) => [p.id, p.name]), view.date, (d) => popCommit(() => { viewOf(dbId, viewId).date = d }))))
@@ -14237,7 +14448,7 @@ function addRow(dbId, viewId, { preset = {}, soft = null, edit = false, open = f
   Object.assign(row.props, preset)
   if (soft) for (const [k, v] of Object.entries(soft)) if (row.props[k] == null) row.props[k] = v
   if (DBUI.query.get(dbId)) { DBUI.query.delete(dbId) }
-  dbCommit(() => insertRowPage(dbId, row))
+  dbCommit(() => { insertRowPage(dbId, row); autoOnAdd(dbId, row) })
   // 표는 새 행의 제목 칸을, 칸이 없는 보기(보드·갤러리·목록)는 새 행 페이지를 연다
   if (open || (edit && !startCellEdit(dbId, row.id, 'title'))) openRow(row.id, { dbId, viewId, focusTitle: true })
   return row
@@ -15227,6 +15438,238 @@ function appendTemplateHint(p, dbp, edit) {
       h('span', null, iconNode(t.icon || '📄')), t.title || '제목 없는 템플릿'))))
 }
 
+// ---- 데이터베이스 자동화 ---------------------------------------------------------------
+// "언제 → 그러면": 행이 추가되거나 속성 값이 바뀌면, 같은 행의 속성 값을 정해 둔 대로 바꾼다.
+// 모델(DB의 db 필드, 선택): automations: [{ id, name, off?, trigger, actions }]
+//  - trigger: { type: 'add' } | { type: 'edit', prop, to? }   to: 선택·상태는 옵션 id, 체크박스는 true/false (없으면 아무 값)
+//  - actions: [{ prop, value } | { prop, now: true } | { prop, clear: true }]
+//      value: 선택·상태 = 옵션 id, 다중 선택 = [옵션 id…], 체크박스 = true/false, 숫자 = 수, 날짜 = 'YYYY-MM-DD', 글자류 = 문자열
+//      now: 날짜에 실행한 날(오늘) · clear: 값 비우기
+// 실행은 그 변경과 같은 commit 안에서 한다(실행 취소 한 번에 함께 되돌아간다). 자동화가 바꾼 값은 다른 자동화를 부르지 않는다.
+// "추가" 는 사람이 행을 만들 때(새로 만들기·양식 제출·버튼 블록)만: CSV·가져오기·복제처럼 값을 실어 오는 경우에는 부르지 않는다.
+/** 자동화가 값을 정할 수 있는 속성 유형 (함수 선언: 문서 정규화가 이 파일보다 먼저 돌아도 쓸 수 있게) */
+function autoTypeOk(t) { return ['select', 'status', 'multi_select', 'checkbox', 'date', 'text', 'number', 'url', 'email', 'phone'].includes(t) }
+const AUTO = { busy: false }
+const autoList = (dbp) => (dbp && dbp.db && Array.isArray(dbp.db.automations) ? dbp.db.automations : [])
+/** normalizeDb에서: 모르는 속성·옵션을 가리키는 조건과 동작은 버리고, 동작이 하나도 없으면 자동화를 지운다. */
+function normAutomations(db) {
+  if (!Array.isArray(db.automations)) { delete db.automations; return db }
+  const props = new Map(db.props.map((p) => [p.id, p]))
+  const seen = new Set()
+  const out = []
+  for (const a of db.automations) {
+    if (!isObj(a)) continue
+    let id = str(a.id) || 'au'
+    while (seen.has(id)) id += '~'
+    seen.add(id)
+    const t = isObj(a.trigger) ? a.trigger : {}
+    let trigger
+    if (t.type === 'edit') {
+      const p = props.get(t.prop)
+      if (!p || READONLY_TYPES.has(p.type)) continue
+      trigger = { type: 'edit', prop: p.id }
+      const to = autoCond(p, t.to)
+      if (to !== undefined) trigger.to = to
+    } else trigger = { type: 'add' }
+    const actions = (Array.isArray(a.actions) ? a.actions : []).map((x) => autoNormAction(props, x)).filter(Boolean)
+    if (!actions.length) continue
+    const n = { id, name: str(a.name).slice(0, 120), trigger, actions }
+    if (a.off) n.off = true
+    out.push(n)
+  }
+  if (out.length) db.automations = out; else delete db.automations
+  return db
+}
+/** 조건 값: 선택·상태는 있는 옵션 id, 체크박스는 불리언. 나머지(또는 잘못된 값)는 undefined = 아무 값 */
+function autoCond(p, to) {
+  if ((p.type === 'select' || p.type === 'status') && typeof to === 'string' && (p.options || []).some((o) => o.id === to)) return to
+  if (p.type === 'checkbox' && typeof to === 'boolean') return to
+  return undefined
+}
+function autoNormAction(props, x) {
+  if (!isObj(x)) return null
+  const p = props.get(x.prop)
+  if (!p || !autoTypeOk(p.type)) return null
+  if (x.clear) return { prop: p.id, clear: true }
+  if (x.now) return p.type === 'date' ? { prop: p.id, now: true } : null
+  const v = x.value, opts = new Set((p.options || []).map((o) => o.id))
+  if (p.type === 'select' || p.type === 'status') return opts.has(v) ? { prop: p.id, value: v } : null
+  if (p.type === 'multi_select') { const l = (Array.isArray(v) ? v : []).filter((k) => opts.has(k)); return l.length ? { prop: p.id, value: [...new Set(l)] } : null }
+  if (p.type === 'checkbox') return { prop: p.id, value: !!v }
+  if (p.type === 'number') return Number.isFinite(Number(v)) && v !== '' && v !== null ? { prop: p.id, value: Number(v) } : null
+  if (p.type === 'date') return /^\d{4}-\d{2}-\d{2}/.test(str(v)) ? { prop: p.id, value: str(v) } : null
+  return typeof v === 'string' && v ? { prop: p.id, value: v.slice(0, 2000) } : null
+}
+/** 행이 막 추가되었다(commit 안에서 부른다) */
+function autoOnAdd(dbId, row) { autoRun(dbPageOf(dbId), row, (t) => t.type === 'add') }
+/** setPropVal 뒤: 값이 정말 바뀌었을 때만. 아직 문서에 들어가지 않은 행(양식이 채우는 중인 새 행)은 건너뛴다. */
+function autoOnEdit(row, p, before) {
+  if (AUTO.busy || !row || !row.parent) return
+  const dbp = dbPageOf(row.parent)
+  if (!autoList(dbp).length || pageById(row.id) !== row) return
+  const now = propVal(row, p)
+  if (JSON.stringify(now === undefined ? null : now) === before) return
+  autoRun(dbp, row, (t) => t.type === 'edit' && t.prop === p.id && (t.to === undefined || (p.type === 'checkbox' ? !!now === t.to : now === t.to)))
+}
+function autoRun(dbp, row, match) {
+  const list = autoList(dbp)
+  if (AUTO.busy || !list.length) return
+  AUTO.busy = true
+  try {
+    for (const a of list) {
+      if (a.off || !match(a.trigger)) continue
+      for (const x of a.actions) {
+        const p = propById(dbp, x.prop)
+        if (!p || !autoTypeOk(p.type)) continue
+        setPropVal(row, p, x.clear ? null : x.now ? ymd(new Date()) : Array.isArray(x.value) ? x.value.slice() : x.value)
+      }
+    }
+  } finally { AUTO.busy = false }
+}
+
+// ---- 화면: DB 막대의 ⚡ 단추, 목록 팝오버, 편집 팝오버 -------------------------------------------
+function autoBarButton(dbp, edit) {
+  if (!edit || dbLocked(dbp.id)) return null
+  const n = autoList(dbp).filter((a) => !a.off).length
+  return h('button', { class: 'db-auto' + (n ? ' on' : ''), title: '자동화', onclick: (e) => openAutomations(dbp.id, e.currentTarget) }, '⚡' + (n ? ' ' + n : ''))
+}
+const autoPropName = (dbp, id) => { const p = propById(dbp, id); return p ? p.name : '(없는 속성)' }
+function autoValueText(dbp, x) {
+  const p = propById(dbp, x.prop)
+  if (!p) return ''
+  if (x.clear) return '비우기'
+  if (x.now) return '오늘'
+  const opt = (id) => ((p.options || []).find((o) => o.id === id) || {}).name || '?'
+  if (p.type === 'select' || p.type === 'status') return opt(x.value)
+  if (p.type === 'multi_select') return x.value.map(opt).join(', ')
+  if (p.type === 'checkbox') return x.value ? '체크' : '체크 해제'
+  return String(x.value)
+}
+function autoSummary(dbp, a) {
+  const t = a.trigger
+  let when = '페이지가 추가되면'
+  if (t.type === 'edit') {
+    const p = propById(dbp, t.prop)
+    const to = t.to === undefined ? '' : p && p.type === 'checkbox' ? (t.to ? ' → 체크' : ' → 체크 해제') : ' → ' + (((p && p.options) || []).find((o) => o.id === t.to) || {}).name
+    when = `“${autoPropName(dbp, t.prop)}”${to} 바뀌면`
+  }
+  return when + ' · ' + a.actions.map((x) => `${autoPropName(dbp, x.prop)} = ${autoValueText(dbp, x)}`).join(', ')
+}
+/** 자동화 목록 */
+function openAutomations(dbId, anchor) {
+  if (dbLockGuard(dbId)) return
+  openPop(anchor, () => {
+    const dbp = dbPageOf(dbId)
+    if (!dbp) return null
+    const list = autoList(dbp)
+    const box = h('div', { class: 'auto-pop' }, h('div', { class: 'sec' }, '⚡ 자동화'))
+    if (!list.length) box.append(h('div', { class: 'auto-empty' }, '행이 추가되거나 속성이 바뀌면 다른 속성 값을 자동으로 바꿉니다.'))
+    for (const a of list) {
+      const ck = h('input', { type: 'checkbox', title: a.off ? '꺼짐' : '켜짐' })
+      ck.checked = !a.off
+      ck.addEventListener('change', () => popCommit(() => { const x = autoById(dbId, a.id); if (!x) return; if (ck.checked) delete x.off; else x.off = true }))
+      box.append(h('div', { class: 'auto-item' + (a.off ? ' off' : '') }, ck,
+        h('div', { class: 'auto-txt', onclick: () => openAutoEdit(dbId, a.id, anchor) }, h('b', null, a.name || '이름 없는 자동화'), h('small', null, autoSummary(dbp, a))),
+        popBtn('✎', () => openAutoEdit(dbId, a.id, anchor), 'icon'),
+        popBtn('🗑', () => popCommit(() => { const d = dbPageOf(dbId); d.db.automations = autoList(d).filter((x) => x.id !== a.id); if (!d.db.automations.length) delete d.db.automations }), 'icon danger')))
+    }
+    box.append(h('div', { class: 'acts' }, popBtn('+ 새 자동화', () => {
+      const d = dbPageOf(dbId), first = d.db.props.find((p) => autoTypeOk(p.type))
+      if (!first) { toast('자동화로 바꿀 수 있는 속성(선택·상태·체크박스·날짜·글자·숫자 등)이 없습니다. 먼저 속성을 추가하세요.'); return }
+      const a = { id: uid('au'), name: '', trigger: { type: 'add' }, actions: [autoDefaultAction(first)] }
+      commit(() => { const x = dbPageOf(dbId); if (!Array.isArray(x.db.automations)) x.db.automations = []; x.db.automations.push(a) })
+      openAutoEdit(dbId, a.id, anchor)
+    })))
+    return box
+  }, { cls: 'wide' })
+}
+const autoById = (dbId, id) => autoList(dbPageOf(dbId)).find((a) => a.id === id) || null
+function autoDefaultAction(p) {
+  if (p.type === 'select' || p.type === 'status') return p.options && p.options.length ? { prop: p.id, value: p.options[0].id } : { prop: p.id, clear: true }
+  if (p.type === 'multi_select') return p.options && p.options.length ? { prop: p.id, value: [p.options[0].id] } : { prop: p.id, clear: true }
+  if (p.type === 'checkbox') return { prop: p.id, value: true }
+  if (p.type === 'date') return { prop: p.id, now: true }
+  return { prop: p.id, clear: true }
+}
+/** 자동화 하나 편집: 이름, 언제(추가 · 속성 변경[+값]), 그러면(속성 = 값 …) */
+function openAutoEdit(dbId, autoId, anchor) {
+  const up = (fn) => popCommit(() => { const a = autoById(dbId, autoId); if (a) fn(a, dbPageOf(dbId)) })
+  openPop(anchor, () => {
+    const dbp = dbPageOf(dbId), a = autoById(dbId, autoId)
+    if (!dbp || !a) return null
+    const box = h('div', { class: 'auto-pop auto-edit' })
+    const name = h('input', { type: 'text', class: 'auto-name', value: a.name, placeholder: '자동화 이름', 'aria-label': '자동화 이름' })
+    bindTextCommit(name, () => (autoById(dbId, autoId) || {}).name || '', (v) => { const x = autoById(dbId, autoId); if (x) x.name = v.trim().slice(0, 120) })
+    box.append(name, h('div', { class: 'sec' }, '언제'))
+    const trigProps = dbp.db.props.filter((p) => !READONLY_TYPES.has(p.type))
+    const t = a.trigger
+    box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '트리거'),
+      popSel([['add', '페이지가 추가되면'], ['edit', '속성 값이 바뀌면']], t.type, (v) => up((x) => {
+        x.trigger = v === 'edit' ? { type: 'edit', prop: (trigProps.find((p) => p.type !== 'title') || trigProps[0]).id } : { type: 'add' }
+      }))))
+    if (t.type === 'edit') {
+      const tp = propById(dbp, t.prop)
+      box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '속성'),
+        popSel(trigProps.map((p) => [p.id, `${DB_TYPES[p.type].icon} ${p.name}`]), t.prop, (v) => up((x) => { x.trigger = { type: 'edit', prop: v } }))))
+      if (tp && (tp.type === 'select' || tp.type === 'status' || tp.type === 'checkbox')) {
+        const pairs = tp.type === 'checkbox' ? [['', '아무 값'], ['1', '체크됨'], ['0', '체크 해제됨']] : [['', '아무 값'], ...(tp.options || []).map((o) => [o.id, o.name || '(이름 없음)'])]
+        const cur = t.to === undefined ? '' : tp.type === 'checkbox' ? (t.to ? '1' : '0') : t.to
+        box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '바뀐 값'), popSel(pairs, cur, (v) => up((x) => {
+          if (!v) delete x.trigger.to; else x.trigger.to = tp.type === 'checkbox' ? v === '1' : v
+        }))))
+      }
+    }
+    box.append(h('div', { class: 'sec' }, '그러면 (이 행의 속성을 바꿉니다)'))
+    const actProps = dbp.db.props.filter((p) => autoTypeOk(p.type))
+    a.actions.forEach((x, i) => {
+      const p = propById(dbp, x.prop)
+      const setAct = (fn) => up((y) => { const act = y.actions[i]; if (act) fn(act, y) })
+      box.append(h('div', { class: 'row auto-act' },
+        popSel(actProps.map((q) => [q.id, `${DB_TYPES[q.type].icon} ${q.name}`]), x.prop, (v) => up((y) => { y.actions[i] = autoDefaultAction(propById(dbPageOf(dbId), v)) })),
+        h('span', { class: 'auto-eq' }, '='),
+        p ? autoValueInput(p, x, setAct) : null,
+        popBtn('✕', () => up((y) => { if (y.actions.length > 1) y.actions.splice(i, 1) }), 'icon')))
+    })
+    box.append(h('div', { class: 'acts' },
+      popBtn('+ 동작 추가', () => up((y) => { const used = new Set(y.actions.map((q) => q.prop)); const p = actProps.find((q) => !used.has(q.id)) || actProps[0]; if (p) y.actions.push(autoDefaultAction(p)) })),
+      popBtn('← 자동화 목록', () => openAutomations(dbId, anchor))))
+    return box
+  }, { cls: 'wide', focus: a0Name(dbId, autoId) })
+}
+const a0Name = (dbId, autoId) => ((autoById(dbId, autoId) || {}).name ? null : '.auto-name')
+/** 동작의 값 고르기: 유형마다 다른 입력 */
+function autoValueInput(p, x, setAct) {
+  if (p.type === 'select' || p.type === 'status' || p.type === 'multi_select') {
+    const cur = x.clear ? '' : p.type === 'multi_select' ? (x.value || [])[0] || '' : x.value || ''
+    return popSel([['', '(비우기)'], ...(p.options || []).map((o) => [o.id, o.name || '(이름 없음)'])], cur, (v) => setAct((act) => {
+      delete act.value; delete act.clear; delete act.now
+      if (!v) act.clear = true; else act.value = p.type === 'multi_select' ? [v] : v
+    }))
+  }
+  if (p.type === 'checkbox') return popSel([['1', '체크'], ['0', '체크 해제']], x.value ? '1' : '0', (v) => setAct((act) => { delete act.clear; act.value = v === '1' }))
+  if (p.type === 'date') {
+    const mode = x.now ? 'now' : x.clear ? 'clear' : 'fixed'
+    const sel = popSel([['now', '오늘(실행한 날)'], ['clear', '비우기'], ['fixed', '정한 날짜…']], mode, (v) => setAct((act) => {
+      delete act.value; delete act.clear; delete act.now
+      if (v === 'now') act.now = true; else if (v === 'clear') act.clear = true; else act.value = ymd(new Date())
+    }))
+    if (mode !== 'fixed') return sel
+    const di = h('input', { type: 'date', value: str(x.value).slice(0, 10) })
+    di.addEventListener('change', () => { if (di.value) setAct((act) => { act.value = di.value }) })
+    return h('span', { class: 'auto-date' }, sel, di)
+  }
+  const input = h('input', { type: 'text', value: x.clear ? '' : String(x.value ?? ''), placeholder: '(비우기)', inputmode: p.type === 'number' ? 'decimal' : null })
+  const apply = () => setAct((act) => {
+    const v = input.value.trim()
+    delete act.value; delete act.clear
+    if (!v) act.clear = true
+    else if (p.type === 'number') { const n = Number(v.replace(/,/g, '')); if (Number.isFinite(n)) act.value = n; else act.clear = true }
+    else act.value = v
+  })
+  input.addEventListener('change', apply)
+  input.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); apply() } })
+  return input
+}
 // ---- CSV 합치기 (기존 DB에) ---------------------------------------------------------------
 const csvKeyOfRaw = (p, raw) => {
   raw = str(raw).trim()
@@ -16580,15 +17023,17 @@ function backlinksOf(id) {
 }
 const BL_OPEN = new Set()
 function renderBacklinks(p) {
+  if (p.backlinks === 'off') return null
   const list = backlinksOf(p.id)
   if (!list.length) return null
-  const open = BL_OPEN.has(p.id)
+  const fixed = p.backlinks === 'open', open = fixed || BL_OPEN.has(p.id)
   const box = h('div', { class: 'backlinks' + (open ? ' open' : '') },
     h('button', { class: 'bl-toggle', title: '이 페이지를 링크한 페이지', onclick: () => {
+      if (fixed) return
       if (BL_OPEN.has(p.id)) BL_OPEN.delete(p.id); else BL_OPEN.add(p.id)
       const nb = renderBacklinks(p)
       if (nb) box.replaceWith(nb)
-    } }, h('span', { class: 'bl-ic' }, '↙'), `백링크 ${list.length}개`, h('span', { class: 'bl-tw' }, open ? '▾' : '▸')))
+    } }, h('span', { class: 'bl-ic' }, '↙'), `백링크 ${list.length}개`, fixed ? null : h('span', { class: 'bl-tw' }, open ? '▾' : '▸')))
   if (open) {
     box.append(h('div', { class: 'bl-list' }, list.map((q) => h('a', { class: 'bl', href: '#p/' + q.id },
       h('span', { class: 'bl-i' }, pageIcon(q)), h('span', { class: 'bl-t' }, q.title || '제목 없음'),
@@ -18229,7 +18674,7 @@ function openMoreMenu(anchor) {
     { label: '문서 JSON 복사', icon: '{ }', action: () => copyText(docText(S.doc), '문서 JSON을 복사했습니다') },
     { label: '사본 다운로드', icon: '⬇', hint: '지금 내용이 담긴 새 HTML 파일', action: downloadCopy },
     { label: '내보내기…', icon: '⤓', hint: 'Markdown · HTML · PDF', action: openExportDialog },
-    { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · offidia 문서', action: openImportDialog },
+    { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · Word · Evernote · offidia 문서', action: openImportDialog },
     ...moreMenuDocX(),
     mermaidCdnItem(),
     F.handle ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
@@ -18756,13 +19201,13 @@ function openExportDialog() {
   } }] }).then((o) => { if (o) runExport(o) })
 }
 
-// ---- 가져오기: Markdown · 노션 내보내기 zip · offidia 문서 --------------------------------
+// ---- 가져오기: Markdown · 노션 내보내기 zip · offidia 문서 (Word · Evernote는 import-office.js) ----------------
 // 파일들을 "경로 → 항목" 한 묶음으로 보고(zip이든 낱개 파일이든) 나무를 세운다: 폴더 "이름/"은 "이름.md"의 하위 페이지,
 // 파일 이름 끝의 32자리 해시(노션)는 떼고, .csv는 데이터베이스(그 폴더의 .md는 행의 본문), 상대 경로 링크는 멘션으로,
 // 이미지 파일은 자산으로. 전부 한 번의 실행 취소로 되돌아간다.
 const IMPORT_KEY = 'offidia:import'
 const IMPORT_IMG = 'https://offidia-import.invalid/' // 아직 자산이 되지 않은 이미지의 임시 주소(경로를 실어 둔다)
-const IMPORT_ACCEPT = '.md,.markdown,.txt,.zip,.json,.html,.htm,.csv,.tsv'
+const IMPORT_ACCEPT = '.md,.markdown,.txt,.zip,.json,.html,.htm,.csv,.tsv,.docx,.enex'
 const extOf = (name) => (str(name).match(/\.([^./\\]+)$/) || ['', ''])[1].toLowerCase()
 const dirOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 const stemOf = (path) => path.replace(/\.[^./]+$/, '')
@@ -19179,7 +19624,8 @@ async function importFiles(files, opt = {}) {
           const block = extractDocBlock(decodeText(u8))
           if (block === null) entries.push({ name: f.name, bytes: async () => u8 }) // 보통 HTML 페이지
           else { const d = block ? parseDocText(block) : null; if (d) docs.push(d); else R.skipped.push(`${f.name} — 문서 블록이 비었거나 읽을 수 없습니다`) }
-        } else entries.push({ name: f.name, bytes: async () => u8 })
+        } else if (ext === 'docx' || ext === 'enex') entries.push(...await officeEntries(f.name, u8, R))
+        else entries.push({ name: f.name, bytes: async () => u8 })
       } catch (err) { R.skipped.push(`${f.name} — ${err && err.message ? err.message : err}`) }
     }
     const tree = entries.length ? await importReadTree(entries, o, prog, R) : null
@@ -19211,7 +19657,9 @@ function openImportDialog() {
       h('li', null, 'Markdown · 텍스트 (.md .markdown .txt) — 여러 개를 한꺼번에 고를 수 있습니다'),
       h('li', null, '노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지'),
       h('li', null, 'offidia 문서 (.html · JSON) — 페이지를 이 문서에 합칩니다'),
-      h('li', null, 'CSV — 새 데이터베이스로')),
+      h('li', null, 'CSV — 새 데이터베이스로'),
+      h('li', null, 'Word (.docx) — 제목·목록·표·서식·링크·그림'),
+      h('li', null, 'Evernote 내보내기 (.enex) — 노트마다 페이지 하나, 할 일·그림까지')),
     h('label', { class: 'x-row' }, h('span', null, '넣을 곳'), where),
     h('label', { class: 'x-row' }, h('span', null, '프런트매터(--- … ---)를 코드 블록으로 보존'), fm),
     h('p', { class: 'x-note' }, '편집 모드에서는 파일을 이 창에 끌어다 놓아도 가져옵니다.'))
@@ -19228,12 +19676,316 @@ function openImportDialog() {
 /** 창에 끌어다 놓은 파일 중 가져올 수 있는 것이 있으면 가져온다(이미지만 있으면 기존처럼 블록으로 넣는다). */
 function importDrop(e) {
   const files = Array.from(e.dataTransfer.files || [])
-  if (!files.some((f) => /^(md|markdown|txt|zip|json|csv|tsv|html?)$/.test(extOf(f.name)))) return false
+  if (!files.some((f) => /^(md|markdown|txt|zip|json|csv|tsv|html?|docx|enex)$/.test(extOf(f.name)))) return false
   if (S.mode !== 'edit') { toast('가져오려면 편집 모드로 바꾸세요'); return true }
   importFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter })
   return true
 }
 
+// ---- 가져오기: Word(.docx) · Evernote(.enex) ------------------------------------------
+// 두 형식 모두 HTML 페이지로 바꿔 가져오기 묶음에 넣는다. 그 뒤는 보통 HTML 가져오기와 같다(htmlToBlocks → 블록, data: 그림 → 자산).
+// - Word: 제목 1~3(+제목·부제목 스타일), 글머리·번호 목록(수준별 중첩), 인용, 코드(고정폭 스타일), 표(머리글 행),
+//         굵게·기울임·밑줄·취소선·형광펜·고정폭, 링크(하이퍼링크·HYPERLINK 필드), 그림(PNG·JPEG·GIF·WebP·SVG·BMP).
+// - Evernote: 노트 하나 = 페이지 하나. 노트가 여럿이면 내보내기 파일 이름의 페이지 아래에 모은다.
+//             할 일 상자(en-todo) → 할 일, 첨부 그림(en-media, 해시 = MD5) → 그림, 코드 블록 → 코드. 그림이 아닌 첨부와 암호화된 내용은 건너뛴다.
+async function officeEntries(name, u8, R) {
+  const ext = extOf(name), stem = stemOf(str(name).split(/[\\/]/).pop()) || '가져온 문서'
+  if (ext === 'docx') { const html = await docxToHtml(u8, R, name); return [{ name: stem + '.html', bytes: async () => utf8(html) }] }
+  if (ext === 'enex') return enexEntries(stem, decodeText(u8), R)
+  return []
+}
+const OX = {
+  kids: (el, local) => Array.from(el ? el.children : []).filter((c) => !local || c.localName === local),
+  kid: (el, local) => Array.from(el ? el.children : []).find((c) => c.localName === local) || null,
+  attr: (el, local) => { if (!el) return null; for (const a of el.attributes) if (a.localName === local) return a.value; return null },
+  all: (root, local) => Array.from(root.getElementsByTagNameNS('*', local)),
+  xml: (t) => new DOMParser().parseFromString(t, 'application/xml'),
+  on: (el) => { if (!el) return false; const v = OX.attr(el, 'val'); return v == null || !/^(0|false|off|none)$/i.test(v) },
+}
+const OFFICE_IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' }
+const bytesToDataUrl = (u8, type) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(new Blob([u8], { type })) })
+const MONO_FONT = /consolas|courier|mono|menlo|d2coding|lucida console|source code/i
+
+async function docxToHtml(u8, R, fname) {
+  const files = new Map(zipRead(u8).map((e) => [e.name.replace(/\\/g, '/').replace(/^\//, ''), e]))
+  const text = async (n) => { const e = files.get(n); return e ? new TextDecoder().decode(await e.bytes()) : '' }
+  const main = await text('word/document.xml')
+  if (!main) throw new Error('Word 문서(.docx)가 아닙니다')
+  const doc = OX.xml(main)
+  const rels = new Map()
+  const relText = await text('word/_rels/document.xml.rels')
+  if (relText) for (const r of OX.all(OX.xml(relText), 'Relationship')) rels.set(r.getAttribute('Id'), { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' })
+  const styles = new Map()
+  const stText = await text('word/styles.xml')
+  if (stText) for (const s of OX.all(OX.xml(stText), 'style')) { const n = OX.kid(s, 'name'); styles.set(OX.attr(s, 'styleId'), str(n ? OX.attr(n, 'val') : OX.attr(s, 'styleId')).toLowerCase()) }
+  const nums = new Map(), abstracts = new Map()
+  const nText = await text('word/numbering.xml')
+  if (nText) {
+    const nd = OX.xml(nText)
+    for (const a of OX.all(nd, 'abstractNum')) { const lv = new Map(); for (const l of OX.kids(a, 'lvl')) { const f = OX.kid(l, 'numFmt'); lv.set(OX.attr(l, 'ilvl') || '0', f ? OX.attr(f, 'val') : 'bullet') } abstracts.set(OX.attr(a, 'abstractNumId'), lv) }
+    for (const n of OX.all(nd, 'num')) { const a = OX.kid(n, 'abstractNumId'); if (a) nums.set(OX.attr(n, 'numId'), OX.attr(a, 'val')) }
+  }
+  let title = ''
+  const core = await text('docProps/core.xml')
+  if (core) { const t = OX.all(OX.xml(core), 'title')[0]; if (t) title = t.textContent.replace(/\s+/g, ' ').trim() }
+  const imgs = new Map()
+  const imageHtml = async (rid) => {
+    const rel = rels.get(rid)
+    if (!rel || rel.external) return ''
+    if (imgs.has(rid)) return imgs.get(rid)
+    const path = importPath('word', rel.target.replace(/^\//, '../'))
+    const type = OFFICE_IMG[extOf(path)]
+    let out = ''
+    if (!type) R.skipped.push(`${fname}: ${path.split('/').pop()} — 화면에 보일 수 없는 그림 형식`)
+    else { const e = files.get(path); if (e) { try { out = `<img src="${await bytesToDataUrl(await e.bytes(), type)}">` } catch { R.skipped.push(`${fname}: ${path} — 그림을 읽지 못했습니다`) } } }
+    imgs.set(rid, out)
+    return out
+  }
+  // 글 조각(run)들 → 인라인 HTML. 필드(HYPERLINK)는 문단 안에서 상태를 이어 간다.
+  const inline = async (container, st, pics) => {
+    let html = ''
+    for (const el of OX.kids(container)) {
+      const ln = el.localName
+      if (ln === 'r') html += await run(el, st, pics)
+      else if (ln === 'hyperlink') {
+        const rel = rels.get(OX.attr(el, 'id'))
+        const inner = await inline(el, st, pics)
+        const href = rel && rel.external ? safeHref(rel.target) : ''
+        html += href && inner ? `<a href="${escapeHtml(href)}">${inner}</a>` : inner
+      } else if (ln === 'fldSimple') {
+        const m = /HYPERLINK\s+"([^"]+)"/i.exec(OX.attr(el, 'instr') || ''), inner = await inline(el, st, pics), href = m ? safeHref(m[1]) : ''
+        html += href && inner ? `<a href="${escapeHtml(href)}">${inner}</a>` : inner
+      } else if (ln === 'sdt') html += await inline(OX.kid(el, 'sdtContent'), st, pics)
+      else if (['ins', 'smartTag', 'customXml', 'sdtContent', 'moveTo'].includes(ln)) html += await inline(el, st, pics)
+    }
+    return html
+  }
+  const run = async (r, st, pics) => {
+    const pr = OX.kid(r, 'rPr')
+    let t = ''
+    for (const c of OX.kids(r)) {
+      const ln = c.localName
+      if (ln === 'fldChar') {
+        const k = OX.attr(c, 'fldCharType')
+        if (k === 'begin') st.field = { instr: '', phase: 'instr', href: '' }
+        else if (k === 'separate' && st.field) { st.field.phase = 'result'; const m = /HYPERLINK\s+"([^"]+)"/i.exec(st.field.instr); st.field.href = m ? safeHref(m[1]) : '' }
+        else if (k === 'end') st.field = null
+      } else if (ln === 'instrText') { if (st.field) st.field.instr += c.textContent }
+      else if (st.field && st.field.phase === 'instr') continue
+      else if (ln === 't') t += escapeHtml(c.textContent)
+      else if (ln === 'tab') t += st.code ? '\t' : ' '
+      else if (ln === 'br') { if (OX.attr(c, 'type') !== 'page' && OX.attr(c, 'type') !== 'column') t += st.code ? '\n' : '<br>' }
+      else if (ln === 'cr') t += st.code ? '\n' : '<br>'
+      else if (ln === 'noBreakHyphen' || ln === 'softHyphen') t += ln === 'noBreakHyphen' ? '-' : ''
+      else if (ln === 'drawing' || ln === 'pict' || ln === 'object') {
+        for (const b of [...OX.all(c, 'blip'), ...OX.all(c, 'imagedata')]) { const id = OX.attr(b, 'embed') || OX.attr(b, 'id'); if (id) pics.push(await imageHtml(id)) }
+      }
+    }
+    if (!t || st.code) return st.code ? t : ''
+    const fonts = pr && OX.kid(pr, 'rFonts')
+    if (fonts && MONO_FONT.test([OX.attr(fonts, 'ascii'), OX.attr(fonts, 'hAnsi')].join(' '))) t = `<code>${t}</code>`
+    if (pr) {
+      const hl = OX.kid(pr, 'highlight'), sh = OX.kid(pr, 'shd')
+      if ((hl && OX.attr(hl, 'val') !== 'none') || (sh && /^(yellow|ffff00)$/i.test(OX.attr(sh, 'fill') || ''))) t = `<mark>${t}</mark>`
+      if (OX.on(OX.kid(pr, 'strike')) || OX.on(OX.kid(pr, 'dstrike'))) t = `<s>${t}</s>`
+      const u = OX.kid(pr, 'u')
+      if (u && OX.attr(u, 'val') !== 'none') t = `<u>${t}</u>`
+      if (OX.on(OX.kid(pr, 'i'))) t = `<i>${t}</i>`
+      if (OX.on(OX.kid(pr, 'b'))) t = `<b>${t}</b>`
+    }
+    if (st.field && st.field.phase === 'result' && st.field.href) t = `<a href="${escapeHtml(st.field.href)}">${t}</a>`
+    return t
+  }
+  const out = []
+  const lists = [] // 열린 목록 태그(수준마다 하나)
+  const closeLists = (n = 0) => { while (lists.length > n) out.push('</li></' + lists.pop() + '>') }
+  let pre = null // 이어지는 코드 문단
+  const flushPre = () => { if (pre) { out.push('<pre><code>' + pre.join('\n') + '</code></pre>'); pre = null } }
+  const styleOf = (p) => { const pr = OX.kid(p, 'pPr'), ps = pr && OX.kid(pr, 'pStyle'); const id = ps ? OX.attr(ps, 'val') : ''; return styles.get(id) || str(id).toLowerCase() }
+  const para = async (p) => {
+    const sname = styleOf(p), pr = OX.kid(p, 'pPr')
+    const isCode = /^(html preformatted|source code|code|plain text|macro text)/.test(sname)
+    const pics = [], st = { field: null, code: isCode }
+    const inner = (await inline(p, st, pics)).replace(/^(<br>)+|(<br>)+$/g, '')
+    if (isCode) { closeLists(); (pre || (pre = [])).push(inner); return }
+    flushPre()
+    const numPr = pr && OX.kid(pr, 'numPr')
+    const numId = numPr ? OX.attr(OX.kid(numPr, 'numId'), 'val') : null
+    let listTag = null, lvl = 0
+    if (numId && numId !== '0') {
+      lvl = Math.min(8, parseInt(OX.attr(OX.kid(numPr, 'ilvl'), 'val') || '0', 10) || 0)
+      const fmt = (abstracts.get(nums.get(numId)) || new Map()).get(String(lvl)) || 'bullet'
+      listTag = fmt === 'bullet' || fmt === 'none' ? 'ul' : 'ol'
+    } else if (/^list (bullet|number)/.test(sname)) { listTag = sname.startsWith('list bullet') ? 'ul' : 'ol'; lvl = Math.max(0, (parseInt(sname.replace(/\D+/g, ''), 10) || 1) - 1) }
+    if (listTag && (inner || pics.length)) {
+      while (lists.length > lvl + 1) out.push('</li></' + lists.pop() + '>')
+      if (lists.length === lvl + 1) { if (lists[lvl] !== listTag) { out.push('</li></' + lists.pop() + '>') } else out.push('</li>') }
+      while (lists.length < lvl + 1) { out.push('<' + listTag + '>'); lists.push(listTag) }
+      out.push('<li>' + inner + pics.join(''))
+      return
+    }
+    closeLists()
+    const hm = /^heading ([1-9])/.exec(sname)
+    if (!inner && !pics.length) return // 빈 문단(간격)은 버린다
+    if (inner) {
+      if (sname === 'title') { if (!title) title = htmlToText(inner).trim(); out.push(`<h1>${inner}</h1>`) }
+      else if (sname === 'subtitle') out.push(`<h2>${inner}</h2>`)
+      else if (hm) out.push(`<h${Math.min(3, +hm[1])}>${inner}</h${Math.min(3, +hm[1])}>`)
+      else if (/quote/.test(sname)) out.push(`<blockquote>${inner}</blockquote>`)
+      else out.push(`<p>${inner}</p>`)
+    }
+    for (const img of pics) if (img) out.push(`<figure>${img}</figure>`)
+  }
+  const cellHtml = async (tc) => {
+    const parts = []
+    for (const el of OX.kids(tc)) {
+      if (el.localName === 'p') { const s = await inline(el, { field: null }, []); if (s) parts.push(s) }
+      else if (el.localName === 'tbl') parts.push(escapeHtml(el.textContent.replace(/\s+/g, ' ').trim()))
+    }
+    return parts.join('<br>')
+  }
+  const table = async (tbl) => {
+    let html = '<table>'
+    for (const [i, tr] of OX.kids(tbl, 'tr').entries()) {
+      const trPr = OX.kid(tr, 'trPr'), head = (trPr && OX.kid(trPr, 'tblHeader')) || false
+      html += '<tr>'
+      for (const tc of OX.kids(tr, 'tc')) {
+        const tag = head && OX.on(head) ? 'th' : 'td'
+        html += `<${tag}>${await cellHtml(tc)}</${tag}>`
+      }
+      html += '</tr>'
+      if (i > 2000) break
+    }
+    out.push(html + '</table>')
+  }
+  const walk = async (el) => {
+    for (const c of OX.kids(el)) {
+      if (c.localName === 'p') await para(c)
+      else if (c.localName === 'tbl') { closeLists(); flushPre(); await table(c) }
+      else if (c.localName === 'sdt') await walk(OX.kid(c, 'sdtContent'))
+      else if (['customXml', 'ins', 'moveTo'].includes(c.localName)) await walk(c)
+    }
+  }
+  const body = OX.all(doc, 'body')[0]
+  if (!body) throw new Error('Word 문서의 본문을 찾지 못했습니다')
+  await walk(body)
+  closeLists(); flushPre()
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${out.join('\n')}</body></html>`
+}
+
+// ---- Evernote ----
+function enexEntries(stem, text, R) {
+  const x = OX.xml(text)
+  if (x.getElementsByTagName('parsererror').length) throw new Error('Evernote 내보내기(.enex) 파일을 읽지 못했습니다')
+  const notes = Array.from(x.getElementsByTagName('note'))
+  if (!notes.length) throw new Error('노트가 없는 Evernote 내보내기 파일입니다')
+  const tagText = (el, name) => { const t = el.getElementsByTagName(name)[0]; return t ? t.textContent : '' }
+  const out = [], used = new Map()
+  const many = notes.length > 1
+  if (many) out.push({ name: stem + '.html', bytes: async () => utf8(`<!DOCTYPE html><html><head><title>${escapeHtml(stem)}</title></head><body></body></html>`) })
+  for (const n of notes) {
+    const title = tagText(n, 'title').replace(/\s+/g, ' ').trim() || '제목 없음'
+    const res = new Map()
+    for (const r of Array.from(n.getElementsByTagName('resource'))) {
+      const dataEl = r.getElementsByTagName('data')[0]
+      if (!dataEl) continue
+      const b64 = dataEl.textContent.replace(/\s+/g, '')
+      let bytes
+      try { bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)) } catch { continue }
+      res.set(md5hex(bytes), { mime: tagText(r, 'mime').trim() || 'application/octet-stream', b64, name: tagText(r, 'file-name').trim() })
+    }
+    const html = enmlToHtml(tagText(n, 'content'), res, R, title)
+    let fn = title.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80) || '노트'
+    const k = (used.get(fn) || 0) + 1
+    used.set(fn, k)
+    if (k > 1) fn += ` (${k})`
+    out.push({ name: (many ? stem + '/' : '') + fn + '.html', bytes: async () => utf8(html) })
+  }
+  return out
+}
+function enmlToHtml(content, res, R, title) {
+  // ENML은 XHTML이라 <en-todo/>처럼 스스로 닫는다. HTML로 읽으면 그 표기가 무시되어 뒤의 글이 안으로 들어가므로 먼저 펼친다.
+  const VOID = /^(br|hr|img|input|col|area|wbr|meta|link|source|embed|param|track)$/i
+  const src = str(content).replace(/<\?xml[^>]*\?>/i, '').replace(/<!DOCTYPE[^>]*>/i, '')
+    .replace(/<([a-z][\w-]*)((?:\s[^<>]*?)?)\s*\/>/gi, (m, tag, at) => (VOID.test(tag) ? m : `<${tag}${at}></${tag}>`))
+  const d = new DOMParser().parseFromString(src, 'text/html')
+  const root = d.querySelector('en-note') || d.body
+  for (const m of Array.from(root.querySelectorAll('en-media'))) {
+    const r = res.get(str(m.getAttribute('hash')).toLowerCase())
+    let rep
+    if (r && /^image\//i.test(r.mime)) { rep = d.createElement('img'); rep.setAttribute('src', `data:${r.mime};base64,${r.b64}`) }
+    else {
+      rep = d.createElement('span')
+      rep.textContent = `📎 ${(r && r.name) || '첨부 파일'}`
+      R.skipped.push(`${title}: ${(r && r.name) || m.getAttribute('type') || '첨부'} — 그림이 아닌 첨부는 가져오지 않습니다`)
+    }
+    m.replaceWith(rep)
+  }
+  for (const c of Array.from(root.querySelectorAll('en-crypt'))) { const s = d.createElement('em'); s.textContent = '🔒 암호화된 내용(가져오지 않음)'; c.replaceWith(s) }
+  // 코드 블록: <div style="-en-codeblock:true"><div>줄</div>…</div>
+  for (const cb of Array.from(root.querySelectorAll('div[style*="-en-codeblock"]'))) {
+    const lines = cb.querySelector('div') ? Array.from(cb.children).map((x) => x.textContent) : cb.innerText.split('\n')
+    const pre = d.createElement('pre'), code = d.createElement('code')
+    code.textContent = lines.join('\n')
+    pre.append(code)
+    cb.replaceWith(pre)
+  }
+  // 할 일: 블록 안의 en-todo마다 그 뒤의 글을 체크 상자 목록 항목으로
+  for (const blk of Array.from(root.querySelectorAll('div,p,li')).filter((b) => Array.from(b.childNodes).some((c) => c.nodeName === 'EN-TODO'))) {
+    const nodes = Array.from(blk.childNodes)
+    const head = [], items = []
+    for (const c of nodes) {
+      if (c.nodeName === 'EN-TODO') items.push({ checked: c.getAttribute('checked') === 'true', kids: [] })
+      else if (items.length) { if (!(c.nodeName === 'BR')) items[items.length - 1].kids.push(c) }
+      else head.push(c)
+    }
+    const ul = d.createElement('ul')
+    for (const it of items) {
+      const li = d.createElement('li'), box = d.createElement('input')
+      box.setAttribute('type', 'checkbox')
+      if (it.checked) box.setAttribute('checked', '')
+      li.append(box, ...it.kids)
+      ul.append(li)
+    }
+    if (blk.tagName === 'LI') { blk.replaceChildren(...head); blk.after(...ul.children) }
+    else {
+      const frag = d.createDocumentFragment()
+      if (head.some((c) => c.textContent.trim() || c.nodeName === 'IMG')) { const p = d.createElement('div'); p.append(...head); frag.append(p) }
+      frag.append(ul)
+      blk.replaceWith(frag)
+    }
+  }
+  // 다른 en-* 태그는 내용만 남긴다
+  for (const el of Array.from(root.querySelectorAll('*')).filter((e) => /^EN-/.test(e.tagName))) el.replaceWith(...el.childNodes)
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${root.innerHTML}</body></html>`
+}
+/** MD5(Evernote가 첨부를 가리키는 해시). 작은 첨부 확인용이라 속도보다 단순함을 고른다. */
+let MD5_K = null
+function md5hex(u8) {
+  if (!MD5_K) { MD5_K = new Uint32Array(64); for (let i = 0; i < 64; i++) MD5_K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0 }
+  const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
+  const len = u8.length, nBlocks = ((len + 8) >>> 6) + 1, w = new Uint32Array(nBlocks * 16)
+  for (let i = 0; i < len; i++) w[i >>> 2] |= u8[i] << ((i & 3) * 8)
+  w[len >>> 2] |= 0x80 << ((len & 3) * 8)
+  w[nBlocks * 16 - 2] = (len * 8) >>> 0
+  w[nBlocks * 16 - 1] = Math.floor(len / 0x20000000) >>> 0
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476
+  for (let o = 0; o < w.length; o += 16) {
+    let A = a0, B = b0, C = c0, D = d0
+    for (let i = 0; i < 64; i++) {
+      let F, g
+      if (i < 16) { F = (B & C) | (~B & D); g = i } else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) & 15 }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) & 15 } else { F = C ^ (B | ~D); g = (7 * i) & 15 }
+      F = (F + A + MD5_K[i] + w[o + g]) >>> 0
+      A = D; D = C; C = B
+      const s = S[(i >>> 4) * 4 + (i & 3)]
+      B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0
+  }
+  const hex = (x) => [0, 8, 16, 24].map((s) => ((x >>> s) & 255).toString(16).padStart(2, '0')).join('')
+  return hex(a0) + hex(b0) + hex(c0) + hex(d0)
+}
 // ---- 바깥에서 끌어온 파일: 이미지는 넣고, HTML 파일은 연결한다 ---------------------------
 let dropCover = null, coverTimer = 0
 const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')

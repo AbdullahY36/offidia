@@ -2,6 +2,7 @@
 // 모델(페이지 필드, 모두 선택이고 꺼져 있으면 저장하지 않는다)
 //  - cover: 'preset:이름'(기본 제공) | 'asset:키'(파일에 담긴 이미지) | 'https://…'(링크) · coverPos: 세로 위치 0~100(기본 50)
 //  - font: 'serif' | 'mono' · smallText · fullWidth · locked: true
+//  - 페이지 사용자 지정: backlinks: 'open'(펼쳐 두기) | 'off'(숨기기) — 없으면 접어 둔 단추, discussion: 'off' — 페이지 맨 위 댓글 칸 숨기기
 //  - icon: 이모지 또는 이미지('asset:키' | 'https://…'). 이미지 아이콘은 iconNode()가 <img>로 그린다.
 const PAGE_FONTS = [['', '기본', ''], ['serif', '세리프', 'Georgia,"Noto Serif KR","Nanum Myeongjo",Batang,serif'], ['mono', '고정폭', 'var(--mono)']]
 const COVER_PRESETS = {
@@ -21,6 +22,8 @@ function normalizePageLook(page) {
   if (cover && Number.isFinite(pos) && Math.round(pos) !== 50) page.coverPos = Math.max(0, Math.min(100, Math.round(pos))); else delete page.coverPos
   if (page.font !== 'serif' && page.font !== 'mono') delete page.font
   for (const k of ['smallText', 'fullWidth', 'locked']) { if (page[k]) page[k] = true; else delete page[k] }
+  if (page.backlinks !== 'open' && page.backlinks !== 'off') delete page.backlinks
+  if (page.discussion !== 'off') delete page.discussion
 }
 const pageLocked = (p = curPage()) => !!(p && (p.locked || trashedPage(p.id) === p))
 /** 데이터베이스 잠금: 행(값)은 고칠 수 있고 보기·속성 구조만 막는다. */
@@ -231,6 +234,9 @@ function openPicker(anchor, tabs, { onRemove = null } = {}) {
   placePopup(el, rect)
   show(tabs[0])
   placePopup(el, rect)
+  // 다시 배치하며 body에 옮겨 붙이면 초점이 풀리므로 첫 탭의 입력 칸에 다시 준다
+  const f0 = tabs[0].focus && body.querySelector(tabs[0].focus)
+  if (f0) f0.focus({ preventScroll: true })
 }
 /** 이미지 주소 입력 줄. http(s) 주소만 받는다. */
 function urlRow(placeholder, onUrl) {
@@ -278,7 +284,24 @@ function pageLookItems(anchor) {
     !p.db && !p.locked && tog('작은 텍스트', 'ᴀ', 'smallText'),
     !p.db && !p.locked && tog('전체 너비', '↔', 'fullWidth'),
     tog(p.db ? '데이터베이스 잠금' : '페이지 잠금', p.locked ? '🔒' : '🔓', 'locked', p.db ? '보기와 속성 구조를 바꾸지 못하게' : '실수로 고치지 못하게'),
+    !p.db && !p.locked && { label: '페이지 사용자 지정', icon: '⚙', hint: '백링크 · 페이지 댓글', action: () => openPageCustomize(anchor) },
   ].filter(Boolean)
+}
+/** 페이지 사용자 지정: 백링크(접어 두기·펼쳐 두기·숨기기), 페이지 맨 위 댓글(보이기·숨기기) */
+function openPageCustomize(anchor) {
+  const p = curPage()
+  if (!p) return
+  const mark = (on) => (on ? '  ✓' : '')
+  const set = (key, val) => () => { setPageLook(p.id, key, val); openPageCustomize(anchor) }
+  openMenu(anchor.getBoundingClientRect(), [
+    { section: '백링크' },
+    { label: '접어 두기' + mark(!p.backlinks), icon: '▸', hint: '개수만 보이고 눌러서 펼침', action: set('backlinks', '') },
+    { label: '펼쳐 두기' + mark(p.backlinks === 'open'), icon: '▾', action: set('backlinks', 'open') },
+    { label: '숨기기' + mark(p.backlinks === 'off'), icon: '⊘', action: set('backlinks', 'off') },
+    { section: '페이지 맨 위 댓글' },
+    { label: '보이기' + mark(p.discussion !== 'off'), icon: '💬', action: set('discussion', '') },
+    { label: '숨기기' + mark(p.discussion === 'off'), icon: '⊘', hint: '열린 댓글이 있으면 그대로 보입니다', action: set('discussion', 'off') },
+  ], { keyboard: true })
 }
 function decorateMoreMenu(anchor) {
   const m = menu, p = curPage()

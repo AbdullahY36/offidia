@@ -90,11 +90,13 @@ function normalizeDb(raw) {
     if (v.byGroup && out.group) out.groupCfg = { ...(isObj(v.groupCfg) ? v.groupCfg : {}), by: 'group' } // (예전 형식 byGroup) 상태 그룹 묶기는 groupCfg.by = 'group'
     delete out.byGroup
     if (v.cover === 'none' || ids.has(v.cover)) out.cover = v.cover; else delete out.cover // 갤러리: 카드 미리보기(없음 | 파일 속성. 기본은 페이지 커버·내용)
+    if (v.card === 'small' || v.card === 'large') out.card = v.card; else delete out.card // 갤러리: 카드 크기(기본 보통)
+    if (isObj(v.feed) && v.feed.body === false) out.feed = { body: false }; else delete out.feed // 피드: 본문 숨기기
     return out
   })
   for (const v of views) normViewGroupCalc(v, props)
   if (!views.length) views.push(makeView('table', props, 'v0'))
-  return hierNormDb({ ...raw, props, views }) // 하위 항목 · 종속성 설정
+  return normAutomations(hierNormDb({ ...raw, props, views })) // 하위 항목 · 종속성 설정, 자동화
 }
 function makeView(type, props, id = uid('v')) {
   const v = { id, name: VIEW_TYPES[type].label, type, sorts: [], filters: [], hidden: [], widths: {} }

@@ -64,7 +64,7 @@ function docText(doc) {
 function usedAssets(doc) {
   const used = new Set()
   const re = /"asset:([^"\\]+)"/g
-  const s = JSON.stringify(doc.pages) + extraAssetText(doc)
+  const s = JSON.stringify(doc.pages) + extraAssetText(doc) + (doc.emojis ? JSON.stringify(doc.emojis) : '') // 사용자 이모지의 그림도 쓰는 자산
   let m
   while ((m = re.exec(s))) used.add(m[1])
   return used

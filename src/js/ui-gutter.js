@@ -3,7 +3,7 @@
 // 줄 왼쪽 빈 곳으로 마우스를 옮겨도 사라지지 않으므로 손잡이에 닿을 수 있다.
 let gutterId = null
 /** 화면의 모든 블록 줄(문서 순서). 다단의 열 안에 든 줄도 포함한다. */
-const blockRows = () => (ui.blocks ? $$('.blk', ui.blocks) : [])
+const blockRows = () => (ui.blocks ? $$('.blk[data-id]', ui.blocks) : [])
 const rowEl = (id) => blockRows().find((r) => r.dataset.id === id) || null
 /** 줄 안의 열 상자들(다단 블록). 보통 블록은 빈 배열. 상자의 자식은 모두 블록 줄이다. */
 const rowBoxes = (row) => (row.dataset.type === 'columns' ? $$(':scope > .cols > .col', row) : [])
