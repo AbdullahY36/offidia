@@ -305,7 +305,7 @@ const DOC = {
   const menuText = await page.evaluate(() => { document.querySelector('button[title="더 보기"]').click(); const t = document.querySelector('.menu').textContent; document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return t })
   await page.click('.ws-name')
   const docMenuText = await page.textContent('.doc-menu')
-  ok(/Markdown으로 복사/.test(menuText) && /문서 JSON 복사/.test(docMenuText) && /사본 다운로드/.test(docMenuText), '페이지와 문서 메뉴에서 각각 복사 가능', { menuText, docMenuText })
+  ok(/Markdown으로 복사/.test(menuText) && !/문서 JSON 복사/.test(docMenuText) && /사본 다운로드/.test(docMenuText), '페이지 메뉴는 Markdown 복사, 문서 메뉴는 사본 다운로드(문서 JSON 복사는 없음)', { menuText, docMenuText })
   await page.keyboard.press('Escape')
 
   // ---------- PDF (인쇄) ----------

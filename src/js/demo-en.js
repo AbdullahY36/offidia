@@ -324,7 +324,7 @@ DEMO_I18N.en = {
     '가져오기 · 내보내기': 'Import · export',
     '<b>가져오기</b>(사이드바 아래, ⋯ 메뉴): Markdown, 노션에서 내보낸 zip, HTML, CSV, offidia 문서(JSON)를 페이지로 들여옵니다. 파일을 창에 끌어다 놓아도 됩니다.': '<b>Import</b> (bottom of the sidebar, ⋯ menu): bring in Markdown, a zip exported from Notion, HTML, CSV, or an offidia document (JSON) as pages. You can also drop files onto the window.',
     '<b>⋯ → 내보내기</b>: 이 페이지 · 하위 페이지 포함 · 전체를 Markdown(데이터베이스는 CSV) · HTML · PDF로 내보냅니다. 여러 파일은 zip 하나로 받습니다.': '<b>⋯ → Export</b>: export this page · with subpages · everything as Markdown (databases as CSV) · HTML · PDF. Multiple files come as one zip.',
-    '<b>이 페이지를 Markdown으로 복사</b>, <b>문서 JSON 복사</b>, <b>사본 다운로드</b>(지금 내용이 담긴 새 HTML 파일)도 ⋯ 메뉴에 있습니다.': '<b>Copy page as Markdown</b>, <b>Copy document JSON</b>, and <b>Download a copy</b> (a new HTML file with the current content) are in the ⋯ menu too.',
+    '<b>이 페이지를 Markdown으로 복사</b>, <b>사본 다운로드</b>(지금 내용이 담긴 새 HTML 파일)도 ⋯ 메뉴에 있습니다.': '<b>Copy page as Markdown</b> and <b>Download a copy</b> (a new HTML file with the current content) are in the ⋯ menu too.',
     '테마와 인쇄': 'Theme and printing',
     '<code>Ctrl+Shift+L</code> 로 라이트 · 다크를 바꿉니다. <b>⋯ → 테마</b> 에서 시스템 설정을 따르게 할 수 있습니다. 인쇄와 PDF는 언제나 밝은 바탕으로 나옵니다.': '<code>Ctrl+Shift+L</code> switches between light · dark. In <b>⋯ → Theme</b> you can make it follow the system setting. Printing and PDF always come out on a light background.',
 

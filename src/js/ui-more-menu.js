@@ -135,15 +135,13 @@ function openDocumentMenu(anchor) {
     ...moreMenuExtra(anchor),
     mermaidCdnItem(),
     { section: tt('문서 작업') },
-    { label: tt('문서 JSON 복사'), icon: '{ }', action: () => copyText(docText(S.doc), tt('문서 JSON을 복사했습니다')) },
-    { label: tt('사본 다운로드'), icon: '⬇', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy },
+    { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy },
     { label: tt('내보내기…'), icon: 'upload', hint: 'Markdown · HTML · PDF', action: openExportDialog },
     { label: tt('가져오기…'), icon: 'download', hint: tt('Markdown · 노션(zip · API) · Word · Evernote · offidia 문서'), action: openImportDialog },
     ...moreMenuDocX(),
-    F.handle && !F.handle.cloud ? { label: tt('파일 연결 끊기'), icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast(tt('파일 연결을 끊었습니다')) } }
-      : !F.handle && hasFsa && { label: tt('이 HTML 파일에 연결…'), icon: '🔗', hint: tt('실시간 저장'), action: async () => { if (await connectFlow()) setMode('edit') } },
-    cloudMenuItem(), // 클라우드에 연결… / 클라우드 연결 끊기
-    cloudAutoMenuItem(), // 열 때 클라우드에 바로 연결(이어 둔 파일이 있을 때)
+    // 잇기만 여기에. 파일을 쓸 수 있는 브라우저는 연결 안내(파일 선택 · 클라우드…), 아니면 바로 클라우드.
+    // 이은 뒤의 메뉴(끊기 · 열 때 바로 연결)는 오른쪽 위 상태 표시를 눌러 연다(sync-file.js의 openConnMenu).
+    !F.handle && { label: tt('클라우드 / 파일에 연결…'), icon: 'cloud', hint: tt('실시간 저장'), action: async () => { if (await (hasFsa ? connectFlow() : cloudConnectFlow(cloudLink()))) setMode('edit') } },
   ].filter(Boolean), { keyboard: true, cls: 'doc-menu', minWidth: ui.sidebar.offsetWidth - 16,
     onClose: () => anchor.setAttribute('aria-expanded', 'false') })
   if (opened) anchor.setAttribute('aria-expanded', 'true')

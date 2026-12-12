@@ -2250,7 +2250,6 @@ I18N.en = {
   '다시 시도': 'Try again',
   '클라우드 연결 끊기': 'Disconnect from cloud',
   '클라우드 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관됩니다': 'Disconnected from the cloud. Further edits are kept in this browser for now',
-  '클라우드에 연결…': 'Connect to cloud…',
   '열 때 클라우드에 바로 연결': 'Connect to the cloud on open',
   '끄면 열 때마다 먼저 묻습니다': "When off, you're asked each time you open the file",
   '다음에 열 때는 클라우드에 연결할지 먼저 묻습니다': "Next time you open this file, you'll be asked before connecting to the cloud",
@@ -2347,8 +2346,6 @@ I18N.en = {
   '이 페이지를 Markdown으로 복사': 'Copy page as Markdown',
   'Markdown을 복사했습니다': 'Copied Markdown.',
   '문서': 'Document',
-  '문서 JSON 복사': 'Copy document JSON',
-  '문서 JSON을 복사했습니다': 'Copied document JSON.',
   '사본 다운로드': 'Download a copy',
   '지금 내용이 담긴 새 HTML 파일': 'A new HTML file with the current content',
   '내보내기…': 'Export…',
@@ -2356,7 +2353,7 @@ I18N.en = {
   'Markdown · 노션(zip · API) · Word · Evernote · offidia 문서': 'Markdown · Notion (zip · API) · Word · Evernote · offidia document',
   '파일 연결 끊기': 'Disconnect file',
   '파일 연결을 끊었습니다': 'Disconnected the file.',
-  '이 HTML 파일에 연결…': 'Connect to this HTML file…',
+  '클라우드 / 파일에 연결…': 'Connect to cloud / file…',
   '실시간 저장': 'Saves in real time',
 
   // zip.js

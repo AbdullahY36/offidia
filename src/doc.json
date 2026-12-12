@@ -232,7 +232,7 @@
       {"id":"b-help071","type":"h2","html":"가져오기 · 내보내기"},
       {"id":"b-help072","type":"bullet","html":"\u003cb>가져오기\u003c/b>(사이드바 아래, ⋯ 메뉴): Markdown, 노션에서 내보낸 zip, HTML, CSV, offidia 문서(JSON)를 페이지로 들여옵니다. 파일을 창에 끌어다 놓아도 됩니다."},
       {"id":"b-help073","type":"bullet","html":"\u003cb>⋯ → 내보내기\u003c/b>: 이 페이지 · 하위 페이지 포함 · 전체를 Markdown(데이터베이스는 CSV) · HTML · PDF로 내보냅니다. 여러 파일은 zip 하나로 받습니다."},
-      {"id":"b-help074","type":"bullet","html":"\u003cb>이 페이지를 Markdown으로 복사\u003c/b>, \u003cb>문서 JSON 복사\u003c/b>, \u003cb>사본 다운로드\u003c/b>(지금 내용이 담긴 새 HTML 파일)도 ⋯ 메뉴에 있습니다."},
+      {"id":"b-help074","type":"bullet","html":"\u003cb>이 페이지를 Markdown으로 복사\u003c/b>, \u003cb>사본 다운로드\u003c/b>(지금 내용이 담긴 새 HTML 파일)도 ⋯ 메뉴에 있습니다."},
       {"id":"b-help075","type":"h2","html":"테마와 인쇄"},
       {"id":"b-help076","type":"bullet","html":"\u003ccode>Ctrl+Shift+L\u003c/code> 로 라이트 · 다크를 바꿉니다. \u003cb>⋯ → 테마\u003c/b> 에서 시스템 설정을 따르게 할 수 있습니다. 인쇄와 PDF는 언제나 밝은 바탕으로 나옵니다."},
       {"id":"b-help077","type":"p","html":""}

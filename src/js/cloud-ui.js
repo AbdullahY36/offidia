@@ -240,15 +240,14 @@ function cloudFailBar(link, msg, login = false) {
     h('button', { class: 'primary', onclick: () => { void cloudResume(true) } }, login ? tt('로그인…') : tt('다시 시도'))])
 }
 
-// ---- ⋯ 메뉴 ----
+// ---- 연결 메뉴(상태 표시를 누르면 여는 드롭다운, sync-file.js의 openConnMenu) ----
+/** 클라우드에 이어져 있을 때만: 연결 끊기(잇기는 문서 메뉴의 “클라우드 / 파일에 연결…”) */
 function cloudMenuItem() {
-  if (F.handle && F.handle.cloud) {
-    return { label: tt('클라우드 연결 끊기'), icon: 'cloud-off', hint: handleLabel(F.handle), action: () => {
-      disconnect(true)
-      toast(tt('클라우드 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관됩니다'), 4000)
-    } }
-  }
-  return { label: tt('클라우드에 연결…'), icon: 'cloud', hint: 'Dropbox · Google Drive', action: async () => { if (await cloudConnectFlow(cloudLink())) setMode('edit') } }
+  if (!F.handle || !F.handle.cloud) return null
+  return { label: tt('클라우드 연결 끊기'), icon: 'cloud-off', hint: handleLabel(F.handle), action: () => {
+    disconnect(true)
+    toast(tt('클라우드 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관됩니다'), 4000)
+  } }
 }
 /** 이어 둔 클라우드 파일이 있을 때: 열 때 묻지 않고 바로 잇기(켜고 끄기) */
 function cloudAutoMenuItem() {

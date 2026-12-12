@@ -1,4 +1,4 @@
-// 클라우드 저장(Dropbox · Google Drive): ⋯ 메뉴 › 클라우드에 연결. 공급자 주소를 가로채 가짜 서버로 돌린다(네트워크를 쓰지 않는다).
+// 클라우드 저장(Dropbox · Google Drive): 문서 메뉴 › 클라우드 / 파일에 연결… › 클라우드…. 공급자 주소를 가로채 가짜 서버로 돌린다(네트워크를 쓰지 않는다).
 // 가짜 서버는 실제 API의 모양을 따른다: Dropbox는 PKCE 코드 교환 · rev 조건부 업로드(409 path/conflict) · Dropbox-API-Arg 머리글,
 // Google은 기기 코드(authorization_pending → 허용) · headRevisionId · media/multipart 업로드.
 // 확인하는 것: 로그인, 새로 올리기, 편집 → 실시간 업로드, 다른 기기의 수정 반영, 충돌(두 갈래), 토큰 갱신,
@@ -192,6 +192,7 @@ function fakeGoogle() {
   const addText = (t) => page.evaluate((x) => { const d = window.offidia.doc(); const p = d.pages.find((q) => q.id === d.home); p.blocks.unshift({ id: 'm-' + Math.random().toString(36).slice(2, 8), type: 'p', html: x }); return window.offidia.loadDoc(d) }, t)
   const toastText = () => page.evaluate(() => (document.querySelector('.toast:not([hidden])') || {}).textContent || '')
   const openMore = async () => { await page.click('.ws-name'); await page.waitForSelector('.menu') }
+  const openConn = async () => { await page.click('.status'); await page.waitForSelector('.menu.conn-menu') }
   const primary = () => page.click('.modal .acts button.primary')
   const fast = () => ev('Object.assign(CLOUD_PACE, { write: 120, max: 500, again: 120, retry: 300, poll: 250 })')
   await fast()
@@ -199,10 +200,13 @@ function fakeGoogle() {
 
   // ---- 메뉴 → 대화상자(드롭다운) ----
   await openMore()
-  const item = await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('클라우드에 연결')); return it && { text: it.textContent, icon: (it.querySelector('svg') || {}).dataset?.icon } })
-  ok(item && /Dropbox · Google Drive/.test(item.text), 'menu: 클라우드에 연결… item with providers hint', item)
+  const item = await page.evaluate(() => { const its = [...document.querySelectorAll('.menu .item')]; const it = its.find((e) => e.textContent.includes('클라우드 / 파일에 연결')); return it && { text: it.textContent, icon: (it.querySelector('svg') || {}).dataset?.icon, others: its.filter((e) => /클라우드에 연결|HTML 파일에 연결|문서 JSON 복사/.test(e.textContent)).length } })
+  ok(item && /실시간 저장/.test(item.text), 'menu: one 클라우드 / 파일에 연결… item', item)
   eq('menu: item uses the cloud icon', item && item.icon, 'cloud')
-  await page.click('.menu .item:has-text("클라우드에 연결")')
+  eq('menu: no separate cloud / HTML file / JSON items', item && item.others, 0)
+  await page.click('.menu .item:has-text("클라우드 / 파일에 연결")')
+  await page.waitForSelector('.modal')
+  if (!(await page.$('.modal.cl-modal'))) await page.click('.modal .acts button:has-text("클라우드…")') // 연결 안내(파일 쓰기가 되는 브라우저) → 클라우드
   await page.waitForSelector('.modal.cl-modal')
   eq('dialog: provider dropdown lists Dropbox and Google Drive', await page.evaluate(() => [...document.querySelectorAll('.cl-provider option')].map((o) => [o.value, o.textContent])), [['dropbox', 'Dropbox'], ['gdrive', 'Google Drive']])
   eq('dialog: Dropbox selected first', await page.inputValue('.cl-provider'), 'dropbox')
@@ -397,13 +401,17 @@ function fakeGoogle() {
   eq('ask again: auto stays off', (await ls('offidia:cloud-link:' + homeId)).auto, undefined)
   await fast()
 
-  // ---- ⋯ 메뉴: 열 때 바로 연결 켜기 ----
+  // ---- 연결된 뒤: 문서 메뉴에는 연결 항목이 없고, 상태 표시 드롭다운에 끊기 · 열 때 바로 연결 ----
   await openMore()
+  eq('doc menu: no connection items once connected', await page.evaluate(() => [...document.querySelectorAll('.menu .item')].filter((e) => /연결/.test(e.textContent)).map((e) => e.textContent)), [])
+  await page.keyboard.press('Escape')
+  await openConn()
+  eq('status menu: disconnect and auto-connect', await page.evaluate(() => [...document.querySelectorAll('.menu.conn-menu .item .lb')].map((e) => e.firstChild.textContent)), ['클라우드 연결 끊기', '열 때 클라우드에 바로 연결'])
   const autoItem = await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('열 때 클라우드에 바로 연결')); return it && it.getAttribute('aria-checked') })
   eq('menu: auto-connect toggle shown, off', autoItem, null)
   await page.click('.menu .item:has-text("열 때 클라우드에 바로 연결")')
   eq('menu: toggle turns auto-connect on', (await ls('offidia:cloud-link:' + homeId)).auto, true)
-  await openMore()
+  await openConn()
   eq('menu: toggle now checked', await page.getAttribute('.menu .item:has-text("열 때 클라우드에 바로 연결")', 'aria-checked'), 'true')
   await page.keyboard.press('Escape')
 
@@ -442,8 +450,8 @@ function fakeGoogle() {
   eq('logged out: still one file, auto kept', [D.files.size, (await ls('offidia:cloud-link:' + homeId)).auto], [1, true])
   await fast()
 
-  // ---- 연결 끊기 ----
-  await openMore()
+  // ---- 연결 끊기(상태 표시 드롭다운) ----
+  await openConn()
   ok(/Dropbox · 내 노트\.html/.test(await page.textContent('.menu .item:has-text("클라우드 연결 끊기")')), 'menu: disconnect item names the file')
   await page.click('.menu .item:has-text("클라우드 연결 끊기")')
   await page.waitForFunction(() => !window.offidia.status().connected)
@@ -467,7 +475,9 @@ function fakeGoogle() {
   const gf = G.put('Drive 문서.html', withDoc(H.targetHtml({ empty: true }), seedDoc))
 
   await gp.click('.ws-name'); await gp.waitForSelector('.menu')
-  await gp.click('.menu .item:has-text("클라우드에 연결")')
+  await gp.click('.menu .item:has-text("클라우드 / 파일에 연결")')
+  await gp.waitForSelector('.modal')
+  if (!(await gp.$('.modal.cl-modal'))) await gp.click('.modal .acts button:has-text("클라우드…")')
   await gp.waitForSelector('.modal.cl-modal')
   await gp.selectOption('.cl-provider', 'gdrive')
   const gKey = (k) => '.cl-prov[data-provider="gdrive"] .cl-key[data-key="' + k + '"]'

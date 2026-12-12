@@ -39,14 +39,25 @@ function renderStatus() {
   else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_LOCALE) }) : tt('저장됨') }
   ui.status.className = 'status edit-only ' + cls
   ui.status.title = F.handle ? tt('편집 내용이 {name}에 실시간으로 저장됩니다', { name: handleLabel(F.handle) }) : hasFsa ? tt('눌러서 이 HTML 파일이나 클라우드에 연결') : tt('눌러서 클라우드(Dropbox · Google Drive)에 연결')
-  ui.status.style.cursor = !F.handle ? 'pointer' : ''
+  ui.status.style.cursor = 'pointer'
+  if (F.handle) ui.status.setAttribute('aria-haspopup', 'menu')
+  else ui.status.removeAttribute('aria-haspopup')
   ui.status.replaceChildren(...[h('span', { class: 'dot' }), h('span', null, text),
     F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + handleLabel(F.handle))].filter(Boolean))
 }
 function onStatusClick() {
-  if (F.handle) return
+  if (F.handle) { openConnMenu(); return }
   if (hasFsa) connectFlow()
   else cloudConnectFlow(cloudLink())
+}
+/** 이어져 있을 때 상태 표시를 누르면: 연결 메뉴(끊기, 클라우드면 열 때 바로 연결) */
+function openConnMenu() {
+  const hd = F.handle
+  openMenu(ui.status.getBoundingClientRect(), [
+    hd.cloud ? cloudMenuItem()
+      : { label: tt('파일 연결 끊기'), icon: '⛓', hint: hd.name, action: () => { disconnect(true); toast(tt('파일 연결을 끊었습니다')) } },
+    hd.cloud && cloudAutoMenuItem(),
+  ].filter(Boolean), { keyboard: true, cls: 'conn-menu' })
 }
 
 // ---- 쓰기 ------------------------------------------------------------------
