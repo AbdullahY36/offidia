@@ -1,6 +1,6 @@
 // ---- 페이지 조작 --------------------------------------------------------------
 function addPage(parentId, { link = false, afterBlock = null } = {}) {
-  const np = newPage('', parentId)
+  const np = newPage(tt('새 페이지'), parentId)
   commit(() => {
     const pages = S.doc.pages
     let at = pages.length
@@ -9,7 +9,7 @@ function addPage(parentId, { link = false, afterBlock = null } = {}) {
     if (parentId) { S.expanded.add(parentId); lsSet(expandKey(), [...S.expanded]) }
     if (link && afterBlock) insertAfter(afterBlock, newBlock('page', { page: np.id }))
   }, { render: false })
-  go(np.id, { focusTitle: true })
+  go(np.id, { focusTitle: 'select' })
 }
 async function deletePage(id) {
   const p = pageById(id)

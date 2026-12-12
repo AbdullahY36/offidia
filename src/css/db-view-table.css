@@ -3,6 +3,7 @@
 .db-table>.db-add-row,.db-table>.db-count,.db-table>.db-empty{margin-left:26px}
 .db-tr{display:flex;position:relative;width:fit-content;min-width:100%}
 .db-thead{color:var(--muted)}
+.db-thead::after{content:'';flex:1;border-bottom:1px solid var(--line)}
 .db-gut{flex:none;width:26px;position:sticky;left:0;z-index:3;background:var(--bg)}
 .db-th,.db-td{flex:none;min-height:34px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 8px;position:relative}
 .db-td{overflow:hidden}
@@ -12,7 +13,8 @@
 .editing .db-th:hover{background:var(--hover)}
 .db-th .pi,.db-prop .k .pi,.dbpop .pi{font-size:12px;color:var(--faint);width:16px;text-align:center;flex:none}
 .db-th .pn{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.db-th.add{width:44px;justify-content:center;color:var(--faint);cursor:pointer;font-size:16px}
+.db-th.add{width:44px;border-right:0;justify-content:center;color:var(--faint);cursor:pointer;font-size:16px}
+.db-table>.db-add-row{width:fit-content}
 .db-th .rz{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}
 .db-th .rz:hover{background:var(--accent);opacity:.45}
 body.db-resizing,body.db-resizing *{cursor:col-resize!important;user-select:none!important}

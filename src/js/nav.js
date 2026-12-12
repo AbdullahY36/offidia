@@ -22,6 +22,10 @@ function go(id, { replace = false, focusTitle = false } = {}) {
   renderAll()
   ui.scroller.scrollTop = 0
   if (focusTitle) focusEditable('title', 'end')
+  if (focusTitle === 'select') {
+    const title = editableEl('title')
+    if (title?.isContentEditable) getSelection().selectAllChildren(title)
+  }
 }
 function onHashChange() {
   const id = pageFromHash()

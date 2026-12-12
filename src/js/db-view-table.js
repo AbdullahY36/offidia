@@ -39,7 +39,7 @@ function startResize(e, dbId, viewId, propId, th) {
   if (viewLocked(dbId, viewId)) return
   e.preventDefault(); e.stopPropagation()
   const x0 = e.clientX, w0 = th.offsetWidth, root = th.closest('.db-table')
-  const cells = root.querySelectorAll(`.db-th[data-prop="${CSS.escape(propId)}"], .db-td[data-prop="${CSS.escape(propId)}"]`)
+  const cells = root.querySelectorAll(`:is(.db-th, .db-td, .db-tf)[data-prop="${CSS.escape(propId)}"]`)
   let w = w0
   const move = (ev) => { w = Math.max(60, Math.min(800, w0 + ev.clientX - x0)); for (const c of cells) c.style.width = w + 'px' }
   const up = () => {

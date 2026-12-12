@@ -53,7 +53,7 @@ function createDbFromSlash(kind, b, el, empty) {
     return
   }
   const full = kind === 'page'
-  const [dbp, ...rows] = createDbPages(S.pageId, full ? 'table' : kind)
+  const [dbp, ...rows] = createDbPages(S.pageId, full ? 'table' : kind, tt('새 데이터베이스'))
   const list = [dbp, ...rows]
   commit(() => {
     syncEditable(el)
@@ -63,9 +63,9 @@ function createDbFromSlash(kind, b, el, empty) {
     if (empty) { convertBlock(b, type); if (full) b.page = dbp.id; else b.db = dbp.id }
     else insertAfter(b.id, newBlock(type, full ? { page: dbp.id } : { db: dbp.id }))
   }, { render: !full })
-  if (full) { go(dbp.id, { focusTitle: true }); return }
-  const t = document.querySelector(`.db[data-db="${CSS.escape(dbp.id)}"] .db-title`)
-  if (t) t.focus()
+  if (full) { go(dbp.id, { focusTitle: 'select' }); return }
+  const t = document.querySelector(`.db[data-db="${CSS.escape(dbp.id)}"] input.db-title`)
+  if (t) { t.focus(); t.select() }
 }
 
 function bindDbEvents() {

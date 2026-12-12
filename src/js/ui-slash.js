@@ -92,14 +92,14 @@ function applySlash(t, ctx) {
   const more = MORE_SLASH.find((it) => it.t === t)
   if (more) { runSlashItem(more, b, el, empty); return }
   if (t === 'page') {
-    const np = newPage('', S.pageId)
+    const np = newPage(tt('새 페이지'), S.pageId)
     commit(() => {
       syncEditable(el)
       const pages = S.doc.pages, desc = pageDescendants(S.pageId)
       pages.splice(pages.indexOf(desc.length ? desc[desc.length - 1] : curPage()) + 1, 0, np)
       if (empty) { convertBlock(b, 'page'); b.page = np.id } else insertAfter(b.id, newBlock('page', { page: np.id }))
     }, { render: false })
-    go(np.id, { focusTitle: true })
+    go(np.id, { focusTitle: 'select' })
     return
   }
   let focusId = null

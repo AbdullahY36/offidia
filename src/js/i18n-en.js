@@ -12,6 +12,7 @@ I18N.en = {
   // block-registry.js
   '내 노트': 'My notes',
   '새 페이지': 'New page',
+  '새 데이터베이스': 'New database',
   '시작하기': 'Getting started',
   'offidia는 <b>HTML 파일 하나</b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요.': 'offidia is a note app in <b>a single HTML file</b>. Your document, the viewer, and the editor all live inside this file.',
   '오른쪽 위 <b>편집</b> 버튼을 누르고 지금 열려 있는 이 HTML 파일을 선택하면, 이후의 모든 변경이 이 파일에 실시간으로 저장됩니다. (Chrome · Edge)': 'Click <b>Edit</b> in the top right and choose this HTML file you have open. From then on, every change is saved to this file in real time. (Chrome · Edge)',
