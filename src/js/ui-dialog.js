@@ -29,6 +29,7 @@ function toast(msg, ms = 2800) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => moHide(toastEl), ms)
 }
+function hideToast() { clearTimeout(toastTimer); if (toastEl && !toastEl.hidden) moHide(toastEl) }
 function copyText(text, msg) {
   const fallback = () => {
     const ta = h('textarea', { style: 'position:fixed;opacity:0' })

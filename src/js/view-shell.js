@@ -33,7 +33,9 @@ function buildShell() {
   ui.main = h('main', { class: 'main' },
     h('div', { class: 'topbar' },
       h('button', { class: 'tb-btn', title: tt('사이드바 (Ctrl+\\)'), onclick: toggleSidebar }, svgIcon('panel-left')),
-      ui.crumbs, ui.status,
+      ui.crumbs,
+      (ui.updBadge = h('button', { class: 'upd-badge', type: 'button', hidden: true, onclick: () => openUpdateDialog() })), // 새 버전 알림(app-update.js)
+      ui.status,
       ui.favBtn,
       h('button', { class: 'tb-btn', title: tt('더 보기'), onclick: (e) => openMoreMenu(e.currentTarget) }, svgIcon('ellipsis')),
       ui.modeBtn),

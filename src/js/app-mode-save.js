@@ -41,7 +41,10 @@ async function saveNow() {
 }
 const fileSafe = (s) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'offidia'
 function downloadCopy() {
-  const html = F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc)
+  downloadHtml(F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc))
+}
+/** 지금 문서가 담긴 HTML 전체를 이 파일 이름으로 내려받는다. 연결된 곳이 없으면 그 파일이 곧 저장본이다. */
+function downloadHtml(html) {
   const a = h('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: FILE_NAME || fileSafe(S.doc.title) + '.html' })
   document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)

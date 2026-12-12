@@ -9,7 +9,7 @@
 Your notes, the viewer and the editor travel together. Open the file in a browser and start writing:
 no server, no install, no account.
 
-![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-2383e2)
+[![Latest release](https://img.shields.io/github/v/release/cr545l/offidia?label=release&color=2383e2)](https://github.com/cr545l/offidia/releases/latest)
 ![One file](https://img.shields.io/badge/app-one%20HTML%20file-555)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea44f)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/cr545l7)
@@ -101,6 +101,9 @@ monospace fonts, small text, full width, page lock, and light or dark themes (**
 
 **Import** reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
 Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
+**From Notion…** in the same dialog skips the export zip: paste the secret of a Notion internal integration
+and offidia reads the pages you shared with it straight from the Notion API, including sub-pages, databases with their
+property types and relations, and uploaded images and files. The browser talks to Notion directly; there is no server in between.
 **Export** writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
 HTML or PDF, zipped when there is more than one file.
 
@@ -131,8 +134,8 @@ If both sides changed, it asks which version to keep.
 
 ## Getting started
 
-1. Build `offidia.html`: clone this repository and run `node tools/build.mjs`. It needs only Node.js, no packages,
-   and writes `offidia.html` to the repository root.
+1. Download `offidia.html` from the [latest release](https://github.com/cr545l/offidia/releases/latest),
+   or build it yourself: clone this repository and run `node tools/build.mjs` (Node.js only, no packages).
 2. Open it in **Chrome** or **Edge**.
 3. Click **✏️ Edit** in the top-right corner and choose the same `offidia.html` file to allow writing to it.
    Your changes are now saved into the file as you type. Next time you open it, the browser only asks to confirm the permission.
@@ -141,6 +144,24 @@ Firefox and Safari do not have the File System Access API, so they cannot write 
 Edit as usual and press **Ctrl+S** to download an updated copy; until then, unsaved changes are kept in the browser.
 
 To keep separate notebooks, copy the file. Each copy carries its own document.
+
+## Updating
+
+When a newer release is out, a **New version 1.5.0** badge appears in the top bar.
+Click it to read the release notes, then press **Update**:
+
+- If the page is connected to its file (Chrome or Edge), offidia downloads the new app, puts your current
+  document into it, writes the result back into the same file and reopens it. Only the app part changes;
+  your notes come along as they are, including edits that were not saved yet.
+- If the page is not connected yet, the browser first asks for write access to the file, the same way
+  **✏️ Edit** does.
+- In Firefox and Safari, or when the page was opened from a web address, you get a new `offidia.html`
+  with your document inside. Replace your old file with it.
+
+offidia asks GitHub for the latest release a few seconds after it opens, at most once every 12 hours,
+and remembers the answer, so the badge also shows offline. You can turn this off in the update dialog
+(**⋯ › Check for updates**). If the download fails, get `offidia.html` from the releases
+page and choose it with **From a downloaded file…**.
 
 ## Keyboard shortcuts
 
@@ -214,6 +235,7 @@ tools/
   split.mjs     offidia.html → src/ (for changes that arrive as a single file)
   test.mjs      runs tests/*.test.js in headless Chromium
   icons.mjs     regenerates the bundled Lucide icon subset
+  release.mjs   publishes a GitHub release (the Publish command)
 ```
 
 ```bash
@@ -230,6 +252,23 @@ mkdir ~/offidia-pw && cd ~/offidia-pw && npm init -y && npm i playwright-core
 npx playwright-core install chromium
 NODE_PATH=~/offidia-pw/node_modules node tools/test.mjs   # run from the repository root
 ```
+
+### Releasing
+
+1. Raise `APP_VERSION` in `src/js/core-base.js` (for example `'1.4.1'`) and commit.
+2. Run the **Publish** command, or `node tools/release.mjs` (add `--dry-run` to preview the notes without uploading anything).
+
+The script needs a clean `src/` and `tools/` and a logged-in [GitHub CLI](https://cli.github.com) (`gh auth login`). It:
+
+- builds `offidia.html` with the starter document, without touching the one in the repository root;
+- makes a release commit that is `HEAD` plus that `offidia.html`, outside every branch, and tags it `v<version>`;
+- pushes the tag and runs `gh release create`, attaching the same file;
+- writes the release notes from commit subjects since the previous release (`--notes <file>` to supply your own).
+
+The tag has to contain the file because the app downloads updates from
+`raw.githubusercontent.com/cr545l/offidia/v<version>/offidia.html`. Release attachments cannot be read
+from a web page: their download host sends no CORS headers. If a run stops halfway, run it again: it picks up
+where it left off. If the version has already been released, it stops and suggests the next one.
 
 ## Support
 
