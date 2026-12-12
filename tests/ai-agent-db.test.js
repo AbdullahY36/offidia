@@ -1,6 +1,7 @@
 // AI 에이전트의 데이터베이스 도구: 만들기(인라인) · 읽기 · 행 추가/고치기/삭제 · 속성 추가/변환/삭제 · 보기 · 페이지 옮기기.
 // 프로바이더는 가로채 미리 적어 둔 도구 호출을 차례로 돌려준다(네트워크를 쓰지 않는다).
 const H = require('./lib/harness'), { ok, eq } = H
+const { routeOpenAI } = require('./lib/openai-route')
 const KEY = 'sk-test-openai-1234567890abcd'
 ;(async () => {
   const { page, errs } = await H.open({ kind: 'empty+hook', edit: true, ignore: /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|ai-rollback-test/ })
@@ -12,7 +13,7 @@ const KEY = 'sk-test-openai-1234567890abcd'
   const reqs = []
   let queue = [], seq = 0
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
-  await page.route('https://api.openai.com/v1/chat/completions', async (route) => {
+  await routeOpenAI(page, async (route) => {
     const req = route.request()
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     reqs.push(JSON.parse(req.postData() || '{}'))
@@ -183,6 +184,7 @@ const KEY = 'sk-test-openai-1234567890abcd'
   ok(r10c[0].ok && (await pageOf('p-demo')).parent === null && (await pages()).filter((p) => !p.parent)[0].id === 'p-demo', 'move: back to the top level, first', r10c[0])
 
   await page.screenshot({ path: H.tmp('shot-agent-db.png') })
+  ok(reqs.length > 0 && reqs.map((r) => r._api).every((a) => a === 'responses'), 'OpenAI requests go through the Responses API', [...new Set(reqs.map((r) => r._api))])
   ok(!errs.length, 'no console errors', errs.slice(0, 5))
   await H.closeAll(); process.exit(H.fails() ? 1 : 0)
 })()

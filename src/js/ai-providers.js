@@ -75,8 +75,20 @@ async function aiFetchJson(url, opt = {}) {
     return { status: r.status, ok: r.ok, data }
   } finally { clearTimeout(timer) }
 }
+/** 오류 응답의 사람이 읽을 메시지. OpenRouter는 원래 프로바이더의 말을 error.metadata.raw에 담는다(앞부분만 붙인다) */
+function aiErrorMsg(data) {
+  const e = data && isObj(data.error) ? data.error : null
+  if (!e) return ''
+  let m = str(e.message)
+  const md = isObj(e.metadata) ? e.metadata : {}
+  let raw = typeof md.raw === 'string' ? md.raw : md.raw != null ? JSON.stringify(md.raw) : ''
+  try { const j = JSON.parse(raw); const x = j && (isObj(j.error) ? j.error.message : j.message); if (typeof x === 'string' && x) raw = x } catch { /* 글 그대로 */ }
+  raw = raw.replace(/\s+/g, ' ').trim()
+  if (raw && !m.includes(raw)) m += (m ? ' — ' : '') + (md.provider_name ? str(md.provider_name) + ': ' : '') + (raw.length > 400 ? raw.slice(0, 400) + '…' : raw)
+  return m
+}
 function aiErrorText(res) {
-  const m = res.data && isObj(res.data.error) ? str(res.data.error.message) : ''
+  const m = aiErrorMsg(res.data)
   if (res.status === 401 || res.status === 403) return tt('키가 맞지 않거나 권한이 없습니다') + (m ? ` (${m})` : '')
   if (res.status === 429) return tt('요청이 너무 많거나 한도를 넘었습니다') + (m ? ` (${m})` : '')
   return `HTTP ${res.status}` + (m ? ` · ${m}` : '')
@@ -120,10 +132,13 @@ async function aiVerify(id, key) {
 //  2. OpenRouter 모델 목록의 supported_parameters('tools')
 //  3. OpenAI 목록에는 능력이 없어 모델 이름으로 짐작한다(확실한 것만. 나머지는 모름 → 직접 확인)
 const AI_MODELS_KEY = 'offidia:ai-models' // { openai: { at, ids }, openrouter: { at, ids, notools } } 받은 모델 목록(비밀 아님)
-const AI_TOOLS_KEY = 'offidia:ai-tools' // { 'openai:gpt-x': 1 도구 씀 | 0 못 씀 | -1 채팅 모델이 아님 } 써 보고 안 것
+const AI_TOOLS_KEY = 'offidia:ai-tool-support' // { 'openai:gpt-x': 1 도구 씀 | 0 못 씀 | -1 채팅 모델이 아님 } 써 보고 안 것
 const AI_MODELS_TTL = 7 * 864e5 // 목록이 이보다 오래되었으면 설정을 열 때 다시 받는다
-const AI_NOTOOLS_RE = /\btools?\b|tool[ _]use|function[ _]call/i // 도구를 못 쓰는 모델이 돌려주는 오류
+// 도구를 못 쓰는 모델이 돌려주는 오류. "도구를 지원하지 않는다"고 분명히 말할 때만 본다: 도구 정의(스키마)가 틀렸다거나
+// 이전 도구 호출의 생각 서명이 빠졌다는 오류도 'tools'라는 말을 담고 있어, 넓게 잡으면 그런 오류를 "도구를 못 쓰는 모델"로 잘못 읽는다
+const AI_NOTOOLS_RE = /no endpoints found that support tool|\b(tools?|tool[ _-]?(use|calls?|calling|choice)|function[ _-]?call\w*)['"]?\s+(is |are )?(not supported|unsupported)|\b(does not|doesn't|do not|cannot|can't) (support|use) (the )?['"]?(tools?|tool[ _-]?(use|calls?|calling)|function[ _-]?call\w*)|unsupported parameter:?\s*['"]?tools\b/i
 const AI_NOCHAT_RE = /not a chat model|v1\/responses|only supported in|not supported in the v1\/chat/i // 채팅(chat/completions)에 못 쓰는 모델
+const AI_NO_RESPONSES_RE = /responses api|not supported (with|by|in|for) (the )?(v1\/)?responses|(use|only supported in|supported only in) (the )?(v1\/)?chat[ /]completions/i // Responses API를 받지 않는 OpenAI 모델
 const AI_TOOLS_UI = {
   yes: { icon: 'check', short: tt('도구 사용'), text: tt('도구를 씁니다 · 페이지를 읽고 바꾸는 일을 맡길 수 있습니다') },
   no: { icon: 'ban', short: tt('도구 못 씀'), text: tt('도구를 못 씁니다 · 질문에 답만 하고 페이지를 읽거나 바꾸지 못합니다') },
@@ -155,9 +170,10 @@ async function aiFetchModels(id, key) {
 /** OpenAI 모델 이름으로 짐작 → 'yes' | 'no' | 'nochat' | ''(모름). 미세 조정 모델(ft:기반:…)은 기반 이름으로 본다 */
 function aiGuessOpenAi(model) {
   const m = model.toLowerCase().replace(/^ft:/, '').split(':')[0]
-  if (/embedding|whisper|tts|transcribe|dall-e|image|moderation|^davinci|^babbage|instruct|realtime|^sora|computer-use/.test(m)) return 'nochat'
+  // deep-research는 웹 검색 도구를 붙여야만, computer-use는 컴퓨터 도구로만 부를 수 있다
+  if (/embedding|whisper|tts|transcribe|dall-e|image|moderation|^davinci|^babbage|instruct|realtime|^sora|computer-use|deep-research/.test(m)) return 'nochat'
   if (/^(o1-mini|o1-preview|chatgpt-4o)/.test(m)) return 'no'
-  if (/search|audio|codex|deep-research|-pro\b|chat-latest/.test(m)) return '' // 채팅 API에서 도구를 받는지 갈리는 갈래
+  if (/search|audio|chat-latest/.test(m)) return '' // 도구를 받는지 갈리는 갈래(-pro · codex는 Responses API로 부르므로 쓴다)
   return /^(gpt-\d|o\d)/.test(m) ? 'yes' : ''
 }
 /** 모델이 도구를 쓰는지 → { tools: 'yes'|'no'|'nochat'|'', from: 'tried'|'list'|'name'|'' } */
@@ -186,26 +202,33 @@ function aiLearnTools(id, model, tools) {
   lsSet(AI_TOOLS_KEY, next)
 }
 /** 도구를 붙인 짧은 요청을 한 번 보내 모델이 도구를 받는지 본다 → { tools: 'yes'|'no'|'nochat'|'', msg }.
+ *  채팅과 같은 길로 보낸다(OpenAI는 Responses API, 받지 않는 모델이면 Chat Completions).
  *  받아 주면(200) 곧바로 끊는다(스트림이라 답을 기다리지 않는다). 결과는 aiLearnTools로 기억한다 */
 async function aiProbeTools(id, key, model) {
   const p = AI_PROVIDERS[id]
   key = str(key).trim(); model = str(model).trim()
   if (!p || !key || !model) return { tools: '', msg: tt('키와 모델이 있어야 합니다') }
   if (navigator.onLine === false) return { tools: '', msg: tt('오프라인입니다') }
-  const tool = { type: 'function', function: { name: 'ping', description: 'Checks that tool calling works.', parameters: { type: 'object', properties: {} } } }
+  // 속성이 빈 객체 스키마를 받지 않는 프로바이더가 있어 선택 인자 하나를 둔다
+  const fn = { name: 'ping', description: 'Checks that tool calling works.', parameters: { type: 'object', properties: { note: { type: 'string', description: 'Optional.' } } } }
   const learn = (tools, msg) => { aiLearnTools(id, model, tools); return { tools, msg } }
-  for (let stream = true, tries = 0; tries < 2; tries++) {
+  let api = id === 'openai' ? 'responses' : 'chat'
+  const body = (stream) => JSON.stringify(api === 'responses'
+    ? { model, stream, store: false, input: 'Call the ping tool.', tools: [{ type: 'function', ...fn }] }
+    : { model, stream, messages: [{ role: 'user', content: 'Call the ping tool.' }], tools: [{ type: 'function', function: fn }] })
+  for (let stream = true, tries = 0; tries < 3; tries++) {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null
     const timer = ctl && setTimeout(() => ctl.abort(), stream ? AI_TIMEOUT : 4 * AI_TIMEOUT)
     try {
-      const r = await fetch(p.base + '/chat/completions', { method: 'POST', headers: aiHeaders({ key }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined,
-        body: JSON.stringify({ model, stream, messages: [{ role: 'user', content: 'Call the ping tool.' }], tools: [tool] }) })
+      const r = await fetch(p.base + (api === 'responses' ? '/responses' : '/chat/completions'), { method: 'POST', headers: aiHeaders({ key }), credentials: 'omit', referrerPolicy: 'no-referrer',
+        signal: ctl ? ctl.signal : undefined, body: body(stream) })
       if (r.ok) { if (ctl) ctl.abort(); return learn('yes', tt('{model}은(는) 도구를 씁니다', { model })) }
       let data = null
       try { data = await r.json() } catch { /* 본문이 JSON이 아님 */ }
-      const m = data && isObj(data.error) ? str(data.error.message) : ''
+      const m = aiErrorMsg(data)
       if ((r.status === 400 || r.status === 404) && AI_NOTOOLS_RE.test(m)) return learn('no', tt('{model}은(는) 도구를 못 씁니다', { model }) + ` (${m})`)
       if (stream && r.status === 400 && /stream/i.test(m)) { stream = false; continue } // 스트리밍을 막아 둔 모델
+      if (api === 'responses' && (r.status === 400 || r.status === 404) && AI_NO_RESPONSES_RE.test(m)) { api = 'chat'; continue } // Responses API를 받지 않는 모델
       if ((r.status === 400 || r.status === 404) && AI_NOCHAT_RE.test(m)) return learn('nochat', tt('{model}은(는) 채팅에 쓸 수 없는 모델입니다', { model }) + ` (${m})`)
       return { tools: '', msg: aiErrorText({ status: r.status, data }) }
     } catch (e) {

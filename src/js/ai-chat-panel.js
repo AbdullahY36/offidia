@@ -388,7 +388,7 @@ async function aiRun(p, pages) {
     for (let step = 1; ; step++) {
       const perm = AI_PERMS.includes(chat.perm) ? chat.perm : 'ask'
       const tools = aiNoToolsNow(p) ? null : aiToolSpecs(perm) // 도구를 못 쓰는 줄 아는 모델에는 보내지 않는다
-      const history = aiApiMessages(chat.messages)
+      const history = aiApiMessages(chat.messages, { reasoning: p.id })
       const msg = { role: 'assistant', content: '', at: nowIso(), model: `${p.name} · ${model}` }
       chat.messages.push(msg)
       busy.msg = msg; busy.phase = 'stream'
@@ -409,6 +409,8 @@ async function aiRun(p, pages) {
       if (r.noTools && AC.chat === chat) aiPaintModel()
       if (!r.toolCalls.length) { if (!msg.content.trim()) msg.error = tt('빈 응답을 받았습니다'); break }
       msg.tool_calls = r.toolCalls
+      if (r.reasoning) msg.reasoning_details = r.reasoning // 이 질문이 끝날 때까지만 둔다(다음 단계 요청에 돌려준다)
+      if (r.items) msg.resp_items = r.items
       busy.phase = 'tools'
       const go = await aiRunTools(chat, msg, ctl)
       chat.updated = nowIso()
@@ -418,6 +420,7 @@ async function aiRun(p, pages) {
     }
   } finally {
     if (AC.busy === busy) AC.busy = null
+    for (const m of chat.messages) { delete m.reasoning_details; delete m.resp_items } // 다음 질문부터는 필요 없고, 크기만 차지한다
     chat.updated = nowIso()
     aiSaveChat(chat)
     if (AC.chat === chat) aiRender(); else aiPaintSend()

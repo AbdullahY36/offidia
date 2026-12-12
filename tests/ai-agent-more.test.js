@@ -3,6 +3,7 @@
 // 데이터베이스(버튼 속성 · 자동화 · 하위 항목 · 행 템플릿 · 행 옮기기/복제 · 보기 설정 · CSV).
 // 프로바이더는 가로채 미리 적어 둔 도구 호출을 차례로 돌려준다(네트워크를 쓰지 않는다).
 const H = require('./lib/harness'), { ok, eq } = H
+const { routeOpenAI } = require('./lib/openai-route')
 const KEY = 'sk-test-openai-1234567890abcd'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 ;(async () => {
@@ -17,7 +18,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const reqs = []
   let queue = [], seq = 0
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
-  await page.route('https://api.openai.com/v1/chat/completions', async (route) => {
+  await routeOpenAI(page, async (route) => {
     const req = route.request()
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     reqs.push(JSON.parse(req.postData() || '{}'))
@@ -265,6 +266,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ok(csv.ok && csv.imported === 2 && prop('메모') && (await pages()).some((p) => p.parent === D && p.title === 'CSV 둘' && p.props[prop('점수').id] === 2), 'import_csv: rows added, missing property created', csv)
 
   await page.screenshot({ path: H.tmp('shot-agent-more.png') })
+  ok(reqs.length > 0 && reqs.map((r) => r._api).every((a) => a === 'responses'), 'OpenAI requests go through the Responses API', [...new Set(reqs.map((r) => r._api))])
   ok(!errs.length, 'no console errors', errs.slice(0, 5))
   await H.closeAll(); process.exit(H.fails() ? 1 : 0)
 })()

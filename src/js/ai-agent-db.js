@@ -320,7 +320,7 @@ function aiOptions(list, p, keep = []) {
 const AI_PROP_PARAMS = {
   name: { type: 'string' },
   type: { type: 'string', enum: AI_DB_PROP_TYPES },
-  options: { type: 'array', description: 'For select, multi_select and status: option names, or {"name", "color", "group"} (group for status: todo | doing | done). On update this is the complete new list: options left out are deleted.', items: { type: ['string', 'object'] } },
+  options: { type: 'array', description: 'For select, multi_select and status: the options (group for status: todo | doing | done). On update this is the complete new list: options left out are deleted.', items: { type: 'object', required: ['name'], properties: { name: { type: 'string' }, color: { type: 'string', enum: OPT_COLORS }, group: { type: 'string', enum: ['todo', 'doing', 'done'] } } } },
   number_format: { type: 'string', enum: Object.keys(NUM_FORMATS) },
   expression: { type: 'string', description: 'Formula, e.g. prop("Price") * prop("Qty") or if(prop("Done"), "✓", "")' },
   relation_database_id: { type: 'string', description: 'For relation: the database it links to ("self" for this database).' },
@@ -526,7 +526,7 @@ const AI_VIEW_ITEM = { type: 'object', properties: {
   filters: { type: 'array', description: 'Each {"property", "operator", "value"} or {"group": "and"|"or", "filters": [...]}. Operators — text: contains, not_contains, is, is_not, starts, empty, not_empty; number: eq, ne, gt, lt, ge, le, empty, not_empty; select/status: is, is_not, empty, not_empty (value = option name; status also todo/doing/done); multi_select: has, has_not, empty, not_empty; date: is, before, after, on_before, on_after, empty, not_empty (value YYYY-MM-DD or "today"); checkbox: checked, unchecked.', items: { type: 'object' } },
   filter_operator: { type: 'string', enum: ['and', 'or'] },
   sorts: { type: 'array', items: { type: 'object', properties: { property: { type: 'string' }, direction: { type: 'string', enum: ['asc', 'desc'] } } } },
-  group_by: { type: ['string', 'null'], description: 'Property to group by (a board needs select or status); null removes grouping.' },
+  group_by: { type: 'string', description: 'Property to group by (a board needs select or status); an empty string removes grouping.' },
   date_property: { type: 'string', description: 'Date property for calendar and timeline views.' },
   hidden_properties: { type: 'array', items: { type: 'string' } },
   settings: { type: 'object', description: 'Other view settings, in the shape read_page shows (properties by name; null removes one): '

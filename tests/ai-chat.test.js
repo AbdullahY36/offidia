@@ -1,6 +1,7 @@
 // AI 채팅(오른쪽 아래 단추 · Ctrl+J): 노션 AI 채팅처럼 지금 페이지를 맥락으로 묻고, 받는 대로 그리고, 페이지에 추가한다.
 // 프로바이더 주소는 가로채 가짜 SSE 응답을 돌려준다(네트워크를 쓰지 않는다).
 const H = require('./lib/harness'), { ok, eq } = H
+const { routeOpenAI } = require('./lib/openai-route')
 const KEY = 'sk-test-openai-1234567890abcd'
 ;(async () => {
   const { browser, page, errs } = await H.open({ kind: 'empty+hook', edit: true, ignore: /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of 40[01]/ })
@@ -14,7 +15,7 @@ const KEY = 'sk-test-openai-1234567890abcd'
   let reply = { kind: 'sse', chunks: ['안녕하세요'] }, hold = null
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
   const sse = (chunks) => ': OPENROUTER PROCESSING\n\n' + chunks.map((c) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: c } }] })}\n\n`).join('') + 'data: [DONE]\n\n'
-  await page.route('https://api.openai.com/v1/chat/completions', async (route) => {
+  await routeOpenAI(page, async (route) => {
     const req = route.request()
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     const body = JSON.parse(req.postData() || '{}')
@@ -200,6 +201,7 @@ const KEY = 'sk-test-openai-1234567890abcd'
   // serialize()는 앱 코드까지 담은 파일 전체라 제안 문구는 들어 있다: 테스트에서만 쓴 글로 본다
   const leak = await page.evaluate(() => [JSON.stringify(window.offidia.doc()), window.offidia.serialize()].some((t) => ['두 번째 답', '멈출 질문', '스트림 없이 받은 답', '오류 시험'].some((x) => t.includes(x))))
   ok(!leak, 'no leak: chats are not stored in the document or the file')
+  ok(reqs.length > 0 && reqs.map((r) => r.body._api).every((a) => a === 'responses'), 'OpenAI requests go through the Responses API', [...new Set(reqs.map((r) => r.body._api))])
   ok(!errs.length, 'no console errors', errs.slice(0, 5))
 
   // ---- 어두운 화면 ----

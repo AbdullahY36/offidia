@@ -2,8 +2,9 @@
 // 화면과 되풀이(에이전트 루프)는 ai-chat-panel.js, 도구 · 권한은 ai-agent.js. 프로바이더 · 키 · 모델은 ai-providers.js 설정(aiProvider)을 쓴다.
 // · 맥락: 지금 페이지(페이지를 옮기면 따라간다 · 뺄 수 있다)와 @로 더한 페이지. 보낼 때 그 페이지들을 Markdown으로 바꿔
 //   시스템 메시지에 싣는다. 페이지 내용은 자료일 뿐 지시가 아니라고 못 박는다(글 속에 숨은 지시를 따르지 않게).
-// · 요청: OpenAI 호환 POST {base}/chat/completions, stream: true(SSE), tools(함수 호출). 스트리밍을 막아 둔 모델이면 stream 없이,
-//   도구를 못 쓰는 모델이면 tools 없이 한 번 더.
+// · 요청: OpenAI는 Responses API(POST {base}/responses, store: false — 생각 항목은 암호화된 채 받아 같은 질문의 다음 단계에 돌려준다),
+//   OpenRouter는 Chat Completions(POST {base}/chat/completions — reasoning_details를 같은 식으로 돌려준다). 둘 다 stream: true(SSE), tools(함수 호출).
+//   Responses API를 받지 않는 OpenAI 모델은 Chat Completions로, 스트리밍을 막아 둔 모델이면 stream 없이, 도구를 못 쓰는 모델이면 tools 없이 한 번 더.
 // · 기록: 문서(docId)마다 이 브라우저의 localStorage에 둔다. 파일 · 내보내기에는 들어가지 않는다.
 //   모양: [{ id, title, created, updated, perm?, messages: [메시지] }]
 //   메시지: { role: 'user', content, at, ctx?: [{id, title}] }
@@ -41,7 +42,7 @@ function aiCleanCalls(list) {
 }
 /** 기록 → API 메시지. 실패한 응답은 빼고, 도구 호출마다 결과를 바로 뒤에 짝지어 둔다(결과가 없으면 '중단됨'으로 채운다).
  *  지난 질문들의 긴 도구 결과는 줄인다. 넘치면 오래된 것부터 빼되 사용자 메시지에서 시작하고, 지금 질문의 단계는 모두 둔다. */
-function aiApiMessages(list) {
+function aiApiMessages(list, { reasoning = '' } = {}) {
   let out = []
   let lastUser = -1
   list.forEach((m, i) => { if (m.role === 'user') lastUser = i })
@@ -50,7 +51,12 @@ function aiApiMessages(list) {
     if (m.role !== 'assistant') return // 도구 결과는 그 호출과 함께 넣는다
     const calls = aiCleanCalls(m.tool_calls)
     if (!calls.length && (m.error || !m.content)) return
-    out.push({ role: 'assistant', content: m.content || null, ...(calls.length ? { tool_calls: calls } : null) })
+    // 이번 질문 안의 도구 호출에는 받은 생각을 그대로 돌려준다(Gemini 생각 서명 · 생각하는 모델의 도구 이어 쓰기).
+    // OpenRouter: reasoning_details 필드. OpenAI(Responses): 받은 항목들(_items — 보내기 전에 Responses 입력으로 바꾼다)
+    const turn = i > lastUser && calls.length
+    const rd = turn && reasoning === 'openrouter' && Array.isArray(m.reasoning_details) && m.reasoning_details.length ? { reasoning_details: m.reasoning_details }
+      : turn && reasoning === 'openai' && Array.isArray(m.resp_items) && m.resp_items.length ? { _items: m.resp_items } : null
+    out.push({ role: 'assistant', content: m.content || null, ...(calls.length ? { tool_calls: calls } : null), ...rd })
     for (const c of calls) {
       const r = list.find((x, j) => j > i && x.role === 'tool' && x.tool_call_id === c.id)
       let content = r ? r.content : JSON.stringify({ ok: false, error: 'Interrupted before this tool ran.' })
@@ -115,15 +121,26 @@ const aiFail = (msg, status = 0) => Object.assign(new Error(msg), { status })
 async function aiReadError(r) {
   let data = null
   try { data = await r.json() } catch { /* 본문이 JSON이 아님 */ }
-  const msg = data && isObj(data.error) ? str(data.error.message) : ''
+  const msg = aiErrorMsg(data)
   let text = aiErrorText({ status: r.status, data })
-  if (r.status === 404 || (r.status === 400 && /model/i.test(msg))) text += ' — ' + tt('AI 프로바이더 설정에서 모델 이름을 확인하세요')
+  // 모델 이름이 틀린 듯할 때만 설정을 가리킨다(오류 글에 'model'이 들었다고 다 그런 것은 아니다)
+  if ((r.status === 404 && !/endpoint|tool|polic/i.test(msg)) || /(model|모델)\b[^.]{0,40}\b(not found|does not exist|not exist|invalid|unknown|not available)|\b(invalid|unknown) model|no such model|not a valid model/i.test(msg))
+    text += ' — ' + tt('AI 프로바이더 설정에서 모델 이름을 확인하세요')
   return { status: r.status, msg, text }
 }
-/** 대화 요청 하나(에이전트 루프의 한 단계). onDelta(글 조각)로 받은 만큼 넘기고, 끝나면 { text, toolCalls, noTools, toolsOk }를 돌려준다.
+/** 대화 요청 하나(에이전트 루프의 한 단계). onDelta(글 조각)로 받은 만큼 넘기고, 끝나면 { text, toolCalls, noTools, toolsOk, reasoning }를 돌려준다.
+ *  reasoning: OpenRouter의 reasoning_details(생각 블록 · Gemini 생각 서명). 도구 호출을 이어 갈 때 그 호출과 함께 돌려줘야 하는 모델이 있다.
  *  tools를 주면 함수 호출을 받는다(스트림에서는 조각으로 오므로 index마다 이어 붙인다). 도구를 못 쓰는 모델이면 tools 없이 다시
  *  보내고 noTools: true, 받아 주었으면 toolsOk: true. 실패하면 사람이 읽을 메시지를 담은 Error를 던진다. */
-async function aiChatStream(p, model, messages, { signal, onDelta, tools = null }) {
+async function aiChatStream(p, model, messages, opts) {
+  if (p.id === 'openai' && !AI_CHAT_ONLY.has(model)) {
+    try { return await aiResponsesStream(p, model, messages, opts) } catch (e) { if (!e || !e.noResponses) throw e }
+    AI_CHAT_ONLY.add(model) // 이 탭에서는 이 모델을 Chat Completions로 부른다
+  }
+  return aiCompletionsStream(p, model, messages.map(({ _items, ...m }) => m), opts)
+}
+/** Chat Completions 한 번(OpenRouter, 그리고 Responses API를 받지 않는 OpenAI 모델) */
+async function aiCompletionsStream(p, model, messages, { signal, onDelta, tools = null }) {
   let stream = true, useTools = !!(tools && tools.length), noTools = false
   const send = () => fetch(p.base + '/chat/completions', { method: 'POST', headers: aiHeaders(p), body: JSON.stringify({ model, messages, stream, ...(useTools ? { tools } : null) }),
     signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
@@ -158,7 +175,20 @@ async function aiChatStream(p, model, messages, { signal, onDelta, tools = null 
       else if (isObj(f.arguments)) c.function.arguments = JSON.stringify(f.arguments)
     }
   }
-  const done = () => ({ text, toolCalls: aiCleanCalls(calls.filter(Boolean)), noTools, toolsOk: useTools })
+  const reasoning = []
+  const addReasoning = (list) => { // 스트림에서는 조각으로 온다: 같은 index · type이면 글(text · summary · data)을 이어 붙인다
+    if (!Array.isArray(list)) return
+    for (const d of list) {
+      if (!isObj(d) || typeof d.type !== 'string') continue
+      const prev = Number.isInteger(d.index) ? reasoning.find((x) => x.index === d.index && x.type === d.type) : null
+      if (!prev) { reasoning.push({ ...d }); continue }
+      for (const [k, v] of Object.entries(d)) {
+        if (k === 'index' || k === 'type' || v == null) continue
+        prev[k] = (k === 'text' || k === 'summary' || k === 'data') && typeof v === 'string' && typeof prev[k] === 'string' ? prev[k] + v : v
+      }
+    }
+  }
+  const done = () => ({ text, toolCalls: aiCleanCalls(calls.filter(Boolean)), noTools, toolsOk: useTools, reasoning: reasoning.length ? reasoning : null })
   const pickError = (j) => (j && j.error ? aiFail(str(isObj(j.error) ? j.error.message : j.error) || tt('프로바이더가 오류를 돌려주었습니다')) : null)
   if (!/event-stream/i.test(r.headers.get('content-type') || '') || !r.body) {
     let j = null
@@ -166,7 +196,7 @@ async function aiChatStream(p, model, messages, { signal, onDelta, tools = null 
     const err = pickError(j)
     if (err) throw err
     const c = j && Array.isArray(j.choices) && j.choices[0]
-    if (c && isObj(c.message)) { addText(str(c.message.content)); addCalls(c.message.tool_calls) }
+    if (c && isObj(c.message)) { addText(str(c.message.content)); addCalls(c.message.tool_calls); addReasoning(c.message.reasoning_details) }
     return done()
   }
   const reader = r.body.getReader(), dec = new TextDecoder()
@@ -180,7 +210,7 @@ async function aiChatStream(p, model, messages, { signal, onDelta, tools = null 
     const err = pickError(j)
     if (err) throw err
     const c = j && Array.isArray(j.choices) && j.choices[0]
-    if (c && isObj(c.delta)) { addText(c.delta.content); addCalls(c.delta.tool_calls) }
+    if (c && isObj(c.delta)) { addText(c.delta.content); addCalls(c.delta.tool_calls); addReasoning(c.delta.reasoning_details) }
     return false
   }
   for (;;) {
@@ -192,6 +222,94 @@ async function aiChatStream(p, model, messages, { signal, onDelta, tools = null 
       if (line(raw)) { reader.cancel().catch(() => {}); return done() }
     }
     if (end) { if (buf.trim()) line(buf.trim()); return done() }
+  }
+}
+
+// ---- OpenAI Responses API ----
+// Chat Completions는 최신 추론 모델에서 함수 도구를 받지 않거나(-pro 등은 아예 받지 않는다) 생각을 단계 사이에 이어 주지 못한다.
+// 그래서 OpenAI는 Responses API로 부른다: 서버에 대화를 두지 않고(store: false) 단계마다 지금까지의 항목을 다시 보내며,
+// 생각 항목은 암호화된 채로 받아(include) 같은 질문의 다음 단계에 그대로 돌려준다. 이 API를 받지 않는 모델이면 noResponses 오류.
+const AI_CHAT_ONLY = new Set() // Responses API를 받지 않아 Chat Completions로 부르는 OpenAI 모델(이 탭에서)
+/** Chat Completions 모양의 메시지 → Responses 입력 항목. _items(이번 질문에서 받은 항목들)가 있으면 그대로 넣는다 */
+function aiResponsesInput(messages) {
+  const out = []
+  for (const m of messages) {
+    if (m.role === 'system') out.push({ role: 'developer', content: str(m.content) })
+    else if (m.role === 'user') out.push({ role: 'user', content: str(m.content) })
+    else if (m.role === 'tool') out.push({ type: 'function_call_output', call_id: str(m.tool_call_id), output: str(m.content) })
+    else if (m.role === 'assistant') {
+      if (Array.isArray(m._items) && m._items.length) { out.push(...m._items); continue }
+      if (m.content) out.push({ role: 'assistant', content: str(m.content) })
+      for (const c of aiCleanCalls(m.tool_calls)) out.push({ type: 'function_call', call_id: c.id, name: c.function.name, arguments: c.function.arguments || '{}' })
+    }
+  }
+  return out
+}
+/** 대화 요청 하나를 Responses API로. 돌려주는 모양은 aiCompletionsStream과 같고, 도구를 부르면 받은 항목들(items)을 함께 준다 */
+async function aiResponsesStream(p, model, messages, { signal, onDelta, tools = null }) {
+  let stream = true, useTools = !!(tools && tools.length), noTools = false, include = true
+  const input = aiResponsesInput(messages)
+  const defs = useTools ? tools.map((t) => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters, strict: false })) : null
+  const send = () => fetch(p.base + '/responses', { method: 'POST', headers: aiHeaders(p), signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+    body: JSON.stringify({ model, input, stream, store: false, ...(include ? { include: ['reasoning.encrypted_content'] } : null), ...(useTools ? { tools: defs } : null) }) })
+  let r
+  try {
+    for (let tries = 0; ; tries++) {
+      r = await send()
+      if (r.ok) break
+      const err = await aiReadError(r)
+      const bad = r.status === 400 || r.status === 404
+      if (tries < 4 && useTools && bad && AI_NOTOOLS_RE.test(err.msg)) { useTools = false; noTools = true; continue } // 도구를 못 쓰는 모델
+      if (tries < 4 && stream && r.status === 400 && /stream/i.test(err.msg)) { stream = false; continue } // 스트리밍을 막아 둔 모델(조직 인증 전 등)
+      if (tries < 4 && include && r.status === 400 && /encrypted_content|reasoning\.|\binclude\b/i.test(err.msg)) { include = false; continue } // 생각 항목을 주지 않는 모델
+      if (bad && AI_NO_RESPONSES_RE.test(err.msg)) throw Object.assign(aiFail(err.text, err.status), { noResponses: true })
+      throw aiFail(err.text, err.status)
+    }
+  } catch (e) {
+    if (e && (e.name === 'AbortError' || 'status' in e)) throw e
+    throw aiFail(navigator.onLine === false ? tt('오프라인입니다') : tt('연결하지 못했습니다(네트워크 · 방화벽 · 확장 프로그램을 확인하세요)'))
+  }
+  let text = '', final = null
+  const got = [] // output_item.done으로 받은 항목(끝 이벤트가 없을 때 쓴다)
+  const addText = (t) => { if (typeof t === 'string' && t) { text += t; onDelta(t) } }
+  const fail = (m) => aiFail(str(m) || tt('프로바이더가 오류를 돌려주었습니다'))
+  const finish = () => {
+    const items = (final && Array.isArray(final.output) && final.output.length ? final.output : got).filter(isObj)
+    if (!text) for (const it of items) if (it.type === 'message' && Array.isArray(it.content)) for (const c of it.content) if (isObj(c) && c.type === 'output_text') addText(str(c.text))
+    const toolCalls = aiCleanCalls(items.filter((it) => it.type === 'function_call' && str(it.call_id))
+      .map((it) => ({ id: str(it.call_id), function: { name: str(it.name), arguments: str(it.arguments) } })))
+    return { text, toolCalls, noTools, toolsOk: useTools, reasoning: null, items: toolCalls.length ? items : null }
+  }
+  if (!/event-stream/i.test(r.headers.get('content-type') || '') || !r.body) {
+    let j = null
+    try { j = await r.json() } catch { throw aiFail(tt('응답을 읽지 못했습니다')) }
+    if (j && j.error) throw fail(isObj(j.error) ? j.error.message : j.error)
+    final = j
+    return finish()
+  }
+  const event = (j) => {
+    if (!isObj(j)) return
+    if (j.type === 'response.output_text.delta') addText(j.delta)
+    else if (j.type === 'response.output_item.done' && isObj(j.item)) got.push(j.item)
+    else if ((j.type === 'response.completed' || j.type === 'response.incomplete') && isObj(j.response)) final = j.response
+    else if (j.type === 'response.failed') throw fail(isObj(j.response) && isObj(j.response.error) ? j.response.error.message : '')
+    else if (j.type === 'error') throw fail(j.message || (isObj(j.error) ? j.error.message : ''))
+  }
+  const reader = r.body.getReader(), dec = new TextDecoder()
+  let buf = ''
+  const line = (raw) => {
+    if (!raw.startsWith('data:')) return // event: 줄은 data의 type과 같다
+    const d = raw.slice(5).trim()
+    if (!d || d === '[DONE]') return
+    let j
+    try { j = JSON.parse(d) } catch { return }
+    event(j)
+  }
+  for (;;) {
+    const { value, done: end } = await reader.read()
+    buf += dec.decode(value || new Uint8Array(), { stream: !end })
+    for (let i; (i = buf.indexOf('\n')) >= 0;) { line(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1) }
+    if (end) { if (buf.trim()) line(buf.trim()); return finish() }
   }
 }
 

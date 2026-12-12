@@ -1,6 +1,7 @@
 // AI 에이전트(Claude Code · Codex처럼): 모델이 도구를 부르면 실행해 결과를 돌려주고 다시 묻는다. 쓰기 도구는 편집 권한을 묻는다.
 // 프로바이더 주소는 가로채 미리 적어 둔 응답(도구 호출 · 글)을 차례로 돌려준다(네트워크를 쓰지 않는다).
 const H = require('./lib/harness'), { ok, eq } = H
+const { routeOpenAI } = require('./lib/openai-route')
 const KEY = 'sk-test-openai-1234567890abcd'
 ;(async () => {
   const { page, errs } = await H.open({ kind: 'empty+hook', edit: true, ignore: /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of 40[0-4]/ })
@@ -20,7 +21,7 @@ const KEY = 'sk-test-openai-1234567890abcd'
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
   const data = (o) => `data: ${JSON.stringify(o)}\n\n`
   let seq = 0
-  await page.route('https://api.openai.com/v1/chat/completions', async (route) => {
+  await routeOpenAI(page, async (route) => {
     const req = route.request()
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
     const body = JSON.parse(req.postData() || '{}')
@@ -239,6 +240,7 @@ const KEY = 'sk-test-openai-1234567890abcd'
   ok(!last().tools && !/careful agent/.test(last().messages[0].content), 'no tools: not offered again for this model')
 
   await page.screenshot({ path: H.tmp('shot-agent.png') })
+  ok(reqs.length > 0 && reqs.map((r) => r._api).every((a) => a === 'responses'), 'OpenAI requests go through the Responses API', [...new Set(reqs.map((r) => r._api))])
   ok(!errs.length, 'no console errors', errs.slice(0, 5))
   await H.closeAll(); process.exit(H.fails() ? 1 : 0)
 })()
