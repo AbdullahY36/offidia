@@ -3,10 +3,21 @@
 // · 머리: 대화 제목(누르면 최근 대화 · 새 채팅 · 삭제) · 새 채팅 · 고정/띄우기 · 닫기.
 // · 빈 대화: 인사와 제안(요약 · 질문 · 번역 · 할 일 찾기 · 인사이트). 키가 없으면 프로바이더 설정으로 안내한다.
 // · 입력: 맥락 칩(지금 페이지 · @로 더한 페이지, ×로 뺀다) · 여러 줄 입력(Enter 보내기, Shift+Enter 줄바꿈, @ 페이지 추가)
-//   · 모델 단추(키가 있는 프로바이더 사이 바꾸기, 설정 열기) · 보내기/중지.
+//   · 모델 단추(키가 있는 프로바이더 사이 바꾸기, 설정 열기) · 편집 권한 단추(편집 전 묻기 · 자동 허용 · 읽기만) · 보내기/중지.
+// · 에이전트 루프(aiRun): 모델이 도구를 부르면 실행하고(ai-agent.js) 결과를 돌려주며, 도구 없이 답할 때까지 되풀이한다.
+//   질문 하나의 답(여러 단계)은 한 덩어리(.ai-a)로 그리고, 도구 호출은 그 안에 단계 줄(.ai-step)로 보인다.
+// · 편집 권한: 쓰기 도구는 승인 카드(.ai-ask)로 묻는다 — 허용 · 이 대화에서 모두 허용 · 거부(Esc).
+//   묻는 동안 입력칸에 적어 보내면 거부하고 그 말을 모델에 전한다(모델은 그 말대로 이어 간다). 거부만 하면 거기서 멈춘다.
 // · 응답: 받는 대로 그린다. 복사 · 다시 생성 · 페이지에 추가(편집 모드, 마지막으로 글을 고치던 블록 뒤 또는 페이지 끝).
-// 창을 닫아도 받던 응답은 이어서 받는다. 창 모양(띄움/고정, 너비)만 이 브라우저에 기억한다.
-const AC = { fab: null, el: null, open: false, mode: 'float', w: 400, chat: null, cur: true, extra: [], busy: null, lastBlock: null, live: null, frame: 0, pinned: true, p: {} }
+// 창을 닫아도 받던 응답 · 작업은 이어 간다(허용을 기다리면 알림). 창 모양(띄움/고정, 너비)만 이 브라우저에 기억한다.
+const AC = { fab: null, el: null, open: false, mode: 'float', w: 400, chat: null, cur: true, extra: [], busy: null, lastBlock: null, live: null, frame: 0, pinned: true, perm: 'ask', p: {} }
+const AI_NO_TOOLS = new Set() // 도구 호출을 못 하는 '프로바이더:모델'(이 탭에서 한 번 거절당하면 다시 tools를 보내지 않는다)
+const AI_PERM_UI = {
+  ask: { icon: 'pen-line', label: '편집 전 묻기', hint: '페이지를 바꾸기 전에 허용을 묻습니다' },
+  auto: { icon: 'zap', label: '편집 자동 허용', hint: '이 대화에서는 묻지 않고 바꿉니다' },
+  read: { icon: 'eye', label: '읽기만', hint: 'AI가 페이지를 읽기만 하고 바꾸지 않습니다' },
+}
+const AI_PLACEHOLDER = 'AI에게 묻거나 작업을 맡기세요. @로 페이지 추가'
 
 /** renderAll 끝에서 부른다: 처음이면 단추를 만들고, 열려 있으면 맥락 칩과 "페이지에 추가" 상태를 맞춘다 */
 function aiChatSync() {
@@ -17,7 +28,7 @@ function aiChatSync() {
 }
 function aiChatInit() {
   AC.fab = h('button', { class: 'ai-fab', type: 'button', 'aria-label': 'AI 채팅 열기', onclick: () => aiChatOpen() }, svgIcon('sparkles'))
-  hoverTip(AC.fab, '<b>AI에게 묻기</b><br>이 페이지에 대해 채팅 · Ctrl+J')
+  hoverTip(AC.fab, '<b>AI에게 묻기</b><br>이 페이지에 대해 묻거나 작업 맡기기 · Ctrl+J')
   document.body.append(AC.fab)
   const u = lsGet(AI_UI_KEY, {})
   AC.mode = isObj(u) && u.mode === 'side' ? 'side' : 'float'
@@ -70,16 +81,17 @@ function aiBuildPanel() {
   P.list = h('div', { class: 'ai-list', role: 'log', 'aria-live': 'polite' })
   P.list.addEventListener('scroll', () => { AC.pinned = P.list.scrollHeight - P.list.scrollTop - P.list.clientHeight < 40 }, { passive: true })
   P.chips = h('div', { class: 'ai-chips' })
-  P.input = h('textarea', { class: 'ai-input', rows: '1', spellcheck: 'false', 'aria-label': 'AI에게 보낼 메시지', placeholder: 'AI에게 무엇이든 물어보세요. @로 페이지 추가' })
+  P.input = h('textarea', { class: 'ai-input', rows: '1', spellcheck: 'false', 'aria-label': 'AI에게 보낼 메시지', placeholder: AI_PLACEHOLDER })
   P.model = h('button', { type: 'button', class: 'ai-model-btn', title: '프로바이더 · 모델', onclick: (e) => aiModelMenu(e.currentTarget) })
-  P.send = h('button', { type: 'button', class: 'ai-send', onclick: () => (AC.busy ? aiStop() : aiSend(P.input.value)) })
+  P.perm = h('button', { type: 'button', class: 'ai-perm-btn', onclick: (e) => aiPermMenu(e.currentTarget) })
+  P.send = h('button', { type: 'button', class: 'ai-send', onclick: () => (AC.busy && !aiFeedbackReady() ? aiStop() : aiSend(P.input.value)) })
   const rz = h('div', { class: 'ai-rz', title: '끌어서 너비 조절', onpointerdown: aiResizeStart })
   AC.el = h('section', { class: 'ai-panel', role: 'dialog', 'aria-label': 'AI 채팅' }, rz,
     h('header', { class: 'ai-top' }, P.title, h('span', { class: 'ai-grow' }),
       btn(svgIcon('square-pen'), '새 채팅', () => aiStartChat()), P.dock, btn(svgIcon('x'), '닫기 (Esc)', aiChatClose)),
     P.list,
     h('div', { class: 'ai-compose', onmousedown: (e) => { if (e.target === e.currentTarget) { e.preventDefault(); P.input.focus() } } },
-      P.chips, P.input, h('div', { class: 'ai-cbar' }, P.model, h('span', { class: 'ai-grow' }), P.send)))
+      P.chips, P.input, h('div', { class: 'ai-cbar' }, P.model, P.perm, h('span', { class: 'ai-grow' }), P.send)))
   P.input.addEventListener('input', (e) => {
     aiAutosize()
     aiPaintSend()
@@ -98,9 +110,13 @@ function aiBuildPanel() {
 function aiPanelKeydown(e) {
   const t = e.target, mod = e.ctrlKey || e.metaKey
   if (menu && menu.keyboard) return // 모델 · 기록 메뉴의 화살표 · Enter · Esc는 메뉴가 받는다
-  if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (pop) closePop(); else aiChatClose(); return }
+  if (e.key === 'Escape' && !e.isComposing) { // 허용을 기다리는 중이면 거부(창은 그대로)
+    e.preventDefault(); e.stopPropagation()
+    if (pop) closePop(); else if (AC.busy && AC.busy.wait) aiAnswer({ kind: 'deny' }); else aiChatClose()
+    return
+  }
   if (t === AC.p.input) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!AC.busy) aiSend(AC.p.input.value) }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); aiSend(AC.p.input.value) }
     // 입력칸의 키는 문서 쪽(실행 취소 · 블록 전체 선택 · 행 삭제 …)으로 보내지 않는다. Ctrl 단축키(검색 · 저장 · Ctrl+J)만 통과
     if (!mod || /^[zya]$/i.test(e.key)) e.stopPropagation()
   }
@@ -128,11 +144,28 @@ function aiRender() {
   P.title.firstChild.textContent = (chat && chat.title) || '새 AI 채팅'
   AC.live = null
   if (!chat || !chat.messages.length) P.list.replaceChildren(aiHelloEl())
-  else P.list.replaceChildren(...chat.messages.map((m, i) => (m.role === 'user' ? aiUserEl(m) : aiBotEl(m, i))))
-  aiPaintChips(); aiPaintModel(); aiPaintSend(); aiPaintInsert()
+  else P.list.replaceChildren(...aiTurnEls(chat))
+  aiPaintChips(); aiPaintModel(); aiPaintPerm(); aiPaintSend(); aiPaintInsert()
   P.list.scrollTop = P.list.scrollHeight
   AC.pinned = true
-  if (had && AC.open && !AC.el.contains(document.activeElement)) P.input.focus({ preventScroll: true })
+  if (had && AC.open && !AC.el.contains(document.activeElement)) {
+    const yes = !P.input.value.trim() && P.list.querySelector('.ai-ask .ai-ask-b.primary') // 허용을 물으면 그 단추로(Enter 허용 · Esc 거부)
+    if (yes) yes.focus({ preventScroll: true }); else P.input.focus({ preventScroll: true })
+  }
+}
+/** 대화 → 화면 줄들: 사용자 말풍선, 그리고 그 질문에 대한 답(assistant · tool 메시지들)을 한 덩어리로 */
+function aiTurnEls(chat) {
+  const out = [], results = new Map()
+  for (const m of chat.messages) if (m.role === 'tool') results.set(m.tool_call_id, m)
+  let turn = null
+  chat.messages.forEach((m, i) => {
+    if (m.role === 'user') { turn = null; out.push(aiUserEl(m)); return }
+    if (m.role !== 'assistant') return
+    if (!turn) { turn = []; out.push(turn) }
+    turn.push(m)
+  })
+  const lastTurn = out[out.length - 1]
+  return out.map((x) => (Array.isArray(x) ? aiTurnEl(x, results, x === lastTurn) : x))
 }
 function aiHelloEl() {
   const p = aiProvider(), cur = AC.cur && curPage()
@@ -148,9 +181,10 @@ function aiHelloEl() {
     sug(svgIcon('list-checks'), '할 일 찾기', ask('이 페이지에서 해야 할 일(액션 아이템)을 찾아 담당자 · 기한이 있으면 함께 체크리스트로 정리해 줘.')),
     sug(svgIcon('lightbulb'), '인사이트 분석하기', ask('이 페이지의 핵심 인사이트, 빠진 점, 다음 단계를 분석해 줘.')),
   ] : [
-    sug(svgIcon('pen-line'), '초안 쓰기', fill('다음 주제로 초안을 써 줘: ')),
-    sug(svgIcon('lightbulb'), '아이디어 브레인스토밍', fill('다음 주제로 아이디어를 10개 내 줘: ')),
-    sug(svgIcon('list-checks'), '계획 세우기', fill('다음 목표를 위한 단계별 계획을 세워 줘: ')),
+    sug(svgIcon('pen-line'), '초안 쓰기', fill('이 페이지에 다음 주제로 초안을 써 줘: ')),
+    sug(svgIcon('lightbulb'), '아이디어 브레인스토밍', fill('다음 주제로 아이디어 10개를 이 페이지에 정리해 줘: ')),
+    sug(svgIcon('list-checks'), '계획 세우기', fill('다음 목표를 위한 단계별 계획을 이 페이지에 세워 줘: ')),
+    sug(svgIcon('plus'), '하위 페이지 만들기', fill('이 페이지 아래에 다음 하위 페이지들을 만들어 줘: ')),
   ]
   return h('div', { class: 'ai-hello' },
     h('div', { class: 'ai-avatar' }, svgIcon('sparkles')),
@@ -165,26 +199,71 @@ function aiUserEl(m) {
   const ctx = Array.isArray(m.ctx) && m.ctx.length ? h('div', { class: 'ai-uctx' }, m.ctx.map((c) => h('span', null, svgIcon('file-text'), c.title || '제목 없음'))) : null
   return h('div', { class: 'ai-u' }, h('div', { class: 'ai-bubble' }, m.content), ctx)
 }
-function aiBotEl(m, i) {
-  const busy = AC.busy && AC.busy.msg === m
-  const md = h('div', { class: 'ai-md' })
-  if (m.content) aiFillMd(md, m.content)
-  const el = h('div', { class: 'ai-a' + (busy ? ' busy' : '') }, h('div', { class: 'ai-who' }, svgIcon('sparkles'), h('span', null, m.model || 'AI')), md)
-  if (busy) { AC.live = { el, md, msg: m }; if (!m.content) md.append(aiDots()) }
-  if (m.error) el.append(h('div', { class: 'ai-err', role: 'alert' }, svgIcon('triangle-alert'), h('span', null, m.error),
-    /키가 맞지|권한|모델/.test(m.error) ? h('button', { type: 'button', class: 'ai-link-btn', onclick: aiOpenSettings }, '설정 열기') : null))
-  if (m.stopped) el.append(h('div', { class: 'ai-note' }, '응답을 멈췄습니다'))
-  if (!busy) el.append(aiBotActs(m, i))
+/** 질문 하나에 대한 답: 단계(assistant 메시지)마다 글 · 도구 단계 줄, 끝에 동작 단추 */
+function aiTurnEl(items, results, last) {
+  const busy = !!AC.busy && last && AC.busy.chat === AC.chat
+  const el = h('div', { class: 'ai-a' + (busy ? ' busy' : '') }, h('div', { class: 'ai-who' }, svgIcon('sparkles'), h('span', null, items[0].model || 'AI')))
+  for (const m of items) {
+    const live = busy && AC.busy.msg === m && AC.busy.phase === 'stream'
+    if (m.content || live) {
+      const md = h('div', { class: 'ai-md' })
+      if (m.content) aiFillMd(md, m.content)
+      if (live) { AC.live = { el, md, msg: m }; if (!m.content) md.append(aiDots()) }
+      el.append(md)
+    }
+    const calls = Array.isArray(m.tool_calls) ? m.tool_calls : []
+    if (calls.length) el.append(h('div', { class: 'ai-steps' }, calls.map((c) => aiStepEl(c, results.get(c.id), busy))))
+    if (m.note) el.append(h('div', { class: 'ai-note' }, m.note))
+    if (m.error) el.append(h('div', { class: 'ai-err', role: 'alert' }, svgIcon('triangle-alert'), h('span', null, m.error),
+      /키가 맞지|권한|모델/.test(m.error) ? h('button', { type: 'button', class: 'ai-link-btn', onclick: aiOpenSettings }, '설정 열기') : null))
+    if (m.stopped) el.append(h('div', { class: 'ai-note' }, '응답을 멈췄습니다'))
+  }
+  if (!busy) el.append(aiBotActs(items, last))
   return el
 }
+const AI_STEP_WORD = { denied: '거부함', skipped: '건너뜀', stopped: '중단됨' }
+/** 도구 호출 한 줄: 아이콘 · 무엇을 했는지 · 열기. 허용을 묻는 중이면 승인 카드 */
+function aiStepEl(call, res, busy) {
+  const name = call.function.name, def = AI_TOOL[name], label = def ? def.label : name
+  if (res && res.status === 'ask' && res.ask) return aiAskEl(res.ask)
+  const st = res && res.status !== 'ask' && res.status !== 'run' ? res.status : busy ? 'run' : 'stopped'
+  const word = AI_STEP_WORD[st]
+  const text = (word ? word + ' · ' : '') + ((res && res.summary) || label)
+  const open = res && res.page && st === 'done' && pageById(res.page) ? h('a', { class: 'ai-step-open', href: '#p/' + res.page }, '열기') : null
+  return h('div', { class: 'ai-step ' + st + (def && def.write ? ' w' : ''), dataset: { tool: name } },
+    h('div', { class: 'ai-step-r' }, st === 'run' ? h('span', { class: 'ai-spin', 'aria-hidden': 'true' }) : svgIcon(st === 'error' ? 'triangle-alert' : st === 'denied' ? 'ban' : aiToolIcon(name)),
+      h('span', { class: 'ai-step-t' }, text), open),
+    res && res.detail && st === 'error' ? h('div', { class: 'ai-step-d' }, res.detail) : null,
+    res && res.feedback ? h('div', { class: 'ai-step-fb' }, res.feedback) : null)
+}
+/** 승인 카드: 무엇을 어디에 바꾸는지와 미리보기(지금 → 바뀐 뒤), 허용 · 이 대화에서 모두 허용 · 거부 */
+function aiAskEl(a) {
+  const box = (cls, label, blocks) => { const md = h('div', { class: 'ai-md' }); aiFillBlocks(md, blocks); return h('div', { class: 'ai-prev ' + cls }, h('div', { class: 'ai-prev-l' }, label), md) }
+  const btn = (label, kind, cls, title) => h('button', { type: 'button', class: 'ai-ask-b ' + cls, title, onclick: () => aiAnswer({ kind }) }, label)
+  const old = a.old && a.old.length ? a.old : null, add = a.blocks && a.blocks.length ? a.blocks : null
+  return h('div', { class: 'ai-ask', role: 'group', 'aria-label': 'AI 편집 허용 요청', dataset: { tool: a.name } },
+    h('div', { class: 'ai-ask-h' }, svgIcon(a.icon || 'pencil'), h('b', null, a.title)),
+    h('div', { class: 'ai-ask-t' }, a.target),
+    a.note ? h('div', { class: 'ai-ask-n' }, a.note) : null,
+    a.view ? h('div', { class: 'ai-ask-n warn' }, '지금은 보기 모드입니다. 허용하면 편집 모드로 바꿉니다.') : null,
+    old ? box('old', add ? '지금' : '지울 내용', old) : null,
+    add ? box('new', old ? '바뀐 뒤' : '넣을 내용', add) : null,
+    h('div', { class: 'ai-ask-q' }, 'AI가 문서를 바꾸려고 합니다. 허용할까요?'),
+    h('div', { class: 'ai-ask-bs' },
+      btn('허용', 'allow', 'primary', '이번만 허용 (Enter)'),
+      btn('이 대화에서 모두 허용', 'always', '', '이 대화에서는 더 묻지 않고 바꿉니다'),
+      btn('거부', 'deny', 'danger', '거부하고 멈춤 (Esc)')),
+    h('div', { class: 'ai-ask-hint' }, '바꾼 것은 Ctrl+Z로 되돌릴 수 있습니다. 다르게 하려면 아래에 적어 보내세요.'))
+}
 const aiDots = () => h('span', { class: 'ai-dots', 'aria-label': '응답을 기다리는 중' }, h('i'), h('i'), h('i'))
-function aiBotActs(m, i) {
-  const last = i === AC.chat.messages.length - 1
+/** 답 끝의 단추: 복사 · 다시 생성(마지막 답만) · 페이지에 추가. 글은 그 답의 마지막 단계 글 */
+function aiBotActs(items, last) {
+  const m = [...items].reverse().find((x) => x.content)
   const act = (icon, label, onclick, cls = '') => h('button', { type: 'button', class: 'ai-act ' + cls, title: label, 'aria-label': label, onclick }, icon)
   return h('div', { class: 'ai-acts' },
-    m.content ? act(svgIcon('copy'), '복사', () => copyText(m.content, '응답을 복사했습니다')) : null,
+    m ? act(svgIcon('copy'), '복사', () => copyText(m.content, '응답을 복사했습니다')) : null,
     last ? act(svgIcon('refresh-cw'), '다시 생성', aiRetry) : null,
-    m.content ? h('button', { type: 'button', class: 'ai-act ai-ins', dataset: { i: String(i) }, onclick: () => aiInsert(m) }, svgIcon('list-plus'), h('span', null, '페이지에 추가')) : null)
+    m ? h('button', { type: 'button', class: 'ai-act ai-ins', onclick: () => aiInsert(m) }, svgIcon('list-plus'), h('span', null, '페이지에 추가')) : null)
 }
 /** 받는 중인 응답만 다시 그린다(한 프레임에 한 번) */
 function aiPaintLive() {
@@ -216,15 +295,27 @@ function aiPaintModel() {
   const p = aiProvider()
   AC.p.model.replaceChildren(svgIcon('sparkles'), h('span', null, p ? `${p.name} · ${aiModelOf(p)}` : '프로바이더 설정 필요'), svgIcon('chevron-down'))
 }
+/** 허용을 묻는 중에 입력칸에 글이 있으면: 보내기 = 거부하고 그 말을 전하기 */
+const aiFeedbackReady = () => !!(AC.busy && AC.busy.wait && AC.p.input && AC.p.input.value.trim())
 function aiPaintSend() {
   const P = AC.p
   if (!P.send) return
-  const busy = !!AC.busy
-  P.send.replaceChildren(busy ? svgIcon('square') : svgIcon('arrow-up'))
-  P.send.title = busy ? '응답 멈추기' : '보내기 (Enter)'
+  const fb = aiFeedbackReady(), stop = !!AC.busy && !fb
+  P.send.replaceChildren(stop ? svgIcon('square') : svgIcon('arrow-up'))
+  P.send.title = fb ? '거부하고 이렇게 하라고 알려 주기 (Enter)' : stop ? '응답 멈추기' : '보내기 (Enter)'
   P.send.setAttribute('aria-label', P.send.title)
-  P.send.classList.toggle('stop', busy)
-  P.send.disabled = !busy && !P.input.value.trim()
+  P.send.classList.toggle('stop', stop)
+  P.send.disabled = !AC.busy && !P.input.value.trim()
+  P.input.placeholder = AC.busy && AC.busy.wait ? '거부하고 다르게 하라고 알려 주세요…' : AI_PLACEHOLDER
+}
+const aiPerm = () => (AC.chat && AI_PERMS.includes(AC.chat.perm) ? AC.chat.perm : AC.perm)
+function aiPaintPerm() {
+  const P = AC.p
+  if (!P.perm) return
+  const u = AI_PERM_UI[aiPerm()]
+  P.perm.replaceChildren(svgIcon(u.icon), h('span', null, u.label), svgIcon('chevron-down'))
+  P.perm.title = '편집 권한 · ' + u.hint
+  P.perm.dataset.perm = aiPerm()
 }
 function aiPaintInsert() {
   if (!AC.el) return
@@ -242,52 +333,131 @@ function aiContextPages() {
 function aiStartChat() {
   aiStop()
   AC.chat = null
-  AC.cur = true; AC.extra = []
+  AC.cur = true; AC.extra = []; AC.perm = 'ask'
   AC.p.input.value = ''; aiAutosize()
   aiRender()
   AC.p.input.focus()
 }
 function aiSend(text) {
   text = str(text).trim()
-  if (!text || AC.busy) return
+  if (!text) return
+  if (AC.busy) { // 허용을 묻는 중: 거부하고 그 말을 모델에 전한다
+    if (AC.busy.wait) { AC.p.input.value = ''; aiAutosize(); aiAnswer({ kind: 'deny', feedback: text }) }
+    return
+  }
   const p = aiProvider()
   if (!p) { aiRender(); toast('먼저 AI 프로바이더 키를 설정하세요'); aiOpenSettings(); return }
-  if (!AC.chat) AC.chat = aiNewChat()
+  if (!AC.chat) AC.chat = aiNewChat(AC.perm)
   const pages = aiContextPages()
   AC.chat.messages.push({ role: 'user', content: text, at: nowIso(), ...(pages.length ? { ctx: pages.map((q) => ({ id: q.id, title: q.title || '제목 없음' })) } : null) })
   if (!AC.chat.title) AC.chat.title = text.replace(/\s+/g, ' ').slice(0, 60)
   AC.p.input.value = ''; aiAutosize()
   void aiRun(p, pages)
 }
+/** 에이전트 루프: 묻고 → 도구를 부르면 실행해 결과를 붙이고 → 다시 묻는다. 도구 없이 답하거나, 실패 · 멈춤 · 거부이거나,
+ *  AI_MAX_STEPS번이면 끝. 맥락 페이지는 단계마다 다시 읽는다(도구가 바꿨을 수 있다). */
 async function aiRun(p, pages) {
-  const chat = AC.chat, model = aiModelOf(p)
-  const msg = { role: 'assistant', content: '', at: nowIso(), model: `${p.name} · ${model}` }
-  const history = chat.messages.filter((m) => !m.error && m.content).slice(-AI_HISTORY).map((m) => ({ role: m.role, content: m.content }))
-  chat.messages.push(msg)
+  const chat = AC.chat, model = aiModelOf(p), key = p.id + ':' + model
   const ctl = typeof AbortController === 'function' ? new AbortController() : null
-  AC.busy = { ctl, msg, chat }
-  aiRender()
+  const busy = AC.busy = { ctl, chat, msg: null, phase: 'stream', wait: null }
   try {
-    await aiChatStream(p, model, [{ role: 'system', content: aiSystemPrompt(pages) }, ...history], { signal: ctl ? ctl.signal : undefined, onDelta: (t) => { msg.content += t; if (AC.chat === chat) aiPaintLive() } })
-    if (!msg.content.trim()) msg.error = '빈 응답을 받았습니다'
-  } catch (e) {
-    if (ctl && ctl.signal.aborted) msg.stopped = true
-    else msg.error = (e && e.message) || '응답을 받지 못했습니다'
+    for (let step = 1; ; step++) {
+      const perm = AI_PERMS.includes(chat.perm) ? chat.perm : 'ask'
+      const tools = AI_NO_TOOLS.has(key) ? null : aiToolSpecs(perm)
+      const history = aiApiMessages(chat.messages)
+      const msg = { role: 'assistant', content: '', at: nowIso(), model: `${p.name} · ${model}` }
+      chat.messages.push(msg)
+      busy.msg = msg; busy.phase = 'stream'
+      if (AC.chat === chat) aiRender()
+      let r
+      try {
+        r = await aiChatStream(p, model, [{ role: 'system', content: aiSystemPrompt(pages, tools ? perm : null) }, ...history],
+          { signal: ctl ? ctl.signal : undefined, tools, onDelta: (t) => { msg.content += t; if (AC.chat === chat) aiPaintLive() } })
+      } catch (e) {
+        if (ctl && ctl.signal.aborted) msg.stopped = true
+        else msg.error = (e && e.message) || '응답을 받지 못했습니다'
+        break
+      }
+      if (r.noTools) { AI_NO_TOOLS.add(key); msg.note = '이 모델은 도구 호출을 지원하지 않아 페이지를 직접 읽거나 바꿀 수 없습니다. 작업을 맡기려면 도구를 지원하는 모델로 바꾸세요.' }
+      if (!r.toolCalls.length) { if (!msg.content.trim()) msg.error = '빈 응답을 받았습니다'; break }
+      msg.tool_calls = r.toolCalls
+      busy.phase = 'tools'
+      const go = await aiRunTools(chat, msg, ctl)
+      chat.updated = nowIso()
+      aiSaveChat(chat)
+      if (!go) break
+      if (step >= AI_MAX_STEPS) { msg.note = `한 번에 ${AI_MAX_STEPS}단계까지만 진행합니다. 이어서 하려면 “계속”이라고 보내세요.`; break }
+    }
   } finally {
-    AC.busy = null
+    if (AC.busy === busy) AC.busy = null
     chat.updated = nowIso()
     aiSaveChat(chat)
     if (AC.chat === chat) aiRender(); else aiPaintSend()
   }
 }
+/** 한 단계의 도구 호출들을 차례로 실행하고 결과(tool 메시지)를 붙인다. 이어서 모델에 물을지(true) 돌려준다.
+ *  거부되면 나머지는 건너뛴다(거부하며 남긴 말이 있으면 이어서 묻고, 없으면 멈춘다). 멈추면 나머지는 중단됨으로 채운다. */
+async function aiRunTools(chat, msg, ctl) {
+  let skip = '', go = true
+  for (const call of msg.tool_calls) {
+    const def = AI_TOOL[call.function.name]
+    const res = { role: 'tool', tool_call_id: call.id, name: call.function.name, content: '', at: nowIso(), status: 'run' }
+    chat.messages.push(res)
+    const stopped = ctl && ctl.signal.aborted
+    if (skip || stopped) {
+      Object.assign(res, { status: stopped ? 'stopped' : 'skipped', summary: def ? def.label : call.function.name,
+        content: JSON.stringify({ ok: false, error: stopped ? 'The user stopped the assistant.' : 'Skipped because the user denied an earlier action.' }) })
+      continue
+    }
+    const out = await aiExecTool(call, { chat, perm: AI_PERMS.includes(chat.perm) ? chat.perm : 'ask', ask: (a) => aiAsk(chat, res, a, ctl), signal: ctl && ctl.signal })
+    delete res.ask
+    Object.assign(res, { status: out.status, content: aiResultText(out.result), summary: out.summary,
+      ...(out.detail ? { detail: out.detail } : null), ...(out.page ? { page: out.page } : null), ...(out.feedback ? { feedback: out.feedback } : null) })
+    if (out.status === 'denied') { skip = 'denied'; if (!out.feedback) go = false }
+    if (out.status === 'stopped') { skip = 'stopped'; go = false }
+    if (AC.chat === chat) aiRender()
+  }
+  if (ctl && ctl.signal.aborted) { go = false; msg.stopped = true }
+  return go
+}
+/** 허용을 묻는다: 승인 카드를 그리고 답(aiAnswer) 또는 멈춤을 기다린다 */
+function aiAsk(chat, res, a, ctl) {
+  return new Promise((resolve) => {
+    const busy = AC.busy
+    const w = { res, finish: null }
+    const onAbort = () => w.finish({ kind: 'stop' })
+    w.finish = (d) => {
+      if (!busy || busy.wait !== w) return
+      busy.wait = null
+      if (ctl) ctl.signal.removeEventListener('abort', onAbort)
+      resolve(d)
+    }
+    res.status = 'ask'; res.ask = a
+    busy.wait = w
+    if (ctl) ctl.signal.addEventListener('abort', onAbort)
+    if (AC.chat === chat && AC.open) {
+      aiRender()
+      // 채팅에 있던 초점은 허용 단추로(Enter 허용 · Esc 거부). 입력칸에 쓰던 글이 있으면 그대로 둔다
+      const yes = AC.p.list.querySelector('.ai-ask .ai-ask-b.primary')
+      if (yes && AC.el.contains(document.activeElement) && !AC.p.input.value.trim()) yes.focus({ preventScroll: true })
+    } else toastAction('AI가 문서를 바꾸려고 허용을 기다립니다', '보기', () => { if (AC.chat !== chat) { AC.chat = chat; AC.perm = chat.perm } aiChatOpen() }, 10000)
+  })
+}
+/** 승인 카드의 답: allow · always(이 대화는 이제 묻지 않는다) · deny(feedback이 있으면 모델에 전하고 이어 간다) */
+function aiAnswer(d) {
+  const busy = AC.busy, w = busy && busy.wait
+  if (!w) return
+  if (d.kind === 'always') { busy.chat.perm = 'auto'; if (AC.chat === busy.chat) AC.perm = 'auto'; aiPaintPerm() }
+  w.finish(d)
+}
 function aiStop() { if (AC.busy && AC.busy.ctl) AC.busy.ctl.abort() }
-/** 마지막 응답을 지우고 그 질문을 그때의 맥락으로 다시 보낸다 */
+/** 마지막 답(단계 · 도구 결과 모두)을 지우고 그 질문을 그때의 맥락으로 다시 보낸다. 이미 바꾼 문서는 그대로다(Ctrl+Z로 되돌린다) */
 function aiRetry() {
   const chat = AC.chat
   if (!chat || AC.busy) return
   const p = aiProvider()
   if (!p) { aiOpenSettings(); return }
-  while (chat.messages.length && chat.messages[chat.messages.length - 1].role === 'assistant') chat.messages.pop()
+  while (chat.messages.length && chat.messages[chat.messages.length - 1].role !== 'user') chat.messages.pop()
   const q = chat.messages[chat.messages.length - 1]
   if (!q) return
   const pages = (q.ctx || []).map((c) => pageById(c.id)).filter(Boolean)
@@ -305,7 +475,7 @@ function aiOpenSettings() {
 function aiLoadChat(id) {
   const c = aiLoadChats().find((x) => x.id === id)
   if (!c) return
-  if (!(AC.chat && AC.chat.id === id)) { aiStop(); AC.chat = c } // 다른 대화로 가면 받던 응답은 멈춘다(멈춘 데까지 저장)
+  if (!(AC.chat && AC.chat.id === id)) { aiStop(); AC.chat = c; AC.perm = c.perm } // 다른 대화로 가면 받던 응답은 멈춘다(멈춘 데까지 저장)
   aiRender()
   AC.p.input.focus()
 }
@@ -333,6 +503,20 @@ function aiModelMenu(anchor) {
   if (items.length === 1) items.push({ label: '키가 있는 프로바이더가 없습니다', off: true })
   items.push({ section: '설정' }, { label: '모델 · 키 설정…', icon: 'key-round', action: aiOpenSettings })
   openMenu(anchor.getBoundingClientRect(), items, { keyboard: true, cls: 'ai-menu' })
+}
+/** 편집 권한: 편집 전 묻기(기본) · 편집 자동 허용 · 읽기만. 대화마다 기억한다(새 채팅은 늘 묻기부터) */
+function aiPermMenu(anchor) {
+  const cur = aiPerm()
+  const items = [{ section: '편집 권한' }, ...AI_PERMS.map((k) => ({ label: AI_PERM_UI[k].label, hint: AI_PERM_UI[k].hint, icon: AI_PERM_UI[k].icon, checked: k === cur, action: () => aiSetPerm(k) }))]
+  openMenu(anchor.getBoundingClientRect(), items, { keyboard: true, cls: 'ai-menu ai-perm-menu' })
+}
+function aiSetPerm(k) {
+  if (!AI_PERMS.includes(k)) return
+  AC.perm = k
+  if (AC.chat) { AC.chat.perm = k; if (AC.chat.messages.length && !AC.busy) aiSaveChat(AC.chat) }
+  aiPaintPerm()
+  // 묻는 중에 자동 허용으로 바꾸면 그 요청도 허용, 읽기만으로 바꾸면 거부
+  if (AC.busy && AC.busy.wait && AC.busy.chat === AC.chat && k !== 'ask') aiAnswer({ kind: k === 'auto' ? 'allow' : 'deny' })
 }
 /** 맥락에 넣을 페이지 고르기. atPos: 입력칸의 @ 자리(고르면 그 @를 지운다) */
 function aiPickPage(anchor, atPos = -1) {

@@ -47,6 +47,7 @@ ui-block-command.js
 shortcuts.js
 ai-providers.js
 ai-chat.js
+ai-agent.js
 ai-chat-panel.js
 block-image.js
 block-image-tools.js
