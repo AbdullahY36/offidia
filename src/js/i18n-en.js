@@ -1507,6 +1507,11 @@ I18N.en = {
   '⇄ CSV 합치기 (열 연결 · 갱신)': '⇄ Merge CSV (map columns · update)',
   '↗ 전체 페이지로 열기': '↗ Open as full page',
 
+  // db-drag.js
+  '데이터베이스를 자기 안으로 옮길 수 없습니다': "Can't move a database into itself",
+  '블록 {n}개를 “{title}” 데이터베이스의 행으로 옮겼습니다': { one: 'Moved {n} block into “{title}” as a row', other: 'Moved {n} blocks into “{title}” as rows' },
+  '블록을 “{title}” 데이터베이스의 행으로 옮겼습니다': 'Moved the block into “{title}” as a row',
+
   // db-csv.js
   '가져올 행이 없습니다 (첫 줄은 속성 이름이어야 합니다)': 'No rows to import (the first line must contain property names)',
   '열 {n}': 'Column {n}',

@@ -1,6 +1,7 @@
 // ---- 손잡이로 끌어 옮기기 -------------------------------------------------------
 // 고른 블록이 있으면 그 전부를, 없으면 손잡이의 블록(과 자식)을 옮긴다. 가로로 끌면 들여쓰기가 바뀌고,
-// 사이드바의 페이지 위에 놓으면 그 페이지 끝으로 옮긴다. Esc로 취소. 끌지 않고 떼면 블록 메뉴.
+// 사이드바의 페이지 위에 놓으면 그 페이지 끝으로 옮긴다. 인라인 데이터베이스의 본문이나 사이드바의 데이터베이스에
+// 놓으면 블록마다 그 DB의 행이 된다(moveBlocksToDb). Esc로 취소. 끌지 않고 떼면 블록 메뉴.
 let BD = null
 function onHandleDown(e) {
   if (e.button !== 0 || S.mode !== 'edit' || !gutterId) return
@@ -38,7 +39,8 @@ function beginBlockDrag(st) {
   BD = st
   const blocks = curPage().blocks
   st.ranges = selRanges()
-  st.moved = new Set(st.ranges.flatMap(([a, b]) => blocks.slice(a, b).map((x) => x.id)))
+  st.blocks = st.ranges.flatMap(([a, b]) => blocks.slice(a, b))
+  st.moved = new Set(st.blocks.map((x) => x.id))
   const inMoved = (r) => { const up = r.parentElement.closest('.blk'); return !!up && st.moved.has(up.dataset.id) } // 다단을 옮길 때 그 안의 줄은 따로 세지 않는다
   const rows = blockRows(), dragRows = rows.filter((r) => st.moved.has(r.dataset.id) && !inMoved(r))
   st.rows = rows.filter((r) => !st.moved.has(r.dataset.id))
@@ -68,6 +70,7 @@ function dragUpdate(st) {
   st.ghost.style.transform = `translate(${st.x + 12}px, ${st.y + 8}px)`
   const hit = document.elementFromPoint(st.x, st.y)
   const node = hit && hit.closest ? hit.closest('.tnode') : null
+  clearBlockDbDrop()
   if (node && node.dataset.id !== S.pageId) { // 사이드바의 다른 페이지로
     st.target = { page: node.dataset.id }
     setTreeDrop(node)
@@ -77,6 +80,15 @@ function dragUpdate(st) {
   }
   setTreeDrop(null)
   if (!st.rows.length || (hit && ui.sidebar.contains(hit))) { st.target = null; st.line.hidden = true; return }
+  // 인라인 데이터베이스의 본문 위: 블록을 그 DB의 행으로. 머리·보기 막대 위는 아래처럼 DB 블록의 앞뒤 자리이고,
+  // 오른쪽 끝 40px은 다른 블록처럼 옆에 새 열을 만드는 자리로 남긴다.
+  const dbBody = hit && hit.closest ? hit.closest('.db > .db-body') : null
+  if (dbBody && ui.blocks.contains(dbBody) && !inMovedRow(st, dbBody) && st.x < dbBody.closest('.blk').getBoundingClientRect().right - 40
+    && blocksCanEnterDb(st.blocks, dbPageOf(dbBody.parentElement.dataset.db))) {
+    st.target = blockDropOnDb(dbBody, st.x, st.y, st.line)
+    autoScrollAt(st.y, () => dragUpdate(st))
+    return
+  }
   // 놓을 상자를 찾는다: 페이지 → (마우스가 다단 위에 있으면) 그 열. 다단을 옮기는 중에는 다른 다단 안으로 넣지 않는다.
   const free = (el) => Array.from(el.children).filter((r) => !st.moved.has(r.dataset.id))
   let boxEl = ui.blocks, rows = free(boxEl), base = 0, tailOf = null, side = null
@@ -129,17 +141,24 @@ function dragUpdate(st) {
   st.line.hidden = false
   autoScrollAt(st.y, () => dragUpdate(st))
 }
+/** el이 옮기는 블록(또는 그 안)에 있는지 */
+function inMovedRow(st, el) {
+  for (let r = el.closest('.blk'); r; r = r.parentElement && r.parentElement.closest('.blk')) if (st.moved.has(r.dataset.id)) return true
+  return false
+}
 function endBlockDrag(st, ok) {
   stopAutoScroll()
   BD = null
   st.ghost.remove()
   st.line.remove()
   setTreeDrop(null)
+  clearBlockDbDrop()
   document.body.classList.remove('block-dragging')
   ui.gutter.classList.remove('active')
   for (const r of blockRows()) r.classList.remove('dragging')
   const t = ok ? st.target : null
   if (t && t.page) moveBlocksToPage(st.ranges, t.page)
+  else if (t && t.db) moveBlocksToDb(st.ranges, t)
   else if (t) moveBlocksTo(st.ranges, t)
   else focusSink()
 }
@@ -165,6 +184,7 @@ function moveBlocksTo(ranges, t) {
 function moveBlocksToPage(ranges, pageId) {
   const target = pageById(pageId)
   if (!target) return
+  if (target.db) return moveBlocksToDb(ranges, { db: target.id }) // 데이터베이스: 블록마다 행으로(DB 잠금은 행을 막지 않는다)
   if (pageLocked() || pageLocked(target)) { toast(tt('잠긴 페이지입니다. 블록을 옮기려면 잠금을 해제하세요')); return }
   const blocks = curPage().blocks
   const moved = ranges.flatMap(([a, b]) => blocks.slice(a, b)), set = new Set(moved), base = indentOf(moved[0])

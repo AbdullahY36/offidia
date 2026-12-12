@@ -107,3 +107,123 @@ function onEventDown(e, dbId, viewId, rowId, evEl) {
   })
 }
 
+
+// ---- 페이지의 블록을 끌어 데이터베이스에 놓기 ---------------------------------------------
+// 블록 손잡이로 끌어 인라인 데이터베이스의 본문(행이 보이는 곳)이나 사이드바의 데이터베이스에 놓으면 블록마다 행 하나가 된다(노션과 같다).
+// 글이 있는 블록은 그 글이 제목, 하위 블록이 본문이 되고, 하위 페이지 블록은 그 페이지가 그대로 행이 된다.
+// 그 밖의 블록(이미지·표·구분선 등)은 제목 없는 행의 본문으로 들어간다.
+// 표·목록·갤러리·보드는 놓은 자리(정렬이 없을 때)와 그룹·칸을, 캘린더는 놓은 날을 따른다. 보기의 단순 필터는 행의 값으로 채워 바로 보이게 한다.
+function clearBlockDbDrop() {
+  for (const el of document.querySelectorAll('.db.block-drop')) el.classList.remove('block-drop')
+  for (const el of document.querySelectorAll('.db .drop-on')) el.classList.remove('drop-on')
+}
+/** 옮기는 블록에 딸린 하위 페이지·인라인 DB가 그 DB 자신이거나 그 DB를 품고 있으면 넣을 수 없다(페이지 트리가 고리가 된다). */
+function blocksCanEnterDb(moved, dbp) {
+  const page = curPage()
+  return !!page && !moved.some((b) => {
+    const c = pageById(b.type === 'page' ? b.page : b.type === 'database' && !Array.isArray(b.views) ? b.db : '')
+    return c && c.parent === page.id && (c === dbp || pageDescendants(c.id).includes(dbp))
+  })
+}
+/** 블록 끌기 중 DB 본문(.db > .db-body) 위: 놓을 곳을 찾아 표시한다(line = 블록 끌기의 놓을 선).
+ *  반환 { db, view, g?, s?, date?, ref, after } 또는 null(보기를 찾을 수 없음). ref가 없으면 맨 끝에 놓는다. */
+function blockDropOnDb(body, x, y, line) {
+  const root = body.parentElement, dbId = root.dataset.db, viewId = root.dataset.view, view = viewOf(dbId, viewId)
+  line.hidden = true
+  if (!dbPageOf(dbId) || !view) return null
+  root.classList.add('block-drop')
+  const t = { db: dbId, view: viewId, ref: null, after: false }
+  let items = [], grid = false
+  if (body.classList.contains('db-board')) {
+    const bb = body.getBoundingClientRect() // 칸 끝으로 끌면 보드를 가로로 스크롤(오른쪽 끝 40px은 블록 끌기가 새 열 자리로 쓰므로 그 안쪽에서)
+    if (x > bb.right - 80) body.scrollLeft += 16; else if (x < bb.left + 40) body.scrollLeft -= 16
+    const col = Array.from(body.querySelectorAll('.db-col:not(.hd)')).find((c) => { const b = c.getBoundingClientRect(), lb = c.dataset.sub === undefined ? null : c.closest('.db-lane').getBoundingClientRect(); return x >= b.left && x <= b.right && (!lb || (y >= lb.top && y <= lb.bottom)) })
+    if (!col) return t
+    col.classList.add('drop-on')
+    t.g = col.dataset.col; t.s = col.dataset.sub
+    items = Array.from(col.querySelectorAll('.db-card[data-row]'))
+  } else if (view.type === 'calendar') {
+    const day = Array.from(body.querySelectorAll('.day[data-date]')).find((d) => { const b = d.getBoundingClientRect(); return x >= b.left && x < b.right && y >= b.top && y < b.bottom })
+    if (day) { day.classList.add('drop-on'); t.date = day.dataset.date }
+    return t
+  } else if (view.type === 'table' || view.type === 'list' || view.type === 'gallery') {
+    const leaves = Array.from(body.querySelectorAll('.db-grp.leaf'))
+    const grp = leaves.find((c) => { const b = c.getBoundingClientRect(); return y >= b.top && y <= b.bottom })
+    if (leaves.length && !grp) return t
+    if (grp) { grp.classList.add('drop-on'); t.g = grp.dataset.g; t.s = grp.dataset.s }
+    items = Array.from((grp || body).querySelectorAll('.db-tr[data-row], .db-li[data-row], .db-gcard[data-row]'))
+    grid = view.type === 'gallery'
+  }
+  // 정렬된 보기는 자리가 값으로 정해지고, 하위 항목(중첩) 표는 행 사이가 곧 단계라 자리를 고르지 않는다(맨 끝에 놓는다)
+  if (!items.length || view.sorts.length || subDragOn(dbId, viewId)) return t
+  let ref = null
+  for (const c of items) { const b = c.getBoundingClientRect(); if (grid ? y < b.top || (y <= b.bottom && x < b.left + b.width / 2) : y < b.top + b.height / 2) { ref = c; break } }
+  if (!ref) { ref = items[items.length - 1]; t.after = true }
+  t.ref = ref.dataset.row
+  const b = ref.getBoundingClientRect(), bb = body.getBoundingClientRect()
+  if (grid) Object.assign(line.style, { left: Math.round(t.after ? b.right + 6 : b.left - 8) + 'px', top: b.top + 'px', width: '4px', height: b.height + 'px' })
+  else {
+    const left = Math.max(b.left, bb.left) + (ref.classList.contains('db-tr') ? 26 : 0)
+    Object.assign(line.style, { left: left + 'px', top: Math.round((t.after ? b.bottom : b.top) - 2) + 'px', width: Math.max(40, Math.min(b.right, bb.right) - left) + 'px', height: '' })
+  }
+  line.hidden = false
+  return t
+}
+/** 지금 페이지의 블록(ranges = [시작, 끝) 구간들)을 DB의 행으로 옮긴다. t = blockDropOnDb의 결과, 또는 사이드바에서 { db }. 실행 취소 한 번. */
+function moveBlocksToDb(ranges, t) {
+  const page = curPage(), dbp = dbPageOf(t.db)
+  if (!page || !dbp) return
+  if (pageLocked()) { toast(tt('잠긴 페이지입니다. 블록을 옮기려면 잠금을 해제하세요')); return }
+  const blocks = page.blocks, groups = [] // 맨 위 블록마다 [머리, ...하위 블록]
+  for (const [a, b] of ranges) for (let i = a; i < b;) { const j = Math.min(subtreeEnd(blocks, i), b); groups.push(blocks.slice(i, j)); i = j }
+  if (!groups.length) return
+  if (!blocksCanEnterDb(groups.flat(), dbp)) { toast(tt('데이터베이스를 자기 안으로 옮길 수 없습니다')); return }
+  const view = t.view ? viewOf(t.db, t.view) : null, ref = t.ref && view && !view.sorts.length ? t.ref : null
+  DBUI.query.delete(t.db) // 검색어가 남아 있으면 새 행이 가려진다
+  BS.ids = []
+  const rows = []
+  dbCommit(() => {
+    const pages = S.doc.pages, gone = new Set(groups.flat())
+    const keep = blocks.filter((b) => !gone.has(b))
+    blocks.splice(0, blocks.length, ...(keep.length ? keep : [newBlock('p')]))
+    for (const [head, ...kids] of groups) {
+      const ind = indentOf(head), sub = head.type === 'page' ? pageById(head.page) : null
+      let row, body
+      if (sub && sub.parent === page.id && !sub.db) { // 하위 페이지: 그 페이지가 그대로 행이 된다. 하위 블록은 그 페이지 끝으로
+        row = sub
+        body = kids
+        for (const k of body) setIndent(k, indentOf(k) - ind - 1)
+        pages.splice(pages.indexOf(row), 1)
+        row.parent = dbp.id
+        if (!isObj(row.props)) row.props = {}
+        if (body.length) {
+          if (row.blocks.length === 1 && row.blocks[0].type === 'p' && !htmlToText(row.blocks[0].html)) row.blocks.length = 0
+          row.blocks.push(...body)
+        }
+      } else {
+        const titled = isRich(head.type) || head.type === 'code'
+        row = newRowPage(dbp.id)
+        if (titled) row.title = blockTitleText(head)
+        body = titled ? kids : [head, ...kids]
+        for (const k of body) setIndent(k, indentOf(k) - ind - (titled ? 1 : 0))
+        row.blocks = body
+      }
+      afterBlocksMoved(page, row, body)
+      if (view) {
+        fillRowFromFilters(dbp, view, row)
+        Object.assign(row.props, groupPreset(dbp, view, t.g, t.s))
+        const dp = t.date ? propById(dbp, view.date) : null
+        if (dp && dp.type === 'date') row.props[dp.id] = t.date
+        for (const [k, v] of Object.entries(barPreset(dbp.id, view.id))) if (row.props[k] == null) row.props[k] = v // 캘린더·타임라인: 날짜가 없으면 오늘
+      }
+      // 여러 블록은 놓은 자리에서 차례대로 이어 놓는다
+      const prev = rows[rows.length - 1], refPage = !prev && ref ? pageById(ref) : null
+      const at = prev ? pages.indexOf(prev) + 1 : refPage ? pages.indexOf(refPage) + (t.after ? 1 : 0) : -1
+      if (at >= 0) { pages.splice(at, 0, row); afterRowInsert(dbp, row) } else insertRowPage(dbp.id, row)
+      autoOnAdd(dbp.id, row)
+      rows.push(row)
+    }
+  })
+  const title = dbp.title || tt('제목 없음')
+  toast(rows.length > 1 ? tt('블록 {n}개를 “{title}” 데이터베이스의 행으로 옮겼습니다', { n: rows.length, title }) : tt('블록을 “{title}” 데이터베이스의 행으로 옮겼습니다', { title }))
+}
