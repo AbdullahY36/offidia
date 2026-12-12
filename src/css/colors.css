@@ -12,6 +12,15 @@
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
+/* 탐색과 조작에 쓰는 UI. 문서 본문과 패널 안의 읽기 콘텐츠는 선택할 수 있다. */
+:where(button,select,[role="button"],[role="tab"],[role="menuitem"]):not(:where(.page *)),
+:where(.sidebar,.topbar,.banner,.toast,.page-tools,.fmtbar,.menu,.hint-tip,.modal.search,.peek-bar,.db-bar,.ai-top,.cm-row,
+  .modal>h2,.modal label,.xp-head,.dbpop label,.dbpop .sec,.dbpop .row>.lb,.dbpop .oi,.dbpop .ptog){
+  -webkit-user-select:none;user-select:none;
+}
+:where(input,textarea,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]){
+  -webkit-user-select:text;user-select:text;
+}
 ::selection{background:var(--sel)}
 #app{display:flex;height:100vh;overflow:hidden}
 
