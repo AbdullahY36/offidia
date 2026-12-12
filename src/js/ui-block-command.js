@@ -57,8 +57,7 @@ function openBlockCmd() {
   })
   input.addEventListener('blur', () => setTimeout(() => { if (menu === m && document.activeElement !== input) closeMenu() }, 0))
   input.focus({ preventScroll: true })
-  // 포커스가 입력 칸으로 가면 블록 선택이 풀린다: 닫을 때 되돌리고, 그동안은 표시만 남긴다
-  setTimeout(() => { if (menu === m) for (const r of blockRows()) if (covered.has(r.dataset.id)) r.classList.add('bsel') }, 0)
+  for (const r of blockRows()) if (covered.has(r.dataset.id)) r.classList.add('bsel')
 }
 /** 블록을 하위 페이지로(Ctrl+Shift+9, 블록 명령): 블록 메뉴의 "페이지로 전환"과 같은 동작. */
 const turnIntoPage = (ids) => blocksToPage(ids)

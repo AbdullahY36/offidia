@@ -38,12 +38,13 @@ function bindEvents() {
   let fmtFrame = 0
   document.addEventListener('selectionchange', () => { cancelAnimationFrame(fmtFrame); fmtFrame = requestAnimationFrame(updateFmt) })
   document.addEventListener('mousedown', (e) => {
-    if (menu && !menu.el.contains(e.target)) closeMenu()
+    if (menu && !menu.el.contains(e.target) && e.target !== blockCmd?.input) closeMenu()
     if (fmtEl && fmtLink && !fmtEl.contains(e.target)) hideFmt()
   })
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pollDisk() })
   document.addEventListener('keydown', (e) => {
     if ($('.modal-back')) return
+    if (e.target === blockCmd?.input && (e.isComposing || e.keyCode === 229)) return
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey, k = (e.key || '').toLowerCase()
     if (mod && k === 's' && !e.shiftKey) { e.preventDefault(); saveNow(); return } // Ctrl+Shift+S는 취소선
     if (mod && (k === 'p' || (k === 'k' && !e.defaultPrevented))) { e.preventDefault(); openSearch(); return }

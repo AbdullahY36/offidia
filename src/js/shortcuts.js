@@ -20,7 +20,7 @@ function globalShortcut(e) {
   if (alt && X_SHORTCUT[c]) return hit(X_SHORTCUT[c], true) // 버전 기록 · 지금 버전 저장
   if (plain && c === 'KeyJ') return hit(aiChatToggle, true) // AI 채팅 (노션과 같은 키)
   if (S.mode !== 'edit' || composing || pageLocked()) return false
-  if (plain && c === 'Slash') return hit(openBlockCmd)
+  if (plain && (c === 'Slash' || e.key === '/')) return hit(openBlockCmd)
   if (shift && /^Digit\d$/.test(c)) {
     const tg = shortcutTarget(), t = TURN_KEYS_SHIFT[c.slice(5)]
     if (!tg || !t) return false

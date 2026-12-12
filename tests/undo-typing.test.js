@@ -2,8 +2,8 @@
 const H = require('./lib/harness'), { ok } = H
 ;(async () => {
   const { browser, page, errs } = await H.open({ kind: 'empty', edit: true })
-  const fresh = async () => {
-    ok(await page.evaluate(() => window.offidia.loadDoc({ format: 'offidia/notes', version: 1, title: 't', home: 'p1', pages: [{ id: 'p1', title: '시험', parent: null, blocks: [{ id: 'b1', type: 'p', html: '' }, { id: 'b2', type: 'p', html: '끝 글' }] }] })), 'loadDoc')
+  const fresh = async (first = '', second = '끝 글') => {
+    ok(await page.evaluate(([first, second]) => window.offidia.loadDoc({ format: 'offidia/notes', version: 1, title: 't', home: 'p1', pages: [{ id: 'p1', title: '시험', parent: null, blocks: [{ id: 'b1', type: 'p', html: first }, { id: 'b2', type: 'p', html: second }] }] }), [first, second]), 'loadDoc')
     await page.waitForSelector('.blk[data-id="b1"] .txt')
   }
   const html = () => page.evaluate(() => window.offidia.doc().pages[0].blocks.map((b) => b.html))
@@ -36,6 +36,38 @@ const H = require('./lib/harness'), { ok } = H
   await page.click('.blk[data-id="b2"] .txt'); await page.keyboard.press('End'); await page.keyboard.type('XY'); await undo(); h = await html()
   ok(h[1] === '끝 글' && h.length === 2, 'existing text: immediate undo restores the original text', h)
   ok((await page.locator('.blk[data-id="b2"] .txt').innerText().catch(() => null)) === '끝 글', 'existing text: screen matches the model after undo')
+
+  await fresh('앞 글', '<br>끝 글')
+  await page.locator('[data-edit="b2"]').evaluate((el) => {
+    el.focus()
+    getSelection().collapse(el.lastChild, 0)
+  })
+  await page.keyboard.press('Backspace')
+  h = await html()
+  ok(h.length === 2 && h[0] === '앞 글' && h[1] === '끝 글', 'Backspace removes a leading line break before merging blocks', h)
+
+  await fresh('앞 글<br>', '끝 글')
+  await page.locator('[data-edit="b1"]').evaluate((el) => {
+    el.focus()
+    getSelection().collapse(el.firstChild, el.firstChild.length)
+  })
+  await page.keyboard.press('Delete')
+  h = await html()
+  ok(h.length === 2 && h[0] === '앞 글' && h[1] === '끝 글', 'Delete removes a trailing line break before merging blocks', h)
+
+  await fresh('앞 글', '끝 글')
+  await page.click('[data-edit="b1"]')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Enter')
+  h = await html()
+  ok(h.length === 2 && h[0] === '앞 글\n', 'Shift+Enter saves exactly one line break at the end', h)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Delete')
+  h = await html()
+  ok(h.length === 2 && h[0] === '앞 글', 'one Delete removes the terminal soft break', h)
+  await page.keyboard.press('Delete')
+  h = await html()
+  ok(h.length === 1 && h[0] === '앞 글끝 글', 'Delete at the actual block edge merges the next block', h)
 
   // 시작 문서의 인용 블록(서식이 섞인 페이지)에서도 같다
   const T2 = await H.open({ name: 'start.html', hash: '#p/p-demo', edit: true })
