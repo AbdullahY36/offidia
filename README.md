@@ -12,7 +12,6 @@ no server, no install, no account.
 [![Latest release](https://img.shields.io/github/v/release/cr545l/offidia?label=release&color=2383e2)](https://github.com/cr545l/offidia/releases/latest)
 ![One file](https://img.shields.io/badge/app-one%20HTML%20file-555)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea44f)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/cr545l7)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
@@ -144,6 +143,11 @@ Firefox and Safari do not have the File System Access API, so they cannot write 
 Edit as usual and press **Ctrl+S** to download an updated copy; until then, unsaved changes are kept in the browser.
 
 To keep separate notebooks, copy the file. Each copy carries its own document.
+
+> [!TIP]
+> **Keeping your notebook in Google Drive?** Drive does not preview HTML files. Install
+> [Drive HTML Viewer](https://chromewebstore.google.com/detail/drive-html-viewer/ekibjoidfdomfnaifepmdnjloapjmknl)
+> for Chrome and `offidia.html` opens rendered right in Drive, so you can use your notes without downloading the file first.
 
 ## Updating
 
