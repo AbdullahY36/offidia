@@ -6,7 +6,7 @@
 // - 'id::원문': 같은 원문을 그 id(블록 · 속성 · 보기 …) 안에서만 다르게 옮긴다.
 // - assets: 글자가 든 그림 · 파일(svg · csv)의 영어판 data URL. 에셋 원본을 고치면 여기도 다시 만든다.
 DEMO_I18N.en = {
-  src: '144533:1dh941jetqf',
+  src: '144684:ibdf82aw01',
   t: {
     // 문서
     'offidia 데모': 'offidia demo',
@@ -14,6 +14,7 @@ DEMO_I18N.en = {
     // p-start 시작하기
     '시작하기': 'Getting started',
     'offidia는 <b>HTML 파일 하나</b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요.': 'offidia is a note app in <b>a single HTML file</b>. Your document, the viewer, and the editor all live inside this file.',
+    '소스 코드와 최신 버전은 <a href="https://github.com/cr545l/offidia">GitHub (cr545l/offidia)</a>에 있습니다.': 'The source code and the latest version are on <a href="https://github.com/cr545l/offidia">GitHub (cr545l/offidia)</a>.',
     '오른쪽 위 <b>편집</b> 버튼을 누르고 지금 열려 있는 이 HTML 파일을 선택하면, 이후의 모든 변경이 이 파일에 실시간으로 저장됩니다. (Chrome · Edge)': 'Click <b>Edit</b> in the top right and choose this HTML file you have open. From then on, every change is saved to this file in real time. (Chrome · Edge)',
     '편집 모드에서': 'In edit mode',
     '글자를 선택하면 서식 도구가 나타납니다. <code>Ctrl+B</code> <code>Ctrl+I</code> <code>Ctrl+U</code> <code>Ctrl+E</code>(코드) <code>Ctrl+K</code>(링크)': 'Select text to bring up the formatting toolbar. <code>Ctrl+B</code> <code>Ctrl+I</code> <code>Ctrl+U</code> <code>Ctrl+E</code> (code) <code>Ctrl+K</code> (link)',

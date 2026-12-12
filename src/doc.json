@@ -10,6 +10,7 @@
   "pages": [
     {"id":"p-start","title":"시작하기","icon":"👋","parent":null,"created":"2026-12-11T04:33:06.478Z","updated":"2026-12-12T00:00:00.000Z", "blocks": [
       {"id":"b-ff4niqqx","type":"p","html":"offidia는 \u003cb>HTML 파일 하나\u003c/b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요."},
+      {"id":"b-repo001","type":"p","html":"소스 코드와 최신 버전은 \u003ca href=\"https://github.com/cr545l/offidia\">GitHub (cr545l/offidia)\u003c/a>에 있습니다."},
       {"id":"b-xugzo8ir","type":"callout","html":"오른쪽 위 \u003cb>편집\u003c/b> 버튼을 누르고 지금 열려 있는 이 HTML 파일을 선택하면, 이후의 모든 변경이 이 파일에 실시간으로 저장됩니다. (Chrome · Edge)","icon":"✏️"},
       {"id":"b-110rbsoc","type":"h2","html":"편집 모드에서"},
       {"id":"b-s9nd1bex","type":"bullet","html":"글자를 선택하면 서식 도구가 나타납니다. \u003ccode>Ctrl+B\u003c/code> \u003ccode>Ctrl+I\u003c/code> \u003ccode>Ctrl+U\u003c/code> \u003ccode>Ctrl+E\u003c/code>(코드) \u003ccode>Ctrl+K\u003c/code>(링크)"},
