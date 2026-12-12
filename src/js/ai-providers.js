@@ -112,6 +112,7 @@ async function aiVerify(id, key) {
 }
 
 // ---- 설정 대화상자 ----
+/** 설정 대화상자. 닫히면 저장했는지(true/false)로 풀리는 약속을 돌려준다(이미 대화상자가 떠 있으면 undefined) */
 function openAiSettings() {
   if ($('.modal-back')) return
   closePop()
@@ -141,9 +142,10 @@ function openAiSettings() {
   if (modalEl) modalEl.classList.add('ai-modal')
   const first = rows.find((r) => !r.value().key) || rows[0]
   first.focus()
-  done.then((saved) => {
+  return done.then((saved) => {
     for (const r of rows) r.dispose()
     if (saved) toast(aiProvider() ? `AI 프로바이더: ${aiStatusHint()}` : 'AI 프로바이더 키를 모두 지웠습니다')
+    return !!saved
   })
 }
 /** 프로바이더 한 곳의 칸들 → { id, el, value(), focus(), dispose() } */
@@ -155,7 +157,7 @@ function aiProviderRow(id, cur) {
   const eye = h('button', { type: 'button', class: 'ai-eye', title: '키 보이기', 'aria-pressed': 'false', onclick: () => {
     const show = key.type === 'password'
     key.type = show ? 'text' : 'password'
-    eye.replaceChildren(svgIcon(show ? 'eye-off' : 'eye'))
+    eye.replaceChildren(show ? svgIcon('eye-off') : svgIcon('eye'))
     eye.title = show ? '키 가리기' : '키 보이기'
     eye.setAttribute('aria-pressed', String(show))
   } }, svgIcon('eye'))

@@ -87,5 +87,6 @@ function renderAll() {
   renderStatus()
   updateDocTitle()
   moAfterRender() // 움직임: 페이지 들어오기, 사이드바 표시 이동, 단추 이름
+  aiChatSync() // AI 채팅: 오른쪽 아래 단추, 열린 창의 맥락 칩
 }
 

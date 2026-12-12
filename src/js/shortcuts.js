@@ -18,6 +18,7 @@ function globalShortcut(e) {
   if (shift && c === 'Slash') return hit(openShortcutHelp, true)
   if (alt && c === 'KeyT') return hit(toggleAllToggles, true)
   if (alt && X_SHORTCUT[c]) return hit(X_SHORTCUT[c], true) // 버전 기록 · 지금 버전 저장
+  if (plain && c === 'KeyJ') return hit(aiChatToggle, true) // AI 채팅 (노션과 같은 키)
   if (S.mode !== 'edit' || composing || pageLocked()) return false
   if (plain && c === 'Slash') return hit(openBlockCmd)
   if (shift && /^Digit\d$/.test(c)) {
@@ -35,7 +36,7 @@ const SHORTCUTS = [
     ['페이지 검색', 'Ctrl+P · Ctrl+K(고른 글자가 없을 때)'], ['뒤로 / 앞으로', 'Ctrl+[ / Ctrl+]'], ['상위 페이지로', 'Ctrl+Shift+U'],
     ['사이드바 열기/닫기', 'Ctrl+\\'], ['다크 모드 전환', 'Ctrl+Shift+L · Ctrl+Alt+L'], ['모든 토글 펼치기/접기', 'Ctrl+Alt+T'],
     ['바로 저장', 'Ctrl+S'], ['단축키 도움말', 'Ctrl+Shift+/'],
-    ['버전 기록', 'Ctrl+Alt+H'], ['지금 버전 저장', 'Ctrl+Alt+S'],
+    ['버전 기록', 'Ctrl+Alt+H'], ['지금 버전 저장', 'Ctrl+Alt+S'], ['AI 채팅 열기/닫기', 'Ctrl+J'],
   ]],
   ['블록', [
     ['블록 명령(전환 · 색 · 삭제…) 걸러 고르기', 'Ctrl+/'], ['슬래시 명령', '/'], ['페이지 링크', '[[ 또는 @'],
