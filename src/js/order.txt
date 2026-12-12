@@ -100,5 +100,6 @@ import.js
 import-office.js
 drop-files.js
 events.js
+motion.js
 boot.js
 api.js

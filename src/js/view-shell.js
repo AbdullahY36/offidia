@@ -71,6 +71,7 @@ function updateDocTitle() {
 }
 
 function renderAll() {
+  moBeforeRender() // 움직임: 그리기 전 자리(사이드바 표시, 창 상태)
   syncPeek() // 행을 옆 창·가운데 창으로 열어 둔 상태 맞추기
   if (!curPage()) S.pageId = S.doc.home
   document.body.classList.toggle('editing', S.mode === 'edit')
@@ -84,5 +85,6 @@ function renderAll() {
   renderPage()
   renderStatus()
   updateDocTitle()
+  moAfterRender() // 움직임: 페이지 들어오기, 사이드바 표시 이동, 단추 이름
 }
 

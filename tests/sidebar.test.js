@@ -17,8 +17,10 @@ const errs = []
   ok((await doc()).pages.length === 6, 'starter doc loaded')
   // --- theme
   const bg = () => ev(() => getComputedStyle(document.body).backgroundColor)
+  // 움직임을 켜면 테마는 화면 전환(view transition) 안에서 한두 프레임 뒤에 칠해진다. 전환이 끝나기를 기다린다.
+  const settle = () => page.waitForFunction(() => !document.documentElement.classList.contains('mo-turn'))
   ok(await bg() === 'rgb(255, 255, 255)', 'light by default', await bg())
-  await page.keyboard.press('Control+Shift+L')
+  await page.keyboard.press('Control+Shift+L'); await settle()
   ok(await bg() === 'rgb(25, 25, 25)', 'Ctrl+Shift+L -> dark', await bg())
   ok(await ev(() => localStorage.getItem('offidia:theme')) === '"dark"', 'theme stored')
   ok(await ev(() => getComputedStyle(document.documentElement).colorScheme) === 'dark', 'color-scheme dark')
@@ -30,7 +32,7 @@ const errs = []
   await page.emulateMedia({ media: 'screen' })
   await page.reload()
   ok(await bg() === 'rgb(25, 25, 25)', 'dark persists after reload', await bg())
-  await page.keyboard.press('Control+Shift+L')
+  await page.keyboard.press('Control+Shift+L'); await settle()
   ok(await bg() === 'rgb(255, 255, 255)', 'toggle back to light', await bg())
   await page.emulateMedia({ colorScheme: 'dark' })
   ok(await bg() === 'rgb(255, 255, 255)', 'forced light ignores system dark', await bg())

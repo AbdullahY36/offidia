@@ -10,6 +10,7 @@ function placePopup(el, rect) {
   let y = rect.bottom + 6
   if (y + ht > innerHeight - 8) y = Math.max(8, rect.top - ht - 6)
   el.style.left = x + 'px'; el.style.top = y + 'px'
+  moOrigin(el, rect) // 연 자리에서 펼쳐지게
 }
 function openMenu(rect, items, { onClose, keyboard = false } = {}) {
   closeMenu()
@@ -20,6 +21,7 @@ function openMenu(rect, items, { onClose, keyboard = false } = {}) {
 }
 function fillMenu(items) {
   const m = menu
+  if (m.items.length) m.el.classList.remove('mo-in') // 걸러 다시 채우면 차례 등장 없이 바로
   m.el.textContent = ''
   m.items = []
   for (const it of items) {

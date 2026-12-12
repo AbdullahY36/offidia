@@ -16,6 +16,7 @@ function boot() {
   applyTheme()
   buildShell()
   bindEvents()
+  moInit() // 움직임: 사본으로 사라지기, 누른 것 앞뒤 리스너
   S.pageId = pageFromHash() || S.doc.home
   expandAncestors(S.pageId)
   setHash(S.pageId, true)

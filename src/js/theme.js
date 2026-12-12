@@ -28,7 +28,7 @@ function applyTheme() {
 }
 function setTheme(t) {
   lsSet(THEME_KEY, t === 'system' || !THEME_LABEL[t] ? null : t)
-  applyTheme()
+  moTurn(applyTheme) // 누른 자리에서 새 테마가 원으로 번진다(움직임 줄이기면 바로)
 }
 function toggleTheme() {
   const t = isDark() ? 'light' : 'dark'

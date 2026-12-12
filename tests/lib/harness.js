@@ -106,10 +106,21 @@ const prep = (map) => { for (const [name, kind] of Object.entries(map)) copy(nam
 
 // ---- 브라우저 ----
 const browsers = []
+// 조작 테스트는 '움직임 줄이기'로 돈다: 앱의 등장 · 퇴장 움직임이 투명도만 남아, 위치를 재거나 바로 누르는 단언이
+// 애니메이션 중간을 잡지 않는다. 움직임 자체는 motion.test.js 가 켠 채로 확인한다.
+// OFFIDIA_MOTION=full 이면 모든 테스트를 움직임을 켠 채로 돌린다(새 애니메이션이 동작을 깨지 않는지 볼 때).
+const MOTION = process.env.OFFIDIA_MOTION === 'full' ? 'no-preference' : 'reduce'
 const chromium = {
   // 테스트가 넘긴 executablePath 는 무시하고 찾은 Chromium 을 쓴다
   async launch(opts = {}) {
     const b = await env.pw.chromium.launch({ headless: true, ...opts, executablePath: env.exe })
+    const ctx = b.newContext.bind(b), pg = b.newPage.bind(b)
+    b.newContext = (o = {}) => ctx({ reducedMotion: MOTION, ...o })
+    b.newPage = (o = {}) => pg({ reducedMotion: MOTION, ...o })
+    // Windows에서 Chrome이 끝난 뒤 Playwright가 임시 프로필 폴더를 지우다 멈추는 일이 있다(폴더 안 파일이 '삭제 대기'로
+    // 잠겨 지워지지 않는다). 브라우저는 이미 끝났으므로 닫기는 오래 기다리지 않는다.
+    const close = b.close.bind(b)
+    b.close = (o) => Promise.race([close(o), new Promise((r) => setTimeout(r, 8000).unref())])
     browsers.push(b)
     return b
   },

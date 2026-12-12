@@ -21,9 +21,11 @@ let toastEl = null, toastTimer = 0
 function toast(msg, ms = 2800) {
   if (!toastEl) { toastEl = h('div', { class: 'toast', role: 'status' }); document.body.append(toastEl) }
   toastEl.textContent = msg
+  toastEl.classList.remove('mo-leaving')
+  if (!toastEl.hidden) moBump(toastEl) // 떠 있는 알림에 새 글: 살짝 다시 튄다
   toastEl.hidden = false
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toastEl.hidden = true }, ms)
+  toastTimer = setTimeout(() => moHide(toastEl), ms)
 }
 function copyText(text, msg) {
   const fallback = () => {

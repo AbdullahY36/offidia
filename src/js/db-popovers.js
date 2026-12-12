@@ -48,6 +48,7 @@ function placePop(el, rect) {
     y = rect.top - 6 - hh
   }
   el.style.left = x + 'px'; el.style.top = Math.max(8, y) + 'px'
+  moOrigin(el, rect) // 연 자리에서 펼쳐지게
 }
 function rebuildPop() {
   if (!pop) return
