@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # The starter document is translated at runtime only when src/doc.json matches the fingerprint in
+      # src/js/demo-en.js; build.mjs merely warns on a mismatch, so fail here instead of deploying a Korean demo.
+      - name: Check translations and the English demo fingerprint
+        run: node tools/i18n.mjs --check
       - name: Build the demo with the starter document
         run: |
           mkdir -p _site
