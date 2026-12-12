@@ -44,6 +44,7 @@ function buildShell() {
   ui.banner.after((ui.remindBanner = h('div', { class: 'banner remind-banner', hidden: true })))
   if (lsGet('offidia:side-hidden', false)) document.body.classList.add('side-hidden')
   sideNarrowInit()
+  sideRzInit()
   $('.side-foot', ui.sidebar).append(h('button', { class: 'side-btn', onclick: openImportDialog }, sideIcon('⤒'), tt('가져오기')))
   $('.side-foot', ui.sidebar).append(...sideExtras()) // 🧩 템플릿 · 🗑 휴지통
 
@@ -54,10 +55,49 @@ function buildShell() {
 const sideIcon = (ch) => h('span', { class: 'si' }, uiIcon(ch))
 /** 좁은 창(760px 이하)에서는 사이드바가 본문을 덮는다: 처음에는 접어 두고, 본문을 누르거나 페이지를 고르면 닫는다. */
 const sideNarrow = () => innerWidth <= 760
-function toggleSidebar() {
-  let hidden = false
-  moSide(() => { hidden = document.body.classList.toggle('side-hidden') }) // 움직임: 사이드바가 미끄러지고 본문은 따라 넓어진다
+function toggleSidebar() { setSideHidden(!document.body.classList.contains('side-hidden')) }
+function setSideHidden(hidden) {
+  if (document.body.classList.contains('side-hidden') === hidden) return
+  if (!hidden && sideReopenW) { setSideW(sideReopenW); sideReopenW = 0 }
+  moSide(() => document.body.classList.toggle('side-hidden', hidden)) // 움직임: 사이드바가 미끄러지고 본문은 따라 넓어진다
   if (!sideNarrow()) lsSet('offidia:side-hidden', hidden || null)
+}
+/** 사이드바 너비: 오른쪽 경계선의 손잡이(.side-rz)를 끌어 SIDE_MIN~sideMax() 사이로 바꾼다. 너비는 이 브라우저에 기억한다.
+ *  누르기만 하면(끌지 않으면) 접는다. 끌다가 SIDE_SHUT보다 왼쪽으로 가면 접히고, 같은 끌기에서 다시 오른쪽으로 오면 펼쳐진다.
+ *  접힌 채로 놓으면 너비는 끌기 전 것을 그대로 기억한다(접히기 직전 최소 너비로 바뀌지 않게). 지금 너비를 바로 되돌리면
+ *  빠져나가는 움직임 중에 사이드바가 넓어지므로, 다시 열 때(setSideHidden) sideReopenW로 되돌린다.
+ *  접힌 사이드바는 위 막대의 사이드바 단추나 Ctrl+\로 다시 연다. */
+const SIDE_W = 'offidia:side-w', SIDE_DEF = 250, SIDE_MIN = 200, SIDE_MAX = 480, SIDE_SHUT = 120
+let sideReopenW = 0
+const sideMax = () => Math.max(SIDE_MIN, Math.min(SIDE_MAX, innerWidth - (sideNarrow() ? 48 : 320)))
+const setSideW = (w) => { if (w === SIDE_DEF) ui.sidebar.style.removeProperty('--side-w'); else ui.sidebar.style.setProperty('--side-w', w + 'px') }
+function sideRzInit() {
+  const w = Number(lsGet(SIDE_W, 0))
+  if (w) setSideW(Math.round(Math.max(SIDE_MIN, Math.min(SIDE_MAX, w))))
+  ui.sidebar.append(h('div', { class: 'side-rz', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': tt('사이드바 너비'),
+    title: tt('끌어서 너비 조절\n클릭해서 접기'), onpointerdown: sideRzDown }))
+}
+function sideRzDown(e) {
+  if (e.button !== 0) return
+  e.preventDefault()
+  const x0 = e.clientX, w0 = ui.sidebar.offsetWidth
+  let nw = w0, moved = false
+  const move = (ev) => {
+    const want = w0 + ev.clientX - x0
+    if (!moved) { if (Math.abs(want - w0) < 3) return; moved = true; document.body.classList.add('side-resizing') }
+    if (want < SIDE_SHUT) return setSideHidden(true)
+    setSideHidden(false)
+    nw = Math.round(Math.max(SIDE_MIN, Math.min(sideMax(), want)))
+    setSideW(nw)
+  }
+  const up = (ev) => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up)
+    document.body.classList.remove('side-resizing')
+    if (!moved) { if (ev.type === 'pointerup') setSideHidden(true); return }
+    if (document.body.classList.contains('side-hidden')) { if (nw !== w0) sideReopenW = w0; return }
+    if (nw !== w0) lsSet(SIDE_W, nw === SIDE_DEF ? null : nw)
+  }
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
 }
 function sideNarrowInit() {
   if (sideNarrow()) document.body.classList.add('side-hidden')
