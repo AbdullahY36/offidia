@@ -119,8 +119,10 @@ search.js
 ui-more-menu.js
 zip.js
 export.js
+import-run.js
 import.js
 import-obsidian.js
+import-obsidian-base.js
 import-office.js
 import-notion.js
 drop-files.js

@@ -680,7 +680,11 @@ async function notionBlock(C, b, ind, nd) {
     case 'column': return kids(ind) // 다단 밖에서 만난 열: 내용만
     case 'child_page': { const c = await notionPage(C, b.id, nd.nid, str(v.title)); if (c) add('page', { page: c.id }); return }
     case 'child_database': {
-      for (const d of await notionDatabase(C, b.id, nd.nid, str(v.title))) add('database', d.link ? { nlink: d.link, nviews: d.views, nlabel: tt('{page} › 링크된 보기', { page: label }) } : { db: d.id })
+      for (const d of await notionDatabase(C, b.id, nd.nid, str(v.title))) {
+        if (d.link) add('database', { nlink: d.link, nviews: d.views, nlabel: tt('{page} › 링크된 보기', { page: label }) })
+        else if (d.full) add('page', { page: d.id })
+        else add('database', { db: d.id })
+      }
       return
     }
     case 'link_to_page': {
@@ -793,6 +797,7 @@ async function notionSource(C, dsId, parentNid, db, name) {
   try { ds = await notionReq(C, 'GET', '/data_sources/' + dsId) } catch (e) { if (!notionSkippable(e)) throw e; C.skipped.push(`${name || notionTitleOf(db) || tt('데이터베이스')} — ${e.message}`); return null }
   const title = [notionTitleOf(db || ds), name].filter(Boolean).join(' · ') || tt('제목 없음')
   const nd = notionNode(C, 'db', dsId, parentNid, title)
+  nd.full = !!db && db.is_inline === false // 전체 페이지 데이터베이스: 부모 페이지에는 링크만(인라인이면 표가 그 자리에 펼쳐진다)
   nd.schema = isObj(ds.properties) ? ds.properties : {}
   await notionTick(C, title)
   await notionLook(C, nd, db || ds)
@@ -1193,14 +1198,13 @@ function notionApply(C, o) {
   let at = S.doc.pages.length
   if (o.parent) { const desc = pageDescendants(o.parent); at = S.doc.pages.indexOf(desc.length ? desc[desc.length - 1] : pageById(o.parent)) + 1 }
   S.doc.pages.splice(at, 0, ...pages)
-  if (o.parent) for (const nd of roots) pageById(o.parent).blocks.push(newBlock(nd.kind === 'db' ? 'database' : 'page', nd.kind === 'db' ? { db: nd.id } : { page: nd.id }))
+  if (o.parent) for (const nd of roots) pageById(o.parent).blocks.push(nd.kind === 'db' && !nd.full ? newBlock('database', { db: nd.id }) : newBlock('page', { page: nd.id }))
   touched()
   return roots.length ? roots[0].id : pages[0].id
 }
 
 // ---- 실행 ----
 /** 고른 맨 위 항목부터 읽고 넣는다. pick: { roots, parent, bodies } → 요약 또는 null(취소 · 실패) */
-let NOTION_RUN = null // 지금 가져오는 중인 것({ C, prog }): 한 번에 하나만
 async function notionRun(C, pick) {
   const target = pageById(pick.parent)
   C.o = { parent: target && !target.db ? target.id : null, bodies: pick.bodies !== false }
@@ -1209,10 +1213,9 @@ async function notionRun(C, pick) {
   C.est = Math.max(1, C.estK.page + C.estK.row)
   C.pick = pick
   await notionRunSave(C, pick)
-  const prog = importProgress(tt('노션에서 가져오는 중'), () => C.ctl.abort(), { ...(C.cache ? { label: tt('중단'), stopping: tt('중단하는 중…') } : {}), collapse: true, preview: () => notionPreview(C) })
+  const run = importStart(tt('노션에서 가져오는 중'), { onCancel: () => C.ctl.abort(), ...(C.cache ? { label: tt('중단'), stopping: tt('중단하는 중…') } : {}), source: () => notionPreviewSource(C) })
+  const prog = run.prog
   C.prog = prog
-  C.docId = S.doc.docId
-  NOTION_RUN = { C, prog }
   let first = null
   try {
     for (const r of pick.roots) {
@@ -1221,140 +1224,59 @@ async function notionRun(C, pick) {
     }
     await notionLinkSources(C)
     await prog.set(tt('문서에 넣는 중…'), 0.97)
-    // 창을 접고 편집하는 사이에 바뀌었을 수 있는 것: 다른 문서를 열었거나, 보기 모드로 바꿨거나, 넣을 곳을 지웠거나
-    if (S.doc.docId !== C.docId) throw new Error(tt('가져오는 동안 다른 문서를 열어 넣지 않았습니다'))
-    if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') throw new Error(tt('편집 모드가 아니어서 문서에 넣지 못했습니다')) }
-    const at = pageById(C.o.parent)
-    if (C.o.parent && !(at && !at.db)) C.o.parent = null
-    if (C.pv) C.pv.close()
+    C.o.parent = await importReady(run, C.o.parent)
     first = notionApply(C, C.o)
   } catch (err) {
-    NOTION_RUN = null
-    if (C.pv) C.pv.close()
-    prog.close()
+    importStop(run)
     const kept = !!C.cache // 읽은 것은 남겨 둔다: 다시 가져오면 거기서부터
     if (kept) await notionRunSave(C, pick)
     if (err && err.name === 'AbortError') {
       toast(kept ? tt('노션 가져오기를 중단했습니다. 문서는 바뀌지 않았습니다. 다시 가져오면 중단한 곳부터 이어서 읽습니다') : tt('노션 가져오기를 취소했습니다. 문서는 바뀌지 않았습니다'), 6000)
       return null
     }
-    console.error(err)
+    if (!(err && err.quiet)) console.error(err)
     toast(tt('노션에서 가져오지 못했습니다: {error}', { error: err && err.message ? err.message : err }) + (kept ? ' · ' + tt('다시 가져오면 읽은 곳부터 이어서 합니다') : ''), 8000)
     return null
   }
-  NOTION_RUN = null
   if (C.cache) { const c = C.cache; C.cache = null; notionCacheDrop(c).catch(() => { /* 다음에 열 때 오래된 것으로 지운다 */ }).finally(() => c.db.close()) }
   const kinds = (k) => C.order.filter((nd) => nd.kind === k).length
   const s = { pages: kinds('page'), dbs: kinds('db'), rows: kinds('row'), files: C.stats.files }, got = [s.pages ? tt('페이지 {n}개', { n: s.pages }) : '', s.dbs ? tt('데이터베이스 {n}개({rows})', { n: s.dbs, rows: tt('행 {n}개', { n: s.rows }) }) : '', s.files ? tt('파일 {n}개', { n: s.files }) : ''].filter(Boolean)
   const out = { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls }
-  const open = () => { if (first && pageById(first)) go(first) }
-  const summary = (folded) => modal({ title: got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다'),
-    actions: folded && first ? [{ label: tt('닫기') }, { label: tt('열기'), primary: true, run: () => { open(); return true } }] : undefined, body: h('div', null,
+  const title = got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다')
+  const summary = (folded) => importSummary(title, h('div', null,
     h('p', null, got.length ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
     C.stats.icons ? h('p', { class: 'x-msg' }, tt('노션 기본 아이콘 {n}개는 비슷한 선 아이콘으로 바꿨습니다. 아이콘을 누르면 다른 아이콘으로 바꿀 수 있습니다.', { n: C.stats.icons })) : null,
     C.skipped.length ? h('details', { class: 'x-skip', open: C.skipped.length <= 8 }, h('summary', null, tt('건너뛴 항목 {n}개', { n: C.skipped.length })),
-      h('ul', null, C.skipped.slice(0, 300).map((x) => h('li', null, x)))) : null) })
-  // 접어 두고 편집하던 중이면 자리를 옮기지 않는다: 사이드바만 다시 그리고(넣을 곳이 지금 페이지면 페이지도), 구석의 막대에서 결과를 본다
-  if (prog.finish(got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다'), tt('결과 보기'), () => summary(true))) {
-    if (C.o.parent && C.o.parent === S.pageId) renderAll(); else renderTree()
-    return out
-  }
-  prog.close()
-  if (first && pageById(first)) go(first); else renderAll()
-  await summary(false)
+      h('ul', null, C.skipped.slice(0, 300).map((x) => h('li', null, x)))) : null), first, folded)
+  await importFinish(run, { title, first, parent: C.o.parent, summary })
   return out
 }
 
-// ---- 가져오는 중 미리 보기(읽기 전용): 지금까지 읽은 페이지 나무와 본문. 1초마다 새로 읽은 것을 반영한다 ----
-function notionPreview(C) {
-  if (C.pv) return
-  const P = openPanel(tt('가져오는 중인 페이지'), 'ni-pv')
-  const tree = h('div', { class: 'ni-pv-tree' }), view = h('div', { class: 'ni-pv-view' })
-  P.body.append(h('p', { class: 'x-note ni-pv-note' }, tt('지금까지 읽은 페이지를 읽기 전용으로 보여 줍니다. 다 읽으면 문서에 한꺼번에 넣습니다.')), h('div', { class: 'ni-pv-split' }, tree, view))
-  EXTRA_ASSETS = C.assets // 아직 문서에 넣지 않은 그림 · 파일
-  let sel = '', sigT = '', sigV = ''
-  const open = new Map() // 나무에서 펼친 것(데이터베이스는 처음에 접혀 있다)
-  const isOpen = (nd) => (open.has(nd.nid) ? open.get(nd.nid) : nd.kind !== 'db')
-  const icon = (nd) => h('span', { class: 'ni-ic' }, nd.icon ? iconNode(nd.icon) : nd.kind === 'db' ? '🗃️' : '📄')
-  const busy = (nd) => (nd.done ? null : h('span', { class: 'ni-pv-busy' }, tt('읽는 중')))
-  const pick = (nid) => { sel = nid; sigT = sigV = ''; view.scrollTop = 0; paint() }
-  const kidsOf = () => {
-    const kids = new Map(), tops = []
-    for (const nd of C.order) {
-      const up = nd.parentNid && C.nodes.has(nd.parentNid) ? nd.parentNid : ''
-      if (!up) { tops.push(nd); continue }
-      if (!kids.has(up)) kids.set(up, [])
-      kids.get(up).push(nd)
-    }
-    return { kids, tops }
-  }
-  const paintTree = () => {
-    const sig = [C.order.length, C.order.filter((nd) => nd.done).length, sel, [...open].join()].join('|')
-    if (sig === sigT) return
-    sigT = sig
-    const top = tree.scrollTop, { kids, tops } = kidsOf()
-    tree.textContent = ''
-    const walk = (nd, depth) => {
-      const list = kids.get(nd.nid) || [], shut = !isOpen(nd)
-      tree.append(h('div', { class: 'ni-pv-item' + (nd.nid === sel ? ' on' : ''), style: `--d:${depth}`, onclick: () => pick(nd.nid) },
-        list.length ? h('button', { type: 'button', class: 'ni-pv-tw', 'aria-label': shut ? tt('펼치기') : tt('접기'), onclick: (e) => { e.stopPropagation(); open.set(nd.nid, shut); paint() } }, svgIcon(shut ? 'chevron-right' : 'chevron-down')) : h('span', { class: 'ni-pv-tw' }),
-        icon(nd), h('span', { class: 'ni-name' }, nd.title || tt('제목 없음')),
-        nd.kind === 'db' ? h('span', { class: 'ni-kind' }, tt('행 {n}개', { n: (nd.rows || []).length })) : null, busy(nd)))
-      if (!shut) for (const c of list) walk(c, depth + 1)
-    }
-    for (const nd of tops) walk(nd, 0)
-    if (!tops.length) tree.append(h('p', { class: 'x-note' }, tt('아직 읽은 페이지가 없습니다')))
-    tree.scrollTop = top
-  }
-  const ids = () => new Map(C.order.map((nd) => [nd.id, nd]))
-  const line = (b, text, nid) => ({ id: b.id, type: 'p', html: escapeHtml(text), ...(b.indent ? { indent: b.indent } : {}), _pv: nid || '' })
-  const paintView = () => {
-    const nd = C.nodes.get(sel) || C.order[0]
-    const sig = nd ? [nd.nid, nd.blocks.length, !!nd.done, (nd.rows || []).length, (nd.rows || []).filter((r) => r.done).length].join('|') : ''
-    if (sig === sigV) return
-    const keep = nd && sigV.split('|')[0] === nd.nid ? view.scrollTop : 0
-    sigV = sig
-    view.textContent = ''
-    if (!nd) { view.append(h('p', { class: 'x-note' }, tt('아직 읽은 페이지가 없습니다'))); return }
-    const up = nd.parentNid && C.nodes.get(nd.parentNid)
-    view.append(h('div', { class: 'ni-pv-head' },
-      up ? h('button', { type: 'button', class: 'ni-pv-up', onclick: () => pick(up.nid) }, svgIcon('arrow-left'), ' ', up.title || tt('제목 없음')) : null,
-      h('h1', null, icon(nd), ' ', nd.title || tt('제목 없음'), busy(nd))))
-    if (nd.kind === 'db') {
-      const rows = nd.rows || []
-      view.append(rows.length ? h('div', { class: 'ni-pv-rows' }, rows.map((rn) => h('button', { type: 'button', class: 'ni-pv-row', onclick: () => pick(rn.nid) }, icon(rn), h('span', { class: 'ni-name' }, rn.title || tt('제목 없음')), busy(rn))))
-        : h('p', { class: 'x-note' }, nd.done ? tt('행이 없습니다') : tt('행을 읽는 중…')))
-    } else {
-      const byId = ids()
-      const list = nd.blocks.map((b) => {
-        if (b.type === 'page') { const t = byId.get(b.page); return line(b, '📄 ' + (t ? t.title || tt('제목 없음') : tt('하위 페이지')), t && t.nid) }
+/** 가져오는 중 미리 보기(importPreview)의 원본: 읽은 노드(C.order) — 하위 페이지 · 데이터베이스 블록은 그 노드로 가는 줄로 */
+function notionPreviewSource(C) {
+  return {
+    assets: C.assets,
+    list: () => C.order.map((nd) => ({ id: nd.nid, up: nd.parentNid && C.nodes.has(nd.parentNid) ? nd.parentNid : '', title: nd.title, icon: nd.icon, kind: nd.kind,
+      done: !!nd.done, n: nd.blocks ? nd.blocks.length : 0 })),
+    view: (it) => {
+      const nd = C.nodes.get(it.id)
+      if (!nd || nd.kind === 'db') return []
+      const byId = new Map(C.order.map((x) => [x.id, x]))
+      return nd.blocks.map((b) => {
+        if (b.type === 'page') { const t = byId.get(b.page); return ipvLine(b, (t && t.kind === 'db' ? '🗃️ ' : '📄 ') + (t ? t.title || tt('제목 없음') : tt('하위 페이지')), t && t.nid) }
         if (b.type === 'database') {
           const t = b.nlink ? b.nlink.map((x) => C.nodes.get(x)).find(Boolean) : byId.get(b.db)
-          return line(b, '🗃️ ' + (t ? (t.title || tt('제목 없음')) + (b.nlink ? ' · ' + tt('링크된 보기') : '') : b.nlabel || tt('데이터베이스')), t && t.nid)
+          return ipvLine(b, '🗃️ ' + (t ? (t.title || tt('제목 없음')) + (b.nlink ? ' · ' + tt('링크된 보기') : '') : b.nlabel || tt('데이터베이스')), t && t.nid)
         }
         return b
       })
-      view.append(list.length ? roBlocks(list, (el, b) => { if (b._pv) { el.dataset.pv = b._pv; el.classList.add('ni-pv-link') } })
-        : h('p', { class: 'x-note' }, nd.done ? tt('본문이 비어 있습니다') : tt('본문을 읽는 중…')))
-    }
-    view.scrollTop = keep
+    },
+    jump: (it, el) => { const a = el.closest('a[data-notion]'); return a ? a.getAttribute('data-notion') : '' },
   }
-  // 하위 페이지 · 데이터베이스 줄과 페이지 멘션을 누르면 그 페이지로(읽기 전용 목록은 클릭을 막으므로 그보다 먼저 받는다)
-  view.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-pv]'), a = e.target.closest('a[data-notion]')
-    const nid = el ? el.dataset.pv : a ? a.getAttribute('data-notion') : ''
-    if (nid && C.nodes.has(nid)) { e.preventDefault(); e.stopPropagation(); pick(nid) }
-  }, true)
-  const paint = () => { paintTree(); paintView() }
-  paint()
-  const timer = setInterval(paint, 1000)
-  const close0 = P.close
-  P.close = () => { clearInterval(timer); EXTRA_ASSETS = null; C.pv = null; close0() }
-  C.pv = P
 }
 /** 대화상자 흐름: 시크릿 → 고르기 → 가져오기. opt: { parent } */
 async function notionImportFlow(opt = {}) {
-  if (NOTION_RUN) { NOTION_RUN.prog.unfold(); toast(tt('노션에서 이미 가져오는 중입니다')); return null }
+  if (importBusy()) return null
   if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return null } }
   let err = ''
   for (;;) {
@@ -1388,7 +1310,7 @@ async function notionImportFlow(opt = {}) {
  *  resume: false면 지난번에 중단하며 쌓아 둔 응답을 버리고 처음부터(기본은 이어서) */
 async function notionImportApi(opt = {}) {
   if (!isObj(opt) || !str(opt.token).trim()) throw new Error(tt('importNotion: token이 필요합니다'))
-  if (NOTION_RUN) { NOTION_RUN.prog.unfold(); toast(tt('노션에서 이미 가져오는 중입니다')); return null }
+  if (importBusy()) return null
   if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return null } }
   const C = notionCtx(str(opt.token).trim())
   C.prog = importProgress(tt('노션에 연결하는 중'), () => C.ctl.abort())

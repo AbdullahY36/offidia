@@ -36,7 +36,8 @@ const DOC = [
     await load(DOC, [{ id: 'p2', title: '둘', icon: '', parent: null, blocks: [] }], { assets: { a1: PNG } })
     const src = await blocks()
     const res = await page.evaluate(async (fmt) => {
-      if (!window.__clk) window.__clk = setInterval(() => { const bs = document.querySelectorAll('.modal-back .modal button'); if (bs.length) bs[bs.length - 1].click() }, 40)
+      // 결과 창만 닫는다(진행 창의 단추는 미리 보기 · 접기 · 취소라 누르면 안 된다)
+      if (!window.__clk) window.__clk = setInterval(() => { const m = [...document.querySelectorAll('.modal-back .modal')].find((x) => !x.querySelector('.x-bar')); const bs = m ? m.querySelectorAll('button') : []; if (bs.length) bs[bs.length - 1].click() }, 40)
       const fs = window.offidia.exportFiles({ format: fmt, scope: 'page' })
       const dec = (d) => (typeof d === 'string' ? d : new TextDecoder().decode(d))
       const main = fs.find((f) => /\.(md|html)$/.test(f.name))

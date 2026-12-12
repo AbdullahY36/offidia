@@ -84,7 +84,8 @@ function obsidianPre(text, vault = false) {
     const pm = s.match(/^(\s*(?:>\s?)*)(.*)$/), q = pm[1], body = pm[2]
     // 한 줄짜리 노트 임베드(![[노트]])는 옵시디언에서 블록이다: 앞뒤 줄과 다른 문단이 되게 빈 줄로 띄운다
     const ne = body.match(/^!\[\[([^[\]\n]+)\]\]\s*$/)
-    if (ne && !obsIsFileEmbed(ne[1])) { out.push(q.trimEnd(), q + obsLink(ne[1]), q.trimEnd()); continue }
+    // 베이스 임베드(![[X.base]] · ![[X.base#보기]])는 그대로 둔다: obsidianSpecial이 자리를 표시하고, 베이스를 다 읽은 뒤 데이터베이스 블록이 된다
+    if (ne && !obsIsFileEmbed(ne[1])) { out.push(q.trimEnd(), q + (vault && extOf(obsTarget(ne[1]).path) === 'base' ? `![[${ne[1]}]]` : obsLink(ne[1])), q.trimEnd()); continue }
     if (body.trimStart().startsWith('|')) { // 표의 줄: 나누면 표가 깨진다 — 칸 안의 첨부는 파일 이름으로
       out.push(obsInline(s.replace(/!\[\[([^[\]\n]+)\]\]/g, (m0, inner) => (obsIsFileEmbed(inner) ? obsMdEsc(obsTarget(inner).path.split('/').pop()) : m0))))
       continue
@@ -109,6 +110,11 @@ function obsidianSpecial(lines, i, opt, ctx) {
   const line = lines[i].trim()
   let m = line.match(/^(?:[-*+]\s+)?!\[\[([^[\]\n]+)\]\]$/)
   if (m && obsIsFileEmbed(m[1])) return { blocks: obsEmbed(m[1], ctx), last: i }
+  if (m && ctx.o.obsidian && extOf(obsTarget(m[1]).path) === 'base') {
+    const t = obsTarget(m[1]), b = newBlock('p', { html: escapeHtml('🗃️ ' + (t.alias || t.path.split('/').pop() + (t.frag ? ' › ' + t.frag : ''))) })
+    b._obsEmbed = { path: t.path, view: t.frag }
+    return { blocks: [b], last: i }
+  }
   m = line.match(/^>\s*\[!([\w-]+)\]([+-]?)[ \t]*(.*)$/)
   if (!m) return null
   const inner = []

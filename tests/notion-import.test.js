@@ -23,7 +23,7 @@ const dl = (id) => String(id).replace(/-/g, '')
 const HOME = U(1), CHILD = U(2), COLPAGE = U(3), LOOSE = U(4)
 const DB_TASKS = U(10), DS_TASKS = U(11), DB_PROJ = U(12), DS_PROJ = U(13), DS_HIDDEN = U(14)
 const RT1 = U(20), RT2 = U(21), RT3 = U(22), RP1 = U(30), RP2 = U(31)
-const DB_LINK = U(40), DS_GHOST = U(41), DB_LINK2 = U(42), DS_GHOST2 = U(43)
+const DB_LINK = U(40), DS_GHOST = U(41), DB_LINK2 = U(42), DS_GHOST2 = U(43), DB_NOTES = U(44), DS_NOTES = U(45)
 const ann = (a = {}) => ({ bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default', ...a })
 const rt = (content, a = {}, link = null) => ({ type: 'text', text: { content, link: link ? { url: link } : null }, annotations: ann(a), plain_text: content, href: link })
 const men = (mention, plain) => ({ type: 'mention', mention, annotations: ann(), plain_text: plain, href: null })
@@ -88,7 +88,8 @@ setKids(HOME, [
 // Child에는 링크된 보기 둘: Tasks · Projects를 탭으로 보여 주는 것, 공유하지 않은 데이터 소스를 보여 주는 것
 setKids(CHILD, [B('synced_block', { synced_from: { type: 'block_id', block_id: syncOrig.id } }, [para('Synced text')]), para('Child body'),
   B('child_database', { title: '' }, null, { id: DB_LINK }), B('child_database', { title: '' }, null, { id: DB_LINK2 })], 'page_id')
-setKids(COLPAGE, [para('In column')], 'page_id')
+// 전체 페이지 데이터베이스(is_inline: false): 부모 페이지에는 링크만 남는다
+setKids(COLPAGE, [para('In column'), B('child_database', { title: 'Notes' }, null, { id: DB_NOTES })], 'page_id')
 setKids(LOOSE, [para('Loose body')], 'page_id')
 pageObj(HOME, { type: 'workspace', workspace: true }, 'Home', { icon: { type: 'emoji', emoji: '🏠' }, cover: { type: 'external', external: { url: 'https://example.com/home-cover.jpg' } } })
 pageObj(CHILD, { type: 'page_id', page_id: HOME }, 'Child', { icon: hosted('icon.png'), cover: { type: 'external', external: { url: 'https://example.com/cover.jpg' } } })
@@ -153,6 +154,8 @@ const DBS = {
   [dl(DB_PROJ)]: { object: 'database', id: DB_PROJ, title: [rt('Projects')], parent: { type: 'workspace', workspace: true }, is_inline: false, in_trash: false, icon: ODD_ICON, cover: null,
     created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_PROJ, name: 'Projects' }] },
   // 링크된 보기의 컨테이너: 노션이 만들어 둔 빈 데이터 소스("New database")만 data_sources에 있다
+  [dl(DB_NOTES)]: { object: 'database', id: DB_NOTES, title: [rt('Notes')], parent: { type: 'page_id', page_id: COLPAGE }, is_inline: false, in_trash: false, icon: null, cover: null,
+    created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_NOTES, name: 'Notes' }] },
   [dl(DB_LINK)]: { object: 'database', id: DB_LINK, title: [], parent: { type: 'page_id', page_id: CHILD }, is_inline: true, in_trash: false, icon: null, cover: null,
     created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_GHOST, name: 'New database' }] },
   [dl(DB_LINK2)]: { object: 'database', id: DB_LINK2, title: [], parent: { type: 'page_id', page_id: CHILD }, is_inline: true, in_trash: false, icon: null, cover: null,
@@ -168,7 +171,9 @@ const GHOST = (id, db) => ({ object: 'data_source', id, title: [rt('New database
   properties: { Name: { id: 'title', name: 'Name', type: 'title', title: {} } }, in_trash: false, icon: null })
 DSS[dl(DS_GHOST)] = GHOST(DS_GHOST, DB_LINK)
 DSS[dl(DS_GHOST2)] = GHOST(DS_GHOST2, DB_LINK2)
-const QUERY = { [dl(DS_TASKS)]: ROWS_TASKS, [dl(DS_PROJ)]: ROWS_PROJ, [dl(DS_GHOST)]: [], [dl(DS_GHOST2)]: [] }
+DSS[dl(DS_NOTES)] = { object: 'data_source', id: DS_NOTES, title: [rt('Notes')], parent: { type: 'database_id', database_id: DB_NOTES }, database_parent: { type: 'page_id', page_id: COLPAGE },
+  properties: { Name: { id: 'title', name: 'Name', type: 'title', title: {} } }, in_trash: false, icon: null }
+const QUERY = { [dl(DS_TASKS)]: ROWS_TASKS, [dl(DS_PROJ)]: ROWS_PROJ, [dl(DS_GHOST)]: [], [dl(DS_GHOST2)]: [], [dl(DS_NOTES)]: [] }
 // 보기(GET /views?database_id → { object: 'view', id } 목록, GET /views/{id} → 보기). 필터 · 정렬은 속성 이름이나 id로 가리킨다
 const VIEWS = {}, DBVIEWS = {}
 function V(db, ds, name, type, cfg = {}, more = {}) {
@@ -191,6 +196,7 @@ V(DB_PROJ, DS_TASKS, 'Tasks of projects', 'table', {}) // 다른 데이터베이
 V(DB_LINK, DS_TASKS, 'Open tasks', 'table', {}, { filter: { property: 'Status', status: { does_not_equal: 'Done' } }, sorts: [{ property: 'Name', direction: 'ascending' }] })
 V(DB_LINK, DS_PROJ, 'Project list', 'list', { properties: [{ property_id: 'tk', visible: true }] })
 V(DB_LINK2, DS_HIDDEN, 'Secret', 'table', {})
+V(DB_NOTES, DS_NOTES, 'All notes', 'table', {})
 const SEARCH = [PAGES[dl(HOME)], PAGES[dl(CHILD)], DSS[dl(DS_TASKS)], PAGES[dl(COLPAGE)], PAGES[dl(LOOSE)], ...ROWS_TASKS, DSS[dl(DS_PROJ)], ...ROWS_PROJ, DSS[dl(DS_GHOST)]]
 const ME = { object: 'user', id: U(800), type: 'bot', name: 'offidia import', bot: { owner: { type: 'workspace', workspace: true }, workspace_name: 'Test WS' } }
 
@@ -278,7 +284,7 @@ function fakeNotion() {
   await btn('가져오기').click()
   await modalTitle('노션 가져오기 완료')
   const summary = await page.textContent('.modal')
-  ok(/페이지 4개/.test(summary) && /데이터베이스 2개\(행 5개\)/.test(summary) && /파일 4개/.test(summary), 'summary: counts pages · databases · rows · files', summary)
+  ok(/페이지 4개/.test(summary) && /데이터베이스 3개\(행 5개\)/.test(summary) && /파일 4개/.test(summary), 'summary: counts pages · databases · rows · files', summary)
   ok(/form/.test(summary) && /expired\.bin/.test(summary) && /Btn/.test(summary), 'summary: lists skipped block · failed file · button property', summary)
   ok(/노션 기본 아이콘 2개/.test(summary) && /qqzx-blorp/.test(summary), 'summary: counts native icons and lists the one with no match', summary)
   ok(/Places.*map 보기는 표 보기로/.test(summary) && /Board.*옮기지 못한 조건이 있습니다\(필터\)/.test(summary), 'summary: view type fallback · dropped filter condition', summary)
@@ -299,7 +305,7 @@ function fakeNotion() {
   const one = (t) => byTitle(t)[0]
   const home = one('Home'), child = one('Child'), colp = one('Column Page'), tasks = one('Tasks'), projects = one('Projects'), loose = one('Loose')
   ok(home && child && colp && tasks && projects && loose, 'pages: all imported', d.pages.map((p) => p.title))
-  eq('pages: count added', d.pages.length - n0, 11)
+  eq('pages: count added', d.pages.length - n0, 12)
   ok(home.parent === null && loose.parent === null && projects.parent === null, 'tree: roots are top-level')
   ok(child.parent === home.id && colp.parent === home.id && tasks.parent === home.id, 'tree: sub-pages and inline DB under Home', [child.parent, colp.parent, tasks.parent, home.id])
   eq('look: emoji icon and external cover', [home.icon, home.cover], ['🏠', 'https://example.com/home-cover.jpg'])
@@ -347,6 +353,9 @@ function fakeNotion() {
   const cs = child.blocks.findIndex((b) => b.type === 'synced')
   ok(so >= 0 && hb[so].orig && hb[so + 1].html === 'Synced text' && cs >= 0 && !child.blocks[cs].orig && child.blocks[cs].sync === hb[so].sync, 'block: synced original and copy share one group', [hb[so], child.blocks[cs]])
   ok(find((b) => b.type === 'page' && b.page === child.id) && find((b) => b.type === 'database' && b.db === tasks.id), 'block: child page and inline database')
+  const notes = one('Notes')
+  eq('block: full-page database → link to its page (not spread inline in the parent)', [notes && notes.parent === colp.id, !!(notes && notes.db), colp.blocks.map((b) => b.type + ':' + (b.page || b.db || '') === 'page:' + (notes && notes.id) ? 'link' : b.type)],
+    [true, true, ['p', 'link']])
   ok(find((b) => b.type === 'p' && b.html === `<a href="#p/${child.id}" data-page="${child.id}">Child</a>`), 'block: link_to_page → page mention')
   ok(!hb.some((b) => b.type === 'file'), 'block: file that failed to download is left out')
 
@@ -449,7 +458,7 @@ function fakeNotion() {
   await page.keyboard.press('Control+z'); await page.waitForTimeout(250)
   eq('undo: one step removes the whole import', (await doc()).pages.length, n0)
   await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(250)
-  eq('redo: brings it back', (await doc()).pages.length, n0 + 11)
+  eq('redo: brings it back', (await doc()).pages.length, n0 + 12)
 
   // ---- 스크립트 API: only · parent ----
   const homeId = home.id
@@ -570,17 +579,17 @@ function fakeNotion() {
   await page.keyboard.press('End')
   await page.keyboard.type(' Z')
   await page.click('.imp-pill .imp-pv')
-  await page.waitForSelector('.modal.ni-pv')
-  await page.waitForFunction(() => /Child/.test((document.querySelector('.ni-pv-tree') || {}).textContent || ''))
-  const pv = await page.evaluate(() => ({ head: document.querySelector('.ni-pv-view h1').textContent, busy: !!document.querySelector('.ni-pv-tree .ni-pv-item .ni-pv-busy'),
-    icon: !!document.querySelector('.ni-pv-tree .ni-pv-item img[src^="data:image"]'), extra: window.__ev('EXTRA_ASSETS !== null') }))
+  await page.waitForSelector('.modal.ipv')
+  await page.waitForFunction(() => /Child/.test((document.querySelector('.ipv-tree') || {}).textContent || ''))
+  const pv = await page.evaluate(() => ({ head: document.querySelector('.ipv-view h1').textContent, busy: !!document.querySelector('.ipv-tree .ipv-item .ipv-busy'),
+    icon: !!document.querySelector('.ipv-tree .ipv-item img[src^="data:image"]'), extra: window.__ev('EXTRA_ASSETS !== null') }))
   ok(/Home/.test(pv.head) && pv.busy && pv.icon && pv.extra, 'preview: tree of what was read so far, the page still being read is marked, icons not yet in the document show', pv)
-  await page.click('.ni-pv-view .ni-pv-link:has-text("Child")')
+  await page.click('.ipv-view .ipv-link:has-text("Child")')
   await page.waitForTimeout(100)
-  const pvChild = await page.evaluate(() => [document.querySelector('.ni-pv-view h1').textContent, document.querySelector('.ni-pv-view').textContent.includes('Child body'), !!document.querySelector('.ni-pv-item.on')])
+  const pvChild = await page.evaluate(() => [document.querySelector('.ipv-view h1').textContent, document.querySelector('.ipv-view').textContent.includes('Child body'), !!document.querySelector('.ipv-item.on')])
   ok(/Child/.test(pvChild[0]) && pvChild[1] && pvChild[2], 'preview: a sub-page line opens that page, read-only', pvChild)
   await page.keyboard.press('Escape')
-  ok(!(await page.$('.modal.ni-pv')) && await ev('EXTRA_ASSETS === null'), 'preview: closes with Esc')
+  ok(!(await page.$('.modal.ipv')) && await ev('EXTRA_ASSETS === null'), 'preview: closes with Esc')
   await page.waitForSelector('.imp-pill.done', { timeout: 20000 })
   N.delay.delete(QKEY)
   eq('fold: when done it does not move away from the page being edited', await page.evaluate(() => location.hash), '#p/' + homeId)
