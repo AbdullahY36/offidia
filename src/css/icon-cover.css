@@ -19,6 +19,7 @@
 .emoji-grid{display:grid;grid-template-columns:repeat(10,1fr)}
 .emoji-grid button{border:0;background:none;font-size:20px;height:32px;border-radius:5px;cursor:pointer;padding:0;line-height:1}
 .emoji-grid button:hover,.emoji-grid button.kb{background:var(--hover)}
+.epick .ep-credit{font-size:11px;color:var(--faint);padding:10px 2px 4px}
 .epick .ep-up{padding:14px 12px;display:flex;flex-direction:column;gap:8px}
 .epick .ep-up .row{display:flex;gap:6px}
 .epick .ep-up button{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:5px 12px;cursor:pointer}

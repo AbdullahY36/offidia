@@ -106,7 +106,7 @@ const btnFill = (s) => str(s).replace(/\{\{\s*(날짜|date|시간|time)\s*\}\}/g
 function buttonRender(el, b, edit) {
   const body = h('div', { class: 'body' },
     h('button', { class: 'ubtn', title: (b.actions || []).map((a, i) => `${i + 1}. ${BTN_ACTIONS[a.type].label}`).join('\n') || null, onclick: () => runButton(b.id) },
-      b.icon ? h('span', null, b.icon) : null, h('span', null, b.label || '새 버튼')))
+      b.icon ? h('span', null, emojiNode(b.icon)) : null, h('span', null, b.label || '새 버튼')))
   if (edit) body.append(h('button', { class: 'ubtn-cfg', title: '버튼 설정', onclick: () => openButtonConfig(b.id) }, svgIcon('settings')))
   if (edit && b.editing != null) body.append(h('span', { class: 'ubtn-tpl' }, `${b.editing + 1}단계의 템플릿 편집 중 — 아래 블록들이 버튼을 누를 때 삽입됩니다`,
     h('button', { onclick: () => commit(() => tplFinish(curPage(), b)) }, '완료')))

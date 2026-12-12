@@ -3,7 +3,7 @@
 // 글꼴마다 폭과 모양이 다른 기호·이모지 대신 같은 크기·같은 굵기여서 메뉴와 단추의 글자가 한 줄로 맞는다.
 //  - svgIcon(name)     이름으로 <svg class="icn"> 하나
 //  - uiIcon(v)         메뉴 · 사이드바 등의 icon 값: 노드는 그대로, 아이콘 이름이나 아는 기호는 SVG,
-//                      그 밖(사용자 페이지의 이모지 아이콘 등)은 글자 그대로
+//                      그 밖(사용자 페이지의 이모지 아이콘 등)은 emojiNode(twemoji.js): 이모지 그림 또는 글자 그대로
 //  - ico(label)        '🗑 삭제'처럼 기호로 시작하는 단추 글을 [아이콘 칸, '삭제']로 나눈다
 //                      (기호는 글자만 쓰는 곳 — 내보내기, 알림 — 에도 쓰이므로 소스에는 기호로 둔다)
 //  - withIcon(name, …) [아이콘 칸, …글]
@@ -58,7 +58,7 @@ function uiIcon(v) {
   if (v == null || v === '' || v === false) return null
   if (typeof v !== 'string') return v
   const name = iconName(v)
-  return name ? svgIcon(name) : v
+  return name ? svgIcon(name) : emojiNode(v)
 }
 /** '🗑 삭제' → ['trash-2', '삭제'] (기호로 시작하지 않으면 null) */
 function splitGlyph(s) {

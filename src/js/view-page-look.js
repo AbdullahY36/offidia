@@ -51,10 +51,10 @@ function setPageLook(id, key, val) {
   commit(() => { const q = pageById(id); if (!q) return; if (val) q[key] = val; else delete q[key] })
 }
 
-// 아이콘: 이모지는 글자 그대로, 이미지는 <img>
+// 아이콘: 이모지는 Twemoji 그림(emojiNode — 묶음에 없으면 글자 그대로), 이미지는 <img>
 const isIconImg = (s) => /^(asset:|data:image\/|https?:)/i.test(str(s))
 function iconNode(icon) {
-  if (!isIconImg(icon)) return icon
+  if (!isIconImg(icon)) return emojiNode(icon)
   const src = safeSrc(resolveSrc(icon))
   return src ? h('img', { class: 'icon-img', src, alt: '', draggable: 'false', referrerpolicy: 'no-referrer' }) : '🖼'
 }
@@ -64,7 +64,9 @@ function setMentionIcon(a, p) {
   const img = p && isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) : ''
   a.dataset.icon = !p ? '⚠️' : img ? '' : iconText(p.icon, p.db ? '🗂️' : '📄')
   a.classList.toggle('img-icon', !!img)
-  if (img) a.style.setProperty('--mi', `url("${img.replace(/["\\\s]/g, (c) => encodeURIComponent(c))}")`); else a.style.removeProperty('--mi')
+  a.classList.remove('emo-icon')
+  if (img) a.style.setProperty('--mi', `url("${img.replace(/["\\\s]/g, (c) => encodeURIComponent(c))}")`)
+  else if (!mentionEmoji(a, a.dataset.icon)) a.style.removeProperty('--mi')
 }
 /** 아이콘으로 올린 이미지는 가운데를 정사각형으로 잘라 작게 줄여 담는다. */
 async function iconToAsset(file) {
@@ -95,7 +97,7 @@ function updateFavicon(p) {
   let href = favBase
   if (p && p.icon) {
     href = isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) || favBase
-      : 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${escapeHtml(p.icon)}</text></svg>`)
+      : emojiSrc(p.icon) || 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${escapeHtml(p.icon)}</text></svg>`)
   }
   if (link.getAttribute('href') !== href) link.setAttribute('href', href)
 }

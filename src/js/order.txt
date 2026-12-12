@@ -2,6 +2,8 @@
 core-base.js
 icons-data.js
 icons.js
+twemoji-data.js
+twemoji.js
 core-fileformat.js
 core-sanitize.js
 core-model.js

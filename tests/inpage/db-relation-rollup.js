@@ -4,6 +4,8 @@
   const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.stringify(want); out.push((g === w ? 'ok   ' : 'FAIL ') + name + (g === w ? '' : ` got ${g} want ${w}`)) }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s))
+  /** 글자 + 이모지 그림(img.emo)의 alt — 이모지 아이콘은 Twemoji 그림으로 그려진다 */
+  const textOf = (el) => { const c = el.cloneNode(true); c.querySelectorAll('img[alt]').forEach((i) => i.replaceWith(i.alt)); return c.textContent }
   const click = (el) => { if (!el) throw new Error('no element to click'); el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); el.click() }
   const setSel = (sel, v) => { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })) }
   const setInp = (inp, v) => { inp.focus(); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })) }
@@ -31,7 +33,7 @@
     E('closePop()')
     // 행 고르기
     click(cell('T', 'r1', relId)); await sleep(30)
-    ok('rel pop rows', $$('.dbpop .olist.rel .oi').map((x) => x.textContent), ['📄알파', '📄베타'])
+    ok('rel pop rows', $$('.dbpop .olist.rel .oi').map(textOf), ['📄알파', '📄베타'])
     click($$('.dbpop .olist.rel .oi')[0]); await sleep(30)
     click($$('.dbpop .olist.rel .oi')[1]); await sleep(30)
     ok('rel value', pg('r1').props[relId], ['p1', 'p2'])
