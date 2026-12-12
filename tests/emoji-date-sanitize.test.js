@@ -56,6 +56,8 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w03b-2', title: 
   await typeIn('b1', '@')
   r = await ev(() => document.querySelector('.menu').textContent)
   ok(r.includes('오늘') && r.includes('내일') && r.includes('어제') && r.includes('페이지 링크'), '@ menu has pages + dates', r)
+  const initialMention = await ev(() => [...document.querySelectorAll('.menu .sec, .menu .item.active')].map((el) => el.textContent.trim()))
+  ok(initialMention[0] === '날짜' && initialMention[1].startsWith('오늘') && initialMention[2] === '페이지 링크', '@ menu puts dates and the default Today choice before page links', initialMention)
   await page.keyboard.type('오늘'); await w(120)
   r = await ev(() => { const a = document.querySelector('.menu .item.active'); return (a.querySelector('.ic svg') ? a.querySelector('.ic svg').dataset.icon + ':' : '') + a.querySelector('.lb').textContent }); ok(r.startsWith('calendar:오늘'), '@오늘 date first', r)
   await page.keyboard.press('Enter'); await w(150)

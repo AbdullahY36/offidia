@@ -52,8 +52,8 @@ function linkItems(q, ctx) {
   const out = [{ section: ctx.block ? tt('페이지 링크 블록') : tt('페이지 링크') },
     ...found.map(([p]) => ({ page: p.id, label: p.title || tt('제목 없음'), icon: pageIcon(p), hint: pathHint(p) || null, action: () => pickLink(ctx, p.id) }))]
   if (ctx.trig === '@') {
-    const days = mentionDateItems(q, ctx) // 날짜 칩: 날짜 글자를 치는 중이면 맨 위에
-    if (days.length) { if (ql) out.unshift({ section: tt('날짜') }, ...days); else out.push({ section: tt('날짜') }, ...days) }
+    const days = mentionDateItems(q, ctx)
+    if (days.length) out.unshift({ section: tt('날짜') }, ...days)
   }
   if (ql) out.push({ section: tt('새로 만들기') }, { label: tt('“{title}” 새 페이지', { title: q.trim() }), icon: '＋', hint: tt('이 페이지 아래에 만들고 링크'), action: () => pickLink(ctx, null, q.trim()) })
   return out
