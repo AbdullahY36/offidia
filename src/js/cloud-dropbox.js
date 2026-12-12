@@ -36,8 +36,8 @@ async function dbxUpload(arg, text, what) {
     headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': dbxArg(arg) }, body: text }))
   return dbxMeta(dbxCheck(res, what).json())
 }
-async function dbxStat(ref) {
-  const m = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_API + '/2/files/get_metadata', { method: 'POST',
+async function dbxStat(ref, signal) {
+  const m = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_API + '/2/files/get_metadata', { method: 'POST', signal,
     headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ path: ref.id }) })), tt('파일 정보', null, 'op')).json()
   if (!isObj(m) || m['.tag'] !== 'file') throw cloudError('NotFoundError', tt('Dropbox에서 파일을 찾을 수 없습니다'))
   return dbxMeta(m)
@@ -103,12 +103,12 @@ CLOUD.dropbox = {
     return all.filter((e) => isObj(e) && e['.tag'] === 'file' && /\.html?$/i.test(str(e.name))).map(dbxMeta).sort((a, b) => b.modified - a.modified)
   },
   stat: dbxStat,
-  async read(ref) {
-    const res = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/download', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT,
+  async read(ref, known, signal) {
+    const res = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/download', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT, signal,
       headers: { Authorization: 'Bearer ' + tok, 'Dropbox-API-Arg': dbxArg({ path: ref.id }) } })), tt('내려받기', null, 'op'))
     let m = null
     try { m = JSON.parse(res.headers.get('dropbox-api-result')) } catch { /* 머리글이 없으면 정보를 따로 묻는다 */ }
-    return { text: res.body, ...(isObj(m) && m.rev ? dbxMeta(m) : await dbxStat(ref)) }
+    return { text: res.body, ...(isObj(m) && m.rev ? dbxMeta(m) : await dbxStat(ref, signal)) }
   },
   /** 마지막으로 본 버전(rev)일 때만 쓴다. 그 사이 바뀌었으면 ConflictError */
   write(ref, text, rev) {

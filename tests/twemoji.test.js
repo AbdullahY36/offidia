@@ -30,6 +30,7 @@ const H = require('./lib/harness'), { ok } = H
   await page.fill('.ep-search input', '로켓')
   await page.click('.emoji-grid button[title*="로켓"]')
   await page.waitForSelector('.page-icon img.emo')
+  await page.waitForFunction(() => document.querySelector('.page-icon').getAnimations().length === 0) // 움직임을 켜면 아이콘이 튀어 오르는 중
   const pi = await page.evaluate(() => { const i = document.querySelector('.page-icon img.emo'); return { alt: i.alt, w: Math.round(i.getBoundingClientRect().width), fav: document.querySelector('link[rel=icon]').href === i.src, crumb: !!document.querySelector('.crumbs img.emo[alt="🚀"]') } })
   ok(pi.alt === '🚀' && pi.w >= 48 && pi.fav && pi.crumb, '페이지 아이콘 · 이동 경로 · 탭 아이콘이 같은 그림', pi)
 

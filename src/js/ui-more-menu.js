@@ -125,6 +125,7 @@ function openMoreMenu(anchor) {
     F.handle && !F.handle.cloud ? { label: tt('파일 연결 끊기'), icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast(tt('파일 연결을 끊었습니다')) } }
       : !F.handle && hasFsa && { label: tt('이 HTML 파일에 연결…'), icon: '🔗', hint: tt('실시간 저장'), action: async () => { if (await connectFlow()) setMode('edit') } },
     cloudMenuItem(), // 클라우드에 연결… / 클라우드 연결 끊기
+    cloudAutoMenuItem(), // 열 때 클라우드에 바로 연결(이어 둔 파일이 있을 때)
     { section: tt('설정') },
     ...moreMenuExtra(anchor),
   ].filter(Boolean), { keyboard: true })

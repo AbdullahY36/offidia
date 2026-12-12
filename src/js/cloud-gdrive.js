@@ -45,8 +45,8 @@ async function gdCall(url, opt, what) {
   return gdCheck(res, what)
 }
 const gdFile = (id) => GD_API + '/files/' + encodeURIComponent(id)
-async function gdStat(ref) {
-  const m = (await gdCall(gdFile(ref.id) + '?fields=' + GD_FIELDS, {}, tt('파일 정보', null, 'op'))).json()
+async function gdStat(ref, signal) {
+  const m = (await gdCall(gdFile(ref.id) + '?fields=' + GD_FIELDS, { signal }, tt('파일 정보', null, 'op'))).json()
   if (!isObj(m) || m.trashed) throw cloudError('NotFoundError', tt('Google Drive에서 파일을 찾을 수 없습니다(휴지통?)'))
   return gdMeta(m)
 }
@@ -126,11 +126,11 @@ CLOUD.gdrive = {
   },
   stat: gdStat,
   /** 내려받은 뒤 버전을 다시 보고, 그 사이 바뀌었으면 한 번 더 받는다(내용과 버전을 맞춘다) */
-  async read(ref, known) {
+  async read(ref, known, signal) {
     let want = known && known.rev
     for (let i = 0; ; i++) {
-      const res = await gdCall(gdFile(ref.id) + '?alt=media', { timeout: CLOUD_UPLOAD_TIMEOUT }, tt('내려받기', null, 'op'))
-      const m = await gdStat(ref)
+      const res = await gdCall(gdFile(ref.id) + '?alt=media', { timeout: CLOUD_UPLOAD_TIMEOUT, signal }, tt('내려받기', null, 'op'))
+      const m = await gdStat(ref, signal)
       if (!want || m.rev === want || i >= 2) return { text: res.body, ...m }
       want = m.rev
     }

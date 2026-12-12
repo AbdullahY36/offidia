@@ -2,13 +2,14 @@
 // 가짜 서버는 실제 API의 모양을 따른다: Dropbox는 PKCE 코드 교환 · rev 조건부 업로드(409 path/conflict) · Dropbox-API-Arg 머리글,
 // Google은 기기 코드(authorization_pending → 허용) · headRevisionId · media/multipart 업로드.
 // 확인하는 것: 로그인, 새로 올리기, 편집 → 실시간 업로드, 다른 기기의 수정 반영, 충돌(두 갈래), 토큰 갱신,
-// 로그인 만료 → 끊고 임시본 → 다시 로그인, 새로고침 뒤 저절로 다시 잇기, 다른 문서 열기, 토큰이 문서 · 파일에 새지 않음.
+// 로그인 만료 → 끊고 임시본 → 다시 로그인, 새로고침 뒤 띠에서 묻고 잇기 · 자동 연결과 [중단] · 못 이으면 [다시 시도],
+// 다른 문서 열기, 토큰이 문서 · 파일에 새지 않음.
 const H = require('./lib/harness'), { ok, eq } = H
 const crypto = require('crypto')
 const APP_KEY = 'dbx-app-key-test'
 const GID = 'test-client.apps.googleusercontent.com', GSECRET = 'GOCSPX-test-secret'
 const GID_WEB = 'web-client.apps.googleusercontent.com' // 있는 클라이언트지만 유형이 "웹 애플리케이션"
-const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (400|401|404|409|428)/
+const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (400|401|404|409|428|503)/
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, dropbox-api-arg, x-upload-content-type',
   'access-control-allow-methods': 'GET, POST, PATCH, PUT, OPTIONS', 'access-control-expose-headers': 'dropbox-api-result, location' }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -24,7 +25,8 @@ function withDoc(html, doc) { const i = html.indexOf(DOC_OPEN) + DOC_OPEN.length
 
 // ---- 가짜 Dropbox ----
 function fakeDropbox() {
-  const D = { files: new Map(), seq: 1, access: new Set(), refresh: new Set(), codes: new Map(), log: [], beforeUpload: null }
+  // delay: 토큰 밖 요청을 이만큼 늦게 답한다(잇는 중 띠를 보려고) · down: 503으로 답한다(잠시 장애)
+  const D = { files: new Map(), seq: 1, access: new Set(), refresh: new Set(), codes: new Map(), log: [], beforeUpload: null, delay: 0, down: false }
   const rev = () => (D.seq++).toString(16).padStart(9, '0')
   const meta = (f) => ({ '.tag': 'file', id: f.id, name: f.name, path_lower: '/' + f.name.toLowerCase(), path_display: '/' + f.name, rev: f.rev,
     size: Buffer.byteLength(f.content), server_modified: new Date(f.mtime).toISOString().replace(/\.\d+Z$/, 'Z') })
@@ -56,6 +58,8 @@ function fakeDropbox() {
       }
       return send(route, 400, { error: 'unsupported_grant_type' })
     }
+    if (D.delay) await sleep(D.delay)
+    if (D.down) return send(route, 503, 'service unavailable')
     if (!D.access.has(auth)) return send(route, 401, { error_summary: 'expired_access_token/..', error: { '.tag': 'expired_access_token' } })
     const json = () => { try { return JSON.parse(req.postData() || 'null') } catch { return null } }
     if (path === '/2/users/get_current_account') return send(route, 200, { email: 'me@example.com', name: { display_name: 'Me' } })
@@ -83,6 +87,9 @@ function fakeDropbox() {
     }
     return send(route, 404, { error_summary: 'unknown endpoint' })
   }
+  // 페이지가 [중단]으로 요청을 끊었으면 늦게 답할 곳이 없다: 그 fulfill 실패는 적어 두고 넘어간다
+  const answer = D.handle
+  D.handle = (route) => answer(route).catch((e) => { D.lateErrors = (D.lateErrors || 0) + 1; if (!D.delay) throw e })
   return D
 }
 
@@ -331,13 +338,108 @@ function fakeGoogle() {
   eq('no leak: tokens/app key not in doc, docText, serialized file', leak, [])
   ok(!secrets.some((x) => f.content.includes(x)), 'no leak: tokens/app key not in the cloud file')
 
-  // ---- 새로고침: 로컬 사본은 처음 그대로 → 클라우드의 최신 내용을 불러와 묻지 않고 다시 잇는다 ----
+  // ---- 새로고침: 바로 잇지 않고 띠에서 묻는다(이으면 화면이 클라우드 내용으로 바뀌므로) ----
+  const bar = () => page.evaluate(() => { const b = document.querySelector('.banner'); return b.hidden ? '' : b.dataset.kind || '?' })
+  const barText = () => page.evaluate(() => document.querySelector('.banner').textContent)
+  const metaCalls = () => D.log.filter((l) => l.path === '/2/files/get_metadata').length
+  let m0 = metaCalls()
   await page.reload()
   await page.waitForFunction(() => !!window.offidia)
-  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'reload: reconnects to Dropbox without asking')
-  ok((await docStr()).includes('MARK-DRAFT'), 'reload: shows the latest cloud content (local copy was stale)')
-  eq('reload: no dialog', await page.evaluate(() => !!document.querySelector('.modal-back')), false)
-  ok(await until(() => page.evaluate(() => document.body.classList.contains('editing')), 3000), 'reload: edit mode resumes')
+  await page.waitForSelector('.banner[data-kind="cloud-ask"]')
+  ok(/Dropbox · 내 노트\.html에 이어져 있습니다/.test(await barText()), 'reload: banner asks before connecting, naming the cloud file', await barText())
+  await page.waitForTimeout(300)
+  eq('reload: not connected while asking', (await status()).connected, false)
+  eq('reload: no request to the cloud before answering', metaCalls(), m0)
+  ok(!(await docStr()).includes('MARK-DRAFT'), 'reload: page keeps this file\'s own (stale) content while asking')
+  eq('reload: no modal', await page.evaluate(() => !!document.querySelector('.modal-back')), false)
+  ok(await page.evaluate(() => !document.querySelector('.cl-bar-auto').checked), 'ask: "다음부터 묻지 않고 연결" is off by default')
+  await page.screenshot({ path: H.tmp('shot-cloud-ask.png'), clip: { x: 0, y: 0, width: 1300, height: 110 } })
+  // 묻지 않기를 고르고 연결 → 잇는 동안 진행 상황과 [중단] → 클라우드의 최신 내용
+  D.delay = 500
+  await page.check('.cl-bar-auto')
+  await page.click('.banner button.primary')
+  await page.waitForSelector('.banner[data-kind="cloud-busy"] .cl-bar-stop')
+  ok(/Dropbox · 내 노트\.html에 연결하는 중…/.test(await barText()) && /파일 정보 확인|최신 내용 내려받기/.test(await barText()), 'connect: banner shows progress and the current step', await barText())
+  ok(await page.evaluate(() => !!document.querySelector('.banner .cl-spin')), 'connect: spinner shown')
+  await page.screenshot({ path: H.tmp('shot-cloud-busy.png'), clip: { x: 0, y: 0, width: 1300, height: 110 } })
+  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'connect: reconnects to Dropbox after the user says yes')
+  D.delay = 0
+  ok((await docStr()).includes('MARK-DRAFT'), 'connect: shows the latest cloud content (local copy was stale)')
+  eq('connect: banner gone', await bar(), '')
+  ok(/최신 내용을 불러왔습니다/.test(await toastText()), 'connect: toast says the latest content was loaded', await toastText())
+  ok(await until(() => page.evaluate(() => document.body.classList.contains('editing')), 3000), 'connect: edit mode resumes')
+  eq('connect: "connect without asking" remembered on the link', (await ls('offidia:cloud-link:' + homeId)).auto, true)
+
+  // ---- 다시 새로고침: 묻지 않고 잇되, 띠에 진행 상황과 [중단] → 중단하면 이 파일의 내용에 머문다 ----
+  D.delay = 1500
+  await page.reload()
+  await page.waitForFunction(() => !!window.offidia)
+  await page.waitForSelector('.banner[data-kind="cloud-busy"] .cl-bar-stop')
+  ok(true, 'auto: connects without asking, with progress and a stop button')
+  await page.click('.banner .cl-bar-stop')
+  eq('stop: banner hidden at once', await bar(), '')
+  ok(/다음에 열 때는 연결할지 먼저 묻습니다/.test(await toastText()), 'stop: toast says it will ask next time', await toastText())
+  await page.waitForTimeout(1900) // 끊은 요청에 늦게 온 답이 화면을 바꾸지 않는지
+  eq('stop: still not connected', (await status()).connected, false)
+  ok(!(await docStr()).includes('MARK-DRAFT'), 'stop: page was not replaced by the cloud content')
+  eq('stop: auto-connect turned off', (await ls('offidia:cloud-link:' + homeId)).auto, undefined)
+  ok(!!(await ls('offidia:cloud-link:' + homeId)), 'stop: link itself kept')
+  eq('stop: stays in view mode', await page.evaluate(() => document.body.classList.contains('editing')), false)
+  D.delay = 0
+
+  // ---- 그다음 열 때는 다시 묻는다. 묻지 않기를 고르지 않고 연결 ----
+  await page.reload()
+  await page.waitForFunction(() => !!window.offidia)
+  await page.waitForSelector('.banner[data-kind="cloud-ask"]')
+  ok(true, 'after stop: asks again on the next open')
+  await page.click('.banner button.primary')
+  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'ask again: connects')
+  eq('ask again: auto stays off', (await ls('offidia:cloud-link:' + homeId)).auto, undefined)
+  await fast()
+
+  // ---- ⋯ 메뉴: 열 때 바로 연결 켜기 ----
+  await openMore()
+  const autoItem = await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('열 때 클라우드에 바로 연결')); return it && it.getAttribute('aria-checked') })
+  eq('menu: auto-connect toggle shown, off', autoItem, null)
+  await page.click('.menu .item:has-text("열 때 클라우드에 바로 연결")')
+  eq('menu: toggle turns auto-connect on', (await ls('offidia:cloud-link:' + homeId)).auto, true)
+  await openMore()
+  eq('menu: toggle now checked', await page.getAttribute('.menu .item:has-text("열 때 클라우드에 바로 연결")', 'aria-checked'), 'true')
+  await page.keyboard.press('Escape')
+
+  // ---- 자동 연결이 실패하면(잠시 장애) 띠에 이유와 [다시 시도] ----
+  D.down = true
+  await page.reload()
+  await page.waitForFunction(() => !!window.offidia)
+  await page.waitForSelector('.banner[data-kind="cloud-fail"]')
+  ok(/Dropbox · 내 노트\.html에 연결하지 못했습니다\. Dropbox가 잠시 응답하지 않습니다/.test(await barText()), 'fail: banner says why', await barText())
+  eq('fail: retry button', await page.textContent('.banner button.primary'), '다시 시도')
+  await page.screenshot({ path: H.tmp('shot-cloud-fail.png'), clip: { x: 0, y: 0, width: 1300, height: 110 } })
+  D.down = false
+  await page.click('.banner button.primary')
+  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'fail: 다시 시도 connects once the cloud is back')
+  eq('fail: banner gone after connecting', await bar(), '')
+
+  // ---- 자동 연결인데 로그인이 풀려 있으면: 묻지 않으니 띠에 [로그인…] → 누르면 로그인 뒤 같은 파일에 잇는다 ----
+  await page.evaluate(() => localStorage.removeItem('offidia:cloud-auth:dropbox'))
+  m0 = metaCalls()
+  await page.reload()
+  await page.waitForFunction(() => !!window.offidia)
+  await page.waitForSelector('.banner[data-kind="cloud-fail"]')
+  ok(/다시 로그인해야 합니다/.test(await barText()), 'logged out: banner says a sign-in is needed', await barText())
+  eq('logged out: button is 로그인…', await page.textContent('.banner button.primary'), '로그인…')
+  eq('logged out: no login dialog until asked', await page.evaluate(() => !!document.querySelector('.modal-back')), false)
+  await page.click('.banner button.primary')
+  await page.waitForSelector('.modal.cl-modal')
+  eq('logged out: dialog preselects Dropbox', await page.inputValue('.cl-provider'), 'dropbox')
+  eq('logged out: banner hidden while the dialog leads', await bar(), '')
+  await primary()
+  await page.waitForSelector('.modal .cl-code-in')
+  D.codes.set('CODE-3', new URL(await page.getAttribute('.modal .cl-open', 'href')).searchParams.get('code_challenge'))
+  await page.fill('.cl-code-in', 'CODE-3')
+  await primary()
+  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'logged out: signs in and reconnects to the same file')
+  eq('logged out: still one file, auto kept', [D.files.size, (await ls('offidia:cloud-link:' + homeId)).auto], [1, true])
   await fast()
 
   // ---- 연결 끊기 ----
@@ -433,10 +535,13 @@ function fakeGoogle() {
   ok(await until(async () => { const s = await gdoc(); return s.includes('MARK-G-OTHER') && !s.includes('MARK-G-MINE') }), 'google conflict: 파일 내용 불러오기 shows the other device\'s version')
   await gev('startPolling()')
 
-  // 새로고침: 이 파일(g.html)의 문서는 시작 문서인데, 이어 둔 Drive 문서를 묻지 않고 불러온다
+  // 새로고침: 이 파일(g.html)의 문서는 시작 문서다. 띠에서 묻고, 연결하면 이어 둔 Drive 문서를 불러온다
   await gp.reload()
   await gp.waitForFunction(() => !!window.offidia)
-  ok(await until(async () => (await gp.evaluate(() => window.offidia.status().cloud)) === 'gdrive', 10000), 'google reload: reconnects without asking')
+  await gp.waitForSelector('.banner[data-kind="cloud-ask"]')
+  eq('google reload: asks first, start document still shown', await gp.evaluate(() => window.offidia.doc().docId), gHome)
+  await gp.click('.banner button.primary')
+  ok(await until(async () => (await gp.evaluate(() => window.offidia.status().cloud)) === 'gdrive', 10000), 'google reload: reconnects after the user says yes')
   eq('google reload: the linked Drive document is loaded', await gp.evaluate(() => window.offidia.doc().docId), 'drive-doc-1')
   ok((await gdoc()).includes('MARK-G-OTHER'), 'google reload: latest Drive content')
   eq('google reload: no dialog', await gp.evaluate(() => !!document.querySelector('.modal-back')), false)

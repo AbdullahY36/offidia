@@ -130,7 +130,7 @@ function initPageLook() {
   // ⋯ 메뉴를 누르는 순간 선택이 풀리므로(블록 선택), 단어 수에 쓸 선택 영역을 미리 잡아 둔다
   document.addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('.topbar')) selSnap = { at: Date.now(), sel: grabSelection() } }, true)
 }
-/** renderPage가 부른다: 글꼴·너비 클래스, 커버, "커버 추가" 버튼, 잠김 표시 */
+/** renderPage가 부른다: 글꼴·너비 클래스, 커버, 잠김 표시("커버 추가" 단추는 제목 위 단추 줄 — view-page.js pageTools) */
 function applyPageLook(p, edit) {
   initPageLook()
   const cl = ui.page.classList
@@ -142,11 +142,6 @@ function applyPageLook(p, edit) {
   cl.toggle('has-icon', !!p.icon)
   cl.toggle('locked', !!p.locked)
   renderCover(p, edit)
-  const tools = ui.page.querySelector('.page-tools')
-  if (tools) {
-    if (S.mode === 'edit' && !edit) tools.style.visibility = 'hidden' // 잠김
-    else if (!p.cover) tools.append(h('button', { onclick: () => commit(() => { p.cover = randomCover() }) }, ico(tt('🖼 커버 추가'))))
-  }
   if (relockId !== p.id) relockId = null
   const relock = !p.locked && relockId === p.id && S.mode === 'edit'
   ui.lockBadge.hidden = !p.locked && !relock
@@ -161,8 +156,53 @@ function randomCover() {
   const names = Object.keys(COVER_PRESETS).filter((k) => !COVER_SOLIDS.includes(k))
   return 'preset:' + names[Math.floor(Math.random() * names.length)]
 }
+// 커버 연출: 같은 페이지에서 커버가 생기면 높이 0에서 펼쳐지고(아래 글은 따라 내려간다), 지우면 접혀 올라간 뒤 숨는다.
+// 다른 커버로 바꾸면 새 커버가 번지듯 들어온다. 움직임 줄이기에서는 곧바로 바뀐다.
+const COVER_SEEN = new WeakMap() // 커버 자리 → 지난번에 그린 { doc, id, cover } (문서를 새로 불러오면 연출하지 않는다)
+const COVER_ANIM = new WeakMap() // 커버 자리 → 움직이는 중인 애니메이션
+function coverStop(el) {
+  const run = COVER_ANIM.get(el)
+  if (!run) return
+  COVER_ANIM.delete(el)
+  for (const a of run) if (a) a.cancel()
+}
+function coverUnfold(el, grow) {
+  const img = el.querySelector('img')
+  if (!grow) { COVER_ANIM.set(el, [moAnim(el, [{ opacity: 0.3 }, { opacity: 1 }], { duration: 320, easing: MO_EASE_OUT })]); return }
+  const ht = el.getBoundingClientRect().height
+  if (!ht) return
+  COVER_ANIM.set(el, [
+    moAnim(el, [{ height: '0px', minHeight: '0px' }, { height: ht + 'px', minHeight: ht + 'px' }], { duration: 460, easing: MO_DRAWER }),
+    moAnim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: MO_EASE_OUT }),
+    img && moAnim(img, [{ scale: 1.08 }, { scale: 1 }], { duration: 760, easing: MO_EASE_OUT }),
+  ])
+}
+function coverFold(el) {
+  const ht = el.getBoundingClientRect().height
+  el.onpointerdown = null
+  el.classList.remove('moving')
+  for (const x of el.querySelectorAll('.cover-tools, .cover-hint')) x.remove()
+  const done = () => { el.hidden = true; el.className = 'page-cover'; el.style.background = ''; el.textContent = '' }
+  const a = ht ? moAnim(el, [{ height: ht + 'px', minHeight: ht + 'px', opacity: 1 }, { height: '0px', minHeight: '0px', opacity: 0 }], { duration: 360, easing: MO_DRAWER, fill: 'forwards' }) : null
+  if (!a) { done(); return }
+  COVER_ANIM.set(el, [a])
+  a.onfinish = () => {
+    const run = COVER_ANIM.get(el)
+    if (!run || run[0] !== a) return
+    COVER_ANIM.delete(el)
+    done()
+    a.cancel()
+  }
+}
 function renderCover(p, edit) {
   const el = ui.cover
+  const was = COVER_SEEN.get(el), cover = p.cover || ''
+  COVER_SEEN.set(el, { doc: S.doc, id: p.id, cover })
+  const samePage = !!was && was.doc === S.doc && was.id === p.id, changed = !samePage || was.cover !== cover
+  if (!changed && !cover && COVER_ANIM.has(el)) return // 접는 중에 다시 그림: 끝까지 접게 둔다
+  if (changed) coverStop(el) // 그대로면 펼치는 중인 움직임은 이어 간다(안의 그림만 새로 그린다)
+  const motion = samePage && changed && moOn()
+  if (motion && !cover && !el.hidden) { coverFold(el); return }
   el.className = 'page-cover'
   el.style.background = ''
   el.textContent = ''
@@ -183,6 +223,7 @@ function renderCover(p, edit) {
       el.append(img)
     }
   }
+  if (motion) coverUnfold(el, !was.cover)
   if (!edit) return
   const tools = h('div', { class: 'cover-tools' })
   const idle = () => tools.replaceChildren(...[

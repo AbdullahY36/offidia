@@ -9,10 +9,9 @@
 Your notes, the viewer and the editor travel together. Open the file in a browser and start writing:
 no server, no install, no account.
 
-![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-2383e2)
+[![Latest release](https://img.shields.io/github/v/release/cr545l/offidia?label=release&color=2383e2)](https://github.com/cr545l/offidia/releases/latest)
 ![One file](https://img.shields.io/badge/app-one%20HTML%20file-555)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea44f)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/cr545l7)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
@@ -22,15 +21,14 @@ no server, no install, no account.
 </div>
 
 > [!NOTE]
-> The interface is in Korean for now. The screenshots and clips below use an English sample document,
-> so you will see Korean menus next to English content. Labels are translated where they appear in this README,
-> for example **편집** (Edit) and **저장됨** (Saved).
+> The interface comes in English and Korean. It follows your browser's language; to switch, open the
+> **⋯** menu and choose **Language**.
 
 ## Why offidia
 
 - **One file is the whole app.** `offidia.html` holds the editor and your document. Copy it, mail it,
   keep it on a USB stick or in git. Whoever opens it gets both the notes and the app that edits them.
-- **It saves into itself.** In Chrome or Edge, press **✏️ 편집** (Edit) and pick the same file once.
+- **It saves into itself.** In Chrome or Edge, press **✏️ Edit** and pick the same file once.
   From then on every change is written back into the file as you type. Only the document block is
   rewritten; the app code stays byte-for-byte the same.
 - **The document is plain JSON.** It sits in a `<script type="application/offidia+json">` block, so a text
@@ -41,9 +39,6 @@ no server, no install, no account.
 
 ## Feature tour
 
-Every clip below was recorded by driving offidia with [agent-browser](https://github.com/vercel-labs/agent-browser):
-the clicks, drags, keystrokes and file uploads are real input sent to the app.
-
 ### Write in blocks
 
 Type `/` for the block menu (English names work: `/h2`, `/todo`, `/code`), or use Markdown at the start of
@@ -51,7 +46,7 @@ a line: `#`, `-`, `1.`, `[]`, `>`, `>>` (toggle), ` ``` ` and `---`. Inside a li
 `~~strike~~`, `` `code` `` and `$$math$$` turn into formatting as you type. Select text to get the
 formatting toolbar: bold, italic, underline, strike, code, highlight, link, comment, math and colors.
 
-The top bar shows **● 저장됨 · offidia.html** (Saved · offidia.html): the edit has already been written to the file.
+The top bar shows **● Saved · offidia.html**: the edit has already been written to the file.
 
 ![Typing a heading with the slash menu, a bullet with Markdown shortcuts, a to-do, then highlighting text from the toolbar and checking the to-do](docs/media/editing.gif)
 
@@ -101,13 +96,13 @@ text color) or image icons, serif or monospace fonts, small text, full width, pa
 
 ### Bring your notes in, take them out
 
-**가져오기** (Import) reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
+**Import** reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
 Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
-**노션에서…** (From Notion…) in the same dialog skips the export zip: paste the secret of a Notion internal integration
+**From Notion…** in the same dialog skips the export zip: paste the secret of a Notion internal integration
 and offidia reads the pages you shared with it straight from the Notion API, including sub-pages, databases with their
 property types and relations, and uploaded images and files. Notion's built-in icons become the closest line icon in
 the same color. The browser talks to Notion directly; there is no server in between.
-**내보내기** (Export) writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
+**Export** writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
 HTML or PDF, zipped when there is more than one file.
 
 ![Importing a Markdown file: headings, to-dos, a code block, a table and a quote become a new page](docs/media/import.gif)
@@ -117,7 +112,7 @@ HTML or PDF, zipped when there is more than one file.
 Because the document is JSON inside the file, anything that can write a file can update your notes.
 Here a small script opens the same `offidia.html` through its own file handle and rewrites only the
 document block: first it adds a task, then it marks two tasks done. The open editor checks the file every
-second, reloads the change and says **파일에서 바뀐 내용을 불러왔습니다** (Loaded the changes from the file).
+second, reloads the change and says **Loaded changes from the file**.
 If both sides changed, it asks which version to keep.
 
 ![A script adds a "Write the README" task and completes two others by editing the file; the board updates without a page refresh](docs/media/agent.gif)
@@ -129,19 +124,47 @@ If both sides changed, it asks which version to keep.
 - **Trash** for deleted pages and their sub-pages, cleaned up after 30 days by default.
 - **Templates**: meeting notes, to-do list, journal, project plan, reading list and weekly plan, plus your own pages saved as templates.
 - **Mentions**: link pages with `[[` or `@`, insert dates with `@today` or `@tomorrow` and set reminders, add emoji with `:name:`.
+- **AI chat** about the current page, plus any pages you add with `@`. It uses your own OpenAI or OpenRouter
+  API key; the key and the chat history stay in your browser and are never written into the file.
+- **Cloud saving**: connect the document to Dropbox or Google Drive and it is saved there as you type,
+  straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
 - **Undo and redo**, including imports and version restores.
 
 ## Getting started
 
-1. Download [`offidia.html`](offidia.html) from this repository.
+1. Download `offidia.html` from the [latest release](https://github.com/cr545l/offidia/releases/latest),
+   or build it yourself: clone this repository and run `node tools/build.mjs` (Node.js only, no packages).
 2. Open it in **Chrome** or **Edge**.
-3. Click **✏️ 편집** (Edit) in the top-right corner and choose the same `offidia.html` file to allow writing to it.
+3. Click **✏️ Edit** in the top-right corner and choose the same `offidia.html` file to allow writing to it.
    Your changes are now saved into the file as you type. Next time you open it, the browser only asks to confirm the permission.
 
 Firefox and Safari do not have the File System Access API, so they cannot write back into the file.
 Edit as usual and press **Ctrl+S** to download an updated copy; until then, unsaved changes are kept in the browser.
 
 To keep separate notebooks, copy the file. Each copy carries its own document.
+
+> [!TIP]
+> **Keeping your notebook in Google Drive?** Drive does not preview HTML files. Install
+> [Drive HTML Viewer](https://chromewebstore.google.com/detail/drive-html-viewer/ekibjoidfdomfnaifepmdnjloapjmknl)
+> for Chrome and `offidia.html` opens rendered right in Drive, so you can use your notes without downloading the file first.
+
+## Updating
+
+When a newer release is out, a **New version 1.5.0** badge appears in the top bar.
+Click it to read the release notes, then press **Update**:
+
+- If the page is connected to its file (Chrome or Edge), offidia downloads the new app, puts your current
+  document into it, writes the result back into the same file and reopens it. Only the app part changes;
+  your notes come along as they are, including edits that were not saved yet.
+- If the page is not connected yet, the browser first asks for write access to the file, the same way
+  **✏️ Edit** does.
+- In Firefox and Safari, or when the page was opened from a web address, you get a new `offidia.html`
+  with your document inside. Replace your old file with it.
+
+offidia asks GitHub for the latest release a few seconds after it opens, at most once every 12 hours,
+and remembers the answer, so the badge also shows offline. You can turn this off in the update dialog
+(**⋯ › Check for updates**). If the download fails, get `offidia.html` from the releases
+page and choose it with **From a downloaded file…**.
 
 ## Keyboard shortcuts
 
@@ -178,7 +201,7 @@ Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead o
 </script>
 ```
 
-- Every `<` inside the JSON is written as `<`, so the block can never close itself early.
+- Every `<` inside the JSON is written as `\u003c`, so the block can never close itself early.
 - A page is `{ "id", "title", "icon", "parent", "blocks": [...] }`. A database is a page with a `db` field
   (`{ "props", "views" }`); its child pages are the rows, with their values in `props`.
 - Blocks look like `{ "type": "p", "html": "…" }`, `{ "type": "code", "text": "…", "lang": "js" }` or
@@ -189,7 +212,7 @@ Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead o
 ### `window.offidia`
 
 ```js
-offidia.version            // '1.4.0'
+offidia.version            // '1.4.41': major.minor.revision
 offidia.doc()              // a deep copy of the document
 offidia.loadDoc(json)      // replace the whole document (can be undone)
 offidia.setMode('edit')    // or 'view'
@@ -202,7 +225,7 @@ offidia.importFiles(files) // import File objects, like the Import dialog
 
 ## Development
 
-The `offidia.html` at the root is a build output. Edit the files in `src/` and rebuild.
+`offidia.html` is a build output and is not committed. Edit the files in `src/` and rebuild.
 
 ```text
 src/
@@ -215,6 +238,8 @@ tools/
   split.mjs     offidia.html → src/ (for changes that arrive as a single file)
   test.mjs      runs tests/*.test.js in headless Chromium
   icons.mjs     regenerates the bundled Lucide icons (the UI subset, and with tags.json the full page-icon set)
+  release.mjs   publishes a GitHub release (the Publish command)
+  release-notes.mjs  release notes: from commit subjects, or written by OpenAI in GitHub Actions
 ```
 
 ```bash

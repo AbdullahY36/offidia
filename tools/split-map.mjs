@@ -31,6 +31,7 @@ export const css = [
   ['search.css', '/* ---- 검색 필터'],
   ['trash-template-history.css', '/* ---- 휴지통', { optional: true }],
   ['export-import.css', '/* ---- 내보내기·가져오기'],
+  ['app-update.css', '/* ---- 앱 업데이트', { optional: true }],
   ['db-base.css', '/* ---- 데이터베이스'],
   ['db-view-table.css', '/* 표 */'],
   ['db-view-board.css', '/* 보드 */'],
@@ -155,6 +156,7 @@ export const js = [
   ['sync-connect.js', '// ---- 연결: 파일 핸들'],
   // G. 모드, 저장, 대화상자, 검색, 내보내기·가져오기, 부팅
   ['app-mode-save.js', '// G. 모드, 저장'],
+  ['app-update.js', '// 앱 업데이트: GitHub 릴리즈', { optional: true }],
   ['ui-dialog.js', '// ---- 대화상자와 알림'],
   ['search.js', '// ---- 검색 ('],
   ['ui-more-menu.js', '// ---- 더 보기 메뉴'],

@@ -207,6 +207,39 @@ async function cloudChooseFile(id) {
   try { return cloudHandle(id, await P.create(fname, html)) } catch (e) { toast(cloudErrMsg(e), 5000); return null }
 }
 
+// ---- 다시 잇기 띠: 묻기 · 진행 · 실패 (cloud-core.js의 cloudStartup · cloudResume이 띄운다) ----------
+const cloudTarget = (link) => CLOUD[link.p].name + ' · ' + link.name
+const cloudBarOn = () => /^cloud-/.test(bannerKind())
+function cloudBarHide() { if (cloudBarOn()) hideBanner() }
+/** 열 때 묻기: 이 파일이 이어 둔 클라우드 파일에 지금 이을까? */
+function cloudAskBar(link) {
+  const auto = h('input', { type: 'checkbox', class: 'cl-bar-auto' })
+  showBanner('cloud-ask', [h('span', { class: 'cl-bar-ic' }, svgIcon('cloud')),
+    h('span', { class: 'grow' }, ttParts('이 파일은 {target}에 이어져 있습니다. 연결하면 화면이 클라우드의 최신 내용으로 바뀌고, 편집 내용이 실시간으로 저장됩니다.', { target: h('b', null, cloudTarget(link)) })),
+    h('label', { class: 'cl-bar-check' }, auto, tt('다음부터 묻지 않고 연결')),
+    h('button', { onclick: () => {
+      cloudBarHide(); cloudDeclined = true; cloudWantEdit = false
+      toast(tt('클라우드에 연결하지 않고 이 파일의 내용을 보여 줍니다. ✏️ 편집을 누르면 연결합니다.'), 4500)
+    } }, tt('나중에')),
+    h('button', { class: 'primary', onclick: () => { void cloudResume(true, auto.checked ? { setAuto: true } : {}) } }, tt('연결'))])
+}
+/** 잇는 동안: 무엇을 하는지와 [중단]. 단계만 바뀌면 글만 고친다 */
+function cloudBusyBar(link, step, size) {
+  const what = step === 'read' ? (size ? tt('최신 내용 내려받기 · {size}', { size: cloudSize(size) }) : tt('최신 내용 내려받기')) : tt('파일 정보 확인')
+  const cur = bannerKind() === 'cloud-busy' && $('.cl-bar-step', ui.banner)
+  if (cur) { cur.textContent = what; return }
+  showBanner('cloud-busy', [h('span', { class: 'cl-spin', 'aria-hidden': 'true' }),
+    h('span', { class: 'grow', role: 'status' }, ttParts('{target}에 연결하는 중…', { target: h('b', null, cloudTarget(link)) }), ' ', h('span', { class: 'cl-bar-step' }, what)),
+    h('button', { class: 'cl-bar-stop', onclick: cloudStop }, svgIcon('x'), tt('중단'))])
+}
+/** 묻지 않고 잇다가 못 이었다: 이유와 [다시 시도](로그인이 필요하면 [로그인…]). 다시 시도는 물어 가며 잇는다 */
+function cloudFailBar(link, msg, login = false) {
+  showBanner('cloud-fail', [h('span', null, svgIcon('triangle-alert')),
+    h('span', { class: 'grow' }, ttParts('{target}에 연결하지 못했습니다.', { target: h('b', null, cloudTarget(link)) }), ' ', msg),
+    h('button', { onclick: () => { cloudBarHide(); cloudDeclined = true; cloudWantEdit = false } }, tt('닫기')),
+    h('button', { class: 'primary', onclick: () => { void cloudResume(true) } }, login ? tt('로그인…') : tt('다시 시도'))])
+}
+
 // ---- ⋯ 메뉴 ----
 function cloudMenuItem() {
   if (F.handle && F.handle.cloud) {
@@ -216,4 +249,13 @@ function cloudMenuItem() {
     } }
   }
   return { label: tt('클라우드에 연결…'), icon: 'cloud', hint: 'Dropbox · Google Drive', action: async () => { if (await cloudConnectFlow(cloudLink())) setMode('edit') } }
+}
+/** 이어 둔 클라우드 파일이 있을 때: 열 때 묻지 않고 바로 잇기(켜고 끄기) */
+function cloudAutoMenuItem() {
+  const link = cloudLink()
+  if (!link) return null
+  return { label: tt('열 때 클라우드에 바로 연결'), icon: 'refresh-cw', checked: !!link.auto, hint: link.auto ? cloudTarget(link) : tt('끄면 열 때마다 먼저 묻습니다'), action: () => {
+    cloudSetAuto(!link.auto)
+    toast(link.auto ? tt('다음에 열 때는 클라우드에 연결할지 먼저 묻습니다') : tt('다음부터 열 때 묻지 않고 {target}에 연결합니다', { target: cloudTarget(link) }), 4000)
+  } }
 }

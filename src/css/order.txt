@@ -24,6 +24,7 @@ import-notion.css
 ai-providers.css
 ai-chat.css
 cloud.css
+app-update.css
 db-base.css
 db-view-table.css
 db-view-board.css

@@ -95,7 +95,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   await page.waitForTimeout(200)
   ok(await page.evaluate(() => location.hash) === '#p/pA' && await page.locator('.blk[data-id="b1"].blk-flash').count() === 1, 'mention click jumps to block')
   // 백링크
-  ok(await page.locator('.backlinks').count() === 1, 'backlink from block mention')
+  ok(await page.locator('.page-tools .bl-tool').count() === 1, 'backlink from block mention')
 
   // ---- 옮기기 ----
   await hoverHandle('b8')
@@ -209,8 +209,11 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   A = await pg('pA')
   ok(A.blocks[0].html.includes('data-comment') && A.blocks[0].html.endsWith('oo!!') && A.comments.some((t) => t.inline), 'typing keeps marks', A.blocks[0].html)
 
-  // ---- 페이지 토론 ----
-  await page.locator('.cm-page > .cm-compose .cm-input').click()
+  // ---- 페이지 토론: 제목 위 "댓글 추가" → 제목 아래 칸이 열리고 초점이 간다 ----
+  ok(await page.locator('.cm-page').count() === 0, 'page discussion: no composer until asked')
+  await page.hover('.page-title')
+  await page.click('.page-tools button:has-text("댓글 추가")')
+  ok(await page.evaluate(() => !!document.activeElement.closest('.cm-page > .cm-compose')), 'page discussion: composer opens focused')
   await page.keyboard.type('page talk')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(100)
@@ -344,7 +347,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
 
   // ---- 보기 모드 ----
   await page.evaluate(() => window.offidia.setMode('view'))
-  await page.waitForTimeout(100)
+  await page.waitForTimeout(400) // 움직임을 켜면 머리가 줄어든 만큼 블록이 미끄러진다. 움직이는 중에 누르면 스크롤이 생겨 팝오버가 닫힌다
   ok(await page.locator('.cm-badge').count() >= 1 && await page.locator('.cm-page .cm-compose').count() === 0, 'view mode shows badges, no composer')
   await page.locator('.cm-badge').first().click()
   await page.waitForTimeout(80)

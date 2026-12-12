@@ -5,7 +5,7 @@
 //  - 덧붙는 API(xApi): isTrashed(id) · livePages() · trash.{list, add, restore, purge, empty, days} ·
 //    templates.{list, saveFrom, create, apply, rename, remove} · history.{list, save, restore, remove, clear, bytes}
 window.offidia = Object.freeze({
-  version: '1.4.0',
+  version: APP_VERSION,
   doc: () => JSON.parse(JSON.stringify(S.doc)),
   docText: () => docText(S.doc),
   serialize: () => (F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc)),

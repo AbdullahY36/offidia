@@ -409,6 +409,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   // 전체 페이지 DB가 뒤 페이지일 때 + 목록/갤러리/캘린더에서 열기
   for (const [label, sel] of [['목록', '.db-li'], ['갤러리', '.db-gcard[data-row]'], ['캘린더', '.db-cal .ev']]) {
     await page.click('.db-more'); await page.click(`.dbpop .lay:has-text("${label}")`); await sleep(60); await page.keyboard.press('Escape')
+    if (label === '캘린더') {
+      const ev = await page.$eval('.db-cal .ev[data-row="p-book1"]', (e) => ({ text: e.textContent, icon: !!e.querySelector('.emoji, img, svg') || e.textContent.includes('🍳') }))
+      ok(ev.text.includes('요리의 과학') && !ev.text.includes('[object') && ev.icon, '캘린더: 일정에 아이콘과 제목 (' + ev.text + ')')
+    }
     await page.click(sel + ' >> nth=0'); await sleep(80)
     ok(await page.$('.peek.side .page-title'), label + ' 보기에서 클릭 → 옆 창')
     ok(await page.$('.peek-host.scroller .page.db-page .db'), label + ': 뒤에 전체 페이지 DB')

@@ -193,11 +193,11 @@
     {"id":"p-dm-pp3","title":"이서아","icon":"","parent":"p-dm-people","created":"2026-12-12T00:00:00.000Z","props":{"c-dm-pp-role":"o-dm-r-edit","c-dm-pp-mail":"seoa@example.com","c-dm-pp-tasks":["p-dm-t7","p-dm-t8","p-dm-t9"],"c-dm-pp-photo":[{"name":"서아.svg","src":"asset:avatar-3","type":"image/svg+xml","size":473}]}, "blocks": [
       {"id":"b-dm-pc","type":"p","html":"콘텐츠 이전과 분석 담당."}
     ]},
-    {"id":"p-help-page","title":"페이지 기능","icon":"📄","parent":"p-start","created":"2026-12-12T00:00:00.000Z","comments":[{"id":"th-dm-page","items":[{"id":"cm-dm-1","text":"페이지 전체에 다는 토론입니다. 제목 아래 “댓글 추가…”로 씁니다.","created":"2026-12-10T10:12:00.000Z"},{"id":"cm-dm-2","text":"답글은 같은 스레드에 이어집니다.","created":"2026-12-10T10:20:00.000Z"}]},{"id":"th-dm-block","block":"b-help053","items":[{"id":"cm-dm-3","text":"블록 댓글 예시: 블록에 마우스를 올리면 오른쪽에 말풍선이 보입니다.","created":"2026-12-11T14:03:00.000Z"}]},{"id":"th-dm-inline","block":"b-help043","inline":true,"quote":"⋯ 메뉴","items":[{"id":"cm-dm-4","text":"글 일부에 다는 댓글입니다. 글자를 고르고 서식 도구의 💬 를 누릅니다.","created":"2026-12-11T14:05:00.000Z"}]},{"id":"th-dm-done","block":"b-help057","resolved":true,"items":[{"id":"cm-dm-5","text":"검색이 데이터베이스 값도 찾나요?","created":"2026-12-09T16:40:00.000Z"},{"id":"cm-dm-6","text":"네, 값과 댓글까지 찾습니다. 해결된 댓글은 ⋯ → 댓글 보기에서 다시 볼 수 있어요.","created":"2026-12-09T16:45:00.000Z","edited":"2026-12-09T16:47:00.000Z"}]}], "blocks": [
+    {"id":"p-help-page","title":"페이지 기능","icon":"📄","parent":"p-start","created":"2026-12-12T00:00:00.000Z","comments":[{"id":"th-dm-page","items":[{"id":"cm-dm-1","text":"페이지 전체에 다는 토론입니다. 제목 위 “댓글 추가”를 누르면 제목 아래에 칸이 열립니다.","created":"2026-12-10T10:12:00.000Z"},{"id":"cm-dm-2","text":"답글은 같은 스레드에 이어집니다.","created":"2026-12-10T10:20:00.000Z"}]},{"id":"th-dm-block","block":"b-help053","items":[{"id":"cm-dm-3","text":"블록 댓글 예시: 블록에 마우스를 올리면 오른쪽에 말풍선이 보입니다.","created":"2026-12-11T14:03:00.000Z"}]},{"id":"th-dm-inline","block":"b-help043","inline":true,"quote":"⋯ 메뉴","items":[{"id":"cm-dm-4","text":"글 일부에 다는 댓글입니다. 글자를 고르고 서식 도구의 💬 를 누릅니다.","created":"2026-12-11T14:05:00.000Z"}]},{"id":"th-dm-done","block":"b-help057","resolved":true,"items":[{"id":"cm-dm-5","text":"검색이 데이터베이스 값도 찾나요?","created":"2026-12-09T16:40:00.000Z"},{"id":"cm-dm-6","text":"네, 값과 댓글까지 찾습니다. 해결된 댓글은 ⋯ → 댓글 보기에서 다시 볼 수 있어요.","created":"2026-12-09T16:45:00.000Z","edited":"2026-12-09T16:47:00.000Z"}]}], "blocks": [
       {"id":"b-help043","type":"p","html":"페이지마다 모양과 기록을 따로 가집니다. 대부분은 오른쪽 위 \u003cspan data-comment=\"th-dm-inline\">\u003cb>⋯\u003c/b> 메뉴\u003c/span>와 사이드바의 페이지 메뉴(⋯)에 있습니다."},
       {"id":"b-help044","type":"toc"},
       {"id":"b-help045","type":"h2","html":"커버와 아이콘"},
-      {"id":"b-help046","type":"bullet","html":"제목 위에 마우스를 올리면 \u003cb>아이콘 추가\u003c/b> · \u003cb>커버 추가\u003c/b> 가 나옵니다. 커버는 기본 색 · 그라데이션에서 고르거나 이미지를 올리거나 주소로 넣고, 세로 위치를 조정할 수 있습니다."},
+      {"id":"b-help046","type":"bullet","html":"제목 근처에 마우스를 올리면 제목 위에 \u003cb>아이콘 추가\u003c/b> · \u003cb>커버 추가\u003c/b> · \u003cb>댓글 추가\u003c/b> · \u003cb>백링크\u003c/b> 가 나옵니다. 커버는 기본 색 · 그라데이션에서 고르거나 이미지를 올리거나 주소로 넣고, 세로 위치를 조정할 수 있습니다."},
       {"id":"b-help047","type":"bullet","html":"아이콘은 이모지(이름으로 검색) 또는 올린 이미지입니다."},
       {"id":"b-dm-h01","type":"page","page":"p-look-letter"},
       {"id":"b-help048","type":"h2","html":"글꼴 · 너비 · 잠금"},
@@ -207,13 +207,13 @@
       {"id":"b-dm-h02","type":"page","page":"p-look-wide"},
       {"id":"b-dm-h03","type":"page","page":"p-look-locked"},
       {"id":"b-help052","type":"h2","html":"댓글"},
-      {"id":"b-help053","type":"bullet","html":"글자를 고른 뒤 서식 도구의 💬, 블록에서는 \u003ccode>Ctrl+Shift+M\u003c/code> 또는 블록 메뉴의 \u003cb>댓글\u003c/b>, 페이지 전체에는 제목 아래 \u003cb>댓글 추가…\u003c/b>"},
+      {"id":"b-help053","type":"bullet","html":"글자를 고른 뒤 서식 도구의 💬, 블록에서는 \u003ccode>Ctrl+Shift+M\u003c/code> 또는 블록 메뉴의 \u003cb>댓글\u003c/b>, 페이지 전체에는 제목 위 \u003cb>댓글 추가\u003c/b>"},
       {"id":"b-help054","type":"bullet","html":"답글을 달고 \u003cb>해결\u003c/b> 로 닫습니다. \u003cb>⋯ → 댓글 보기\u003c/b> 에서 열린 댓글과 해결된 댓글을 모아 봅니다."},
       {"id":"b-dm-h04","type":"p","html":"이 페이지에도 댓글이 달려 있습니다: 맨 위 문단의 밑줄 친 글, 바로 위 줄의 블록 댓글, 제목 아래의 페이지 토론, 그리고 해결된 댓글 하나."},
       {"id":"b-help055","type":"h2","html":"즐겨찾기 · 최근 · 검색"},
       {"id":"b-help056","type":"bullet","html":"위쪽의 ☆ 로 즐겨찾기에 넣으면 사이드바 맨 위에 모입니다. 최근에 본 페이지도 사이드바에 나옵니다."},
       {"id":"b-help057","type":"bullet","html":"\u003ccode>Ctrl+P\u003c/code> 검색은 제목 · 내용 · 댓글 · 데이터베이스 값을 찾고, 범위 · 위치 · 종류 · 날짜 · 정렬로 좁힐 수 있습니다."},
-      {"id":"b-help058","type":"bullet","html":"\u003ccode>Ctrl+[\u003c/code> · \u003ccode>Ctrl+]\u003c/code> 뒤로 · 앞으로, \u003ccode>Ctrl+Shift+U\u003c/code> 상위 페이지로. 이 페이지를 링크한 페이지는 제목 아래 \u003cb>백링크\u003c/b> 에 나옵니다."},
+      {"id":"b-help058","type":"bullet","html":"\u003ccode>Ctrl+[\u003c/code> · \u003ccode>Ctrl+]\u003c/code> 뒤로 · 앞으로, \u003ccode>Ctrl+Shift+U\u003c/code> 상위 페이지로. 이 페이지를 링크한 페이지는 제목 위 \u003cb>백링크\u003c/b> 를 눌러 펼칩니다."},
       {"id":"b-help059","type":"bullet","html":"날짜에 알림을 걸면 기한이 되었을 때 사이드바의 🔔 알림 과 위쪽 띠로 알려 줍니다."},
       {"id":"b-help060","type":"h2","html":"휴지통"},
       {"id":"b-help061","type":"bullet","html":"삭제한 페이지는 하위 페이지와 함께 \u003cb>휴지통\u003c/b>(사이드바 아래)으로 갑니다. 거기서 내용을 확인하고 복원하거나 영구 삭제합니다."},

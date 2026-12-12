@@ -1,6 +1,12 @@
 /* ---- sidebar ---- */
-.sidebar{width:250px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font-size:14px}
+.sidebar{position:relative;width:var(--side-w,250px);flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font-size:14px}
 body.side-hidden .sidebar{display:none}
+/* 너비 손잡이: 오른쪽 경계선 위. 끌면 너비가 바뀌고, 왼쪽 끝 가까이 끌거나 누르기만 하면 접힌다(view-shell.js sideRzDown) */
+.side-rz{position:absolute;top:0;bottom:0;right:-4px;width:8px;z-index:6;cursor:col-resize;touch-action:none}
+.side-rz::after{content:'';position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background-color .12s}
+.side-rz:hover::after,body.side-resizing .side-rz::after{background:var(--press)}
+body.side-resizing,body.side-resizing *{cursor:col-resize!important;-webkit-user-select:none!important;user-select:none!important}
+body.side-resizing iframe{pointer-events:none}
 .ws{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-weight:600}
 .ws .ws-icon{flex:none;width:22px;height:22px;margin:-1px;padding:0;border:0;border-radius:4px;background:none;color:var(--fg);display:grid;place-items:center;font-size:18px;line-height:1;cursor:pointer}
 .ws .ws-icon:disabled{cursor:default}
