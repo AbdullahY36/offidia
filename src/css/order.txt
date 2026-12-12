@@ -21,6 +21,7 @@ search.css
 trash-template-history.css
 export-import.css
 ai-providers.css
+ai-chat.css
 cloud.css
 db-base.css
 db-view-table.css

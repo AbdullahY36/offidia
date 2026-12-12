@@ -79,16 +79,20 @@ const ok = H.check
   await page.waitForSelector('.menu.epick .ep-scroll')
   const total = await page.locator('.emoji-grid button').count()
   ok('이모지 수백 개', total > 500, String(total))
-  ok('분류 탭', (await page.locator('.ep-cats button').count()) === 8)
+  // 문서에 사용자 이모지가 있으면(시작 문서의 데모처럼) 그 분류 탭이 하나 더 붙는다
+  const customTab = (await page.evaluate(() => (window.offidia.doc().emojis || []).length)) ? 1 : 0
+  ok('분류 탭', (await page.locator('.ep-cats button').count()) === 8 + customTab)
   await page.fill('.ep-search input', '로켓')
-  ok('한국어 검색', (await page.locator('.emoji-grid button').allTextContents()).includes('🚀'))
+  // 이모지는 Twemoji 그림(img.emo, alt = 이모지)으로 그려진다
+  const gridEmoji = () => page.evaluate(() => [...document.querySelectorAll('.emoji-grid button')].map((b) => (b.querySelector('img.emo') ? b.querySelector('img.emo').alt : b.textContent)))
+  ok('한국어 검색', (await gridEmoji()).includes('🚀'))
   await page.fill('.ep-search input', 'rocket')
-  ok('영어 검색', (await page.locator('.emoji-grid button').allTextContents()).includes('🚀'))
+  ok('영어 검색', (await gridEmoji()).includes('🚀'))
   await page.keyboard.press('Enter')
   p = await cur(); ok('검색 후 Enter로 고르기', p.icon === '🚀', p.icon)
-  ok('탭 아이콘(파비콘) 갱신', (await page.evaluate(() => document.querySelector('link[rel=icon]').href)).includes(encodeURIComponent('🚀')))
+  ok('탭 아이콘(파비콘) 갱신 = 페이지 아이콘 그림', await page.evaluate(() => { const i = document.querySelector('.page-icon img.emo'); return !!i && i.alt === '🚀' && document.querySelector('link[rel=icon]').href === i.src }))
   await page.click('.page-icon')
-  ok('최근 사용', (await page.locator('.ep-sec').first().textContent()) === '최근 사용' && (await page.locator('.ep-cats button').count()) === 9)
+  ok('최근 사용', (await page.locator('.ep-sec').first().textContent()) === '최근 사용' && (await page.locator('.ep-cats button').count()) === 9 + customTab)
   await page.click('.ep-cats button[title="깃발"]')
   ok('분류로 이동', (await page.evaluate(() => document.querySelector('.ep-scroll').scrollTop)) > 500)
   await page.click('.ep-rand')
@@ -194,7 +198,9 @@ const ok = H.check
   await page.keyboard.press('Escape'); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace')
 
   // ---- DB 잠금 + 갤러리 커버 ----
-  await page.evaluate(() => { location.hash = '#p/p-v2d9mifp' })
+  // 시작 문서의 예시 데이터베이스(전체 페이지 DB, 첫 보기는 표)
+  const DBP = 'p-help-tasks'
+  await page.evaluate((id) => { location.hash = '#p/' + id }, DBP)
   await page.waitForSelector('.db .db-th')
   await page.click(more)
   ok('DB 페이지 메뉴: 스타일 없음, 데이터베이스 잠금 있음', !(await page.locator('.pl-fonts').count()) && (await page.locator('.menu .item:has-text("데이터베이스 잠금")').count()) === 1 && /행 \d+개/.test(await page.locator('.pl-stats').innerText()))
@@ -212,14 +218,14 @@ const ok = H.check
   await page.waitForTimeout(200)
   await page.keyboard.type('잠금 중 새 행'); await page.keyboard.press('Enter')
   const d2 = await doc()
-  ok('잠겨도 행은 추가·편집', d2.pages.some((x) => x.title === '잠금 중 새 행') && d2.pages.find((x) => x.id === 'p-v2d9mifp').db.props.length === propsBefore)
+  ok('잠겨도 행은 추가·편집', d2.pages.some((x) => x.title === '잠금 중 새 행') && d2.pages.find((x) => x.id === DBP).db.props.length === propsBefore)
   await shot('db-locked')
   await page.keyboard.press('Escape')
   await page.click('.lock-badge')
   await page.waitForSelector('.db-th.add')
   ok('DB 잠금 해제', true)
   // 갤러리 카드에 커버
-  await page.evaluate(() => { const d = window.offidia.doc(); const db = d.pages.find((x) => x.id === 'p-v2d9mifp'); db.db.views.push({ id: 'v-gal', name: '갤러리', type: 'gallery' }); const row = d.pages.find((x) => x.parent === 'p-v2d9mifp'); row.cover = 'preset:sunset'; window.offidia.loadDoc(d) })
+  await page.evaluate((id) => { const d = window.offidia.doc(); const db = d.pages.find((x) => x.id === id); db.db.views.push({ id: 'v-gal', name: '갤러리', type: 'gallery' }); const row = d.pages.find((x) => x.parent === id); row.cover = 'preset:sunset'; window.offidia.loadDoc(d) }, DBP)
   await page.click('.db-tab:has-text("갤러리")')
   ok('갤러리 카드 미리보기에 커버', await page.locator('.db-gcard .prev .prev-cover').count() === 1)
   await shot('gallery')

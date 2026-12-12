@@ -4,6 +4,14 @@
 .tnode .ti .icon-img,.menu .item .ic .icon-img{width:18px;height:18px;vertical-align:middle}
 .blk[data-type=callout] .c-icon .icon-img{width:22px;height:22px;vertical-align:-4px}
 .txt a.mention.img-icon::before{content:'';width:1.1em;height:1.1em;background:var(--mi) center/cover no-repeat;border-radius:3px;vertical-align:-.18em}
+/* 이모지 그림(Twemoji, twemoji.js): 글자 이모지와 같은 자리 · 크기. 푸는 동안의 자리표시와 멘션 글자는 잠깐 숨긴다 */
+.emo{display:inline-block;width:1em;height:1em;vertical-align:-.14em;user-select:none;-webkit-user-drag:none}
+.page-icon .emo{display:block}
+.tnode .ti .emo,.menu .item .ic .emo{width:18px;height:18px;vertical-align:middle}
+.blk[data-type=callout] .c-icon .emo{width:22px;height:22px;vertical-align:-4px}
+.emo-wait{opacity:0}
+.emo-loading .txt a.mention:not(.img-icon)::before{opacity:0}
+.txt a.mention.emo-icon::before{width:1.05em;height:1.05em;background-size:contain;border-radius:0}
 .page-cover{position:relative;margin:0;height:30vh;min-height:150px;max-height:300px;overflow:hidden;background:var(--side) center/cover no-repeat;user-select:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page-cover img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .page-cover .cover-missing{display:grid;place-items:center;height:100%;color:var(--faint);font-size:14px}

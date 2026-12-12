@@ -90,7 +90,9 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'qa7r', title: 'T', ho
     const diff = (A, B) => { const out = []; const walk = (x, y, p) => { if (JSON.stringify(x) === JSON.stringify(y)) return; if (x && y && typeof x === 'object' && typeof y === 'object') { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) walk(x[k], y[k], p + '/' + ((x[k] && x[k].id) || k)) } else out.push(p + ' :: ' + JSON.stringify(x) + ' -> ' + JSON.stringify(y)) }; walk(A, B, ''); return out }
     const n1 = JSON.parse(JSON.stringify(N(JSON.parse(JSON.stringify(raw)))))
     const n2 = JSON.parse(JSON.stringify(N(JSON.parse(JSON.stringify(n1)))))
-    return { d01: diff(raw, n1), d12: diff(n1, n2), same12: JSON.stringify(n1) === JSON.stringify(n2) }
+    // 동기화 블록의 사본은 파일에 내용 없이 저장되고 정규화가 원본 내용으로 펼친다. 형식 올림이 아니므로 저장 모양(syncStripped)으로 견준다.
+    const stored = JSON.parse(JSON.stringify(window.__ev('syncStripped')(n1)))
+    return { d01: diff(raw, stored), d12: diff(n1, n2), same12: JSON.stringify(n1) === JSON.stringify(n2) }
   }, raw)
   ok(r.same12 && !r.d12.length, 'start doc: normalize is idempotent (second pass changes nothing)', r.d12.slice(0, 10))
   // 첫 정규화가 바꾸는 것: 상태 옵션에 그룹(todo/doing/done)을 채우는 형식 올림과 빈 assets뿐

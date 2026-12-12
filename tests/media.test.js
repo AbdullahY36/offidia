@@ -180,6 +180,9 @@ fs.mkdirSync(DIR, { recursive: true })
   ok(dl.suggestedFilename() === 'memo.zip', '다운로드 동작', dl.suggestedFilename())
 
   // 큰 파일 → 링크
+  // 크기는 넣기 전과 비교한다: serialize()에는 앱 코드도 들어 있어 절대 한도로 재면 앱이 커질 때마다 깨진다.
+  // 담겼다면 6.1 MB 파일이 base64로 8 MB 넘게 늘어나므로 1 MB 미만이면 링크로 둔 것이다.
+  const serBefore = await page.evaluate(() => window.offidia.serialize().length)
   await pickInto('audio', 'big sound.wav', '오디오')
   await page.waitForSelector('.modal h2')
   ok((await page.textContent('.modal')).includes('큰 파일') && (await page.textContent('.modal')).includes('6.1 MB'), '큰 파일 경고', await page.textContent('.modal'))
@@ -190,13 +193,15 @@ fs.mkdirSync(DIR, { recursive: true })
   await page.waitForFunction(() => document.querySelector('.md audio') && document.querySelector('.md audio').readyState >= 1)
   ok(!!(await page.$('.md-note')), '링크 파일 안내(편집 모드)')
   const ser0 = await page.evaluate(() => window.offidia.serialize().length)
-  ok(ser0 < 2e6, '링크로 둔 파일은 문서에 담기지 않음', ser0)
+  ok(ser0 - serBefore < 1e6, '링크로 둔 파일은 문서에 담기지 않음', { before: serBefore, after: ser0 })
   // 큰 파일 → 담기
   await pickInto('audio', 'big sound.wav', '오디오')
   await page.waitForSelector('.modal h2')
   await page.click('.modal .acts button:nth-child(2)')
   await page.waitForFunction(() => window.offidia.doc().pages[0].blocks[0].src.startsWith('asset:'), null, { timeout: 20000 })
   ok(true, '큰 파일: 파일에 담기')
+  const ser1 = await page.evaluate(() => window.offidia.serialize().length)
+  ok(ser1 - serBefore > 1e6, '담은 파일은 문서 크기에 들어감(위 링크 검사의 기준이 맞는지)', { before: serBefore, after: ser1 })
 
   // --- 끌어 놓기 ---
   await load([{ id: 'a', type: 'p', html: '글' }])
@@ -235,7 +240,9 @@ fs.mkdirSync(DIR, { recursive: true })
     await p3.waitForSelector('a.md-file')
     await p3.waitForFunction(() => (document.querySelector('a.md-file').getAttribute('href') || '').startsWith('blob:'))
     const d3 = await p3.evaluate(() => window.offidia.doc())
-    ok(d3.pages[0].blocks[0].type === 'file' && Object.keys(d3.assets).length === 1, '다른 문서에 붙여넣기: 자산 따라옴', d3.pages[0].blocks)
+    // 시작 문서의 자산도 남아 있을 수 있으므로(loadDoc은 앞 문서의 자산을 지우지 않는다) 개수가 아니라 붙여 넣은 블록의 자산을 본다
+    const b3 = d3.pages[0].blocks[0], k3 = String(b3.src || '').replace(/^asset:/, '')
+    ok(b3.type === 'file' && String(b3.src).startsWith('asset:') && d3.assets[k3] === Object.values(own.assets)[0], '다른 문서에 붙여넣기: 자산 따라옴', d3.pages[0].blocks)
     await p3.close()
   }
   // --- http로 열린 문서에서는 YouTube 플레이어 ---

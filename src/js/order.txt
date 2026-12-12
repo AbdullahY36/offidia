@@ -3,6 +3,8 @@ core-base.js
 icons-data.js
 icons.js
 logo.js
+twemoji-data.js
+twemoji.js
 core-fileformat.js
 core-sanitize.js
 core-model.js
@@ -44,6 +46,8 @@ comments.js
 ui-block-command.js
 shortcuts.js
 ai-providers.js
+ai-chat.js
+ai-chat-panel.js
 block-image.js
 block-image-tools.js
 block-media.js
