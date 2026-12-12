@@ -16,6 +16,8 @@ const UI_LANG = (() => {
   let saved = null
   try { saved = JSON.parse(localStorage.getItem(UI_LANG_KEY) || 'null') } catch { /* 저장소를 못 쓰는 환경 */ }
   if (saved && UI_LANGS[saved]) return saved
+  const pageDefault = document.documentElement.dataset.defaultUiLang
+  if (pageDefault && Object.hasOwn(UI_LANGS, pageDefault)) return pageDefault
   const prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).map((l) => String(l).toLowerCase())
   for (const l of prefs) { const base = l.split('-')[0]; if (UI_LANGS[base]) return base }
   return 'en'
