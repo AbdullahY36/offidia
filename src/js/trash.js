@@ -17,7 +17,7 @@ function trashPages(id) {
   const entry = { id: uid('t'), at: nowIso(), root: id, from: p.parent || null,
     pos: S.doc.pages.filter((q) => q.parent === p.parent).indexOf(p), pages: doomed }
   S.doc.pages = S.doc.pages.filter((q) => !ids.has(q.id))
-  if (!S.doc.pages.length) S.doc.pages.push(newPage('새 페이지'))
+  if (!S.doc.pages.length) S.doc.pages.push(newPage(tt('새 페이지')))
   if (ids.has(S.doc.home)) { S.doc.home = S.doc.pages[0].id; entry.home = true }
   setExtra('trash', [entry, ...trashOf()])
   for (const q of doomed) { clearTimeout(H.dirty.get(q.id)); H.dirty.delete(q.id) }
@@ -27,8 +27,8 @@ function trashToast(entries) {
   entries = entries.filter(Boolean)
   if (!entries.length) return
   const first = entries[0].pages[0], n = entries.length === 1 ? entries[0].pages.length - 1 : 0
-  const what = entries.length > 1 ? `${entries.length}개 행` : `“${titleOf(first)}”${n ? ` 외 ${n}개` : ''}`
-  toastAction(`${what}을(를) 휴지통으로 옮겼습니다`, '되돌리기', () => restoreTrash(entries.map((e) => e.id)))
+  const what = entries.length > 1 ? tt('{n}개 행', { n: entries.length }) : n ? tt('“{title}” 외 {n}개', { title: titleOf(first), n }) : `“${titleOf(first)}”`
+  toastAction(tt('{what}을(를) 휴지통으로 옮겼습니다', { what }), tt('되돌리기'), () => restoreTrash(entries.map((e) => e.id)))
 }
 /** 페이지 하나를 휴지통으로(묻지 않는다 — 되돌릴 수 있으므로). 보고 있던 페이지면 부모(없으면 시작 페이지)로 간다. */
 function trashPage(id) {
@@ -52,7 +52,7 @@ function trashRows(ids) {
 function restoreTrash(entryIds, { open = false } = {}) {
   const set = new Set(entryIds)
   const entries = trashOf().filter((t) => set.has(t.id)) // 새것이 앞: 나중에 지운 것부터 되돌려야 형제 사이의 자리가 맞는다
-  if (!entries.length) { toast('이미 복원했거나 영구 삭제한 항목입니다'); return false }
+  if (!entries.length) { toast(tt('이미 복원했거나 영구 삭제한 항목입니다')); return false }
   if (!needEdit()) return false
   const viewing = entries.some((t) => t.pages.some((p) => p.id === S.pageId))
   let lost = 0
@@ -78,8 +78,8 @@ function restoreTrash(entryIds, { open = false } = {}) {
   }, { render: false }) } finally { depHold = false }
   const root = entries[0].pages[0]
   if (open && !viewing && entries.length === 1) go(root.id); else renderAll()
-  const what = entries.length > 1 ? `${entries.length}개 항목` : `“${titleOf(root)}”`
-  toast(lost ? `${what}을(를) 복원했습니다. 원래 위치가 없어 최상위에 두었습니다.` : `${what}을(를) 복원했습니다`, 3500)
+  const what = entries.length > 1 ? tt('{n}개 항목', { n: entries.length }) : `“${titleOf(root)}”`
+  toast(lost ? tt('{what}을(를) 복원했습니다. 원래 위치가 없어 최상위에 두었습니다.', { what }) : tt('{what}을(를) 복원했습니다', { what }), 3500)
   return true
 }
 /** 휴지통 항목을 지운다(저장·실행 취소 처리는 부르는 쪽이). 딸린 댓글은 페이지와 함께, 자산과 버전 기록은 저장할 때 빠진다. */
@@ -112,26 +112,29 @@ function autoPurgeTrash() {
   return n
 }
 function trashFromLabel(entry) {
-  if (!entry.from) return '최상위'
+  if (!entry.from) return tt('최상위')
   const q = pageById(entry.from)
   if (q) return [...ancestors(q), q].map(titleOf).join(' / ')
   const t = trashedPage(entry.from)
-  return t ? `${titleOf(t)} (휴지통에 있음)` : '없어진 페이지'
+  return t ? tt('{title} (휴지통에 있음)', { title: titleOf(t) }) : tt('없어진 페이지')
 }
 function confirmPurge(entries) {
   const one = entries.length === 1 ? entries[0] : null
   const n = entries.reduce((a, t) => a + t.pages.length, 0)
-  return modal({ title: one ? '영구 삭제' : '휴지통 비우기',
-    body: (one ? `“${titleOf(one.pages[0])}”${one.pages.length > 1 ? `와 하위 페이지 ${one.pages.length - 1}개` : ''}를` : `휴지통의 페이지 ${n}개를 모두`) + ' 영구 삭제할까요? 댓글과 버전 기록도 함께 지워지며 휴지통에서 다시 꺼낼 수 없습니다.',
-    actions: [{ label: '취소' }, { label: '영구 삭제', value: true, danger: true }] })
+  const body = !one ? tt('휴지통의 페이지 {n}개를 모두 영구 삭제할까요? 댓글과 버전 기록도 함께 지워지며 휴지통에서 다시 꺼낼 수 없습니다.', { n })
+    : one.pages.length > 1 ? tt('“{title}”와 하위 페이지 {n}개를 영구 삭제할까요? 댓글과 버전 기록도 함께 지워지며 휴지통에서 다시 꺼낼 수 없습니다.', { title: titleOf(one.pages[0]), n: one.pages.length - 1 })
+      : tt('“{title}”를 영구 삭제할까요? 댓글과 버전 기록도 함께 지워지며 휴지통에서 다시 꺼낼 수 없습니다.', { title: titleOf(one.pages[0]) })
+  return modal({ title: one ? tt('영구 삭제') : tt('휴지통 비우기'), body,
+    actions: [{ label: tt('취소') }, { label: tt('영구 삭제'), value: true, danger: true }] })
 }
 function openTrash() {
   if (S.mode === 'edit' && autoPurgeTrash()) { quietTouch(); renderAll() }
-  const P = openPanel('🗑 휴지통')
-  const q = h('input', { type: 'search', class: 'xp-in grow', placeholder: '삭제한 페이지 검색 (제목 · 내용)', spellcheck: 'false' })
-  const opts = [[0, '자동 정리 안 함'], [7, '7일 뒤 자동 정리'], [30, '30일 뒤 자동 정리'], [90, '90일 뒤 자동 정리'], [365, '1년 뒤 자동 정리']]
-  if (!opts.some(([v]) => v === trashDays())) opts.push([trashDays(), `${trashDays()}일 뒤 자동 정리`])
-  const days = h('select', { class: 'xp-in', title: '휴지통에 들어간 지 이만큼 지난 페이지는 영구 삭제합니다' }, opts.map(([v, l]) => h('option', { value: String(v) }, l)))
+  const P = openPanel(tt('🗑 휴지통'))
+  const q = h('input', { type: 'search', class: 'xp-in grow', placeholder: tt('삭제한 페이지 검색 (제목 · 내용)'), spellcheck: 'false' })
+  const after = (n) => tt('{n}일 뒤 자동 정리', { n })
+  const opts = [[0, tt('자동 정리 안 함')], [7, after(7)], [30, after(30)], [90, after(90)], [365, tt('1년 뒤 자동 정리')]]
+  if (!opts.some(([v]) => v === trashDays())) opts.push([trashDays(), after(trashDays())])
+  const days = h('select', { class: 'xp-in', title: tt('휴지통에 들어간 지 이만큼 지난 페이지는 영구 삭제합니다') }, opts.map(([v, l]) => h('option', { value: String(v) }, l)))
   days.value = String(trashDays())
   days.addEventListener('change', () => {
     if (!needEdit()) { days.value = String(trashDays()); return }
@@ -144,25 +147,25 @@ function openTrash() {
     const all = trashOf()
     if (!all.length || !needEdit() || !(await confirmPurge(all))) return
     purgeTrash(all.map((t) => t.id)); paint()
-  } }, '휴지통 비우기')
+  } }, tt('휴지통 비우기'))
   const paint = () => {
     const ql = q.value.trim().toLowerCase(), keep = trashDays()
     const all = trashOf()
     const hits = all.filter((t) => !ql || t.pages.some((p) => titleOf(p).toLowerCase().includes(ql) || p.blocks.some((b) => blockPlain(b).toLowerCase().includes(ql))))
     empty.disabled = !all.length
     list.textContent = ''
-    if (!hits.length) { list.append(h('div', { class: 'xp-empty' }, all.length ? '결과 없음' : '휴지통이 비어 있습니다')); return }
+    if (!hits.length) { list.append(h('div', { class: 'xp-empty' }, all.length ? tt('결과 없음') : tt('휴지통이 비어 있습니다'))); return }
     for (const t of hits) {
       const root = t.pages[0], n = t.pages.length - 1
       const left = keep ? Math.ceil((Date.parse(t.at) + keep * 864e5 - Date.now()) / 864e5) : null
-      const kind = root.db ? '데이터베이스' : dbPageOf(t.from) || (trashedPage(t.from) || {}).db ? '행' : ''
+      const kind = root.db ? tt('데이터베이스') : dbPageOf(t.from) || (trashedPage(t.from) || {}).db ? tt('행') : ''
       list.append(h('div', { class: 'xp-row' },
         h('span', { class: 'ic' }, pageIcon(root)),
-        h('a', { class: 'main', href: '#p/' + root.id, title: '열어 보기(읽기 전용)', onclick: () => P.close() },
-          h('b', null, titleOf(root) + (kind ? ` · ${kind}` : '') + (n ? ` · 하위 ${n}개` : '')),
-          h('small', null, `원래 위치: ${trashFromLabel(t)} · 삭제: ${fmtWhen(t.at)}` + (left == null ? '' : left > 0 ? ` · ${left}일 뒤 정리` : ' · 곧 정리'))),
-        h('button', { class: 'xb', onclick: () => { restoreTrash([t.id]); paint() } }, '복원'),
-        h('button', { class: 'xb danger', onclick: async () => { if (needEdit() && (await confirmPurge([t]))) { purgeTrash([t.id]); paint() } } }, '영구 삭제')))
+        h('a', { class: 'main', href: '#p/' + root.id, title: tt('열어 보기(읽기 전용)'), onclick: () => P.close() },
+          h('b', null, titleOf(root) + (kind ? ` · ${kind}` : '') + (n ? ' · ' + tt('하위 {n}개', { n }) : '')),
+          h('small', null, tt('원래 위치: {from} · 삭제: {when}', { from: trashFromLabel(t), when: fmtWhen(t.at) }) + (left == null ? '' : ' · ' + (left > 0 ? tt('{n}일 뒤 정리', { n: left }) : tt('곧 정리'))))),
+        h('button', { class: 'xb', onclick: () => { restoreTrash([t.id]); paint() } }, tt('복원')),
+        h('button', { class: 'xb danger', onclick: async () => { if (needEdit() && (await confirmPurge([t]))) { purgeTrash([t.id]); paint() } } }, tt('영구 삭제'))))
     }
   }
   q.addEventListener('input', paint)
@@ -176,15 +179,15 @@ function renderTrashView(p) {
   const root = entry.pages[0]
   ui.page.classList.remove('db-page')
   ui.page.append(h('div', { class: 'x-banner' }, h('span', null, svgIcon('trash-2')),
-    h('span', { class: 'grow' }, `이 페이지는 휴지통에 있습니다 (삭제: ${fmtWhen(entry.at)}).` + (root !== p ? ` 상위 페이지 “${titleOf(root)}”와 함께 삭제되었습니다.` : '') + (edit ? '' : ' 편집 모드에서 복원하거나 영구 삭제할 수 있습니다.')),
-    edit && h('button', { class: 'primary', onclick: () => restoreTrash([entry.id]) }, root !== p ? '함께 복원' : '복원'),
-    edit && h('button', { class: 'danger', onclick: async () => { if (await confirmPurge([entry])) purgeTrash([entry.id]) } }, '영구 삭제'),
-    h('button', { onclick: openTrash }, '휴지통')))
+    h('span', { class: 'grow' }, tt('이 페이지는 휴지통에 있습니다 (삭제: {when}).', { when: fmtWhen(entry.at) }) + (root !== p ? ' ' + tt('상위 페이지 “{title}”와 함께 삭제되었습니다.', { title: titleOf(root) }) : '') + (edit ? '' : ' ' + tt('편집 모드에서 복원하거나 영구 삭제할 수 있습니다.'))),
+    edit && h('button', { class: 'primary', onclick: () => restoreTrash([entry.id]) }, root !== p ? tt('함께 복원') : tt('복원')),
+    edit && h('button', { class: 'danger', onclick: async () => { if (await confirmPurge([entry])) purgeTrash([entry.id]) } }, tt('영구 삭제')),
+    h('button', { onclick: openTrash }, tt('휴지통'))))
   if (p.icon) ui.page.append(h('div', { class: 'page-icon' }, iconNode(p.icon)))
-  ui.page.append(h('h1', { class: 'page-title', 'data-ph': '제목 없음' }, p.title))
+  ui.page.append(h('h1', { class: 'page-title', 'data-ph': tt('제목 없음') }, p.title))
   if (p.db) {
     const rows = entry.pages.filter((q) => q.parent === p.id && !q.tpl)
-    ui.page.append(h('div', { class: 'db-missing' }, ...withIcon('database', `데이터베이스 — 행 ${rows.length}개가 함께 휴지통에 있습니다. 복원하면 다시 보기로 보입니다.`)),
+    ui.page.append(h('div', { class: 'db-missing' }, ...withIcon('database', tt('데이터베이스 — 행 {n}개가 함께 휴지통에 있습니다. 복원하면 다시 보기로 보입니다.', { n: rows.length }))),
       h('div', { class: 'blocks' }, rows.map((r) => h('div', { class: 'blk', dataset: { type: 'page' } },
         h('div', { class: 'body' }, h('a', { class: 'plink', href: '#p/' + r.id }, h('span', null, pageIcon(r)), h('span', null, titleOf(r))))))))
   } else ui.page.append(roBlocks(p.blocks))

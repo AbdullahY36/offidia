@@ -3,7 +3,7 @@
 // 바꿔 끼워 강제로 켜거나 끈다(새로 추가되는 같은 꼴의 규칙도 함께 따라온다). 모든 조건에 screen을 붙여
 // 인쇄는 언제나 라이트. 설정은 이 브라우저(localStorage)에 두고 파일은 건드리지 않는다.
 const THEME_KEY = 'offidia:theme'
-const THEME_LABEL = { system: '시스템 설정', light: '라이트', dark: '다크' }
+const THEME_LABEL = { system: tt('시스템 설정'), light: tt('라이트'), dark: tt('다크') }
 const themeRules = [] // [CSSMediaRule, 원래 조건]
 const getTheme = () => { const t = lsGet(THEME_KEY, 'system'); return THEME_LABEL[t] ? t : 'system' }
 const isDark = () => { const t = getTheme(); return t === 'dark' || (t === 'system' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) }
@@ -33,9 +33,9 @@ function setTheme(t) {
 function toggleTheme() {
   const t = isDark() ? 'light' : 'dark'
   setTheme(t)
-  toast(THEME_LABEL[t] + ' 모드', 1400)
+  toast(tt('{theme} 모드', { theme: THEME_LABEL[t] }), 1400)
 }
 function openThemeMenu(rect) {
   const cur = getTheme()
-  openMenu(rect, [{ section: '테마' }, ...Object.keys(THEME_LABEL).map((t) => ({ label: THEME_LABEL[t] + (t === cur ? '  ✓' : ''), icon: { system: '🖥', light: '☀', dark: '🌙' }[t], action: () => setTheme(t) }))], { keyboard: true })
+  openMenu(rect, [{ section: tt('테마') }, ...Object.keys(THEME_LABEL).map((t) => ({ label: THEME_LABEL[t] + (t === cur ? '  ✓' : ''), icon: { system: '🖥', light: '☀', dark: '🌙' }[t], action: () => setTheme(t) }))], { keyboard: true })
 }

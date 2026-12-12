@@ -273,9 +273,16 @@ const EMOJI_DATA = [
   ['🇮🇱', '이스라엘 israel il', 'flags'], ['🇪🇬', '이집트 egypt eg', 'flags'], ['🇿🇦', '남아프리카공화국 남아공 south africa za', 'flags'], ['🇳🇬', '나이지리아 nigeria ng', 'flags'],
   ['🇰🇪', '케냐 kenya ke', 'flags'], ['🇪🇺', '유럽연합 european union eu', 'flags'], ['🇺🇳', '유엔 국제연합 united nations un', 'flags'],
 ]
-const EMOJI_CATS = [['people', '😀', '사람·표정'], ['nature', '🌿', '동물·자연'], ['food', '🍔', '음식'], ['activity', '⚽', '활동'],
-  ['travel', '✈️', '여행·장소'], ['objects', '💡', '사물'], ['symbols', '🔣', '기호'], ['flags', '🏳️', '깃발']]
+const EMOJI_CATS = [['people', '😀', tt('사람·표정')], ['nature', '🌿', tt('동물·자연')], ['food', '🍔', tt('음식')], ['activity', '⚽', tt('활동')],
+  ['travel', '✈️', tt('여행·장소')], ['objects', '💡', tt('사물')], ['symbols', '🔣', tt('기호')], ['flags', '🏳️', tt('깃발')]]
 const RECENT_EMOJI_KEY = 'offidia:emoji-recent'
+/** 이모지 키워드 중 화면에 보일 낱말: 한국어 화면은 전부, 다른 언어는 한글이 아닌 낱말(없으면 전부). 검색은 늘 전부로 한다. */
+function emojiWords(e) {
+  const all = e[1].split(' ').filter(Boolean)
+  if (UI_LANG === 'ko') return all
+  const en = all.filter((w) => !/[\uac00-\ud7a3]/.test(w))
+  return en.length ? en : all
+}
 function searchEmoji(q) {
   const terms = str(q).trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (!terms.length) return []
@@ -289,11 +296,11 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
     onPick(em)
   }
   const emojiTab = () => {
-    const input = h('input', { type: 'text', placeholder: '검색 (예: 책, 하트, rocket)', spellcheck: 'false', 'aria-label': '이모지 검색' })
+    const input = h('input', { type: 'text', placeholder: tt('검색 (예: 책, 하트, rocket)'), spellcheck: 'false', 'aria-label': tt('이모지 검색') })
     const cats = h('div', { class: 'ep-cats' })
     const scroll = h('div', { class: 'ep-scroll' })
     const cell = lazyEmoji(scroll) // 그림은 보이게 될 칸에만 넣는다
-    const grid = (list) => h('div', { class: 'emoji-grid' }, list.map((e) => h('button', { title: e[1] || null, onclick: () => pick(e[0]) }, cell(e[0]))))
+    const grid = (list) => h('div', { class: 'emoji-grid' }, list.map((e) => h('button', { title: emojiWords(e).join(' ') || null, onclick: () => pick(e[0]) }, cell(e[0]))))
     const jump = (key) => { const s = scroll.querySelector(`[data-cat="${key}"]`); if (s) scroll.scrollTop = s.offsetTop }
     const paint = () => {
       const q = input.value.trim()
@@ -302,18 +309,18 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
       cats.hidden = !!q
       if (q) {
         const hits = searchEmoji(q), mine = searchCustomEmoji(q)
-        if (mine.length) scroll.append(h('div', { class: 'ep-sec' }, '사용자 이모지'), customEmojiGrid(mine, pick))
-        if (hits.length) scroll.append(grid(hits)); else if (!mine.length) scroll.append(h('div', { class: 'ep-none' }, '결과 없음'))
+        if (mine.length) scroll.append(h('div', { class: 'ep-sec' }, tt('사용자 이모지')), customEmojiGrid(mine, pick))
+        if (hits.length) scroll.append(grid(hits)); else if (!mine.length) scroll.append(h('div', { class: 'ep-none' }, tt('결과 없음')))
         return
       }
       const known = new Map(EMOJI_DATA.map((e) => [e[0], e]))
       const recent = lsGet(RECENT_EMOJI_KEY, []).filter((x) => typeof x === 'string' && x).map((x) => known.get(x) || [x, '', ''])
-      if (recent.length) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'recent' } }, '최근 사용'), grid(recent))
+      if (recent.length) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'recent' } }, tt('최근 사용')), grid(recent))
       const mine = customEmojis() // 최근 사용 다음, 분류 앞. 편집 모드에서는 비어 있어도 + 단추로 추가할 수 있게 보인다
-      if (mine.length || S.mode === 'edit') scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'custom' } }, '사용자 이모지'), customEmojiGrid(mine, pick, { add: true }))
+      if (mine.length || S.mode === 'edit') scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'custom' } }, tt('사용자 이모지')), customEmojiGrid(mine, pick, { add: true }))
       for (const [key, , label] of EMOJI_CATS) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: key } }, label), grid(EMOJI_DATA.filter((e) => e[2] === key)))
-      if (emojiArt.state !== 'off') scroll.append(h('div', { class: 'ep-credit' }, '이모지 그림: Twemoji (Twitter, Inc and other contributors) · CC-BY 4.0'))
-      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, svgIcon('clock')), mine.length && h('button', { title: '사용자 이모지', onclick: () => jump('custom') }, svgIcon('star')),
+      if (emojiArt.state !== 'off') scroll.append(h('div', { class: 'ep-credit' }, tt('이모지 그림: Twemoji (Twitter, Inc and other contributors) · CC-BY 4.0')))
+      cats.replaceChildren(...[recent.length && h('button', { title: tt('최근 사용'), onclick: () => jump('recent') }, svgIcon('clock')), mine.length && h('button', { title: tt('사용자 이모지'), onclick: () => jump('custom') }, svgIcon('star')),
         ...EMOJI_CATS.map(([key, em, label]) => h('button', { title: label, onclick: () => jump(key) }, emojiNode(em)))].filter(Boolean))
     }
     input.addEventListener('input', paint)
@@ -326,15 +333,15 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
     })
     paint()
     return h('div', null,
-      h('div', { class: 'ep-search' }, input, h('button', { class: 'ep-rand', title: '무작위', onclick: () => {
+      h('div', { class: 'ep-search' }, input, h('button', { class: 'ep-rand', title: tt('무작위'), onclick: () => {
         const pool = EMOJI_DATA.filter((e) => e[2] !== 'flags' && e[2] !== 'symbols')
         pick(pool[Math.floor(Math.random() * pool.length)][0])
       } }, svgIcon('dices'))), cats, scroll)
   }
   const uploadTab = () => h('div', { class: 'ep-up' },
-    h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { if (f[0]) onPick(await iconToAsset(f[0])) }) } }, '이미지 올리기'),
-    urlRow('또는 이미지 주소 붙여넣기…', (v) => pick(v)),
-    h('small', null, '올린 이미지는 정사각형으로 줄여 이 HTML 파일 안에 담깁니다(권장 280×280). 주소로 넣은 이미지는 인터넷에 연결되어 있을 때만 보입니다.'))
-  openPicker(anchor, [{ label: '이모지', build: emojiTab, focus: 'input' }, image && { label: '이미지 올리기', build: uploadTab }].filter(Boolean), { onRemove })
+    h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { if (f[0]) onPick(await iconToAsset(f[0])) }) } }, tt('이미지 올리기')),
+    urlRow(tt('또는 이미지 주소 붙여넣기…'), (v) => pick(v)),
+    h('small', null, tt('올린 이미지는 정사각형으로 줄여 이 HTML 파일 안에 담깁니다(권장 280×280). 주소로 넣은 이미지는 인터넷에 연결되어 있을 때만 보입니다.')))
+  openPicker(anchor, [{ label: tt('이모지'), build: emojiTab, focus: 'input' }, image && { label: tt('이미지 올리기'), build: uploadTab }].filter(Boolean), { onRemove })
 }
 

@@ -16,15 +16,15 @@ function renderBacklinks(p) {
   if (!list.length) return null
   const fixed = p.backlinks === 'open', open = fixed || BL_OPEN.has(p.id)
   const box = h('div', { class: 'backlinks' + (open ? ' open' : '') },
-    h('button', { class: 'bl-toggle', title: '이 페이지를 링크한 페이지', onclick: () => {
+    h('button', { class: 'bl-toggle', title: tt('이 페이지를 링크한 페이지'), onclick: () => {
       if (fixed) return
       if (BL_OPEN.has(p.id)) BL_OPEN.delete(p.id); else BL_OPEN.add(p.id)
       const nb = renderBacklinks(p)
       if (nb) box.replaceWith(nb)
-    } }, h('span', { class: 'bl-ic' }, svgIcon('arrow-down-left')), `백링크 ${list.length}개`, fixed ? null : h('span', { class: 'bl-tw' }, svgIcon(open ? 'chevron-down' : 'chevron-right'))))
+    } }, h('span', { class: 'bl-ic' }, svgIcon('arrow-down-left')), tt('백링크 {n}개', { n: list.length }), fixed ? null : h('span', { class: 'bl-tw' }, svgIcon(open ? 'chevron-down' : 'chevron-right'))))
   if (open) {
     box.append(h('div', { class: 'bl-list' }, list.map((q) => h('a', { class: 'bl', href: '#p/' + q.id },
-      h('span', { class: 'bl-i' }, pageIcon(q)), h('span', { class: 'bl-t' }, q.title || '제목 없음'),
+      h('span', { class: 'bl-i' }, pageIcon(q)), h('span', { class: 'bl-t' }, q.title || tt('제목 없음')),
       pathHint(q) ? h('small', null, pathHint(q)) : null))))
   }
   return box

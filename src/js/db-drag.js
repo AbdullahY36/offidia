@@ -39,7 +39,7 @@ function onRowHandle(e, dbId, viewId, rowId, tr) {
   if (subDragOn(dbId, viewId)) return onSubRowDrag(e, dbId, viewId, rowId, tr) // 하위 항목: 행 위에 놓으면 그 행의 하위로
   if (tr.closest('.db-grp')) return onGroupDrag(e, dbId, viewId, rowId, tr, () => rowMenu(rowId, tr.querySelector('.db-rh')))
   dbDrag(e, {
-    ghost: () => (pageById(rowId) || {}).title || '제목 없음',
+    ghost: () => (pageById(rowId) || {}).title || tt('제목 없음'),
     click: () => rowMenu(rowId, tr.querySelector('.db-rh')),
     locate: (x, y, line) => {
       const view = viewOf(dbId, viewId)
@@ -58,7 +58,7 @@ function onRowHandle(e, dbId, viewId, rowId, tr) {
 function onCardDown(e, dbId, viewId, rowId, cardEl) {
   const board = cardEl.closest('.db-board'), col0 = cardEl.closest('.db-col'), from = { g: col0.dataset.col, s: col0.dataset.sub }
   dbDrag(e, {
-    ghost: () => (pageById(rowId) || {}).title || '제목 없음',
+    ghost: () => (pageById(rowId) || {}).title || tt('제목 없음'),
     click: (ev) => rowClick(ev, rowId, cardEl),
     locate: (x, y, line) => {
       const bb = board.getBoundingClientRect() // 칸 끝으로 끌면 보드를 가로로 스크롤
@@ -86,7 +86,7 @@ function onCardDown(e, dbId, viewId, rowId, cardEl) {
 function onEventDown(e, dbId, viewId, rowId, evEl) {
   const cal = evEl.closest('.db-cal')
   dbDrag(e, {
-    ghost: () => (pageById(rowId) || {}).title || '제목 없음',
+    ghost: () => (pageById(rowId) || {}).title || tt('제목 없음'),
     click: (ev) => rowClick(ev, rowId, evEl),
     locate: (x, y, line) => {
       line.hidden = true

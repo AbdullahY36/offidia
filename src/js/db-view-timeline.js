@@ -1,8 +1,8 @@
 // ---- 타임라인 보기 ----------------------------------------------------------------------
 // 날짜 속성으로 행을 가로 막대로 놓는다. 끝 날짜: (a) 날짜 값의 끝 → (b) 보기의 "끝 날짜 속성" → (c) 하루.
 const TL_UNITS = {
-  day: { label: '일', ppd: 36, pad: 21, max: 1500 }, week: { label: '주', ppd: 14, pad: 56, max: 5000 }, month: { label: '월', ppd: 5, pad: 150, max: 20000 },
-  quarter: { label: '분기', ppd: 2, pad: 365, max: 40000 }, year: { label: '년', ppd: 0.7, pad: 1095, max: 90000 },
+  day: { label: tt('일', null, 'unit'), ppd: 36, pad: 21, max: 1500 }, week: { label: tt('주', null, 'unit'), ppd: 14, pad: 56, max: 5000 }, month: { label: tt('월', null, 'unit'), ppd: 5, pad: 150, max: 20000 },
+  quarter: { label: tt('분기', null, 'unit'), ppd: 2, pad: 365, max: 40000 }, year: { label: tt('년', null, 'unit'), ppd: 0.7, pad: 1095, max: 90000 },
 }
 const TL_ROW = 34, TL_TITLE_W = 220, TL_COL_W = 130
 function tlCfg(dbp, view) {
@@ -53,11 +53,11 @@ function tlNext(n, unit) {
   if (unit === 'year') return Math.round(Date.UTC(y + 1, 0, 1) / 864e5)
   return n + 1
 }
-const tlFmt = (n) => { const d = dayDate(n); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일` }
+const tlFmt = (n) => { const d = dayDate(n); return fmtMD(d.getUTCMonth() + 1, d.getUTCDate()) }
 function timelineView(dbp, view, rows, edit) {
   const body = h('div', { class: 'db-body db-tl' })
   const dbId = dbp.id, viewId = view.id, dp = propById(dbp, view.date)
-  if (!dp || dp.type !== 'date') { body.append(h('div', { class: 'db-empty' }, '날짜 속성이 없습니다. ⋯ 보기 설정에서 고르세요.')); return body }
+  if (!dp || dp.type !== 'date') { body.append(h('div', { class: 'db-empty' }, tt('날짜 속성이 없습니다. ⋯ 보기 설정에서 고르세요.'))); return body }
   const c = tlCfg(dbp, view), st = tlState(dbId, viewId), ep = c.end ? propById(dbp, c.end) : null
   const local = !edit || viewLocked(dbId, viewId) // 보기 모드·잠긴 보기: 눈금 단위는 화면에서만 바꾼다
   const unit = local && st.unit && TL_UNITS[st.unit] ? st.unit : c.unit, U = TL_UNITS[unit], ppd = U.ppd
@@ -94,9 +94,9 @@ function timelineView(dbp, view, rows, edit) {
   body.append(h('div', { class: 'tl-bar' },
     h('div', { class: 'seg' }, Object.entries(TL_UNITS).map(([u, x]) => h('button', { class: 'tl-unit' + (u === unit ? ' on' : ''), type: 'button', dataset: { unit: u }, onclick: () => setUnit(u) }, x.label))),
     h('span', { class: 'sp' }),
-    h('button', { class: 'tl-nav', type: 'button', title: '이전', onclick: () => page(-1) }, '‹'),
-    h('button', { class: 'tl-nav tl-today', type: 'button', onclick: toToday }, '오늘'),
-    h('button', { class: 'tl-nav', type: 'button', title: '다음', onclick: () => page(1) }, '›')))
+    h('button', { class: 'tl-nav', type: 'button', title: tt('이전'), onclick: () => page(-1) }, '‹'),
+    h('button', { class: 'tl-nav tl-today', type: 'button', onclick: toToday }, tt('오늘')),
+    h('button', { class: 'tl-nav', type: 'button', title: tt('다음'), onclick: () => page(1) }, '›')))
 
   const inner = h('div', { class: 'tl-inner', style: `width:${sideW + W}px;--tls:${sideW}px` })
   // 눈금
@@ -104,18 +104,18 @@ function timelineView(dbp, view, rows, edit) {
   const topUnit = unit === 'day' || unit === 'week' ? 'month' : unit === 'year' ? null : 'year'
   if (topUnit) for (let n = tlFloor(lo, topUnit); n <= hi; n = tlNext(n, topUnit)) {
     const d = dayDate(n), x = Math.max(0, X(n))
-    scale.append(h('div', { class: 'tl-top', style: `left:${x}px;width:${X(Math.min(hi + 1, tlNext(n, topUnit))) - x}px` }, h('span', null, topUnit === 'month' ? `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월` : `${d.getUTCFullYear()}년`)))
+    scale.append(h('div', { class: 'tl-top', style: `left:${x}px;width:${X(Math.min(hi + 1, tlNext(n, topUnit))) - x}px` }, h('span', null, topUnit === 'month' ? fmtYM(d.getUTCFullYear(), d.getUTCMonth() + 1) : fmtYear(d.getUTCFullYear()))))
     if (n > lo) grid.append(h('i', { class: 'major', style: `left:${X(n)}px` }))
   }
   for (let n = lo; n <= hi; n = tlNext(n, unit)) {
     const d = dayDate(n), nx = tlNext(n, unit)
-    const label = unit === 'day' ? String(d.getUTCDate()) : unit === 'week' ? `${d.getUTCDate()}일` : unit === 'month' ? `${d.getUTCMonth() + 1}월` : unit === 'quarter' ? `${Math.floor(d.getUTCMonth() / 3) + 1}분기` : `${d.getUTCFullYear()}`
+    const label = unit === 'day' ? String(d.getUTCDate()) : unit === 'week' ? tt('{day}일', { day: d.getUTCDate() }) : unit === 'month' ? fmtMonth(d.getUTCMonth() + 1) : unit === 'quarter' ? tt('{q}분기', { q: Math.floor(d.getUTCMonth() / 3) + 1 }) : `${d.getUTCFullYear()}`
     const cur = today >= n && today < nx
     scale.append(h('div', { class: 'tl-low' + (cur ? ' cur' : ''), style: `left:${X(n)}px;width:${X(nx) - X(n)}px` }, label))
     if (n > lo) grid.append(h('i', { style: `left:${X(n)}px` }))
     if (unit === 'day' && (d.getUTCDay() === 0 || d.getUTCDay() === 6)) grid.append(h('i', { class: 'wk', style: `left:${X(n)}px;width:${ppd}px` }))
   }
-  grid.append(h('i', { class: 'now', title: '오늘', style: `left:${X(today + 0.5)}px` }))
+  grid.append(h('i', { class: 'now', title: tt('오늘'), style: `left:${X(today + 0.5)}px` }))
   const sideHead = c.table ? h('div', { class: 'tl-side tl-sh', style: `width:${sideW}px` }, h('div', { class: 'tl-c', style: `width:${TL_TITLE_W}px` }, propById(dbp, 'title').name),
     cols.map((p) => h('div', { class: 'tl-c', style: `width:${TL_COL_W}px`, title: p.name }, h('span', { class: 'pi' }, typeIcon(p.type)), ' ', p.name))) : null
   inner.append(h('div', { class: 'tl-hrow' }, sideHead, scale), grid)
@@ -126,24 +126,24 @@ function timelineView(dbp, view, rows, edit) {
     const r = it.r, sp = it.span
     const track = h('div', { class: 'tl-track', style: `width:${W}px` })
     if (sp) {
-      const bar = h('div', { class: 'tl-barx' + (edit ? ' ed' : ''), dataset: { row: r.id }, title: `${r.title || '제목 없음'}\n${tlFmt(sp.s)}${sp.e > sp.s ? ' → ' + tlFmt(sp.e) : ''}`,
+      const bar = h('div', { class: 'tl-barx' + (edit ? ' ed' : ''), dataset: { row: r.id }, title: `${r.title || tt('제목 없음')}\n${tlFmt(sp.s)}${sp.e > sp.s ? ' → ' + tlFmt(sp.e) : ''}`,
         style: `left:${X(sp.s)}px;width:${Math.max(8, (sp.e - sp.s + 1) * ppd)}px` + (color && color !== 'default' ? `;--pc:var(--t-${color})` : '') },
       edit && sp.resizable && h('i', { class: 'rz l', dataset: { rz: 'l' } }),
-      h('span', { class: 'tl-bt' }, r.icon ? r.icon + ' ' : '', r.title || h('span', { class: 'faint' }, '제목 없음')),
+      h('span', { class: 'tl-bt' }, r.icon ? r.icon + ' ' : '', r.title || h('span', { class: 'faint' }, tt('제목 없음'))),
       edit && sp.resizable && h('i', { class: 'rz r', dataset: { rz: 'r' } }))
       if (edit) bar.addEventListener('pointerdown', (e) => tlDrag(e, ctx, r.id, bar, sp))
       else bar.addEventListener('click', (e) => rowClick(e, r.id, bar))
       track.append(bar)
     } else if (edit) {
       track.classList.add('empty')
-      track.title = '눌러서 날짜 정하기'
+      track.title = tt('눌러서 날짜 정하기')
       track.addEventListener('click', (e) => { const n = dayAt(track, e.clientX); dbCommit(() => { const d = dbPageOf(dbId), row = pageById(r.id), p = d && propById(d, view.date); if (row && p) setPropVal(row, p, dayStr(n)) }) })
     }
     let side = null
     if (c.table) {
       const tc = h('div', { class: 'tl-c title' + (edit ? ' ed' : ''), style: `width:${TL_TITLE_W}px` }, renderValue(r, propById(dbp, 'title')))
-      if (!r.title) tc.append(h('span', { class: 'faint' }, '제목 없음'))
-      tc.append(h('button', { class: 'db-open', title: '페이지로 열기', onclick: (e) => { e.stopPropagation(); openRow(r.id, e.currentTarget) } }, '열기'))
+      if (!r.title) tc.append(h('span', { class: 'faint' }, tt('제목 없음')))
+      tc.append(h('button', { class: 'db-open', title: tt('페이지로 열기'), onclick: (e) => { e.stopPropagation(); openRow(r.id, e.currentTarget) } }, tt('열기')))
       bindValueCell(tc, dbId, r.id, 'title')
       side = h('div', { class: 'tl-side', style: `width:${sideW}px` }, tc, cols.map((p) => {
         const td = h('div', { class: 'tl-c' + (edit && editableProp(p) ? ' ed' : '') + ' t-' + p.type, style: `width:${TL_COL_W}px` }, renderValue(r, p))
@@ -155,19 +155,19 @@ function timelineView(dbp, view, rows, edit) {
   }
   const addEl = (preset) => {
     const ghost = h('div', { class: 'tl-ghost', hidden: true }, svgIcon('plus'))
-    const track = h('div', { class: 'tl-track add', style: `width:${W}px`, title: '눌러서 이 날짜에 새로 만들기' }, ghost)
+    const track = h('div', { class: 'tl-track add', style: `width:${W}px`, title: tt('눌러서 이 날짜에 새로 만들기') }, ghost)
     const add = (n) => addRow(dbId, viewId, { preset: { ...preset, [dp.id]: dayStr(n) }, edit: true })
     track.addEventListener('pointermove', (e) => { const n = dayAt(track, e.clientX); ghost.hidden = false; ghost.style.left = X(n) + 'px'; ghost.style.width = Math.max(18, ppd) + 'px'; ghost.title = tlFmt(n) })
     track.addEventListener('pointerleave', () => { ghost.hidden = true })
     track.addEventListener('click', (e) => add(dayAt(track, e.clientX)))
-    return h('div', { class: 'tl-row addrow' }, c.table ? h('div', { class: 'tl-side', style: `width:${sideW}px` }, h('div', { class: 'tl-c tl-new', style: `width:${sideW}px`, onclick: () => add(today) }, ico('+ 새로 만들기'))) : null, track)
+    return h('div', { class: 'tl-row addrow' }, c.table ? h('div', { class: 'tl-side', style: `width:${sideW}px` }, h('div', { class: 'tl-c tl-new', style: `width:${sideW}px`, onclick: () => add(today) }, ico(tt('+ 새로 만들기')))) : null, track)
   }
   if (gp) {
     const itemOf = new Map(items.map((it) => [it.r, it]))
     for (const g of buildGroups(gp, view.groupCfg || {}, rows)) {
       if (!g.rows.length && (g.empty || !edit)) continue
       const folded = groupFolded(dbp, view, false, g.key)
-      const lab = [h('button', { class: 'tg', type: 'button', title: folded ? '펴기' : '접기', 'aria-expanded': String(!folded), onclick: () => toggleGroupFold(dbId, viewId, false, g.key) }, folded ? '▸' : '▾'),
+      const lab = [h('button', { class: 'tg', type: 'button', title: folded ? tt('펴기') : tt('접기'), 'aria-expanded': String(!folded), onclick: () => toggleGroupFold(dbId, viewId, false, g.key) }, folded ? '▸' : '▾'),
         groupLabel(gp, g, true), h('span', { class: 'cnt' }, groupCalcText(dbp, view, g.rows))]
       inner.append(h('div', { class: 'tl-row tl-g' + (folded ? ' folded' : ''), dataset: { group: g.key } }, h('div', { class: 'tl-side tl-gl', style: c.table ? `width:${sideW}px` : null }, lab), h('div', { class: 'tl-track', style: `width:${c.table ? W : 0}px` })))
       if (folded) continue
@@ -179,11 +179,11 @@ function timelineView(dbp, view, rows, edit) {
     for (const s of subSeq(dbp, view, rows, true)) inner.append(subEl(dbp, view, s, (r) => rowEl(itemOf.get(r) || { r, span: tlSpan(r, dp, ep) }, ''), edit))
     if (edit) inner.append(addEl({}))
   }
-  if (!items.length && !edit) inner.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
+  if (!items.length && !edit) inner.append(h('div', { class: 'db-empty' }, tt('행이 없습니다')))
   sc.append(inner)
   body.append(sc)
   const undated = items.filter((it) => !it.span).length
-  body.append(h('div', { class: 'db-count' }, `개수 ${rows.length}` + (undated ? ` · 날짜 없는 행 ${undated}개` : '') + (edit ? ' · 막대를 끌어 날짜를 옮깁니다' : '')))
+  body.append(h('div', { class: 'db-count' }, tt('개수 {n}', { n: rows.length }) + (undated ? ' · ' + tt('날짜 없는 행 {n}개', { n: undated }) : '') + (edit ? ' · ' + tt('막대를 끌어 날짜를 옮깁니다') : '')))
   // 스크롤 위치: 다시 그려도 보던 날짜를 지킨다. 처음엔 오늘이 가운데.
   let placed = false
   onSized(sc, () => {
@@ -262,20 +262,20 @@ function timelineSettings(box, dbp, view, dbId, viewId) {
   const c = tlCfg(dbp, view), props = dbp.db.props
   const setT = (patch) => popCommit(() => { const v = viewOf(dbId, viewId); if (v) v.timeline = { ...(isObj(v.timeline) ? v.timeline : {}), ...patch } })
   const ds = props.filter((p) => p.type === 'date')
-  box.append(h('div', { class: 'sec' }, '타임라인'),
-    setRow('날짜 기준', popSel(propPairs(ds), view.date, (d) => popCommit(() => { const v = viewOf(dbId, viewId); v.date = d; if (v.timeline && v.timeline.end === d) delete v.timeline.end }))),
-    setRow('끝 날짜', popSel([['', '없음 (하루 또는 값의 기간)'], ...propPairs(ds.filter((p) => p.id !== view.date))], c.end, (end) => setT({ end }))),
-    setRow('눈금 단위', popSel(Object.entries(TL_UNITS).map(([u, x]) => [u, x.label]), c.unit, (unit) => setT({ unit }))),
-    setToggle('왼쪽 표 보이기', c.table, (table) => setT({ table })))
-  if (!ds.some((p) => p.id !== view.date)) box.append(h('div', { class: 'faint pad' }, '끝 날짜로 쓸 두 번째 날짜 속성이 없습니다. 날짜 속성을 하나 더 만들면 막대 길이를 조절할 수 있습니다.'))
+  box.append(h('div', { class: 'sec' }, tt('타임라인')),
+    setRow(tt('날짜 기준'), popSel(propPairs(ds), view.date, (d) => popCommit(() => { const v = viewOf(dbId, viewId); v.date = d; if (v.timeline && v.timeline.end === d) delete v.timeline.end }))),
+    setRow(tt('끝 날짜'), popSel([['', tt('없음 (하루 또는 값의 기간)')], ...propPairs(ds.filter((p) => p.id !== view.date))], c.end, (end) => setT({ end }))),
+    setRow(tt('눈금 단위'), popSel(Object.entries(TL_UNITS).map(([u, x]) => [u, x.label]), c.unit, (unit) => setT({ unit }))),
+    setToggle(tt('왼쪽 표 보이기'), c.table, (table) => setT({ table })))
+  if (!ds.some((p) => p.id !== view.date)) box.append(h('div', { class: 'faint pad' }, tt('끝 날짜로 쓸 두 번째 날짜 속성이 없습니다. 날짜 속성을 하나 더 만들면 막대 길이를 조절할 수 있습니다.')))
   const others = props.filter((p) => p.type !== 'title')
   if (c.table && others.length) {
-    box.append(h('div', { class: 'sec' }, '표에 표시할 속성'))
+    box.append(h('div', { class: 'sec' }, tt('표에 표시할 속성')))
     for (const p of others) box.append(setToggle([h('span', { class: 'pi' }, typeIcon(p.type)), p.name], c.cols.includes(p.id), (on) => setT({ cols: on ? [...c.cols, p.id] : c.cols.filter((x) => x !== p.id) })))
   }
 }
 function formSettings(box, dbp, view, dbId) {
-  box.append(h('div', { class: 'faint pad' }, `질문은 양식의 "구성" 모드에서 고르고 순서를 바꿉니다. 제출한 응답은 이 데이터베이스의 행이 됩니다(지금 ${dbRows(dbp).length}개).`))
+  box.append(h('div', { class: 'faint pad' }, tt('질문은 양식의 "구성" 모드에서 고르고 순서를 바꿉니다. 제출한 응답은 이 데이터베이스의 행이 됩니다(지금 {n}개).', { n: dbRows(dbp).length })))
 }
 const VIEW_SETTINGS = { chart: chartSettings, form: formSettings, timeline: timelineSettings }
 Object.assign(VIEW_RENDER, { chart: chartView, form: formView, timeline: timelineView })

@@ -30,10 +30,10 @@ function renderTree() {
         onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
         h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id) } }, has ? svgIcon('chevron-right') : ''),
         h('span', { class: 'ti' }, pageIcon(p)),
-        h('span', { class: 'tt' }, p.title || '제목 없음'),
+        h('span', { class: 'tt' }, p.title || tt('제목 없음')),
         h('span', { class: 'ta' },
-          h('button', { title: '하위 페이지 추가', onclick: (e) => { e.stopPropagation(); addPage(p.id) } }, svgIcon('plus')),
-          h('button', { title: '페이지 메뉴', onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
+          h('button', { title: tt('하위 페이지 추가'), onclick: (e) => { e.stopPropagation(); addPage(p.id) } }, svgIcon('plus')),
+          h('button', { title: tt('페이지 메뉴'), onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
       if (has && open) walk(p.id, depth + 1)
     }
   }
@@ -49,7 +49,7 @@ function renderCrumbs() {
   const trail = [...ancestors(p), p]
   trail.forEach((q, i) => {
     if (i) ui.crumbs.append(h('span', { class: 'sep' }, '/'))
-    ui.crumbs.append(h('a', { href: '#p/' + q.id }, q.icon ? [iconNode(q.icon), ' '] : null, q.title || '제목 없음'))
+    ui.crumbs.append(h('a', { href: '#p/' + q.id }, q.icon ? [iconNode(q.icon), ' '] : null, q.title || tt('제목 없음')))
   })
 }
 

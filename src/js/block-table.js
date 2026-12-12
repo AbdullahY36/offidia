@@ -37,44 +37,44 @@ function openTblMenu(id, kind, r, c, rect) {
   const nR = b.rows.length, nC = b.rows[0].length
   const paint = (cells) => () => openMenu(rect, colorItems((col) => tblEdit(id, (t) => { const bg = tblBg(t); for (const [y, x] of cells(t)) bg[y][x] = col || '' })), { keyboard: true })
   const rowItems = [
-    { label: '위에 행 삽입', icon: '↑', action: () => tblEdit(id, (t) => tblInsertRow(t, r), [r, c]) },
-    { label: '아래에 행 삽입', icon: '↓', action: () => tblEdit(id, (t) => tblInsertRow(t, r + 1), [r + 1, c]) },
-    { label: '행 복제', icon: '⧉', action: () => tblEdit(id, (t) => tblInsertRow(t, r + 1, r)) },
-    r > 0 && { label: '행을 위로', icon: '⇡', action: () => tblEdit(id, (t) => tblMoveRow(t, r, r - 1), [r - 1, c]) },
-    r < nR - 1 && { label: '행을 아래로', icon: '⇣', action: () => tblEdit(id, (t) => tblMoveRow(t, r, r + 1), [r + 1, c]) },
-    { label: '행 색', icon: '🎨', action: paint((t) => t.rows[r].map((_, x) => [r, x])) },
-    { label: '행 내용 지우기', icon: '⌫', action: () => tblEdit(id, (t) => { t.rows[r] = t.rows[r].map(() => '') }) },
-    nR > 1 && { label: '행 삭제', icon: '🗑', danger: true, action: () => tblEdit(id, (t) => tblDeleteRow(t, r)) },
+    { label: tt('위에 행 삽입'), icon: '↑', action: () => tblEdit(id, (t) => tblInsertRow(t, r), [r, c]) },
+    { label: tt('아래에 행 삽입'), icon: '↓', action: () => tblEdit(id, (t) => tblInsertRow(t, r + 1), [r + 1, c]) },
+    { label: tt('행 복제'), icon: '⧉', action: () => tblEdit(id, (t) => tblInsertRow(t, r + 1, r)) },
+    r > 0 && { label: tt('행을 위로'), icon: '⇡', action: () => tblEdit(id, (t) => tblMoveRow(t, r, r - 1), [r - 1, c]) },
+    r < nR - 1 && { label: tt('행을 아래로'), icon: '⇣', action: () => tblEdit(id, (t) => tblMoveRow(t, r, r + 1), [r + 1, c]) },
+    { label: tt('행 색'), icon: '🎨', action: paint((t) => t.rows[r].map((_, x) => [r, x])) },
+    { label: tt('행 내용 지우기'), icon: '⌫', action: () => tblEdit(id, (t) => { t.rows[r] = t.rows[r].map(() => '') }) },
+    nR > 1 && { label: tt('행 삭제'), icon: '🗑', danger: true, action: () => tblEdit(id, (t) => tblDeleteRow(t, r)) },
   ]
   const colItems = [
-    { label: '왼쪽에 열 삽입', icon: '←', action: () => tblEdit(id, (t) => tblInsertCol(t, c), [r, c]) },
-    { label: '오른쪽에 열 삽입', icon: '→', action: () => tblEdit(id, (t) => tblInsertCol(t, c + 1), [r, c + 1]) },
-    { label: '열 복제', icon: '⧉', action: () => tblEdit(id, (t) => tblInsertCol(t, c + 1, c)) },
-    c > 0 && { label: '열을 왼쪽으로', icon: '⇠', action: () => tblEdit(id, (t) => tblMoveCol(t, c, c - 1), [r, c - 1]) },
-    c < nC - 1 && { label: '열을 오른쪽으로', icon: '⇢', action: () => tblEdit(id, (t) => tblMoveCol(t, c, c + 1), [r, c + 1]) },
-    { label: '열 색', icon: '🎨', action: paint((t) => t.rows.map((_, y) => [y, c])) },
-    { label: '열 내용 지우기', icon: '⌫', action: () => tblEdit(id, (t) => { for (const row of t.rows) row[c] = '' }) },
-    nC > 1 && { label: '열 삭제', icon: '🗑', danger: true, action: () => tblEdit(id, (t) => tblDeleteCol(t, c)) },
+    { label: tt('왼쪽에 열 삽입'), icon: '←', action: () => tblEdit(id, (t) => tblInsertCol(t, c), [r, c]) },
+    { label: tt('오른쪽에 열 삽입'), icon: '→', action: () => tblEdit(id, (t) => tblInsertCol(t, c + 1), [r, c + 1]) },
+    { label: tt('열 복제'), icon: '⧉', action: () => tblEdit(id, (t) => tblInsertCol(t, c + 1, c)) },
+    c > 0 && { label: tt('열을 왼쪽으로'), icon: '⇠', action: () => tblEdit(id, (t) => tblMoveCol(t, c, c - 1), [r, c - 1]) },
+    c < nC - 1 && { label: tt('열을 오른쪽으로'), icon: '⇢', action: () => tblEdit(id, (t) => tblMoveCol(t, c, c + 1), [r, c + 1]) },
+    { label: tt('열 색'), icon: '🎨', action: paint((t) => t.rows.map((_, y) => [y, c])) },
+    { label: tt('열 내용 지우기'), icon: '⌫', action: () => tblEdit(id, (t) => { for (const row of t.rows) row[c] = '' }) },
+    nC > 1 && { label: tt('열 삭제'), icon: '🗑', danger: true, action: () => tblEdit(id, (t) => tblDeleteCol(t, c)) },
   ]
-  const items = kind === 'row' ? [{ section: `${r + 1}번째 행` }, ...rowItems]
-    : kind === 'col' ? [{ section: `${c + 1}번째 열` }, ...colItems]
-      : [{ section: '칸' }, { label: '칸 색', icon: '🎨', hint: '글자 색 · 배경 색', action: paint(() => [[r, c]]) }, { section: '행' }, ...rowItems, { section: '열' }, ...colItems]
-  openMenu(rect, [...items, { section: '표 옵션' }, ...tblOptionItems(id)].filter(Boolean), { keyboard: true })
+  const items = kind === 'row' ? [{ section: tt('{n}번째 행', { n: r + 1 }) }, ...rowItems]
+    : kind === 'col' ? [{ section: tt('{n}번째 열', { n: c + 1 }) }, ...colItems]
+      : [{ section: tt('칸') }, { label: tt('칸 색'), icon: '🎨', hint: tt('글자 색 · 배경 색'), action: paint(() => [[r, c]]) }, { section: tt('행') }, ...rowItems, { section: tt('열') }, ...colItems]
+  openMenu(rect, [...items, { section: tt('표 옵션') }, ...tblOptionItems(id)].filter(Boolean), { keyboard: true })
 }
 function tblOptionItems(id) {
   const b = blockById(id)
   const flip = (k) => () => tblEdit(id, (t) => { if (t[k]) delete t[k]; else t[k] = true })
   return [
-    { label: '머리글 행' + (b.hrow ? '  ✓' : ''), icon: '▔', hint: '첫 행을 머리글로', action: flip('hrow') },
-    { label: '머리글 열' + (b.hcol ? '  ✓' : ''), icon: '▏', hint: '첫 열을 머리글로', action: flip('hcol') },
+    { label: tt('머리글 행') + (b.hrow ? '  ✓' : ''), icon: '▔', hint: tt('첫 행을 머리글로'), action: flip('hrow') },
+    { label: tt('머리글 열') + (b.hcol ? '  ✓' : ''), icon: '▏', hint: tt('첫 열을 머리글로'), action: flip('hcol') },
   ]
 }
 /** 편집 모드의 표 도구: 행·열 손잡이(누르면 메뉴, 끌면 순서 이동), 오른쪽 · 아래 · 모서리의 ＋ 막대(tblAddDown), 칸 오른쪽 클릭 메뉴. */
 let tblDragging = false
 function tblControls(b, wrap, table) {
   const id = b.id
-  const rh = h('div', { class: 'tbl-h tbl-rh', title: '클릭: 행 메뉴\n끌기: 행 옮기기', hidden: true }, svgIcon('grip-vertical'))
-  const ch = h('div', { class: 'tbl-h tbl-ch', title: '클릭: 열 메뉴\n끌기: 열 옮기기', hidden: true }, svgIcon('grip-horizontal'))
+  const rh = h('div', { class: 'tbl-h tbl-rh', title: tt('클릭: 행 메뉴\n끌기: 행 옮기기'), hidden: true }, svgIcon('grip-vertical'))
+  const ch = h('div', { class: 'tbl-h tbl-ch', title: tt('클릭: 열 메뉴\n끌기: 열 옮기기'), hidden: true }, svgIcon('grip-horizontal'))
   let cur = [0, 0] // 손잡이가 가리키는 [행, 열]
   const place = (td) => {
     const w = wrap.getBoundingClientRect(), q = td.getBoundingClientRect(), t = table.getBoundingClientRect()
@@ -156,9 +156,9 @@ function tblResizeDown(e, id, x, table, follow) {
 // 끄는 동안은 화면의 표만 늘리고 줄여 보여 주고(빈 칸을 붙이고, 지울 것은 숨긴다), 놓을 때 모델을 한 번에 고친다(실행 취소 한 번).
 // 지우는 것은 맨 끝에서부터 내용이 없는 열 · 행만 — 내용이 있는 곳에서 멈춘다. 첫 열 · 첫 행은 남긴다.
 const TBL_ADD = {
-  col: { label: '열 추가', tip: '새로운 열을 추가하려면 <b>클릭</b>하세요<br>열을 추가하거나 제거하려면 <b>드래그</b>하세요.' },
-  row: { label: '행 추가', tip: '새로운 행을 추가하려면 <b>클릭</b>하세요<br>행을 추가하거나 제거하려면 <b>드래그</b>하세요.' },
-  both: { label: '행과 열 추가', tip: '행과 열을 하나씩 추가하려면 <b>클릭</b>하세요<br>행과 열을 추가하거나 제거하려면 <b>드래그</b>하세요.' },
+  col: { label: tt('열 추가'), tip: tt('새로운 열을 추가하려면 <b>클릭</b>하세요<br>열을 추가하거나 제거하려면 <b>드래그</b>하세요.') },
+  row: { label: tt('행 추가'), tip: tt('새로운 행을 추가하려면 <b>클릭</b>하세요<br>행을 추가하거나 제거하려면 <b>드래그</b>하세요.') },
+  both: { label: tt('행과 열 추가'), tip: tt('행과 열을 하나씩 추가하려면 <b>클릭</b>하세요<br>행과 열을 추가하거나 제거하려면 <b>드래그</b>하세요.') },
 }
 function tblAddBar(id, table, kind) {
   const bar = h('div', { class: 'tbl-add tbl-add-' + kind, role: 'button', 'aria-label': TBL_ADD[kind].label }, svgIcon('plus'))
@@ -370,7 +370,7 @@ defineBlock('table', {
   },
   html: (b) => `<table>${b.rows.map((row, y) => `<tr>${row.map((c, x) => { const t = (b.hrow && y === 0) || (b.hcol && x === 0) ? 'th' : 'td'; return `<${t}>${c}</${t}>` }).join('')}</tr>`).join('')}</table>`,
   menu: (b) => tblOptionItems(b.id),
-  slash: [{ t: 'table', label: '표', hint: '단순 표 (행·열을 자유롭게)', icon: '▦', kw: 'table simple grid 표 테이블 단순 행 열', make: () => newBlock('table') }],
+  slash: [{ t: 'table', label: tt('표'), hint: tt('단순 표 (행·열을 자유롭게)'), icon: '▦', kw: 'table simple grid 표 테이블 단순 행 열', make: () => newBlock('table') }],
 })
 /** Markdown 붙여넣기의 여러 줄짜리 블록: 파이프 표, $$ 블록 수식. lines[i]에서 시작하면 { block, last(마지막 줄 번호) }. */
 function mdSpecialAt(lines, i) {

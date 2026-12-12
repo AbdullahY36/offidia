@@ -4,7 +4,7 @@
 // 보기 필드(선택): view.feed = { body: false } — 본문을 숨긴다. 없으면 본문을 보인다.
 // 본문은 renderRange로 그린 뒤 편집 표시(data-id·contenteditable)를 걷어 내고 inert로 막는다:
 // 편집기·거터·블록 선택은 data-id가 있는 줄만 다루므로 피드 안의 줄은 지금 페이지의 블록으로 잡히지 않는다.
-Object.assign(VIEW_TYPES, { feed: { label: '피드', icon: 'newspaper' } })
+Object.assign(VIEW_TYPES, { feed: { label: tt('피드'), icon: 'newspaper' } })
 const FEED_MAX_BLOCKS = 60
 function feedView(dbp, view, rows, edit) {
   const body = h('div', { class: 'db-body db-feed' })
@@ -14,7 +14,7 @@ function feedView(dbp, view, rows, edit) {
     const props = shown.filter((p) => !isEmptyVal(r, p))
     const card = h('div', { class: 'db-fcard', dataset: { row: r.id }, onclick: (e) => rowClick(e, r.id, e.currentTarget) },
       h('div', { class: 'fd-head' }, h('span', { class: 'fd-ic' }, iconNode(r.icon || '📄')),
-        h('span', { class: 'fd-t' }, r.title || h('span', { class: 'faint' }, '제목 없음'))),
+        h('span', { class: 'fd-t' }, r.title || h('span', { class: 'faint' }, tt('제목 없음')))),
       props.length ? h('div', { class: 'fd-props' }, props.map((p) => h('span', { class: 'fd-p t-' + p.type, title: p.name },
         h('span', { class: 'fd-pn' }, p.name), h('span', { class: 'fd-pv' }, renderValue(r, p))))) : null)
     const fb = showBody ? feedBody(r) : null
@@ -22,8 +22,8 @@ function feedView(dbp, view, rows, edit) {
     return card
   }
   groupedBody(dbp, view, rows, edit, body, mk, {})
-  if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
-  if (edit) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico('+ 새로 만들기')))
+  if (!rows.length) body.append(h('div', { class: 'db-empty' }, tt('행이 없습니다')))
+  if (edit) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico(tt('+ 새로 만들기'))))
   return body
 }
 /** 행 본문의 읽기 전용 그림(내용이 없으면 null). 안쪽 데이터베이스는 이름만 보인다(피드 안에 보기를 다시 그리지 않는다). */
@@ -33,7 +33,7 @@ function feedBody(r) {
   const list = blocks.slice(0, FEED_MAX_BLOCKS).map((b) => {
     if (b.type !== 'database') return b
     const d = dbPageOf(b.db)
-    return { id: b.id, type: 'p', indent: b.indent, html: escapeHtml('🗂 ' + ((d && d.title) || '데이터베이스')) }
+    return { id: b.id, type: 'p', indent: b.indent, html: escapeHtml('🗂 ' + ((d && d.title) || tt('데이터베이스'))) }
   })
   const box = h('div', { class: 'fd-body' })
   try { renderRange(box, list, 0, list.length, 0, false) } catch (err) { console.error(err); return null }
@@ -55,5 +55,5 @@ function feedSettingsRow(dbId, viewId) {
     const v = viewOf(dbId, viewId)
     if (ck.checked) delete v.feed; else v.feed = { body: false }
   }))
-  return h('label', { class: 'row ptog' }, ck, h('span', null, '페이지 본문 보이기'))
+  return h('label', { class: 'row ptog' }, ck, h('span', null, tt('페이지 본문 보이기')))
 }

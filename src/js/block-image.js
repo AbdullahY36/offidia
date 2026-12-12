@@ -86,7 +86,7 @@ async function embedRemoteImages(urls, missing = 0) {
   urls = [...new Set(urls.filter((u) => isRemote(u) && !embedding.has(u)))]
   if (!urls.length) return
   urls.forEach((u) => embedding.add(u))
-  toast(`이미지 ${urls.length}개를 이 파일에 담는 중…`, 10000)
+  toast(tt('이미지 {n}개를 이 파일에 담는 중…', { n: urls.length }), 10000)
   const got = new Map()
   try {
     await Promise.all(urls.map(async (u) => {
@@ -99,8 +99,12 @@ async function embedRemoteImages(urls, missing = 0) {
   if (got.size) { touched(); for (const b of changed) refreshRow(b) }
   const linked = urls.length - got.size, fail = linked + missing
   const signed = urls.filter((u) => !got.has(u) && isSignedUrl(u)).length
-  if (fail) toast(`이미지 ${fail}개는 원본 사이트가 허용하지 않아 이 파일에 담지 못했습니다${linked ? ' (링크로 남김)' : ''}.${signed ? ` 그중 ${signed}개는 곧 만료되는 임시 주소입니다.` : ''} 이미지를 직접 복사해 붙여넣거나 파일을 끌어다 놓으면 담깁니다.`, 9000)
-  else toast(`이미지 ${got.size}개를 이 파일에 담았습니다`)
+  if (fail) {
+    const msg = [linked ? tt('이미지 {n}개는 원본 사이트가 허용하지 않아 이 파일에 담지 못했습니다 (링크로 남김).', { n: fail }) : tt('이미지 {n}개는 원본 사이트가 허용하지 않아 이 파일에 담지 못했습니다.', { n: fail })]
+    if (signed) msg.push(tt('그중 {n}개는 곧 만료되는 임시 주소입니다.', { n: signed }))
+    msg.push(tt('이미지를 직접 복사해 붙여넣거나 파일을 끌어다 놓으면 담깁니다.'))
+    toast(msg.join(' '), 9000)
+  } else toast(tt('이미지 {n}개를 이 파일에 담았습니다', { n: got.size }))
 }
 /** 블록 한 줄만 다시 그린다(다른 블록의 캐럿을 건드리지 않게). */
 function refreshRow(b) {

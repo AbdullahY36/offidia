@@ -27,7 +27,7 @@ function loadEmojiArt() {
     const bin = new Uint8Array(b64.length)
     for (let i = 0; i < b64.length; i++) bin[i] = b64.charCodeAt(i)
     const parts = new TextDecoder().decode(await pipeBytes(bin, new DecompressionStream('deflate-raw'))).split('\n')
-    if (parts.length !== EMOJI_SET.size) throw new Error(`그림 ${parts.length}개, 키 ${EMOJI_SET.size}개`)
+    if (parts.length !== EMOJI_SET.size) throw new Error(`그림 ${parts.length}개, 키 ${EMOJI_SET.size}개`) // i18n-ignore — 개발자용(콘솔에만 남는다)
     let i = 0
     emojiArt.svg = new Map()
     for (const k of EMOJI_SET) emojiArt.svg.set(k, parts[i++])

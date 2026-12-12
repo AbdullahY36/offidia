@@ -34,8 +34,8 @@ async function ensureWrite(handle, interactive) {
   // 사용자가 거절하면 그대로 따른다. 요청 자체가 실패했을 때(사용자 제스처 만료)만 아래에서 다시 묻는다.
   try { return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted' } catch { /* 제스처 만료 */ }
   // 새 클릭(사용자 제스처) 안에서 한 번 더 요청한다
-  return !!(await modal({ title: '쓰기 권한 허용', body: `${handle.name}에 편집 내용을 저장하려면 쓰기 권한이 필요합니다.`,
-    actions: [{ label: '취소', value: false }, { label: '권한 허용', primary: true,
+  return !!(await modal({ title: tt('쓰기 권한 허용'), body: tt('{name}에 편집 내용을 저장하려면 쓰기 권한이 필요합니다.', { name: handle.name }),
+    actions: [{ label: tt('취소'), value: false }, { label: tt('권한 허용'), primary: true,
       run: () => handle.requestPermission({ mode: 'readwrite' }).then((p) => p === 'granted', () => false) }] }))
 }
 /**
@@ -43,27 +43,27 @@ async function ensureWrite(handle, interactive) {
  * 필요하면 묻는다. interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
  */
 async function adopt(handle, interactive) {
-  if (!(await ensureWrite(handle, interactive))) { if (interactive) toast('쓰기 권한이 없어 연결하지 못했습니다'); return false }
+  if (!(await ensureWrite(handle, interactive))) { if (interactive) toast(tt('쓰기 권한이 없어 연결하지 못했습니다')); return false }
   let file, text
   try { file = await handle.getFile(); text = await file.text() } catch (err) {
-    if (interactive) toast('파일을 읽을 수 없습니다: ' + (err.message || err.name))
+    if (interactive) toast(tt('파일을 읽을 수 없습니다: {error}', { error: err.message || err.name }))
     return false
   }
   const block = extractDocBlock(text)
-  const say = (title, body) => interactive && modal({ title, body, actions: [{ label: '확인', value: true, primary: true }] })
-  if (block === null) { await say('offidia 문서가 아닙니다', `${handle.name}에는 문서 블록(#${DOC_BLOCK_ID})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.`); return false }
+  const say = (title, body) => interactive && modal({ title, body, actions: [{ label: tt('확인'), value: true, primary: true }] })
+  if (block === null) { await say(tt('offidia 문서가 아닙니다'), tt('{name}에는 문서 블록(#{id})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.', { name: handle.name, id: DOC_BLOCK_ID })); return false }
   const disk = block ? parseDocText(block) : null
-  if (block && !disk) { await say('문서를 읽을 수 없습니다', `${handle.name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.`); return false }
+  if (block && !disk) { await say(tt('문서를 읽을 수 없습니다'), tt('{name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.', { name: handle.name })); return false }
   let action = disk ? 'keep' : 'overwrite' // 빈 문서 블록(새 셸)이면 지금 문서를 써 넣는다
   if (disk && docText(disk) !== docText(S.doc)) {
     if (disk.docId === S.doc.docId && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
     else if (!interactive) return false
     else if (disk.docId !== S.doc.docId) {
-      action = await modal({ title: '다른 문서가 들어 있는 파일입니다', body: `${handle.name}에는 “${disk.title}” 문서가 들어 있습니다. 어떻게 할까요?`,
-        actions: [{ label: '취소', value: null }, { label: '그 파일 내용 열기', value: 'load' }, { label: '지금 내용으로 덮어쓰기', value: 'overwrite', danger: true }] })
+      action = await modal({ title: tt('다른 문서가 들어 있는 파일입니다'), body: tt('{name}에는 “{title}” 문서가 들어 있습니다. 어떻게 할까요?', { name: handle.name, title: disk.title }),
+        actions: [{ label: tt('취소'), value: null }, { label: tt('그 파일 내용 열기'), value: 'load' }, { label: tt('지금 내용으로 덮어쓰기'), value: 'overwrite', danger: true }] })
     } else {
-      action = await modal({ title: '파일이 바뀌어 있습니다', body: `${handle.name}이(가) 이 화면을 연 뒤에 바뀌었고, 여기에도 저장 안 된 변경이 있습니다.`,
-        actions: [{ label: '취소', value: null }, { label: '파일 내용 불러오기', value: 'load' }, { label: '내 변경으로 덮어쓰기', value: 'overwrite', danger: true }] })
+      action = await modal({ title: tt('파일이 바뀌어 있습니다'), body: tt('{name}이(가) 이 화면을 연 뒤에 바뀌었고, 여기에도 저장 안 된 변경이 있습니다.', { name: handle.name }),
+        actions: [{ label: tt('취소'), value: null }, { label: tt('파일 내용 불러오기'), value: 'load' }, { label: tt('내 변경으로 덮어쓰기'), value: 'overwrite', danger: true }] })
     }
     if (!action) return false
   }
@@ -72,7 +72,7 @@ async function adopt(handle, interactive) {
   F.shell = text
   F.stamp = F.seen = stampOf(file)
   F.lastBody = block
-  if (action === 'load') { applyDisk(disk, text, file); if (interactive) toast('파일의 최신 내용을 불러왔습니다') }
+  if (action === 'load') { applyDisk(disk, text, file); if (interactive) toast(tt('파일의 최신 내용을 불러왔습니다')) }
   if (action === 'overwrite') S.savedRev = -1
   void persistHandle(handle)
   startPolling()
@@ -104,17 +104,17 @@ function copyQuiet(text) {
 }
 async function pickAndAdopt(startHandle) {
   const opts = { id: PICKER_ID, multiple: false,
-    types: [{ description: 'offidia 문서 (HTML)', accept: { 'text/html': ['.html', '.htm'] } }] }
+    types: [{ description: tt('offidia 문서 (HTML)'), accept: { 'text/html': ['.html', '.htm'] } }] }
   if (startHandle) opts.startIn = startHandle
   let handle
   try {
     [handle] = await window.showOpenFilePicker(opts)
   } catch (err) {
     if (err.name === 'AbortError') return false
-    if (!startHandle) { toast('파일을 열 수 없습니다: ' + err.message); return false }
+    if (!startHandle) { toast(tt('파일을 열 수 없습니다: {error}', { error: err.message })); return false }
     // 기억해 둔 파일이 옮겨졌거나 지워졌으면 시작 위치 없이 한 번 더
     try { [handle] = await window.showOpenFilePicker({ ...opts, startIn: undefined }) } catch (e2) {
-      if (e2.name !== 'AbortError') toast('파일을 열 수 없습니다: ' + e2.message)
+      if (e2.name !== 'AbortError') toast(tt('파일을 열 수 없습니다: {error}', { error: e2.message }))
       return false
     }
   }
@@ -122,23 +122,23 @@ async function pickAndAdopt(startHandle) {
 }
 /** 연결 안내. true: 연결됨, false: 연결 없이 편집, null: 취소. */
 async function connectFlow() {
-  const name = FILE_NAME || '이 HTML 파일'
+  const name = FILE_NAME || tt('이 HTML 파일')
   const startHandle = await rememberedHandle()
   const copyPath = !startHandle && IS_WINDOWS_PATH
   const where = startHandle
-    ? h('p', null, '선택 창은 이 파일이 있는 폴더에서 열립니다.')
+    ? h('p', null, tt('선택 창은 이 파일이 있는 폴더에서 열립니다.'))
     : FILE_PATH
       ? h('div', null,
         h('p', null, copyPath
-          ? '“파일 선택”을 누르면 이 파일의 경로가 클립보드에 복사됩니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르면 바로 열립니다.'
-          : '선택 창에서 아래 위치의 파일을 고르세요. (macOS는 Cmd+Shift+G로 경로를 붙여넣을 수 있습니다.)'),
+          ? tt('“파일 선택”을 누르면 이 파일의 경로가 클립보드에 복사됩니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르면 바로 열립니다.')
+          : tt('선택 창에서 아래 위치의 파일을 고르세요. (macOS는 Cmd+Shift+G로 경로를 붙여넣을 수 있습니다.)')),
         h('p', { style: 'font-family:var(--mono);font-size:12px;background:var(--code-bg);padding:6px 8px;border-radius:5px;word-break:break-all;color:var(--fg)' }, FILE_PATH))
       : null
-  const v = await modal({ title: '이 파일에 실시간 저장', body: h('div', null,
-    h('p', { html: `편집 내용을 <b>${escapeHtml(name)}</b>에 바로 저장하려면 브라우저에 이 파일의 쓰기 권한을 줘야 합니다. 지금 열려 있는 이 HTML 파일을 고르세요.` }),
+  const v = await modal({ title: tt('이 파일에 실시간 저장'), body: h('div', null,
+    h('p', { html: tt('편집 내용을 <b>{name}</b>에 바로 저장하려면 브라우저에 이 파일의 쓰기 권한을 줘야 합니다. 지금 열려 있는 이 HTML 파일을 고르세요.', { name: escapeHtml(name) }) }),
     where,
-    h('p', null, '파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.')),
-  actions: [{ label: '취소', value: null }, { label: '연결 없이 편집', value: 'local' }, { label: '파일 선택…', value: 'pick', primary: true }] })
+    h('p', null, tt('파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.'))),
+  actions: [{ label: tt('취소'), value: null }, { label: tt('연결 없이 편집'), value: 'local' }, { label: tt('파일 선택…'), value: 'pick', primary: true }] })
   if (v === 'pick') {
     if (copyPath) await copyQuiet(FILE_PATH) // 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
     return (await pickAndAdopt(startHandle)) ? true : null

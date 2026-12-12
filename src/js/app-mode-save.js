@@ -14,7 +14,7 @@ async function enterEdit() {
   if (S.mode === 'edit') return
   if (F.handle || !hasFsa) {
     setMode('edit')
-    if (!hasFsa) toast('이 브라우저는 파일에 직접 쓸 수 없습니다. 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.', 5000)
+    if (!hasFsa) toast(tt('이 브라우저는 파일에 직접 쓸 수 없습니다. 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.'), 5000)
     return
   }
   const re = await rememberedHandle()
@@ -24,11 +24,11 @@ async function enterEdit() {
 async function exitEdit() {
   setMode('view')
   if (F.handle && dirty()) await flush()
-  else if (!F.handle && dirty()) toast('저장되지 않은 변경이 있습니다. Ctrl+S로 저장하세요.', 4000)
+  else if (!F.handle && dirty()) toast(tt('저장되지 않은 변경이 있습니다. Ctrl+S로 저장하세요.'), 4000)
 }
 async function saveNow() {
   endRun()
-  if (F.handle) { await flush(); if (!dirty() && !F.conflict) toast('저장했습니다'); return }
+  if (F.handle) { await flush(); if (!dirty() && !F.conflict) toast(tt('저장했습니다')); return }
   if (hasFsa) { if (await connectFlow()) { if (S.mode !== 'edit') setMode('edit'); return } }
   downloadCopy()
 }
@@ -55,15 +55,15 @@ function checkDraft() {
   const doc = parseDocText(d.body)
   if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return }
   ui.banner.replaceChildren(h('span', null, svgIcon('save')),
-    h('span', { class: 'grow' }, `저장되지 않은 변경이 이 브라우저에 남아 있습니다 (${new Date(d.at).toLocaleString()}).`),
-    h('button', { onclick: () => { clearDraft(); hideBanner() } }, '버리기'),
+    h('span', { class: 'grow' }, tt('저장되지 않은 변경이 이 브라우저에 남아 있습니다 ({time}).', { time: new Date(d.at).toLocaleString(UI_LOCALE) })),
+    h('button', { onclick: () => { clearDraft(); hideBanner() } }, tt('버리기')),
     h('button', { class: 'primary', onclick: () => {
       hideBanner(); endRun(); checkpoint()
       doc.assets = { ...S.doc.assets, ...doc.assets }
       S.doc = doc
       touched(); renderAll()
-      toast('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.', 5000)
-    } }, '복구'))
+      toast(tt('임시본을 복구했습니다. 편집 모드에서 파일에 연결하거나 Ctrl+S로 저장하세요.'), 5000)
+    } }, tt('복구')))
   ui.banner.hidden = false
 }
 function onDocChanged() {

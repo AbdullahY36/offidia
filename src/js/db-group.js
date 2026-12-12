@@ -3,11 +3,11 @@
 //  - by: 날짜는 단위(relative·day·week·month·year), 글자는 'alpha'(첫 글자). step: 숫자 구간 크기(없으면 값 그대로).
 //  - 속성 유형을 직접 가리지 않고 opKind(필터와 같은 갈래)와 값 헬퍼(propVal·valText·fromText)를 거친다.
 const GROUP_VIEWS = new Set(['table', 'board', 'list', 'gallery', 'timeline']) // 타임라인은 그룹만(하위 그룹 없음)
-const GROUP_DATE_UNITS = [['relative', '상대 날짜'], ['day', '일'], ['week', '주'], ['month', '월'], ['year', '년']]
-const GROUP_TEXT_MODES = [['exact', '값 그대로'], ['alpha', '첫 글자']]
-const GROUP_SORTS = [['', '기본 순서'], ['asc', '오름차순'], ['desc', '내림차순']]
-// 상대 날짜 묶음: [이름, 정렬용 날짜(오늘+n), 이 그룹으로 옮길 때의 날짜(오늘+n)]
-const GROUP_REL = { last30: ['지난 30일', -30, -30], last7: ['지난 7일', -7, -7], yesterday: ['어제', -1, -1], today: ['오늘', 0, 0], tomorrow: ['내일', 1, 1], next7: ['다음 7일', 2, 7], next30: ['다음 30일', 8, 30] }
+const GROUP_DATE_UNITS = [['relative', tt('상대 날짜')], ['day', tt('일', null, 'unit')], ['week', tt('주', null, 'unit')], ['month', tt('월', null, 'unit')], ['year', tt('년', null, 'unit')]]
+const GROUP_TEXT_MODES = [['exact', tt('값 그대로')], ['alpha', tt('첫 글자')]]
+const GROUP_SORTS = [['', tt('기본 순서')], ['asc', tt('오름차순')], ['desc', tt('내림차순')]]
+// 상대 날짜 묶음: [화면 이름, 정렬용 날짜(오늘+n), 이 그룹으로 옮길 때의 날짜(오늘+n)]. 그룹 키(저장 값)는 last30 같은 영어 키다.
+const GROUP_REL = { last30: [tt('지난 30일'), -30, -30], last7: [tt('지난 7일'), -7, -7], yesterday: [tt('어제'), -1, -1], today: [tt('오늘'), 0, 0], tomorrow: [tt('내일'), 1, 1], next7: [tt('다음 7일'), 2, 7], next30: [tt('다음 30일'), 8, 30] }
 const GROUP_TEXT_WRITE = new Set(['title', 'text', 'url', 'email', 'phone']) // 그룹 이름을 그대로 값으로 써도 되는 유형
 const DBG = { fold: new Map(), dragAt: 0 } // 문서에 넣지 않는 상태: 보기 모드에서 접은 그룹, 끌기를 끝낸 시각
 const dayShift = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d) }
@@ -50,9 +50,9 @@ function dateGroupKey(d, by) {
 }
 function dateGroupLabel(key, by) {
   if (GROUP_REL[key]) return GROUP_REL[key][0]
-  if (/^\d{4}$/.test(key)) return `${+key}년`
-  if (/^\d{4}-\d{2}$/.test(key)) return `${+key.slice(0, 4)}년 ${+key.slice(5)}월`
-  return by === 'week' ? `${fmtDate(key)} 주` : fmtDate(key)
+  if (/^\d{4}$/.test(key)) return fmtYear(+key)
+  if (/^\d{4}-\d{2}$/.test(key)) return fmtYM(+key.slice(0, 4), +key.slice(5))
+  return by === 'week' ? tt('{date} 주', { date: fmtDate(key) }) : fmtDate(key)
 }
 /** 그 그룹에 들어가도록 날짜를 옮긴다(되도록 요일·일·시간은 유지) */
 function dateForGroup(old, by, key) {
@@ -81,14 +81,14 @@ function groupKeys(row, p, cfg) {
     default: { const t = valText(row, p).trim(); return [t ? (cfg.by === 'alpha' ? Array.from(t)[0].toUpperCase() : t) : ''] }
   }
 }
-/** 키 → 그룹 정보 { key, label, opt?, ord(정렬 기준), empty? } */
+/** 키 → 그룹 정보 { key, label, opt?, ord(정렬 기준), empty? }. key는 저장·비교에 쓰는 값, label은 화면 이름(지금 언어). */
 function groupInfo(p, cfg, key) {
-  if (key === '') return { key, label: `${p.name} 없음`, ord: null, empty: true }
-  if (p.type === 'relation') { const r = pageById(key), label = r ? r.title || '제목 없음' : key; return { key, label, ord: label, named: true } }
+  if (key === '') return { key, label: tt('{name} 없음', { name: p.name }), ord: null, empty: true }
+  if (p.type === 'relation') { const r = pageById(key), label = r ? r.title || tt('제목 없음') : key; return { key, label, ord: label, named: true } }
   if (byStatusGroup(p, cfg)) { const g = key.slice(2), name = STATUS_GROUPS[g] || g; return { key, label: name, opt: { id: key, name, color: { todo: 'default', doing: 'blue', done: 'green' }[g] || 'default', group: g }, ord: Object.keys(STATUS_GROUPS).indexOf(g), named: true } }
   switch (opKind(p)) {
     case 'option': case 'multi': { const o = optOf(p, key); return { key, label: o ? o.name : key, opt: o, ord: (p.options || []).indexOf(o), named: true } }
-    case 'checkbox': return { key, label: key === '1' ? '체크됨' : '체크 안 됨', ord: key === '1' ? 0 : 1 }
+    case 'checkbox': return { key, label: key === '1' ? tt('체크됨') : tt('체크 안 됨'), ord: key === '1' ? 0 : 1 }
     case 'date': return { key, label: dateGroupLabel(key, dateUnit(cfg)), ord: GROUP_REL[key] ? dayShift(GROUP_REL[key][1]) : key }
     case 'number': { const a = Number(key), st = numStep(cfg); return { key, label: st ? `${fmtNumber(a, p.format)} ~ ${fmtNumber(+(a + st).toPrecision(12), p.format)}` : fmtNumber(a, p.format), ord: a } }
     default: return { key, label: key, ord: key }
@@ -184,9 +184,9 @@ function groupLabel(p, g, asPill = false) {
 /** 그룹 머리글: 접기, 이름, 개수(또는 고른 계산), 이 그룹에 새 행 */
 function groupHead(dbp, view, p, g, sub, foldKey, edit, folded, gkey, skey) {
   return h('div', { class: 'db-gh' + (sub ? ' sub' : '') },
-    h('button', { class: 'tg', type: 'button', title: folded ? '펴기' : '접기', 'aria-expanded': String(!folded), onclick: () => toggleGroupFold(dbp.id, view.id, sub, foldKey) }, folded ? '▸' : '▾'),
+    h('button', { class: 'tg', type: 'button', title: folded ? tt('펴기') : tt('접기'), 'aria-expanded': String(!folded), onclick: () => toggleGroupFold(dbp.id, view.id, sub, foldKey) }, folded ? '▸' : '▾'),
     groupLabel(p, g), h('span', { class: 'cnt' }, groupCalcText(dbp, view, g.rows)),
-    edit && h('button', { class: 'ga', type: 'button', title: '이 그룹에 새로 만들기', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, svgIcon('plus')))
+    edit && h('button', { class: 'ga', type: 'button', title: tt('이 그룹에 새로 만들기'), onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, svgIcon('plus')))
 }
 /** 표·목록·갤러리 본문을 채운다. 그룹이 없으면 행을 그대로, 있으면 그룹(과 하위 그룹) 머리글 아래에.
  *  mk(row) → 행 요소. o.foot(rows) → 그룹 끝에 붙일 요소(표의 계산 줄). o.drag: 행 요소를 끌어 다른 그룹으로. o.itemsClass: 행 묶음의 class(갤러리 격자). */
@@ -206,7 +206,7 @@ function groupedBody(dbp, view, rows, edit, body, mk, o = {}) {
     }
     el.classList.add('leaf')
     el.append(items, (rs.length && o.foot && o.foot(rs)) || '')
-    if (edit) el.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, ico('+ 새로 만들기')))
+    if (edit) el.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, ico(tt('+ 새로 만들기'))))
   }
   for (const g of buildGroups(gp, view.groupCfg || {}, rows)) {
     const folded = groupFolded(dbp, view, false, g.key)
@@ -232,7 +232,7 @@ function onGroupDrag(e, dbId, viewId, rowId, el, click = null) {
   let moved = false
   window.addEventListener('pointerup', () => { if (moved) DBG.dragAt = Date.now() }, { once: true, capture: true })
   dbDrag(e, {
-    ghost: () => (pageById(rowId) || {}).title || '제목 없음',
+    ghost: () => (pageById(rowId) || {}).title || tt('제목 없음'),
     click,
     locate: (x, y, line) => {
       moved = true
@@ -269,7 +269,7 @@ function openGroupPop(dbId, viewId, anchor) {
     if (!view) return null
     const V = () => viewOf(dbId, viewId)
     const box = h('div', { class: 'gpop' })
-    if (!GROUP_VIEWS.has(view.type)) { box.append(h('div', { class: 'faint pad' }, '이 보기에서는 그룹화를 쓸 수 없습니다.')); return box }
+    if (!GROUP_VIEWS.has(view.type)) { box.append(h('div', { class: 'faint pad' }, tt('이 보기에서는 그룹화를 쓸 수 없습니다.'))); return box }
     const propPairs = dbp.db.props.map((x) => [x.id, x.name, DB_TYPES[x.type].icon])
     const rows = viewRows(dbp, view, '')
     const line = (label, ctl) => h('label', { class: 'row' }, h('span', { class: 'lb' }, label), ctl)
@@ -277,26 +277,26 @@ function openGroupPop(dbId, viewId, anchor) {
       const gk = sub ? 'subGroup' : 'group', ck = gk + 'Cfg', p = propById(dbp, view[gk]), cfg = view[ck] || {}
       const setCfg = (fn) => popCommit(() => { const v = V(), c = v[ck] || (v[ck] = {}); fn(c); if (!Object.keys(c).length) delete v[ck] })
       const rekey = (c) => { delete c.collapsed; delete c.hidden } // 묶는 법이 바뀌면 그룹 키도 바뀐다
-      const pairs = [...(sub || view.type !== 'board' ? [['', '없음']] : []), ...propPairs.filter(([id]) => !sub || id !== view.group)]
-      box.append(h('div', { class: 'sec' }, sub ? (view.type === 'board' ? '하위 그룹 (가로 줄)' : '하위 그룹') : '그룹화'),
-        line('기준', popSel(pairs, view[gk] || '', (id) => popCommit(() => { const v = V(); if (id) v[gk] = id; else delete v[gk]; delete v[ck]; dbViewFix(dbPageOf(dbId).db, v) }))))
+      const pairs = [...(sub || view.type !== 'board' ? [['', tt('없음')]] : []), ...propPairs.filter(([id]) => !sub || id !== view.group)]
+      box.append(h('div', { class: 'sec' }, sub ? (view.type === 'board' ? tt('하위 그룹 (가로 줄)') : tt('하위 그룹')) : tt('그룹화')),
+        line(tt('기준'), popSel(pairs, view[gk] || '', (id) => popCommit(() => { const v = V(); if (id) v[gk] = id; else delete v[gk]; delete v[ck]; dbViewFix(dbPageOf(dbId).db, v) }))))
       if (!p) return
       const kind = opKind(p)
-      if (kind === 'date') box.append(line('단위', popSel(GROUP_DATE_UNITS, dateUnit(cfg), (u) => setCfg((c) => { c.by = u; rekey(c) }))))
+      if (kind === 'date') box.append(line(tt('단위'), popSel(GROUP_DATE_UNITS, dateUnit(cfg), (u) => setCfg((c) => { c.by = u; rekey(c) }))))
       else if (kind === 'number') {
-        const steps = [['0', '값 그대로'], ['1', '1'], ['10', '10'], ['100', '100'], ['1000', '1,000'], ['10000', '10,000']]
+        const steps = [['0', tt('값 그대로')], ['1', '1'], ['10', '10'], ['100', '100'], ['1000', '1,000'], ['10000', '10,000']]
         if (numStep(cfg) && !steps.some(([k]) => k === String(numStep(cfg)))) steps.push([String(numStep(cfg)), String(numStep(cfg))])
-        box.append(line('구간 크기', popSel(steps, String(numStep(cfg)), (s) => setCfg((c) => { if (+s) c.step = +s; else delete c.step; rekey(c) }))))
+        box.append(line(tt('구간 크기'), popSel(steps, String(numStep(cfg)), (s) => setCfg((c) => { if (+s) c.step = +s; else delete c.step; rekey(c) }))))
       } else if (p.type === 'status') { // 상태는 옵션마다 또는 그룹(할 일·진행 중·완료)마다 묶는다
-        box.append(line('묶는 법', popSel([['opt', '옵션마다'], ['group', '상태 그룹마다']], cfg.by === 'group' ? 'group' : 'opt', (m) => setCfg((c) => { if (m === 'group') c.by = 'group'; else delete c.by; rekey(c) }))))
+        box.append(line(tt('묶는 법'), popSel([['opt', tt('옵션마다')], ['group', tt('상태 그룹마다')]], cfg.by === 'group' ? 'group' : 'opt', (m) => setCfg((c) => { if (m === 'group') c.by = 'group'; else delete c.by; rekey(c) }))))
       } else if (kind !== 'option' && kind !== 'multi' && kind !== 'checkbox' && p.type !== 'relation') {
-        box.append(line('묶는 법', popSel(GROUP_TEXT_MODES, cfg.by === 'alpha' ? 'alpha' : 'exact', (m) => setCfg((c) => { if (m === 'alpha') c.by = 'alpha'; else delete c.by; rekey(c) }))))
+        box.append(line(tt('묶는 법'), popSel(GROUP_TEXT_MODES, cfg.by === 'alpha' ? 'alpha' : 'exact', (m) => setCfg((c) => { if (m === 'alpha') c.by = 'alpha'; else delete c.by; rekey(c) }))))
       }
-      box.append(line('정렬', popSel(GROUP_SORTS, cfg.sort || '', (s) => setCfg((c) => { if (s) c.sort = s; else delete c.sort }))))
+      box.append(line(tt('정렬'), popSel(GROUP_SORTS, cfg.sort || '', (s) => setCfg((c) => { if (s) c.sort = s; else delete c.sort }))))
       const he = h('input', { type: 'checkbox' })
       he.checked = !!cfg.hideEmpty
       he.addEventListener('change', () => setCfg((c) => { if (he.checked) c.hideEmpty = true; else delete c.hideEmpty }))
-      box.append(h('label', { class: 'row ptog' }, he, '빈 그룹 숨기기'))
+      box.append(h('label', { class: 'row ptog' }, he, tt('빈 그룹 숨기기')))
       const all = buildGroups(p, { ...cfg, hidden: [], hideEmpty: false }, rows, { none: view.type === 'board' && !sub, emptyFirst: view.type === 'board' && !sub })
       if (all.length) {
         const hidden = new Set(cfg.hidden || []), list = h('div', { class: 'glist' })
@@ -306,19 +306,19 @@ function openGroupPop(dbId, viewId, anchor) {
           ck2.addEventListener('change', () => setCfg((c) => { const s = new Set(c.hidden || []); if (ck2.checked) s.delete(g.key); else s.add(g.key); if (s.size) c.hidden = [...s]; else delete c.hidden }))
           list.append(h('label', { class: 'row ptog' }, ck2, groupLabel(p, g), h('span', { class: 'faint' }, String(g.rows.length))))
         }
-        box.append(h('div', { class: 'sec' }, sub ? '하위 그룹 표시' : '그룹 표시'), list)
+        box.append(h('div', { class: 'sec' }, sub ? tt('하위 그룹 표시') : tt('그룹 표시')), list)
       }
     }
     part(false)
     if (propById(dbp, view.group)) {
       if (view.type !== 'timeline') part(true)
       const cc = view.colCalc || {}, cp = propById(dbp, cc.prop)
-      box.append(h('div', { class: 'sec' }, view.type === 'board' ? '열 머리글 계산' : '그룹 머리글 계산'),
-        line('속성', popSel([['', '행 개수'], ...propPairs], cp ? cp.id : '', (pid) => popCommit(() => {
+      box.append(h('div', { class: 'sec' }, view.type === 'board' ? tt('열 머리글 계산') : tt('그룹 머리글 계산')),
+        line(tt('속성'), popSel([['', tt('행 개수')], ...propPairs], cp ? cp.id : '', (pid) => popCommit(() => {
           const v = V(), np = pid && propById(dbPageOf(dbId), pid)
           if (np) v.colCalc = { prop: pid, fn: calcDefault(np) }; else delete v.colCalc
         }))))
-      if (cp) box.append(line('계산', popSel(calcsFor(cp).map((id) => [id, CALCS[id].label]), cc.fn, (fn) => popCommit(() => { const v = V(); if (v.colCalc) v.colCalc.fn = fn }))))
+      if (cp) box.append(line(tt('계산'), popSel(calcsFor(cp).map((id) => [id, CALCS[id].label]), cc.fn, (fn) => popCommit(() => { const v = V(); if (v.colCalc) v.colCalc.fn = fn }))))
     }
     return box
   }, { cls: 'wide' })

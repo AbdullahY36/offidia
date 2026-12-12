@@ -413,7 +413,7 @@ function afterPasteImages(list) {
   const missing = imgs.filter((x) => !x.src).length
   const remote = imgs.filter((x) => isRemote(x.src)).map((x) => x.src)
   if (remote.length) embedRemoteImages(remote, missing)
-  else if (missing) toast(`이미지 ${missing}개는 원본 주소를 이 페이지에서 읽을 수 없어 빈 이미지 블록으로 넣었습니다. 이미지를 직접 복사해 붙여넣거나 끌어다 놓으세요.`, 7000)
+  else if (missing) toast(tt('이미지 {n}개는 원본 주소를 이 페이지에서 읽을 수 없어 빈 이미지 블록으로 넣었습니다. 이미지를 직접 복사해 붙여넣거나 끌어다 놓으세요.', { n: missing }), 7000)
 }
 function plainLen(html) { const d = INERT.createElement('div'); d.innerHTML = html || ''; return d.textContent.length }
 

@@ -15,8 +15,11 @@ async function deletePage(id) {
   const p = pageById(id)
   if (!p) return
   if (pageLocked(p)) { // 잠긴 페이지는 한 번 묻는다
-    const ok = await modal({ title: '잠긴 페이지 삭제', body: `“${p.title || '제목 없음'}”은(는) 잠긴 ${p.db ? '데이터베이스' : '페이지'}입니다. 휴지통으로 옮길까요? 휴지통에서 복원하면 잠긴 채로 돌아옵니다.`,
-      actions: [{ label: '취소' }, { label: '휴지통으로', value: true, danger: true }] })
+    const name = p.title || tt('제목 없음')
+    const ok = await modal({ title: tt('잠긴 페이지 삭제'),
+      body: p.db ? tt('“{name}”은(는) 잠긴 데이터베이스입니다. 휴지통으로 옮길까요? 휴지통에서 복원하면 잠긴 채로 돌아옵니다.', { name })
+        : tt('“{name}”은(는) 잠긴 페이지입니다. 휴지통으로 옮길까요? 휴지통에서 복원하면 잠긴 채로 돌아옵니다.', { name }),
+      actions: [{ label: tt('취소') }, { label: tt('휴지통으로'), value: true, danger: true }] })
     if (!ok) return
   }
   trashPage(id) // 휴지통으로. 묻지 않는다(알림의 "되돌리기"나 휴지통에서 복원)
@@ -39,7 +42,7 @@ function duplicatePage(id) {
     return c
   }
   const idMap = new Map() // 원본 id → 사본 id (데이터베이스의 관계형·ID 속성 뒤처리에 쓴다)
-  const copy = clone(src, src.parent, { title: (src.title || '제목 없음') + ' (사본)' })
+  const copy = clone(src, src.parent, { title: tt('{name} (사본)', { name: src.title || tt('제목 없음') }) })
   const extra = []
   const copyRows = (from, to) => { for (const r of dbRows(from)) extra.push(clone(r, to.id)) }
   if (src.db) copyRows(src, copy)

@@ -11,16 +11,16 @@ function renderPageBody() {
   ui.page.classList.toggle('db-page', !!p.db)
   if (pageHeadExtras(p)) return
   const pickIcon = (anchor) => openEmojiPicker(anchor, (em) => commit(() => { p.icon = em }), { onRemove: p.icon ? () => commit(() => { p.icon = '' }) : null })
-  if (p.icon) ui.page.append(h('div', { class: 'page-icon', title: edit ? '아이콘 바꾸기' : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
+  if (p.icon) ui.page.append(h('div', { class: 'page-icon', title: edit ? tt('아이콘 바꾸기') : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
   ui.page.append(h('div', { class: 'page-tools edit-only' },
-    p.icon ? h('button', { onclick: () => commit(() => { p.icon = '' }) }, withIcon('x', '아이콘 제거'))
-      : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, withIcon('smile-plus', '아이콘 추가'))))
+    p.icon ? h('button', { onclick: () => commit(() => { p.icon = '' }) }, withIcon('x', tt('아이콘 제거')))
+      : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, withIcon('smile-plus', tt('아이콘 추가')))))
   applyPageLook(p, edit)
-  const title = h('h1', { class: 'page-title', 'data-edit': 'title', 'data-ph': '제목 없음', spellcheck: 'false' })
+  const title = h('h1', { class: 'page-title', 'data-edit': 'title', 'data-ph': tt('제목 없음'), spellcheck: 'false' })
   title.textContent = p.title
   if (edit) title.contentEditable = 'plaintext-only'
   ui.page.append(title)
-  if (p.updated && !p.db) ui.page.append(h('div', { class: 'page-meta' }, '마지막 수정 ' + new Date(p.updated).toLocaleString()))
+  if (p.updated && !p.db) ui.page.append(h('div', { class: 'page-meta' }, tt('마지막 수정 {time}', { time: new Date(p.updated).toLocaleString(UI_LOCALE) })))
   const backlinks = renderBacklinks(p)
   if (backlinks) ui.page.append(backlinks)
   const discussion = p.discussion === 'off' && !cmThreads(p).some((t) => cmKind(t) === 'page' && !t.resolved) ? null : cmRenderPageDiscussion(p, edit)
@@ -134,7 +134,7 @@ function renderBlock(b, num, edit, vis) {
     case 'number':
       el.append(h('div', { class: 'marker' }, numLabel(num || 1, ind)), text(b.html, b.id, PH.number)); break
     case 'todo': {
-      const cb = h('input', { type: 'checkbox', disabled: !edit, 'aria-label': '완료' })
+      const cb = h('input', { type: 'checkbox', disabled: !edit, 'aria-label': tt('완료') })
       cb.checked = !!b.checked
       cb.addEventListener('change', () => commit(() => { if (cb.checked) b.checked = true; else delete b.checked }))
       el.append(h('div', { class: 'marker' }, cb), text(b.html, b.id, PH.todo))
@@ -142,7 +142,7 @@ function renderBlock(b, num, edit, vis) {
       break
     }
     case 'toggle':
-      el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, svgIcon('play', 'tri')), text(b.html, b.id, PH.toggle))
+      el.append(h('div', { class: 'marker', title: tt('펼치기/접기'), onclick: () => toggleOpen(b.id) }, svgIcon('play', 'tri')), text(b.html, b.id, PH.toggle))
       if (b.open) el.classList.add('open')
       break
     case 'callout':
@@ -168,19 +168,19 @@ function renderBlock(b, num, edit, vis) {
       const src = resolveSrc(b.src)
       if (!src) {
         if (edit) el.append(h('div', { class: 'body add-hint', style: 'background:var(--callout);border-radius:6px;padding:14px;cursor:pointer',
-          onclick: () => pickImages((files) => files[0] && setImage(b.id, files[0])) }, ico('🖼 이미지 추가 — 클릭해서 파일을 고르세요')))
+          onclick: () => pickImages((files) => files[0] && setImage(b.id, files[0])) }, ico(tt('🖼 이미지 추가 — 클릭해서 파일을 고르세요'))))
         break
       }
       const img = h('img', { src, alt: htmlToText(b.caption), loading: 'lazy', referrerpolicy: 'no-referrer' })
       const fig = h('figure', null, img)
       if (isRemote(b.src)) {
         // 다른 사이트의 이미지: 이 파일에 담기지 않았다. 원본이 사라지거나 만료되면 보이지 않는다.
-        img.addEventListener('error', () => img.replaceWith(h('div', { class: 'img-missing' }, '🖼 이미지를 불러올 수 없습니다', h('small', null, b.src))))
-        if (edit) fig.append(h('div', { class: 'img-remote' }, h('span', null, isSignedUrl(b.src) ? '⏳ 임시 주소 이미지 — 곧 만료되어 안 보이게 됩니다. 원본 이미지를 복사해 붙여넣거나 파일로 고르세요' : '🔗 외부 링크 이미지 — 이 파일에 담기지 않았습니다'),
-          h('button', { onclick: () => embedRemoteImages([b.src]) }, '파일에 담기'),
-          h('button', { onclick: () => pickImages((f) => f[0] && setImage(b.id, f[0])) }, '파일에서 고르기')))
+        img.addEventListener('error', () => img.replaceWith(h('div', { class: 'img-missing' }, tt('🖼 이미지를 불러올 수 없습니다'), h('small', null, b.src))))
+        if (edit) fig.append(h('div', { class: 'img-remote' }, h('span', null, isSignedUrl(b.src) ? tt('⏳ 임시 주소 이미지 — 곧 만료되어 안 보이게 됩니다. 원본 이미지를 복사해 붙여넣거나 파일로 고르세요') : tt('🔗 외부 링크 이미지 — 이 파일에 담기지 않았습니다')),
+          h('button', { onclick: () => embedRemoteImages([b.src]) }, tt('파일에 담기')),
+          h('button', { onclick: () => pickImages((f) => f[0] && setImage(b.id, f[0])) }, tt('파일에서 고르기'))))
       }
-      if (edit || b.caption) fig.append(text(b.caption, b.id + ':caption', '캡션', 'figcaption'))
+      if (edit || b.caption) fig.append(text(b.caption, b.id + ':caption', tt('캡션'), 'figcaption'))
       imageExtras(el, fig, img, b, edit)
       el.append(fig)
       break
@@ -188,14 +188,14 @@ function renderBlock(b, num, edit, vis) {
     case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': renderMedia(el, b, edit, text); break
     case 'database': {
       const d = dbPageOf(b.db)
-      el.append(h('div', { class: 'body' }, d ? renderDb(d, { inline: true, lk: linkedKey(b) }) : h('div', { class: 'db-missing' }, Array.isArray(b.views) ? '⚠️ 원본 데이터베이스가 삭제되어 링크된 보기를 보여 줄 수 없습니다. 이 블록을 지우거나, 실행 취소로 원본을 되살리세요.' : '⚠️ 삭제된 데이터베이스')))
+      el.append(h('div', { class: 'body' }, d ? renderDb(d, { inline: true, lk: linkedKey(b) }) : h('div', { class: 'db-missing' }, Array.isArray(b.views) ? tt('⚠️ 원본 데이터베이스가 삭제되어 링크된 보기를 보여 줄 수 없습니다. 이 블록을 지우거나, 실행 취소로 원본을 되살리세요.') : tt('⚠️ 삭제된 데이터베이스'))))
       break
     }
     case 'page': {
       const target = pageById(b.page)
       el.append(h('div', { class: 'body' }, h('a', { class: 'plink', href: '#p/' + b.page },
         h('span', null, target ? pageIcon(target) : '⚠️'),
-        h('span', null, target ? target.title || '제목 없음' : isTrashed(b.page) ? `삭제된 페이지 — ${titleOf(trashedPage(b.page))} (휴지통)` : '삭제된 페이지'))))
+        h('span', null, target ? target.title || tt('제목 없음') : isTrashed(b.page) ? tt('삭제된 페이지 — {title} (휴지통)', { title: titleOf(trashedPage(b.page)) }) : tt('삭제된 페이지')))))
       break
     }
     default: {
@@ -203,7 +203,7 @@ function renderBlock(b, num, edit, vis) {
       if (def && def.render) { def.render(b, el, { edit, text }); break }
       if (isToggle(b)) { // 토글 제목
         el.dataset.toggle = ''
-        el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, svgIcon('play', 'tri')))
+        el.append(h('div', { class: 'marker', title: tt('펼치기/접기'), onclick: () => toggleOpen(b.id) }, svgIcon('play', 'tri')))
         if (b.open) el.classList.add('open')
       }
       el.append(text(b.html, b.id, PH[b.type] || ''))

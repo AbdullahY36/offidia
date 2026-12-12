@@ -4,11 +4,11 @@
 //  - 양식:     view.form = { title, desc, fields: [{ prop, label?, desc?, required? }] }
 //  - 타임라인: view.date(시작 날짜 속성) · view.group(그룹, 선택) · view.timeline = { end, unit, cols: [속성 id], table }
 //  보기 상태(양식의 구성/작성 모드와 입력 중인 값, 타임라인 스크롤 위치)는 문서에 넣지 않는다.
-Object.assign(VIEW_TYPES, { chart: { label: '차트', icon: 'chart-column' }, form: { label: '양식', icon: 'clipboard-list' }, timeline: { label: '타임라인', icon: 'chart-gantt' } })
+Object.assign(VIEW_TYPES, { chart: { label: tt('차트'), icon: 'chart-column' }, form: { label: tt('양식'), icon: 'clipboard-list' }, timeline: { label: tt('타임라인'), icon: 'chart-gantt' } })
 /** 슬래시 메뉴로 새 DB를 만들 때 보기 종류별로 같이 만드는 속성 */
 const DB_SEED_PROPS = {
-  chart: () => [{ id: uid('c'), name: '상태', type: 'status', options: statusDefault() }],
-  timeline: () => [{ id: uid('c'), name: '날짜', type: 'date' }],
+  chart: () => [{ id: uid('c'), name: tt('상태'), type: 'status', options: statusDefault() }],
+  timeline: () => [{ id: uid('c'), name: tt('날짜'), type: 'date' }],
 }
 const VX = { form: new Map(), tl: new Map(), full: null }
 const SVGNS = 'http://www.w3.org/2000/svg'
@@ -101,7 +101,7 @@ function initViewExtra(v, props) {
 function ensureViewDepsExtra(db, v) {
   if (v.type === 'timeline' && !db.props.some((p) => p.id === v.date && p.type === 'date')) {
     let d = db.props.find((p) => p.type === 'date')
-    if (!d) { d = { id: uid('c'), name: '날짜', type: 'date' }; db.props.push(d) }
+    if (!d) { d = { id: uid('c'), name: tt('날짜'), type: 'date' }; db.props.push(d) }
     v.date = d.id
   }
 }
@@ -124,7 +124,7 @@ function newRowExtra(dbId, viewId, view) {
 function viewSettingsExtra(box, dbId, viewId) {
   const dbp = dbPageOf(dbId), view = viewOf(dbId, viewId)
   if (!dbp || !view || !VIEW_SETTINGS[view.type]) return
-  for (const el of Array.from(box.children)) if (el.classList.contains('ptog') || (el.classList.contains('sec') && el.textContent === '속성 표시')) el.remove()
+  for (const el of Array.from(box.children)) if (el.classList.contains('ptog') || (el.classList.contains('sec') && el.textContent === tt('속성 표시'))) el.remove()
   VIEW_SETTINGS[view.type](box, dbp, view, dbId, viewId)
 }
 const setRow = (label, control) => h('label', { class: 'row' }, h('span', { class: 'lb' }, label), control)

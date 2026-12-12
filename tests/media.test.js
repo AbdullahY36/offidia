@@ -180,6 +180,7 @@ fs.mkdirSync(DIR, { recursive: true })
   ok(dl.suggestedFilename() === 'memo.zip', '다운로드 동작', dl.suggestedFilename())
 
   // 큰 파일 → 링크
+  const serBefore = await page.evaluate(() => window.offidia.serialize().length) // 앱 크기와 무관하게 늘어난 양만 본다
   await pickInto('audio', 'big sound.wav', '오디오')
   await page.waitForSelector('.modal h2')
   ok((await page.textContent('.modal')).includes('큰 파일') && (await page.textContent('.modal')).includes('6.1 MB'), '큰 파일 경고', await page.textContent('.modal'))
@@ -190,7 +191,7 @@ fs.mkdirSync(DIR, { recursive: true })
   await page.waitForFunction(() => document.querySelector('.md audio') && document.querySelector('.md audio').readyState >= 1)
   ok(!!(await page.$('.md-note')), '링크 파일 안내(편집 모드)')
   const ser0 = await page.evaluate(() => window.offidia.serialize().length)
-  ok(ser0 < 2e6, '링크로 둔 파일은 문서에 담기지 않음', ser0)
+  ok(ser0 - serBefore < 1e5, '링크로 둔 파일은 문서에 담기지 않음', { before: serBefore, after: ser0 })
   // 큰 파일 → 담기
   await pickInto('audio', 'big sound.wav', '오디오')
   await page.waitForSelector('.modal h2')

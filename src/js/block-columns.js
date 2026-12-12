@@ -66,7 +66,7 @@ defineBlock('columns', {
     while (i < end) {
       const c = blocks[i], stop = Math.min(end, subtreeEnd(blocks, i))
       if (c.type === 'column') {
-        if (wrap.children.length) wrap.append(h('div', { class: 'col-rz', 'data-norubber': '', title: edit ? '끌어서 열 너비 조절' : null, onpointerdown: edit ? onColResize : null }))
+        if (wrap.children.length) wrap.append(h('div', { class: 'col-rz', 'data-norubber': '', title: edit ? tt('끌어서 열 너비 조절') : null, onpointerdown: edit ? onColResize : null }))
         const box = h('div', { class: 'col', dataset: { col: c.id }, style: `flex:${c.w || 1} 1 0` })
         wrap.append(box)
         renderRange(box, blocks, i + 1, stop, indentOf(c) + 1, edit)
@@ -74,7 +74,7 @@ defineBlock('columns', {
       i = stop
     }
   },
-  slash: [2, 3, 4, 5].map((n) => ({ t: 'cols' + n, label: `${n}열`, hint: `블록을 ${n}개의 열로 나란히`, icon: '▯'.repeat(Math.min(n, 3)), kw: `columns column ${n} 다단 단 열 나란히 컬럼`, make: () => makeColumns(n) })),
+  slash: [2, 3, 4, 5].map((n) => ({ t: 'cols' + n, label: tt('{n}열', { n }), hint: tt('블록을 {n}개의 열로 나란히', { n }), icon: '▯'.repeat(Math.min(n, 3)), kw: `columns column ${n} 다단 단 열 나란히 컬럼`, make: () => makeColumns(n) })),
 })
 defineBlock('column', {
   fields: ['w'],

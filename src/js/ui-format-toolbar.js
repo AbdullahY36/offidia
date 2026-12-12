@@ -66,19 +66,19 @@ function updateFmt() {
   const turnable = !!b && !el.dataset.edit.includes(':') && isRich(b.type)
   const kind = turnable && SLASH_ITEMS.find((it) => it.t === b.type)
   fmtEl.replaceChildren(...[
-    turnable && cmd((kind ? kind.label : '텍스트') + ' ▾', '블록 전환 (Ctrl+Alt+0~8)', 'font-size:13px;color:var(--muted)', false, (btn) => openTurnMenu(b.id, btn)),
+    turnable && cmd((kind ? kind.label : tt('텍스트')) + ' ▾', tt('블록 전환 (Ctrl+Alt+0~8)'), 'font-size:13px;color:var(--muted)', false, (btn) => openTurnMenu(b.id, btn)),
     turnable && h('span', { class: 'sep' }),
-    cmd('B', '굵게 (Ctrl+B)', 'font-weight:700', document.queryCommandState('bold'), exec('bold')),
-    cmd('I', '기울임 (Ctrl+I)', 'font-style:italic;font-family:Georgia,serif', document.queryCommandState('italic'), exec('italic')),
-    cmd('U', '밑줄 (Ctrl+U)', 'text-decoration:underline', document.queryCommandState('underline'), exec('underline')),
-    cmd('S', '취소선 (Ctrl+Shift+S)', 'text-decoration:line-through', document.queryCommandState('strikeThrough'), exec('strikeThrough')),
-    cmd('</>', '코드 (Ctrl+E)', 'font-family:var(--mono);font-size:12px', !!insideTag('code'), () => toggleInline('code')),
-    cmd('🖍', '형광펜 (Ctrl+Shift+H)', null, !!insideTag('mark'), () => toggleInline('mark')),
-    cmd('🔗 링크', '링크 (Ctrl+K)', null, !!insideTag('a'), () => startLink()),
-    (turnable || (!!b && el.dataset.edit.includes(':c:'))) && cmd('💬', '댓글 (Ctrl+Shift+M)', null, false, () => cmStartInline()),
-    cmd('√x', '수식으로 (Ctrl+Shift+E) — 고른 글자를 TeX 수식으로', 'font-family:Georgia,serif;font-style:italic', false, () => inlineMathCommand()),
+    cmd('B', tt('굵게 (Ctrl+B)'), 'font-weight:700', document.queryCommandState('bold'), exec('bold')),
+    cmd('I', tt('기울임 (Ctrl+I)'), 'font-style:italic;font-family:Georgia,serif', document.queryCommandState('italic'), exec('italic')),
+    cmd('U', tt('밑줄 (Ctrl+U)'), 'text-decoration:underline', document.queryCommandState('underline'), exec('underline')),
+    cmd('S', tt('취소선 (Ctrl+Shift+S)'), 'text-decoration:line-through', document.queryCommandState('strikeThrough'), exec('strikeThrough')),
+    cmd('</>', tt('코드 (Ctrl+E)'), 'font-family:var(--mono);font-size:12px', !!insideTag('code'), () => toggleInline('code')),
+    cmd('🖍', tt('형광펜 (Ctrl+Shift+H)'), null, !!insideTag('mark'), () => toggleInline('mark')),
+    cmd(tt('🔗 링크'), tt('링크 (Ctrl+K)'), null, !!insideTag('a'), () => startLink()),
+    (turnable || (!!b && el.dataset.edit.includes(':c:'))) && cmd('💬', tt('댓글 (Ctrl+Shift+M)'), null, false, () => cmStartInline()),
+    cmd('√x', tt('수식으로 (Ctrl+Shift+E) — 고른 글자를 TeX 수식으로'), 'font-family:Georgia,serif;font-style:italic', false, () => inlineMathCommand()),
     h('span', { class: 'sep' }),
-    cmd('A ▾', '글자 색 · 배경 색', 'font-weight:600', !!insideTag('span[data-color]'),
+    cmd('A ▾', tt('글자 색 · 배경 색'), 'font-weight:600', !!insideTag('span[data-color]'),
       (btn) => openMenu(btn.getBoundingClientRect(), colorItems(applyInlineColor), { keyboard: true })),
   ].filter(Boolean))
   const w = fmtEl.offsetWidth, ht = fmtEl.offsetHeight
@@ -95,7 +95,7 @@ function startLink() {
   if (!fmtEl) updateFmt()
   if (!fmtEl) return
   fmtLink = { range, el }
-  const input = h('input', { placeholder: '링크 주소 (비우면 링크 제거)', spellcheck: 'false' })
+  const input = h('input', { placeholder: tt('링크 주소 (비우면 링크 제거)'), spellcheck: 'false' })
   input.value = existing ? existing.getAttribute('href') || '' : ''
   const back = () => { el.focus({ preventScroll: true }); sel.removeAllRanges(); sel.addRange(range) }
   const apply = () => {
@@ -113,7 +113,7 @@ function startLink() {
     if (e.key === 'Enter') { e.preventDefault(); apply() }
     else if (e.key === 'Escape') { e.preventDefault(); fmtLink = null; back(); updateFmt() }
   })
-  fmtEl.replaceChildren(input, h('button', { onmousedown: (e) => { e.preventDefault(); apply() } }, '적용'))
+  fmtEl.replaceChildren(input, h('button', { onmousedown: (e) => { e.preventDefault(); apply() } }, tt('적용')))
   input.focus()
 }
 

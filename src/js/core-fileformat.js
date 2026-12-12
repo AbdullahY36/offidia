@@ -18,7 +18,7 @@ function extractDocBlock(html) {
 /** 셸 텍스트의 문서 블록과 <title>만 바꾼다. 나머지 바이트(앱 코드)는 그대로. */
 function spliceDoc(html, body, title) {
   const l = locateDocBlock(html)
-  if (!l) throw new Error('#' + DOC_BLOCK_ID + ' 블록을 찾을 수 없습니다')
+  if (!l) throw new Error(tt('#{id} 블록을 찾을 수 없습니다', { id: DOC_BLOCK_ID }))
   let out = html.slice(0, l.start) + '\n' + body + '\n' + html.slice(l.end)
   const t0 = out.indexOf('<title>'), t1 = out.indexOf('</title>', t0)
   if (t0 >= 0 && t1 > t0 && t0 < l.start) out = out.slice(0, t0 + 7) + escapeHtml(title) + out.slice(t1)

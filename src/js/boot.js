@@ -5,7 +5,7 @@ async function resumeConnection(wantEdit) {
   const ok = !!re && (await adopt(re, false))
   if (wantEdit) {
     if (ok || !hasFsa) setMode('edit')
-    else toast('편집을 이어가려면 ✏️ 편집을 누르세요', 4000)
+    else toast(tt('편집을 이어가려면 ✏️ 편집을 누르세요'), 4000)
   }
 }
 function boot() {
@@ -28,7 +28,7 @@ function boot() {
   initInputExtras()
   if (broken) {
     ui.banner.replaceChildren(h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' },
-      `이 파일의 문서 블록(#${DOC_BLOCK_ID})을 읽을 수 없어 시작 문서를 보여 줍니다. 텍스트 편집기로 JSON을 확인하세요. 이 상태에서는 파일에 연결해도 덮어쓰지 않습니다.`))
+      tt('이 파일의 문서 블록(#{id})을 읽을 수 없어 시작 문서를 보여 줍니다. 텍스트 편집기로 JSON을 확인하세요. 이 상태에서는 파일에 연결해도 덮어쓰지 않습니다.', { id: DOC_BLOCK_ID })))
     ui.banner.hidden = false
     return
   }

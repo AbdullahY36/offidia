@@ -22,13 +22,13 @@ function inlineMd(html) {
     if (mdRawTags && (c.nodeName === 'U' || c.nodeName === 'MARK')) { const t = c.nodeName.toLowerCase(); return `<${t}>${walk(c, hard)}</${t}>` }
     if (c.nodeName === 'SPAN' && c.hasAttribute('data-tex')) return '$' + c.getAttribute('data-tex') + '$'
     if (wrap[c.nodeName]) return wrap[c.nodeName] + walk(c, hard + (c.nodeName === 'S' ? '~' : '*')) + wrap[c.nodeName]
-    if (c.nodeName === 'A') { const p = c.getAttribute('data-page') && pageById(c.getAttribute('data-page')); return `[${p ? p.title || '제목 없음' : walk(c, hard)}](${c.getAttribute('href')})` }
+    if (c.nodeName === 'A') { const p = c.getAttribute('data-page') && pageById(c.getAttribute('data-page')); return `[${p ? p.title || tt('제목 없음') : walk(c, hard)}](${c.getAttribute('href')})` }
     return walk(c, hard)
   }).join('')
   return walk(d)
 }
 function pageToMarkdown(p) {
-  const head = '# ' + (p.title || '제목 없음') + '\n\n'
+  const head = '# ' + (p.title || tt('제목 없음')) + '\n\n'
   if (p.db) return head + dbToMarkdown(p) + '\n'
   const props = isRowPage(p) ? rowPropsMarkdown(p) : ''
   return head + (props ? props + '\n\n' : '') + blocksToMarkdown(p.blocks) + '\n'
@@ -53,9 +53,9 @@ function blocksToMarkdown(list) {
       case 'code': line = '```' + (b.lang || '') + '\n' + (b.text || '') + '\n```' + (b.caption ? '\n\n' + inlineMd(b.caption) : ''); break
       case 'divider': line = '---'; break
       case 'button': line = pad + '`[' + buttonText(b) + ']`'; break
-      case 'image': line = /^(https?:|[^:]*$)/.test(b.src || '') ? `![${htmlToText(b.caption)}](${b.src})` : `*(이미지: ${htmlToText(b.caption) || '첨부'})*`; break
+      case 'image': line = /^(https?:|[^:]*$)/.test(b.src || '') ? `![${htmlToText(b.caption)}](${b.src})` : tt('*(이미지: {caption})*', { caption: htmlToText(b.caption) || tt('첨부') }); break
       case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': line = pad + mediaMarkdown(b); break
-      case 'page': { const q = pageById(b.page); line = `[${q ? q.title || '제목 없음' : '삭제된 페이지'}](#p/${b.page})`; break }
+      case 'page': { const q = pageById(b.page); line = `[${q ? q.title || tt('제목 없음') : tt('삭제된 페이지')}](#p/${b.page})`; break }
       case 'database': { const d = dbPageOf(b.db); line = d ? (d.title ? `**${d.title}**\n\n` : '') + dbToMarkdown(d, Array.isArray(b.views) ? b.id : '') : ''; break }
       default: { const def = BLOCK_DEFS[b.type]; line = def ? (def.md ? def.md(b, pad, all) : null) : pad + mdLineEsc(t) }
     }
@@ -97,7 +97,7 @@ function blocksToHtml(list) {
       case 'button': out += `<p>[${escapeHtml(buttonText(b))}]</p>`; break
       case 'image': { const src = resolveSrc(b.src); if (src) out += `<figure><img src="${escapeHtml(src)}"${imageExportAttrs(b)}>${b.caption ? `<figcaption>${b.caption}</figcaption>` : ''}</figure>`; break }
       case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': out += mediaHtml(b); break
-      case 'page': { const q = pageById(b.page); out += `<p>📄 ${escapeHtml(q ? q.title || '제목 없음' : '삭제된 페이지')}</p>`; break }
+      case 'page': { const q = pageById(b.page); out += `<p>📄 ${escapeHtml(q ? q.title || tt('제목 없음') : tt('삭제된 페이지'))}</p>`; break }
       case 'database': { const d = dbPageOf(b.db); if (d) out += (d.title ? `<h3>${escapeHtml(d.title)}</h3>` : '') + dbToHtml(d, Array.isArray(b.views) ? b.id : ''); break }
       default: { const def = BLOCK_DEFS[b.type]; out += def ? (def.html ? def.html(b, list) : '') : `<p>${html}</p>` }
     }
@@ -109,22 +109,22 @@ function openMoreMenu(anchor) {
   if (trashMoreMenu(anchor)) return
   openMenu(anchor.getBoundingClientRect(), [
     ...pageLookItems(anchor),
-    { section: '페이지' },
+    { section: tt('페이지', null, 'menu') },
     moreMenuFav(),
-    { label: '페이지 검색', icon: '🔍', hint: 'Ctrl+P', action: openSearch },
-    { label: '댓글 보기', icon: '💬', hint: cmCountHint(), action: () => cmOpenPanel(anchor) },
-    { label: '이 페이지를 Markdown으로 복사', icon: 'M', action: () => copyText(pageToMarkdown(curPage()), 'Markdown을 복사했습니다') },
+    { label: tt('페이지 검색'), icon: '🔍', hint: 'Ctrl+P', action: openSearch },
+    { label: tt('댓글 보기'), icon: '💬', hint: cmCountHint(), action: () => cmOpenPanel(anchor) },
+    { label: tt('이 페이지를 Markdown으로 복사'), icon: 'M', action: () => copyText(pageToMarkdown(curPage()), tt('Markdown을 복사했습니다')) },
     ...moreMenuPageX(),
-    { section: '문서' },
-    { label: '문서 JSON 복사', icon: '{ }', action: () => copyText(docText(S.doc), '문서 JSON을 복사했습니다') },
-    { label: '사본 다운로드', icon: '⬇', hint: '지금 내용이 담긴 새 HTML 파일', action: downloadCopy },
-    { label: '내보내기…', icon: '⤓', hint: 'Markdown · HTML · PDF', action: openExportDialog },
-    { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · Word · Evernote · offidia 문서', action: openImportDialog },
+    { section: tt('문서') },
+    { label: tt('문서 JSON 복사'), icon: '{ }', action: () => copyText(docText(S.doc), tt('문서 JSON을 복사했습니다')) },
+    { label: tt('사본 다운로드'), icon: '⬇', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy },
+    { label: tt('내보내기…'), icon: '⤓', hint: 'Markdown · HTML · PDF', action: openExportDialog },
+    { label: tt('가져오기…'), icon: '⤒', hint: tt('Markdown · 노션 zip · Word · Evernote · offidia 문서'), action: openImportDialog },
     ...moreMenuDocX(),
     mermaidCdnItem(),
-    F.handle ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }
-      : hasFsa && { label: '이 HTML 파일에 연결…', icon: '🔗', hint: '실시간 저장', action: async () => { if (await connectFlow()) setMode('edit') } },
-    { section: '설정' },
+    F.handle ? { label: tt('파일 연결 끊기'), icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast(tt('파일 연결을 끊었습니다')) } }
+      : hasFsa && { label: tt('이 HTML 파일에 연결…'), icon: '🔗', hint: tt('실시간 저장'), action: async () => { if (await connectFlow()) setMode('edit') } },
+    { section: tt('설정') },
     ...moreMenuExtra(anchor),
   ].filter(Boolean), { keyboard: true })
   decorateMoreMenu(anchor)

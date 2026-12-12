@@ -4,8 +4,10 @@
 // 편집 모드에서는 한 덩어리(contenteditable=false)이고, 누르면 달력 팝오버가 열린다.
 // 알림(data-remind): 기준 시각(시간이 없으면 그날 오전 9시)에서 얼마나 앞서 알릴지. 확인 여부는 문서가 아니라 이 브라우저에 둔다.
 const REMIND_MIN = { '0': 0, '5m': 5, '10m': 10, '15m': 15, '30m': 30, '1h': 60, '2h': 120, '1d': 1440, '2d': 2880, '1w': 10080 }
-const REMIND_DAY = [['0', '당일 (오전 9시)'], ['1d', '하루 전 (오전 9시)'], ['2d', '이틀 전 (오전 9시)'], ['1w', '일주일 전 (오전 9시)']]
-const REMIND_TIME = [['0', '정각'], ['5m', '5분 전'], ['10m', '10분 전'], ['15m', '15분 전'], ['30m', '30분 전'], ['1h', '1시간 전'], ['2h', '2시간 전'], ['1d', '하루 전'], ['2d', '이틀 전']]
+// [값, 화면 글] — 값('0', '1d' …)은 문서의 data-remind에 저장되는 키라 그대로 둔다. 'remind' 맥락: "~ 전에 알림"(지난 시각 "~ 전"과 다르게 옮긴다)
+const REMIND_DAY = [['0', tt('당일 (오전 9시)')], ['1d', tt('하루 전 (오전 9시)')], ['2d', tt('이틀 전 (오전 9시)')], ['1w', tt('일주일 전 (오전 9시)')]]
+const REMIND_TIME = [['0', tt('정각')], ['5m', tt('{n}분 전', { n: 5 }, 'remind')], ['10m', tt('{n}분 전', { n: 10 }, 'remind')], ['15m', tt('{n}분 전', { n: 15 }, 'remind')], ['30m', tt('{n}분 전', { n: 30 }, 'remind')],
+  ['1h', tt('{n}시간 전', { n: 1 }, 'remind')], ['2h', tt('{n}시간 전', { n: 2 }, 'remind')], ['1d', tt('하루 전', null, 'remind')], ['2d', tt('이틀 전', null, 'remind')]]
 function validDateAttr(v) {
   v = str(v)
   const m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/)
@@ -28,13 +30,13 @@ function cleanDateChip(src) {
 }
 const isoToDate = (iso) => { const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) }
 const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
-const timeLabel = (hm) => { const [hh, mm] = hm.split(':').map(Number); return `${hh < 12 ? '오전' : '오후'} ${hh % 12 || 12}:${pad2(mm)}` }
-/** 상대 표기: 오늘 · 내일 · 어제 · 12월 25일 · (다른 해면) 2027년 1월 3일, 시간이 있으면 뒤에 "오후 3:00" */
+const timeLabel = (hm) => { const [hh, mm] = hm.split(':').map(Number); return fmtHM(hh, mm) }
+/** 상대 표기: 오늘 · 내일 · 어제 · 12월 25일 · (다른 해면) 2027년 1월 3일, 시간이 있으면 뒤에 "오후 3:00" (영어: Today · Dec 25 · Jan 3, 2027 · 3:00 PM) */
 function dateLabel(iso, now = new Date()) {
   const d = isoToDate(iso)
   const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5)
-  const day = diff === 0 ? '오늘' : diff === 1 ? '내일' : diff === -1 ? '어제'
-    : (d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '년 ' : '') + `${d.getMonth() + 1}월 ${d.getDate()}일`
+  const day = diff === 0 ? tt('오늘') : diff === 1 ? tt('내일') : diff === -1 ? tt('어제')
+    : d.getFullYear() !== now.getFullYear() ? fmtYMD(d.getFullYear(), d.getMonth() + 1, d.getDate()) : fmtMD(d.getMonth() + 1, d.getDate())
   return iso.includes('T') ? `${day} ${timeLabel(iso.slice(11))}` : day
 }
 const remindAt = (iso, rm) => new Date(isoToDate(iso.includes('T') ? iso : iso + 'T09:00').getTime() - REMIND_MIN[rm] * 60000)
@@ -51,13 +53,19 @@ function decorateDates(root, edit = S.mode === 'edit') {
     t.classList.add('date-chip')
     t.classList.toggle('remind', !!rm)
     t.classList.toggle('due', !!rm && remindAt(iso, rm) <= now)
-    const title = fmtDate(iso) + (rm ? ` · 알림: ${remindText(iso, rm)}` : '')
+    const title = fmtDate(iso) + (rm ? ' · ' + tt('알림: {when}', { when: remindText(iso, rm) }) : '')
     if (t.title !== title) t.title = title
     if (edit && t.contentEditable !== 'false') t.contentEditable = 'false'
   }
 }
-/** '@' 뒤에 친 글자 → 날짜. 2026-12-25 · 2026.12.25 · 2026년 12월 25일 · 12/25 · 12월 25일 · 오늘/내일/어제/모레, 뒤에 " 15:00"을 붙일 수 있다. */
-const DAY_WORDS = [['오늘', 0, 'today'], ['내일', 1, 'tomorrow'], ['어제', -1, 'yesterday'], ['모레', 2, ''], ['그저께', -2, '']]
+/** '@' 뒤에 친 글자 → 날짜. 2026-12-25 · 2026.12.25 · 2026년 12월 25일 · 12/25 · 12월 25일 · 오늘/내일/어제/모레,
+ *  영어 today/tomorrow/yesterday · Dec 25 · December 25 · Dec 25, 2026 — 화면 언어와 상관없이 모두 알아듣는다. 뒤에 " 15:00"을 붙일 수 있다. */
+const DAY_WORDS = [['오늘', 0, 'today'], ['내일', 1, 'tomorrow'], ['어제', -1, 'yesterday'], ['모레', 2, ''], ['그저께', -2, '']] // i18n-ignore — 입력을 알아듣는 낱말
+/** 메뉴에 보일 이름(DAY_WORDS의 날 수 → 화면 언어) */
+const dayWordLabel = (d) => (d === 0 ? tt('오늘') : d === 1 ? tt('내일') : d === -1 ? tt('어제') : d === 2 ? tt('모레') : tt('그저께'))
+const EN_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+/** 영어 달 이름(앞 세 글자 이상): 'dec' · 'dec.' · 'december' → 12, 아니면 0 */
+const enMonthOf = (w) => { w = str(w).toLowerCase().replace(/\.$/, ''); return w.length >= 3 ? EN_MONTHS.findIndex((m) => m.startsWith(w)) + 1 : 0 }
 function parseMentionDate(s, now = new Date()) {
   s = str(s).trim().toLowerCase()
   let time = ''
@@ -69,16 +77,18 @@ function parseMentionDate(s, now = new Date()) {
   if (word) day = ymd(plusDays(now, word[1]))
   else if ((m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/) || s.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?$/))) day = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`
   else if ((m = s.match(/^(\d{1,2})[-./](\d{1,2})$/) || s.match(/^(\d{1,2})월\s*(\d{1,2})일?$/))) day = `${now.getFullYear()}-${pad2(m[1])}-${pad2(m[2])}`
+  else if ((m = s.match(/^([a-z]+\.?)\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?$/)) && enMonthOf(m[1])) day = `${m[3] || now.getFullYear()}-${pad2(enMonthOf(m[1]))}-${pad2(m[2])}` // Dec 25 · December 25 · Dec 25, 2026
   return day ? validDateAttr(day + time) : null
 }
-/** 멘션(@) 메뉴의 날짜 항목. 날짜를 치는 중(@2026-1…)이면 메뉴가 닫히지 않게 안내 항목을 둔다. */
+/** 멘션(@) 메뉴의 날짜 항목. 날짜를 치는 중(@2026-1… · @Dec …)이면 메뉴가 닫히지 않게 안내 항목을 둔다. */
 function mentionDateItems(q, ctx) {
   const ql = q.trim().toLowerCase(), now = new Date()
   const item = (label, iso) => ({ date: true, label, icon: '📅', hint: fmtDate(iso), action: () => insertDateChip(ctx, iso) })
   const exact = ql && parseMentionDate(ql, now)
   if (exact) return [item(dateLabel(exact, now), exact)]
-  const out = DAY_WORDS.filter(([k, d, en]) => (ql ? k.includes(ql) || (en && en.startsWith(ql)) : Math.abs(d) <= 1)).map(([k, d]) => item(k, ymd(plusDays(now, d))))
-  if (!out.length && /^\d[\d\-./년월일 :]*$/.test(ql)) out.push({ date: true, label: '날짜 입력 중…', icon: '📅', hint: '예: 2026-12-25 · 12/25 · 12월 25일 · 내일 15:00', action: () => {} })
+  const out = DAY_WORDS.filter(([k, d, en]) => (ql ? k.includes(ql) || (en && en.startsWith(ql)) : Math.abs(d) <= 1)).map(([, d]) => item(dayWordLabel(d), ymd(plusDays(now, d))))
+  const typingEn = /^[a-z]{3,}\.?(\s[\d,: ]*)?$/.test(ql) && !!enMonthOf(ql.match(/^[a-z]+/)[0])
+  if (!out.length && (/^\d[\d\-./년월일 :]*$/.test(ql) || typingEn)) out.push({ date: true, label: tt('날짜 입력 중…'), icon: '📅', hint: tt('예: 2026-12-25 · 12/25 · 12월 25일 · 내일 15:00'), action: () => {} })
   return out
 }
 function dateChipClick(e) {
@@ -111,7 +121,7 @@ function openDateChipPop(chip) {
     if (!view) view = new Date(sel.getFullYear(), sel.getMonth(), 1)
     const withTime = (d) => d + (time ? 'T' + time : '')
     const nav = (n) => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); rebuildPop() }
-    const grid = h('div', { class: 'dc-grid' }, ['일', '월', '화', '수', '목', '금', '토'].map((w) => h('span', { class: 'dc-w' }, w)))
+    const grid = h('div', { class: 'dc-grid' }, [0, 1, 2, 3, 4, 5, 6].map((i) => h('span', { class: 'dc-w' }, fmtDow(i))))
     const first = plusDays(view, -view.getDay())
     for (let i = 0; i < 42; i++) {
       const d = plusDays(first, i), k = ymd(d)
@@ -121,20 +131,20 @@ function openDateChipPop(chip) {
     const ck = h('input', { type: 'checkbox' })
     ck.checked = !!time
     ck.addEventListener('change', () => apply(ck.checked ? day + 'T09:00' : day, rm))
-    const ti = time ? h('input', { type: 'time', class: 'dc-time', value: time, 'aria-label': '시간' }) : null
+    const ti = time ? h('input', { type: 'time', class: 'dc-time', value: time, 'aria-label': tt('시간') }) : null
     if (ti) ti.addEventListener('change', () => { if (/^\d{2}:\d{2}/.test(ti.value)) apply(day + 'T' + ti.value.slice(0, 5), rm) })
     const canNotify = 'Notification' in window && Notification.permission === 'default'
     return h('div', { class: 'dpop' },
       h('div', { class: 'cur-date' }, fmtDate(day) + (time ? ' ' + timeLabel(time) : ''), h('small', null, ' · ' + dateLabel(iso))),
-      h('div', { class: 'dc-head' }, popBtn('‹', () => nav(-1), 'x'), h('span', null, `${view.getFullYear()}년 ${view.getMonth() + 1}월`), popBtn('›', () => nav(1), 'x')),
+      h('div', { class: 'dc-head' }, popBtn('‹', () => nav(-1), 'x'), h('span', null, fmtYM(view.getFullYear(), view.getMonth() + 1)), popBtn('›', () => nav(1), 'x')),
       grid,
-      h('label', { class: 'row' }, ck, ' 시간 포함', ti),
-      h('label', { class: 'row' }, h('span', { class: 'lb' }, ico('🔔 알림')),
-        popSel([['', '없음'], ...(time ? REMIND_TIME : REMIND_DAY)], rm || '', (v) => apply(iso, v || null))),
-      rm && canNotify ? popBtn('브라우저 알림도 받기…', () => { Promise.resolve(Notification.requestPermission()).then(() => { rebuildPop(); checkReminders() }, () => {}) }, 'wide') : null,
+      h('label', { class: 'row' }, ck, ' ' + tt('시간 포함'), ti),
+      h('label', { class: 'row' }, h('span', { class: 'lb' }, ico(tt('🔔 알림'))),
+        popSel([['', tt('없음')], ...(time ? REMIND_TIME : REMIND_DAY)], rm || '', (v) => apply(iso, v || null))),
+      rm && canNotify ? popBtn(tt('브라우저 알림도 받기…'), () => { Promise.resolve(Notification.requestPermission()).then(() => { rebuildPop(); checkReminders() }, () => {}) }, 'wide') : null,
       h('div', { class: 'acts' },
-        popBtn('오늘로', () => { view = null; apply(withTime(today), rm) }),
-        popBtn('🗑 삭제', () => { closePop(); if (cur()) { domEdit(el, () => chip.remove()); checkReminders(); if (el.isContentEditable) el.focus({ preventScroll: true }) } }, 'danger')))
+        popBtn(tt('오늘로'), () => { view = null; apply(withTime(today), rm) }),
+        popBtn(tt('🗑 삭제'), () => { closePop(); if (cur()) { domEdit(el, () => chip.remove()); checkReminders(); if (el.isContentEditable) el.focus({ preventScroll: true }) } }, 'danger')))
   }, { cls: 'datepop', focus: '.dc-day.on', onClose: () => {
     // 닫으면 캐럿을 칩 바로 뒤로 돌려놓는다(이어서 글을 쓸 수 있게)
     if (!document.contains(chip) || !el.isContentEditable || S.mode !== 'edit') return
@@ -183,7 +193,7 @@ function checkReminders() {
     changed = true
     if ('Notification' in window && Notification.permission === 'granted') {
       const p = pageById(r.pageId)
-      try { new Notification(`🔔 ${dateLabel(r.iso)} · ${(p && p.title) || '제목 없음'}`, { body: r.text, tag: r.key }) } catch { /* 지원하지 않는 환경 */ }
+      try { new Notification(`🔔 ${dateLabel(r.iso)} · ` + ((p && p.title) || tt('제목 없음')), { body: r.text, tag: r.key }) } catch { /* 지원하지 않는 환경 */ }
     }
   }
   const alive = new Set(RM.all.map((r) => r.key))
@@ -200,16 +210,16 @@ function renderReminderUi() {
   if (n) {
     const r = due[0], p = pageById(r.pageId)
     ui.remindBanner.replaceChildren(...[h('span', null, svgIcon('bell')),
-      h('span', { class: 'grow' }, h('b', null, dateLabel(r.iso)), ` · ${(p && p.title) || '제목 없음'}` + (r.text ? ` — ${r.text}` : '') + (n > 1 ? ` (외 ${n - 1}개)` : '')),
-      h('button', { onclick: () => gotoReminder(r) }, '열기'),
-      n > 1 && h('button', { onclick: (e) => openReminderList(e.currentTarget) }, '모두 보기'),
-      h('button', { class: 'primary', onclick: () => ackReminders(due.map((x) => x.key)) }, '확인')].filter(Boolean))
+      h('span', { class: 'grow' }, h('b', null, dateLabel(r.iso)), ' · ' + ((p && p.title) || tt('제목 없음')) + (r.text ? ` — ${r.text}` : '') + (n > 1 ? ' ' + tt('(외 {n}개)', { n: n - 1 }) : '')),
+      h('button', { onclick: () => gotoReminder(r) }, tt('열기')),
+      n > 1 && h('button', { onclick: (e) => openReminderList(e.currentTarget) }, tt('모두 보기')),
+      h('button', { class: 'primary', onclick: () => ackReminders(due.map((x) => x.key)) }, tt('확인'))].filter(Boolean))
   } else ui.remindBanner.textContent = ''
   ui.remindBanner.hidden = !n
   const upcoming = RM.all.filter((r) => r.at > now).length
   ui.remindBtn.hidden = !RM.all.length
-  ui.remindBtn.title = n ? `기한이 된 알림 ${n}개` : `예정된 알림 ${upcoming}개`
-  ui.remindBtn.replaceChildren(sideIcon('🔔'), '알림', n ? h('span', { class: 'remind-count' }, String(n)) : h('span', { class: 'remind-next' }, upcoming ? String(upcoming) : ''))
+  ui.remindBtn.title = n ? tt('기한이 된 알림 {n}개', { n }) : tt('예정된 알림 {n}개', { n: upcoming })
+  ui.remindBtn.replaceChildren(sideIcon('🔔'), tt('알림'), n ? h('span', { class: 'remind-count' }, String(n)) : h('span', { class: 'remind-next' }, upcoming ? String(upcoming) : ''))
   markReminderTree()
 }
 /** 사이드바 트리에서 기한이 된 알림이 있는 페이지(보이지 않으면 가장 가까운 조상)에 점을 찍는다. */
@@ -221,7 +231,7 @@ function markReminderTree() {
     const seen = new Set()
     while (p && !nodes.has(p.id) && !seen.has(p.id)) { seen.add(p.id); p = pageById(p.parent) }
     const node = p && nodes.get(p.id)
-    if (node) { node.classList.add('has-remind'); node.title = '기한이 된 알림이 있습니다' }
+    if (node) { node.classList.add('has-remind'); node.title = tt('기한이 된 알림이 있습니다') }
   }
 }
 function ackReminders(keys) {
@@ -239,12 +249,12 @@ function gotoReminder(r) {
 }
 function openReminderList(anchor) {
   const now = Date.now()
-  const item = (r) => { const p = pageById(r.pageId); return { label: `${dateLabel(r.iso)} · ${(p && p.title) || '제목 없음'}`, icon: r.at <= now ? '🔔' : '🕒', hint: (r.text || '') + ` (알림: ${remindText(r.iso, r.rm)})`, action: () => gotoReminder(r) } }
+  const item = (r) => { const p = pageById(r.pageId); return { label: `${dateLabel(r.iso)} · ` + ((p && p.title) || tt('제목 없음')), icon: r.at <= now ? '🔔' : '🕒', hint: (r.text || '') + ' (' + tt('알림: {when}', { when: remindText(r.iso, r.rm) }) + ')', action: () => gotoReminder(r) } }
   const due = RM.due, next = RM.all.filter((r) => r.at > now).slice(0, 20)
   openMenu(anchor.getBoundingClientRect(), [
-    ...(due.length ? [{ section: '기한이 된 알림' }, ...due.map(item), { label: '모두 확인으로 표시', icon: '✓', action: () => ackReminders(due.map((r) => r.key)) }] : []),
-    ...(next.length ? [{ section: '예정된 알림' }, ...next.map(item)] : []),
-    ...(!due.length && !next.length ? [{ section: '알림 없음' }] : []),
+    ...(due.length ? [{ section: tt('기한이 된 알림') }, ...due.map(item), { label: tt('모두 확인으로 표시'), icon: '✓', action: () => ackReminders(due.map((r) => r.key)) }] : []),
+    ...(next.length ? [{ section: tt('예정된 알림') }, ...next.map(item)] : []),
+    ...(!due.length && !next.length ? [{ section: tt('알림 없음') }] : []),
   ], { keyboard: true })
 }
 /** 부팅 때 한 번: 이모지 짧은 이름을 사전에 더하고, 알림 확인을 시작한다. */

@@ -78,17 +78,17 @@ function tagDbRoot(root, opts, view) {
   if (opts.lk) { root.dataset.lk = opts.lk; root.classList.add('linked') }
 }
 function linkedTitle(dbp) {
-  return h('a', { class: 'db-title db-linked-title', href: '#p/' + dbp.id, title: '원본 데이터베이스로 이동 — 이 블록은 링크된 보기입니다(행과 속성은 원본과 같고, 필터·정렬·보기는 따로)' },
-    h('span', { class: 'lk' }, svgIcon('arrow-up-right')), dbp.title || '제목 없음')
+  return h('a', { class: 'db-title db-linked-title', href: '#p/' + dbp.id, title: tt('원본 데이터베이스로 이동 — 이 블록은 링크된 보기입니다(행과 속성은 원본과 같고, 필터·정렬·보기는 따로)') },
+    h('span', { class: 'lk' }, svgIcon('arrow-up-right')), dbp.title || tt('제목 없음'))
 }
 /** 슬래시 "링크된 데이터베이스 보기": 기존 DB를 골라 이 자리에 자체 보기 묶음으로 보여 준다. */
 function linkedFromSlash(b, el, empty) {
   const blockId = b.id, rect = caretRect() || el.getBoundingClientRect()
   syncEditable(el); touched()
   const dbs = S.doc.pages.filter((p) => p.db)
-  if (!dbs.length) { toast('링크할 데이터베이스가 없습니다. 먼저 /표 로 데이터베이스를 만드세요.'); return }
-  openMenu(rect, [{ section: '링크할 데이터베이스 고르기' }, ...dbs.map((d) => ({
-    label: d.title || '제목 없음', icon: pageIcon(d), hint: ancestors(d).map((a) => a.title || '제목 없음').join(' / ') || null,
+  if (!dbs.length) { toast(tt('링크할 데이터베이스가 없습니다. 먼저 /표 로 데이터베이스를 만드세요.')); return }
+  openMenu(rect, [{ section: tt('링크할 데이터베이스 고르기') }, ...dbs.map((d) => ({
+    label: d.title || tt('제목 없음'), icon: pageIcon(d), hint: ancestors(d).map((a) => a.title || tt('제목 없음')).join(' / ') || null,
     action: () => {
       const blk = blockById(blockId), src = dbPageOf(d.id)
       if (!blk || !src) return

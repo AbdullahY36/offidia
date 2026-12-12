@@ -23,14 +23,14 @@ function renderStatus() {
   if (!ui.status) return
   let cls = '', text
   if (!F.handle) {
-    text = hasFsa ? '파일에 연결 안 됨' : '이 브라우저는 파일에 직접 쓸 수 없음'
-    if (dirty()) { cls = 'warn'; text += ' · 저장 안 된 변경 (Ctrl+S)' }
-  } else if (F.conflict) { cls = 'bad'; text = F.conflict.kind === 'invalid' ? '디스크 문서를 읽을 수 없음' : '디스크와 충돌' }
-  else if (F.error) { cls = 'bad'; text = '저장 실패 · 다시 시도 중' }
-  else if (F.writing || dirty()) { cls = 'busy'; text = '저장 중…' }
-  else { cls = 'ok'; text = '저장됨' + (F.savedAt ? ' ' + F.savedAt.toLocaleTimeString() : '') }
+    text = hasFsa ? tt('파일에 연결 안 됨') : tt('이 브라우저는 파일에 직접 쓸 수 없음')
+    if (dirty()) { cls = 'warn'; text += ' · ' + tt('저장 안 된 변경 (Ctrl+S)') }
+  } else if (F.conflict) { cls = 'bad'; text = F.conflict.kind === 'invalid' ? tt('디스크 문서를 읽을 수 없음') : tt('디스크와 충돌') }
+  else if (F.error) { cls = 'bad'; text = tt('저장 실패 · 다시 시도 중') }
+  else if (F.writing || dirty()) { cls = 'busy'; text = tt('저장 중…') }
+  else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_LOCALE) }) : tt('저장됨') }
   ui.status.className = 'status edit-only ' + cls
-  ui.status.title = F.handle ? `편집 내용이 ${F.handle.name}에 실시간으로 저장됩니다` : hasFsa ? '눌러서 이 HTML 파일에 연결' : ''
+  ui.status.title = F.handle ? tt('편집 내용이 {name}에 실시간으로 저장됩니다', { name: F.handle.name }) : hasFsa ? tt('눌러서 이 HTML 파일에 연결') : ''
   ui.status.style.cursor = !F.handle && hasFsa ? 'pointer' : ''
   ui.status.replaceChildren(...[h('span', { class: 'dot' }), h('span', null, text),
     F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + F.handle.name)].filter(Boolean))
@@ -78,9 +78,9 @@ async function writeNow() {
     F.error = err
     console.error('[offidia] 저장 실패', err)
     if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
-      toast('파일 쓰기 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.', 5000); disconnect(false)
+      toast(tt('파일 쓰기 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요.'), 5000); disconnect(false)
     } else if (err && err.name === 'NotFoundError') {
-      toast('연결된 파일을 찾을 수 없습니다(이동/삭제?). 다시 연결하거나 사본을 내려받으세요.', 6000); disconnect(false)
+      toast(tt('연결된 파일을 찾을 수 없습니다(이동/삭제?). 다시 연결하거나 사본을 내려받으세요.'), 6000); disconnect(false)
     }
   } finally {
     F.writing = false
@@ -100,12 +100,12 @@ async function diskChanged(handle, file) {
     const codeChanged = shellPart(text) !== shellPart(F.shell)
     F.shell = text
     F.stamp = stampOf(file)
-    if (codeChanged) toast('파일의 앱 코드가 바뀌었습니다. 새로고침하면 새 코드가 적용됩니다.', 5000)
+    if (codeChanged) toast(tt('파일의 앱 코드가 바뀌었습니다. 새로고침하면 새 코드가 적용됩니다.'), 5000)
     return
   }
   const incoming = block ? parseDocText(block) : null
   if (!incoming) { F.conflict = { kind: 'invalid' }; showConflict(); renderStatus(); return }
-  if (!dirty()) { applyDisk(incoming, text, file); toast('파일에서 바뀐 내용을 불러왔습니다'); return }
+  if (!dirty()) { applyDisk(incoming, text, file); toast(tt('파일에서 바뀐 내용을 불러왔습니다')); return }
   F.conflict = { kind: 'both' }
   showConflict()
   renderStatus()
@@ -143,7 +143,7 @@ function pollDisk() {
     if (!handle) return
     let file
     try { file = await handle.getFile() } catch (err) {
-      if (!F.error) { F.error = err; renderStatus(); toast('연결된 파일을 읽을 수 없습니다: ' + (err.message || err.name), 5000) }
+      if (!F.error) { F.error = err; renderStatus(); toast(tt('연결된 파일을 읽을 수 없습니다: {error}', { error: err.message || err.name }), 5000) }
       return
     }
     if (F.error && F.error.name === 'NotFoundError') F.error = null
@@ -161,11 +161,11 @@ function showConflict() {
   if (!c || !F.handle) return hideBanner()
   const name = F.handle.name
   const msg = c.kind === 'invalid'
-    ? `${name}의 문서 블록을 읽을 수 없습니다. 다른 프로그램이 고치는 중이거나 JSON이 깨졌습니다. 파일이 바로잡히면 자동으로 다시 불러오며, 그동안 저장은 멈춥니다.`
-    : `${name}이(가) 다른 곳에서 바뀌었는데, 여기에도 아직 저장되지 않은 변경이 있습니다.`
+    ? tt('{name}의 문서 블록을 읽을 수 없습니다. 다른 프로그램이 고치는 중이거나 JSON이 깨졌습니다. 파일이 바로잡히면 자동으로 다시 불러오며, 그동안 저장은 멈춥니다.', { name })
+    : tt('{name}이(가) 다른 곳에서 바뀌었는데, 여기에도 아직 저장되지 않은 변경이 있습니다.', { name })
   ui.banner.replaceChildren(...[h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' }, msg),
-    c.kind === 'both' && h('button', { onclick: () => resolveConflict('disk') }, '파일 내용 불러오기'),
-    h('button', { class: 'primary', onclick: () => resolveConflict('mine') }, '내 버전으로 덮어쓰기')].filter(Boolean))
+    c.kind === 'both' && h('button', { onclick: () => resolveConflict('disk') }, tt('파일 내용 불러오기')),
+    h('button', { class: 'primary', onclick: () => resolveConflict('mine') }, tt('내 버전으로 덮어쓰기'))].filter(Boolean))
   ui.banner.hidden = false
 }
 function hideBanner() { if (ui.banner) { ui.banner.hidden = true; ui.banner.textContent = '' } }
@@ -176,9 +176,9 @@ function resolveConflict(which) {
     const file = await handle.getFile(), text = await file.text()
     if (which === 'disk') {
       const block = extractDocBlock(text), incoming = block ? parseDocText(block) : null
-      if (!incoming) { toast('파일의 문서를 읽을 수 없습니다'); return }
+      if (!incoming) { toast(tt('파일의 문서를 읽을 수 없습니다')); return }
       applyDisk(incoming, text, file)
-      toast('파일 내용을 불러왔습니다. Ctrl+Z로 내 버전으로 돌아갈 수 있습니다.', 4000)
+      toast(tt('파일 내용을 불러왔습니다. Ctrl+Z로 내 버전으로 돌아갈 수 있습니다.'), 4000)
     } else {
       if (locateDocBlock(text)) F.shell = text // 셸이 망가졌으면 마지막으로 알던 셸로 파일 전체를 복구한다
       F.stamp = F.seen = stampOf(file)

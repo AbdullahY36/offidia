@@ -115,8 +115,9 @@ const chromium = {
   async launch(opts = {}) {
     const b = await env.pw.chromium.launch({ headless: true, ...opts, executablePath: env.exe })
     const ctx = b.newContext.bind(b), pg = b.newPage.bind(b)
-    b.newContext = (o = {}) => ctx({ reducedMotion: MOTION, ...o })
-    b.newPage = (o = {}) => pg({ reducedMotion: MOTION, ...o })
+    // 화면 언어는 브라우저 언어를 따르므로 한국어로 고정한다(단언이 한국어 문구를 찾는다). 다른 언어는 locale 을 넘겨 확인한다.
+    b.newContext = (o = {}) => ctx({ reducedMotion: MOTION, locale: 'ko-KR', ...o })
+    b.newPage = (o = {}) => pg({ reducedMotion: MOTION, locale: 'ko-KR', ...o })
     // Windows에서 Chrome이 끝난 뒤 Playwright가 임시 프로필 폴더를 지우다 멈추는 일이 있다(폴더 안 파일이 '삭제 대기'로
     // 잠겨 지워지지 않는다). 브라우저는 이미 끝났으므로 닫기는 오래 기다리지 않는다.
     const close = b.close.bind(b)

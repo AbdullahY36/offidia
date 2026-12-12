@@ -81,9 +81,9 @@ function mountPeek() {
   P.hostPage = h('article', { class: 'page' })
   P.hostSc = h('div', { class: 'scroller peek-host' }, P.hostPage)
   P.bar = h('div', { class: 'peek-bar' })
-  const rz = h('div', { class: 'peek-rz', title: '끌어서 너비 조절' })
+  const rz = h('div', { class: 'peek-rz', title: tt('끌어서 너비 조절') })
   const box = h('div', { class: 'peek-box' }, P.bar)
-  P.el = h('aside', { class: 'peek ' + P.mode, 'aria-label': '행 페이지' }, rz, box)
+  P.el = h('aside', { class: 'peek ' + P.mode, 'aria-label': tt('행 페이지') }, rz, box)
   P.split = h('div', { class: 'peek-split' }, P.hostSc, P.el)
   const w = Number(lsGet(PEEK_W, 0))
   if (w) P.el.style.setProperty('--peek-w', w + 'px')
@@ -146,14 +146,14 @@ function renderPeekBar() {
   const btn = (label, title, onclick, off) => h('button', { type: 'button', title, disabled: !!off, onmousedown: (e) => e.preventDefault(), onclick },
     typeof label === 'string' && [...label].length === 1 && iconName(label) ? svgIcon(iconName(label)) : ico(label))
   PEEK.bar.replaceChildren(
-    btn('»', '닫기 (Esc)', closePeek),
-    btn('⤢ 전체 페이지로 열기', '전체 페이지로 열기', () => { const id = PEEK.rowId; dropPeek(); go(id) }),
+    btn('»', tt('닫기 (Esc)'), closePeek),
+    btn(tt('⤢ 전체 페이지로 열기'), tt('전체 페이지로 열기'), () => { const id = PEEK.rowId; dropPeek(); go(id) }),
     h('span', { class: 'sep' }),
-    btn('↑', '이전 행 (Ctrl+Shift+K)', () => peekMove(-1), i <= 0),
-    btn('↓', '다음 행 (Ctrl+Shift+J)', () => peekMove(1), i < 0 || i >= rows.length - 1),
+    btn('↑', tt('이전 행 (Ctrl+Shift+K)'), () => peekMove(-1), i <= 0),
+    btn('↓', tt('다음 행 (Ctrl+Shift+J)'), () => peekMove(1), i < 0 || i >= rows.length - 1),
     h('span', { class: 'pos' }, i >= 0 ? `${i + 1} / ${rows.length}` : ''),
     h('span', { class: 'grow' }),
-    btn(PEEK.mode === 'side' ? withIcon('square', '가운데 창') : withIcon('panel-right', '옆 창'), '창 모양 바꾸기', () => { PEEK.mode = PEEK.mode === 'side' ? 'center' : 'side'; PEEK.el.className = 'peek ' + PEEK.mode; renderPeekBar() }))
+    btn(PEEK.mode === 'side' ? withIcon('square', tt('가운데 창')) : withIcon('panel-right', tt('옆 창')), tt('창 모양 바꾸기'), () => { PEEK.mode = PEEK.mode === 'side' ? 'center' : 'side'; PEEK.el.className = 'peek ' + PEEK.mode; renderPeekBar() }))
 }
 // 창에서 제목을 입력하는 동안(타이핑 런은 화면을 다시 그리지 않는다) 뒤 화면의 보기에 제목이 바로 따라오게 한다.
 // 다른 변경은 commit → renderAll이 뒤 화면까지 다시 그린다.
@@ -178,8 +178,8 @@ changeHooks.push(() => {
 /** 보기 설정의 "페이지 열기" 줄 */
 function openModeRow(dbId, viewId) {
   const view = viewOf(dbId, viewId)
-  return h('label', { class: 'row' }, h('span', { class: 'lb' }, '열기 방식'),
-    popSel([['side', '옆 창'], ['center', '가운데 창'], ['full', '전체 페이지']], (view && view.open) || 'side',
+  return h('label', { class: 'row' }, h('span', { class: 'lb' }, tt('열기 방식')),
+    popSel([['side', tt('옆 창')], ['center', tt('가운데 창')], ['full', tt('전체 페이지')]], (view && view.open) || 'side',
       (m) => popCommit(() => { const v = viewOf(dbId, viewId); if (!v) return; if (m === 'side') delete v.open; else v.open = m })))
 }
 

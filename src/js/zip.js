@@ -53,7 +53,7 @@ function zipRead(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength)
   let e = -1
   for (let i = u8.length - 22, stop = Math.max(0, u8.length - 22 - 65535); i >= stop; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break }
-  if (e < 0) throw new Error('zip 파일이 아닙니다')
+  if (e < 0) throw new Error(tt('zip 파일이 아닙니다'))
   let count = dv.getUint16(e + 10, true), cd = dv.getUint32(e + 16, true)
   const big = (at) => Number(dv.getBigUint64(at, true))
   if ((count === 0xffff || cd === 0xffffffff) && e >= 20 && dv.getUint32(e - 20, true) === 0x07064b50) { // ZIP64
@@ -79,12 +79,12 @@ function zipRead(u8) {
     p += 46 + nl + xl + cl
     if (name.endsWith('/')) continue
     out.push({ name, size: usize, bytes: async () => {
-      if (flags & 1) throw new Error('암호가 걸린 항목입니다')
+      if (flags & 1) throw new Error(tt('암호가 걸린 항목입니다'))
       const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true)
       const data = u8.subarray(start, start + csize)
       if (method === 0) return data
       if (method === 8 && streamOk('DecompressionStream')) return pipeBytes(data, new DecompressionStream('deflate-raw'))
-      throw new Error(method === 8 ? '이 브라우저는 압축을 풀 수 없습니다' : `지원하지 않는 압축 방식(${method})입니다`)
+      throw new Error(method === 8 ? tt('이 브라우저는 압축을 풀 수 없습니다') : tt('지원하지 않는 압축 방식({method})입니다', { method }))
     } })
   }
   return out

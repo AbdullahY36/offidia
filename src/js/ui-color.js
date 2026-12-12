@@ -1,13 +1,14 @@
 // ---- 색 ---------------------------------------------------------------------
-const COLOR_LABEL = { gray: '회색', brown: '갈색', orange: '주황', yellow: '노랑', green: '초록', blue: '파랑', purple: '보라', pink: '분홍', red: '빨강' }
+// 키(gray…)는 문서에 저장되는 색 이름, 값은 화면 이름
+const COLOR_LABEL = { gray: tt('회색'), brown: tt('갈색'), orange: tt('주황'), yellow: tt('노랑'), green: tt('초록'), blue: tt('파랑'), purple: tt('보라'), pink: tt('분홍'), red: tt('빨강') }
 function colorItems(apply) {
   const swatch = (style) => h('span', { style: 'font-weight:600;border-radius:3px;padding:0 5px;' + style }, 'A')
   return [
-    { section: '글자 색' },
-    { label: '기본', icon: swatch(''), action: () => apply('') },
+    { section: tt('글자 색') },
+    { label: tt('기본'), icon: swatch(''), action: () => apply('') },
     ...COLOR_NAMES.map((c) => ({ label: COLOR_LABEL[c], icon: swatch(`color:var(--t-${c})`), action: () => apply(c) })),
-    { section: '배경 색' },
-    ...COLOR_NAMES.map((c) => ({ label: COLOR_LABEL[c] + ' 배경', icon: swatch(`background:var(--b-${c})`), action: () => apply(c + '_bg') })),
+    { section: tt('배경 색') },
+    ...COLOR_NAMES.map((c) => ({ label: tt('{color} 배경', { color: COLOR_LABEL[c] }), icon: swatch(`background:var(--b-${c})`), action: () => apply(c + '_bg') })),
   ]
 }
 function setBlockColor(ids, c) {
@@ -56,7 +57,7 @@ function applyInlineColor(c) {
 function openTurnMenu(id, anchor) {
   const b = blockById(id)
   if (!b) return
-  openMenu(anchor.getBoundingClientRect(), [{ section: '전환' }, ...SLASH_ITEMS.filter((it) => TEXT_TYPES.has(it.t) || it.t === 'code')
+  openMenu(anchor.getBoundingClientRect(), [{ section: tt('전환') }, ...SLASH_ITEMS.filter((it) => TEXT_TYPES.has(it.t) || it.t === 'code')
     .map((it) => ({ label: it.label + (it.t === b.type && !b.toggle ? '  ✓' : ''), icon: it.icon, action: () => turnInto([id], it.t, { focusText: true }) })),
   ...TOGGLE_TURNS.map((it) => ({ label: it.label + (it.t === b.type && b.toggle ? '  ✓' : ''), icon: it.icon, action: () => turnIntoToggleHeading([id], it.t, { focusText: true }) })), pageTurnItem(() => [id])], { keyboard: true })
 }
@@ -68,7 +69,7 @@ function turnInto(ids, t, { focusText = false } = {}) {
     { focus: focusText && ids.length === 1 && (isRich(t) || t === 'code') ? [ids[0], 'end'] : null })
 }
 /** 전환 목록(블록 메뉴 · Ctrl+/ · 전환 메뉴)에 덧붙는 종류: 토글 제목 1~3 */
-const TOGGLE_TURNS = [1, 2, 3].map((n) => ({ t: 'h' + n, label: `토글 제목 ${n}`, icon: '▸H' + n, kw: `toggle heading h${n} 토글 제목 접기 헤딩` }))
+const TOGGLE_TURNS = [1, 2, 3].map((n) => ({ t: 'h' + n, label: tt('토글 제목 {n}', { n }), icon: '▸H' + n, kw: `toggle heading h${n} 토글 제목 접기 헤딩` }))
 function turnIntoToggleHeading(ids, t, { focusText = false } = {}) {
   const list = ids.map((id) => blockById(id)).filter((b) => b && (isRich(b.type) || b.type === 'code') && !(b.type === t && b.toggle))
   if (!list.length) return
@@ -79,8 +80,9 @@ function turnIntoToggleHeading(ids, t, { focusText = false } = {}) {
 // ---- 슬래시 색 명령 ------------------------------------------------------------
 // /빨강 · /파랑 배경 · /red · /red background · /기본 — 지금 블록의 글자 색·배경 색을 바꾼다.
 // 항목은 블록 메뉴·블록 명령(Ctrl+/)과 같은 colorItems()에서 얻고, 여기서는 이름으로 찾는 법만 더한다.
-const COLOR_ALIAS = { gray: '회색 그레이 grey', brown: '갈색 브라운', orange: '주황 주황색 오렌지', yellow: '노랑 노란색 노란 옐로', green: '초록 초록색 녹색 그린',
-  blue: '파랑 파란색 파란 블루', purple: '보라 보라색 퍼플', pink: '분홍 분홍색 핑크', red: '빨강 빨간색 빨간 레드' }
+// 입력을 알아듣는 낱말(번역하지 않는다). 영어 색 이름은 키(red…)로 받는다
+const COLOR_ALIAS = { gray: '회색 그레이 grey', brown: '갈색 브라운', orange: '주황 주황색 오렌지', yellow: '노랑 노란색 노란 옐로', green: '초록 초록색 녹색 그린', // i18n-ignore
+  blue: '파랑 파란색 파란 블루', purple: '보라 보라색 퍼플', pink: '분홍 분홍색 핑크', red: '빨강 빨간색 빨간 레드' } // i18n-ignore
 /** 슬래시 메뉴 항목에 색 명령을 붙인다. 색 이름을 정확히 쳤으면(/빨강, /red) 색을 맨 위에 둔다. */
 function withColorSlash(q, ctx, base) {
   q = q.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -88,13 +90,15 @@ function withColorSlash(q, ctx, base) {
   colorItems((c) => applyColorSlash(c, ctx)).filter((it) => !it.section).forEach((it, i) => {
     // colorItems의 순서: 기본, 글자 색 9개, 배경 색 9개
     const name = i ? COLOR_NAMES[(i - 1) % COLOR_NAMES.length] : '', bg = i > COLOR_NAMES.length
-    const own = name ? [name, ...COLOR_ALIAS[name].split(' ')] : ['기본', '기본 색', 'default', 'none', '색 지우기', '색 없음']
-    const names = bg ? [...own.flatMap((n) => [n + ' 배경', n + '배경', n + ' background', n + ' bg']), name + '_bg'] : own
-    all.push({ item: { ...it, hint: name ? (bg ? '배경 색' : '글자 색') : '글자 색 · 배경 색 지우기' }, names, generic: bg ? ['색', 'color', '배경', 'background', 'bg'] : ['색', 'color', '글자 색'] })
+    const own = name ? [name, ...COLOR_ALIAS[name].split(' ')] : ['기본', '기본 색', 'default', 'none', '색 지우기', '색 없음'] // i18n-ignore — 입력 낱말
+    const names = bg ? [...own.flatMap((n) => [n + ' 배경', n + '배경', n + ' background', n + ' bg']), name + '_bg'] : own // i18n-ignore — 입력 낱말
+    const hint = name ? (bg ? tt('배경 색') : tt('글자 색')) : tt('글자 색 · 배경 색 지우기')
+    const generic = bg ? ['색', 'color', '배경', 'background', 'bg'] : ['색', 'color', '글자 색'] // i18n-ignore — 입력 낱말
+    all.push({ item: { ...it, hint }, names, generic })
   })
   const hit = q ? all.filter((x) => x.names.some((n) => n.includes(q)) || x.generic.some((g) => g.startsWith(q))) : all
   if (!hit.length) return base
-  if (!q) return [...base, { section: '색' }, ...hit.map((x) => x.item)]
+  if (!q) return [...base, { section: tt('색') }, ...hit.map((x) => x.item)]
   const exact = hit.filter((x) => x.names.includes(q))
   return exact.length ? [...exact, ...hit.filter((x) => !exact.includes(x))].map((x) => x.item).concat(base) : [...base, ...hit.map((x) => x.item)]
 }

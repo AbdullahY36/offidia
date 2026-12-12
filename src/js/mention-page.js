@@ -5,11 +5,11 @@ function decorateMentions(root, edit = S.mode === 'edit') {
   for (const a of root.querySelectorAll('a[data-page]')) {
     if (a.dataset.block) { decorateBlockMention(a, edit); continue }
     const p = pageById(a.dataset.page)
-    if (p && a.textContent !== (p.title || '제목 없음')) a.textContent = p.title || '제목 없음'
+    if (p && a.textContent !== (p.title || tt('제목 없음'))) a.textContent = p.title || tt('제목 없음')
     a.classList.add('mention')
     a.classList.toggle('missing', !p)
     setMentionIcon(a, p)
-    a.title = p ? '페이지로 이동' : '삭제된 페이지'
+    a.title = p ? tt('페이지로 이동') : tt('삭제된 페이지')
     if (edit) a.contentEditable = 'false'
   }
 }
@@ -21,7 +21,7 @@ function unwrapMissingMentions(html) {
   for (const a of d.querySelectorAll('a[data-page]')) if (!pageById(a.getAttribute('data-page'))) a.replaceWith(a.textContent)
   return d.innerHTML
 }
-const pathHint = (p) => ancestors(p).map((q) => q.title || '제목 없음').join(' / ')
+const pathHint = (p) => ancestors(p).map((q) => q.title || tt('제목 없음')).join(' / ')
 let linkCtx = null // { el, id, start, trig, len, miss, block }
 /** trig: '[[' · '@' (글 안 멘션) · '' (블록: /페이지 링크) */
 function openLinkMenu(el, id, start, trig, block = false) {
@@ -44,18 +44,18 @@ function updateLinkMenu(composingNow = false) {
 }
 function linkItems(q, ctx) {
   const ql = q.trim().toLowerCase()
-  const score = (p) => { const t = (p.title || '제목 없음').toLowerCase(); return !ql ? 0 : t === ql ? 3 : t.startsWith(ql) ? 2 : t.includes(ql) ? 1 : -1 }
+  const score = (p) => { const t = (p.title || tt('제목 없음')).toLowerCase(); return !ql ? 0 : t === ql ? 3 : t.startsWith(ql) ? 2 : t.includes(ql) ? 1 : -1 }
   const tplEd = tplEditIds()
   const found = S.doc.pages.filter((p) => !p.tpl && !tplEd.has(p.id)).map((p) => [p, score(p)]).filter(([, s]) => s >= 0)
     .sort((a, b) => b[1] - a[1] || str(b[0].updated || b[0].created).localeCompare(str(a[0].updated || a[0].created)))
     .slice(0, 8)
-  const out = [{ section: ctx.block ? '페이지 링크 블록' : '페이지 링크' },
-    ...found.map(([p]) => ({ page: p.id, label: p.title || '제목 없음', icon: pageIcon(p), hint: pathHint(p) || null, action: () => pickLink(ctx, p.id) }))]
+  const out = [{ section: ctx.block ? tt('페이지 링크 블록') : tt('페이지 링크') },
+    ...found.map(([p]) => ({ page: p.id, label: p.title || tt('제목 없음'), icon: pageIcon(p), hint: pathHint(p) || null, action: () => pickLink(ctx, p.id) }))]
   if (ctx.trig === '@') {
     const days = mentionDateItems(q, ctx) // 날짜 칩: 날짜 글자를 치는 중이면 맨 위에
-    if (days.length) { if (ql) out.unshift({ section: '날짜' }, ...days); else out.push({ section: '날짜' }, ...days) }
+    if (days.length) { if (ql) out.unshift({ section: tt('날짜') }, ...days); else out.push({ section: tt('날짜') }, ...days) }
   }
-  if (ql) out.push({ section: '새로 만들기' }, { label: `“${q.trim()}” 새 페이지`, icon: '＋', hint: '이 페이지 아래에 만들고 링크', action: () => pickLink(ctx, null, q.trim()) })
+  if (ql) out.push({ section: tt('새로 만들기') }, { label: tt('“{title}” 새 페이지', { title: q.trim() }), icon: '＋', hint: tt('이 페이지 아래에 만들고 링크'), action: () => pickLink(ctx, null, q.trim()) })
   return out
 }
 function addLinkedPage(np) {
@@ -87,7 +87,7 @@ function pickLink(ctx, pageId, newTitle = '') {
     const a = document.createElement('a')
     a.setAttribute('href', '#p/' + id)
     a.setAttribute('data-page', id)
-    a.textContent = (np || pageById(id)).title || '제목 없음'
+    a.textContent = (np || pageById(id)).title || tt('제목 없음')
     const sp = document.createTextNode(' ') // 멘션 뒤에 캐럿이 설 자리
     r.insertNode(sp)
     r.insertNode(a)

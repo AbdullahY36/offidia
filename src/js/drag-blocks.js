@@ -51,7 +51,7 @@ function beginBlockDrag(st) {
     for (const x of c.querySelectorAll('[contenteditable],[data-edit]')) { x.removeAttribute('contenteditable'); x.removeAttribute('data-edit') }
     st.ghost.append(c)
   }
-  if (dragRows.length > 5) st.ghost.append(h('div', { class: 'ghost-more' }, `외 ${dragRows.length - 5}개`))
+  if (dragRows.length > 5) st.ghost.append(h('div', { class: 'ghost-more' }, tt('외 {n}개', { n: dragRows.length - 5 })))
   st.line = h('div', { class: 'drop-line', hidden: true })
   document.body.append(st.ghost, st.line)
   document.body.classList.add('block-dragging')
@@ -165,7 +165,7 @@ function moveBlocksTo(ranges, t) {
 function moveBlocksToPage(ranges, pageId) {
   const target = pageById(pageId)
   if (!target) return
-  if (pageLocked() || pageLocked(target)) { toast('잠긴 페이지입니다. 블록을 옮기려면 잠금을 해제하세요'); return }
+  if (pageLocked() || pageLocked(target)) { toast(tt('잠긴 페이지입니다. 블록을 옮기려면 잠금을 해제하세요')); return }
   const blocks = curPage().blocks
   const moved = ranges.flatMap(([a, b]) => blocks.slice(a, b)), set = new Set(moved), base = indentOf(moved[0])
   BS.ids = []
@@ -179,6 +179,6 @@ function moveBlocksToPage(ranges, pageId) {
     afterBlocksMoved(curPage(), target, moved)
     target.updated = nowIso()
   })
-  toast(`블록 ${moved.length}개를 “${target.title || '제목 없음'}” 페이지로 옮겼습니다`)
+  toast(tt('블록 {n}개를 “{title}” 페이지로 옮겼습니다', { n: moved.length, title: target.title || tt('제목 없음') }))
 }
 

@@ -35,15 +35,15 @@ function datePart(v) {
 }
 function fmtDate(v) {
   const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/)
-  return m ? `${+m[1]}년 ${+m[2]}월 ${+m[3]}일` + (m[4] ? ` ${m[4]}:${m[5]}` : '') : str(v)
+  return m ? fmtYMD(+m[1], +m[2], +m[3]) + (m[4] ? ` ${m[4]}:${m[5]}` : '') : str(v)
 }
 function fmtNumber(v, f) {
   const n = Number(v)
   if (v === '' || v == null || !Number.isFinite(n)) return ''
   switch (f) {
-    case 'comma': return n.toLocaleString('ko-KR')
-    case 'percent': return n.toLocaleString('ko-KR') + '%'
-    case 'won': return '₩' + n.toLocaleString('ko-KR')
+    case 'comma': return n.toLocaleString(UI_LOCALE)
+    case 'percent': return n.toLocaleString(UI_LOCALE) + '%'
+    case 'won': return '₩' + n.toLocaleString(UI_LOCALE)
     case 'dollar': return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     default: return String(n)
   }
@@ -70,8 +70,8 @@ function valText(row, p) {
     case 'multi_select': return (Array.isArray(v) ? v : []).map((id) => (optOf(p, id) || {}).name).filter(Boolean).join(', ')
     case 'checkbox': return v ? '✓' : ''
     case 'date': return v ? fmtDateRange(v) : ''
-    case 'created_time': case 'last_edited_time': return v ? new Date(v).toLocaleString() : ''
-    case 'relation': return relRows(row, p).map((r) => r.title || '제목 없음').join(', ')
+    case 'created_time': case 'last_edited_time': return v ? new Date(v).toLocaleString(UI_LOCALE) : ''
+    case 'relation': return relRows(row, p).map((r) => r.title || tt('제목 없음')).join(', ')
     case 'files': return v.map((f) => f.name).join(', ')
     case 'unique_id': return v == null || v === '' ? '' : (str(p.prefix) ? p.prefix + '-' : '') + v
     case 'button': return ''
@@ -102,7 +102,7 @@ function valItems(row, p) {
   const v = propVal(row, p)
   switch (p.type) {
     case 'multi_select': return (Array.isArray(v) ? v : []).map((id) => (optOf(p, id) || {}).name).filter(Boolean)
-    case 'relation': return relRows(row, p).map((r) => r.title || '제목 없음')
+    case 'relation': return relRows(row, p).map((r) => r.title || tt('제목 없음'))
     case 'files': return v.map((f) => f.name)
     case 'rollup': { const r = rollupRaw(row, p); if (r.kind === 'list') return r.value.slice(); break }
   }
@@ -162,7 +162,8 @@ function fromText(p, raw) {
     case 'created_time': case 'last_edited_time': case 'formula': case 'rollup': case 'button': case 'unique_id': return null
     case 'relation': { // 대상 DB에서 같은 제목의 행을 찾아 잇는다(없는 제목은 버린다)
       const t = dbPageOf(p.db), rows = t ? dbRows(t) : []
-      return raw.split(/\s*,\s*/).map((n) => (rows.find((r) => (r.title || '제목 없음') === n) || {}).id).filter(Boolean)
+      const untitled = (n) => n === tt('제목 없음') || n === '제목 없음' // 제목 없는 행은 어느 언어로 적힌 "제목 없음"으로도 찾는다 // i18n-ignore
+      return raw.split(/\s*,\s*/).map((n) => (rows.find((r) => (r.title ? r.title === n : untitled(n))) || {}).id).filter(Boolean)
     }
     case 'files': return normFiles(raw.split(/\s*,\s*|\s+/).filter((s) => /^(https?:|file:)|[\\/.]/i.test(s)).map((src) => ({ src })))
     default: return raw

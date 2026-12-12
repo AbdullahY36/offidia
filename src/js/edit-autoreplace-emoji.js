@@ -51,7 +51,7 @@ function undoAutoText(el) {
 const EMOJI_SHORT = 'smile:😄 smiley:😃 grinning:😀 grin:😁 laughing:😆 sweat_smile:😅 rofl:🤣 joy:😂 upside_down:🙃 wink:😉 blush:😊 innocent:😇 heart_eyes:😍 star_struck:🤩 ' +
   'kissing_heart:😘 yum:😋 stuck_out_tongue:😛 thinking:🤔 neutral_face:😐 smirk:😏 unamused:😒 roll_eyes:🙄 relieved:😌 sleeping:😴 sunglasses:😎 nerd:🤓 confused:😕 worried:😟 ' +
   'cry:😢 sob:😭 scream:😱 angry:😠 rage:😡 skull:💀 poop:💩 clown:🤡 ghost:👻 alien:👽 robot:🤖 wave:👋 ok_hand:👌 v:✌️ +1:👍 thumbsup:👍 -1:👎 thumbsdown:👎 clap:👏 pray:🙏 muscle:💪 ' +
-  'eyes:👀 heart:❤️ 하트:❤️ broken_heart:💔 fire:🔥 sparkles:✨ star:⭐ zap:⚡ boom:💥 tada:🎉 100:💯 rocket:🚀 bulb:💡 memo:📝 book:📖 pushpin:📌 paperclip:📎 link:🔗 lock:🔒 key:🔑 bell:🔔 ' +
+  'eyes:👀 heart:❤️ 하트:❤️ broken_heart:💔 fire:🔥 sparkles:✨ star:⭐ zap:⚡ boom:💥 tada:🎉 100:💯 rocket:🚀 bulb:💡 memo:📝 book:📖 pushpin:📌 paperclip:📎 link:🔗 lock:🔒 key:🔑 bell:🔔 ' + // i18n-ignore — 입력을 알아듣는 짧은 이름
   'calendar:📅 hourglass:⌛ mag:🔍 bug:🐛 warning:⚠️ x:❌ white_check_mark:✅ check:✅ question:❓ exclamation:❗ sunny:☀️ moon:🌙 cloud:☁️ rainbow:🌈 umbrella:☔ snowflake:❄️ ' +
   'coffee:☕ beer:🍺 pizza:🍕 cake:🎂 apple:🍎 dog:🐶 cat:🐱 gift:🎁 trophy:🏆 moneybag:💰 point_right:👉 point_left:👈 point_up:👆 point_down:👇 kr:🇰🇷 us:🇺🇸 jp:🇯🇵'
 let emojiShort = null // Map(짧은 이름 → EMOJI_DATA 항목). 처음 쓸 때(부팅 때) 한 번 만든다.
@@ -124,7 +124,7 @@ function updateEmojiMenu(composingNow = false) {
     return false
   }
   ctx.miss = 0
-  const items = [{ section: '이모지' }, ...found.map(({ e, name }) => ({ label: name ? `:${name}:` : e[1].split(' ')[0], icon: e[0], hint: e[1].split(' ').filter((w) => w !== name).slice(0, 3).join(' · ') || null, action: () => pickEmoji(ctx, e[0]) }))]
+  const items = [{ section: tt('이모지') }, ...found.map(({ e, name }) => ({ label: name ? `:${name}:` : emojiWords(e)[0], icon: e[0], hint: emojiWords(e).filter((w) => w !== name).slice(0, 3).join(' · ') || null, action: () => pickEmoji(ctx, e[0]) }))]
   if (ctx.open) fillMenu(items)
   else {
     openMenu(caretRect() || ctx.el.getBoundingClientRect(), items, { keyboard: true, onClose: () => { ctx.open = false; if (!ctx.keep && emojiCtx === ctx) emojiCtx = null } })

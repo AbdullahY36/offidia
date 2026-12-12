@@ -5,7 +5,7 @@
 // - Evernote: 노트 하나 = 페이지 하나. 노트가 여럿이면 내보내기 파일 이름의 페이지 아래에 모은다.
 //             할 일 상자(en-todo) → 할 일, 첨부 그림(en-media, 해시 = MD5) → 그림, 코드 블록 → 코드. 그림이 아닌 첨부와 암호화된 내용은 건너뛴다.
 async function officeEntries(name, u8, R) {
-  const ext = extOf(name), stem = stemOf(str(name).split(/[\\/]/).pop()) || '가져온 문서'
+  const ext = extOf(name), stem = stemOf(str(name).split(/[\\/]/).pop()) || tt('가져온 문서')
   if (ext === 'docx') { const html = await docxToHtml(u8, R, name); return [{ name: stem + '.html', bytes: async () => utf8(html) }] }
   if (ext === 'enex') return enexEntries(stem, decodeText(u8), R)
   return []
@@ -26,7 +26,7 @@ async function docxToHtml(u8, R, fname) {
   const files = new Map(zipRead(u8).map((e) => [e.name.replace(/\\/g, '/').replace(/^\//, ''), e]))
   const text = async (n) => { const e = files.get(n); return e ? new TextDecoder().decode(await e.bytes()) : '' }
   const main = await text('word/document.xml')
-  if (!main) throw new Error('Word 문서(.docx)가 아닙니다')
+  if (!main) throw new Error(tt('Word 문서(.docx)가 아닙니다'))
   const doc = OX.xml(main)
   const rels = new Map()
   const relText = await text('word/_rels/document.xml.rels')
@@ -52,8 +52,8 @@ async function docxToHtml(u8, R, fname) {
     const path = importPath('word', rel.target.replace(/^\//, '../'))
     const type = OFFICE_IMG[extOf(path)]
     let out = ''
-    if (!type) R.skipped.push(`${fname}: ${path.split('/').pop()} — 화면에 보일 수 없는 그림 형식`)
-    else { const e = files.get(path); if (e) { try { out = `<img src="${await bytesToDataUrl(await e.bytes(), type)}">` } catch { R.skipped.push(`${fname}: ${path} — 그림을 읽지 못했습니다`) } } }
+    if (!type) R.skipped.push(tt('{file}: {path} — 화면에 보일 수 없는 그림 형식', { file: fname, path: path.split('/').pop() }))
+    else { const e = files.get(path); if (e) { try { out = `<img src="${await bytesToDataUrl(await e.bytes(), type)}">` } catch { R.skipped.push(tt('{file}: {path} — 그림을 읽지 못했습니다', { file: fname, path })) } } }
     imgs.set(rid, out)
     return out
   }
@@ -183,7 +183,7 @@ async function docxToHtml(u8, R, fname) {
     }
   }
   const body = OX.all(doc, 'body')[0]
-  if (!body) throw new Error('Word 문서의 본문을 찾지 못했습니다')
+  if (!body) throw new Error(tt('Word 문서의 본문을 찾지 못했습니다'))
   await walk(body)
   closeLists(); flushPre()
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${out.join('\n')}</body></html>`
@@ -192,15 +192,15 @@ async function docxToHtml(u8, R, fname) {
 // ---- Evernote ----
 function enexEntries(stem, text, R) {
   const x = OX.xml(text)
-  if (x.getElementsByTagName('parsererror').length) throw new Error('Evernote 내보내기(.enex) 파일을 읽지 못했습니다')
+  if (x.getElementsByTagName('parsererror').length) throw new Error(tt('Evernote 내보내기(.enex) 파일을 읽지 못했습니다'))
   const notes = Array.from(x.getElementsByTagName('note'))
-  if (!notes.length) throw new Error('노트가 없는 Evernote 내보내기 파일입니다')
+  if (!notes.length) throw new Error(tt('노트가 없는 Evernote 내보내기 파일입니다'))
   const tagText = (el, name) => { const t = el.getElementsByTagName(name)[0]; return t ? t.textContent : '' }
   const out = [], used = new Map()
   const many = notes.length > 1
   if (many) out.push({ name: stem + '.html', bytes: async () => utf8(`<!DOCTYPE html><html><head><title>${escapeHtml(stem)}</title></head><body></body></html>`) })
   for (const n of notes) {
-    const title = tagText(n, 'title').replace(/\s+/g, ' ').trim() || '제목 없음'
+    const title = tagText(n, 'title').replace(/\s+/g, ' ').trim() || tt('제목 없음')
     const res = new Map()
     for (const r of Array.from(n.getElementsByTagName('resource'))) {
       const dataEl = r.getElementsByTagName('data')[0]
@@ -211,7 +211,7 @@ function enexEntries(stem, text, R) {
       res.set(md5hex(bytes), { mime: tagText(r, 'mime').trim() || 'application/octet-stream', b64, name: tagText(r, 'file-name').trim() })
     }
     const html = enmlToHtml(tagText(n, 'content'), res, R, title)
-    let fn = title.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80) || '노트'
+    let fn = title.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80) || tt('노트')
     const k = (used.get(fn) || 0) + 1
     used.set(fn, k)
     if (k > 1) fn += ` (${k})`
@@ -232,12 +232,12 @@ function enmlToHtml(content, res, R, title) {
     if (r && /^image\//i.test(r.mime)) { rep = d.createElement('img'); rep.setAttribute('src', `data:${r.mime};base64,${r.b64}`) }
     else {
       rep = d.createElement('span')
-      rep.textContent = `📎 ${(r && r.name) || '첨부 파일'}`
-      R.skipped.push(`${title}: ${(r && r.name) || m.getAttribute('type') || '첨부'} — 그림이 아닌 첨부는 가져오지 않습니다`)
+      rep.textContent = `📎 ${(r && r.name) || tt('첨부 파일')}`
+      R.skipped.push(tt('{title}: {name} — 그림이 아닌 첨부는 가져오지 않습니다', { title, name: (r && r.name) || m.getAttribute('type') || tt('첨부') }))
     }
     m.replaceWith(rep)
   }
-  for (const c of Array.from(root.querySelectorAll('en-crypt'))) { const s = d.createElement('em'); s.textContent = '🔒 암호화된 내용(가져오지 않음)'; c.replaceWith(s) }
+  for (const c of Array.from(root.querySelectorAll('en-crypt'))) { const s = d.createElement('em'); s.textContent = tt('🔒 암호화된 내용(가져오지 않음)'); c.replaceWith(s) }
   // 코드 블록: <div style="-en-codeblock:true"><div>줄</div>…</div>
   for (const cb of Array.from(root.querySelectorAll('div[style*="-en-codeblock"]'))) {
     const lines = cb.querySelector('div') ? Array.from(cb.children).map((x) => x.textContent) : cb.innerText.split('\n')

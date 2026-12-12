@@ -5,11 +5,11 @@ const favPages = () => { const tplEd = tplEditIds(); return S.doc.pages.filter((
 function toggleFav(id) {
   const p = pageById(id)
   if (!p) return
-  if (S.mode !== 'edit') { toast('즐겨찾기는 편집 모드에서 바꿀 수 있습니다'); return }
+  if (S.mode !== 'edit') { toast(tt('즐겨찾기는 편집 모드에서 바꿀 수 있습니다')); return }
   const c = captureCaret()
   const on = !isFav(p)
   commit(() => { if (on) p.fav = favPages().reduce((m, q) => Math.max(m, q.fav), 0) + 1; else delete p.fav }, { focus: c ? [c.key, c.offset] : null })
-  toast(on ? '즐겨찾기에 추가했습니다' : '즐겨찾기에서 제거했습니다', 1600)
+  toast(on ? tt('즐겨찾기에 추가했습니다') : tt('즐겨찾기에서 제거했습니다'), 1600)
 }
 /** 즐겨찾기 id를 목록의 k번째 자리(끌기 전 기준) 앞으로 옮긴다. */
 function reorderFav(id, k) {
@@ -27,7 +27,7 @@ function renderSideTop() {
   if (!favOpen || favOpen.doc !== S.doc.docId) { favOpen = new Set(lsGet(favOpenKey(), [])); favOpen.doc = S.doc.docId }
   const fold = lsGet(SIDE_FOLD_KEY, {}) || {}
   const out = []
-  const label = (key, text) => h('div', { class: 'side-label', title: fold[key] ? '펼치기' : '접기', onclick: () => {
+  const label = (key, text) => h('div', { class: 'side-label', title: fold[key] ? tt('펼치기') : tt('접기'), onclick: () => {
     const f = lsGet(SIDE_FOLD_KEY, {}) || {}
     if (f[key]) delete f[key]; else f[key] = true
     lsSet(SIDE_FOLD_KEY, Object.keys(f).length ? f : null)
@@ -47,20 +47,20 @@ function renderSideTop() {
         renderSideTop()
       } }, has ? svgIcon('chevron-right') : ''),
       h('span', { class: 'ti' }, pageIcon(p)),
-      h('span', { class: 'tt' }, p.title || '제목 없음'),
+      h('span', { class: 'tt' }, p.title || tt('제목 없음')),
       h('span', { class: 'ta' },
-        h('button', { title: '페이지 메뉴', onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
+        h('button', { title: tt('페이지 메뉴'), onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
     if (open && depth < 12) for (const k of kids) node(k, depth + 1, false)
   }
   const favs = favPages()
   if (favs.length) {
-    out.push(label('fav', '즐겨찾기'))
+    out.push(label('fav', tt('즐겨찾기')))
     if (!fold.fav) for (const p of favs) node(p, 0, true)
   }
   const tplEd = tplEditIds()
   const rec = recentIds().filter((id) => id !== S.pageId && !(pageById(id) || {}).tpl && !tplEd.has(id)).slice(0, 5).map(pageById)
   if (rec.length) {
-    out.push(label('recent', '최근'))
+    out.push(label('recent', tt('최근')))
     if (!fold.recent) for (const p of rec) node(p, 0, null)
   }
   const top = ui.sideTop.scrollTop
@@ -69,7 +69,7 @@ function renderSideTop() {
   if (ui.favBtn) {
     const on = isFav(cur)
     ui.favBtn.classList.toggle('on', on)
-    ui.favBtn.title = on ? '즐겨찾기에서 제거' : '즐겨찾기에 추가'
+    ui.favBtn.title = on ? tt('즐겨찾기에서 제거') : tt('즐겨찾기에 추가')
   }
 }
 /** 즐겨찾기 줄을 위아래로 끌어 순서를 바꾼다. */

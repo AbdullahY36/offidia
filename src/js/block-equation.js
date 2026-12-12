@@ -4,10 +4,10 @@
 function decorateMath(root, edit = S.mode === 'edit') {
   for (const s of root.querySelectorAll('span[data-tex]')) {
     const tex = s.getAttribute('data-tex')
-    if (tex) s.innerHTML = texToMathML(tex, false); else s.textContent = '수식'
+    if (tex) s.innerHTML = texToMathML(tex, false); else s.textContent = tt('수식', null, 'math')
     s.classList.add('imath')
     s.classList.toggle('empty', !tex)
-    if (edit) { s.contentEditable = 'false'; s.title = '클릭해서 수식 편집' }
+    if (edit) { s.contentEditable = 'false'; s.title = tt('클릭해서 수식 편집') }
   }
 }
 function mathSpan(tex) {
@@ -33,9 +33,9 @@ function openTexPop(anchor, tex, { block = false, onInput, onDone }) {
   const ta = h('textarea', { spellcheck: 'false', rows: block ? '3' : '1', placeholder: block ? '\\int_0^1 x^2 \\, dx = \\frac{1}{3}' : 'E = mc^2' })
   ta.value = tex
   const prev = h('div', { class: 'tex-prev' })
-  const paint = () => { if (ta.value.trim()) prev.innerHTML = texToMathML(ta.value, false); else prev.textContent = 'TeX 수식을 입력하세요' }
+  const paint = () => { if (ta.value.trim()) prev.innerHTML = texToMathML(ta.value, false); else prev.textContent = tt('TeX 수식을 입력하세요') }
   const el = h('div', { class: 'texpop', 'data-norubber': '' }, ta,
-    h('div', { class: 'tex-row' }, prev, h('button', { class: 'tex-ok', title: 'Enter', onclick: () => closeTexPop(true, true) }, '완료 ↵')))
+    h('div', { class: 'tex-row' }, prev, h('button', { class: 'tex-ok', title: 'Enter', onclick: () => closeTexPop(true, true) }, tt('완료 ↵'))))
   texPop = { el, ta, onDone }
   ta.addEventListener('input', () => { paint(); if (onInput) onInput(ta.value) })
   ta.addEventListener('keydown', (e) => {
@@ -102,7 +102,7 @@ function editEquation(id) {
   const before = b.tex || ''
   const show = (tex) => {
     body.classList.toggle('empty', !tex.trim())
-    if (tex.trim()) body.innerHTML = texToMathML(tex, true); else body.replaceChildren(...withIcon('sigma', 'TeX 수식 추가'))
+    if (tex.trim()) body.innerHTML = texToMathML(tex, true); else body.replaceChildren(...withIcon('sigma', tt('TeX 수식 추가')))
   }
   selectBlocks([id], { keepFocus: true, scroll: false })
   openTexPop(body, before, { block: true, onInput: show, onDone: (tex, byKey) => {
@@ -120,16 +120,16 @@ defineBlock('equation', {
   init(b) { b.tex = '' },
   normalize(b, out) { out.tex = str(b.tex).trim() },
   render(b, el, { edit }) {
-    const body = h('div', { class: 'body eq' + (b.tex ? '' : ' empty'), 'data-norubber': '', title: edit ? '클릭해서 수식 편집' : null, onclick: edit ? () => editEquation(b.id) : null })
-    if (b.tex) body.innerHTML = texToMathML(b.tex, true); else if (edit) body.replaceChildren(...withIcon('sigma', 'TeX 수식 추가'))
+    const body = h('div', { class: 'body eq' + (b.tex ? '' : ' empty'), 'data-norubber': '', title: edit ? tt('클릭해서 수식 편집') : null, onclick: edit ? () => editEquation(b.id) : null })
+    if (b.tex) body.innerHTML = texToMathML(b.tex, true); else if (edit) body.replaceChildren(...withIcon('sigma', tt('TeX 수식 추가')))
     el.append(body)
   },
   plain: (b) => b.tex || '',
   md: (b) => '$$\n' + (b.tex || '') + '\n$$',
   html: (b) => (b.tex ? `<p>${texToMathML(b.tex, true)}</p>` : ''),
-  menu: (b) => [{ label: '수식 편집', icon: '∑', action: () => editEquation(b.id) }],
+  menu: (b) => [{ label: tt('수식 편집'), icon: '∑', action: () => editEquation(b.id) }],
   slash: [
-    { t: 'equation', label: '블록 수식', hint: 'TeX로 쓰는 수식 한 줄', icon: '∑', kw: 'equation math tex latex katex formula 수식 수학 공식 블록', make: () => newBlock('equation'), after: (made) => editEquation(made[0].id) },
-    { t: 'imath', label: '인라인 수식', hint: '글 안에 넣는 수식 · $$식$$ 로도 만들 수 있어요', icon: '√x', kw: 'inline equation math tex latex 수식 수학 인라인', run: (b, el) => { el.focus({ preventScroll: true }); inlineMathCommand() } },
+    { t: 'equation', label: tt('블록 수식'), hint: tt('TeX로 쓰는 수식 한 줄'), icon: '∑', kw: 'equation math tex latex katex formula 수식 수학 공식 블록', make: () => newBlock('equation'), after: (made) => editEquation(made[0].id) },
+    { t: 'imath', label: tt('인라인 수식'), hint: tt('글 안에 넣는 수식 · $$식$$ 로도 만들 수 있어요'), icon: '√x', kw: 'inline equation math tex latex 수식 수학 인라인', run: (b, el) => { el.focus({ preventScroll: true }); inlineMathCommand() } },
   ],
 })

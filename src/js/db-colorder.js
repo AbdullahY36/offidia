@@ -50,7 +50,7 @@ function bindColDrag(th, dbId, viewId, propId) {
 /** 보기 설정의 "속성 표시" 줄: ⋮⋮ 손잡이를 끌어 순서 바꾸기(팝오버는 열린 채로) */
 function propOrderRow(label, dbId, viewId, propId) {
   label.dataset.prop = propId
-  const grip = h('span', { class: 'grip', title: '끌어서 순서 바꾸기' }, '⋮⋮')
+  const grip = h('span', { class: 'grip', title: tt('끌어서 순서 바꾸기') }, '⋮⋮')
   grip.addEventListener('click', (e) => e.preventDefault())
   grip.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return

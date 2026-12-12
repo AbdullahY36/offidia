@@ -6,32 +6,32 @@ function tableView(dbp, view, rows, edit) {
   const wrap = h('div', { class: 'db-body db-table' })
   const head = h('div', { class: 'db-tr db-thead' }, h('div', { class: 'db-gut' }))
   for (const p of props) {
-    const th = h('div', { class: 'db-th', style: `width:${colW(view, p)}px`, dataset: { prop: p.id }, title: edit ? '눌러서 속성 편집' : p.name,
+    const th = h('div', { class: 'db-th', style: `width:${colW(view, p)}px`, dataset: { prop: p.id }, title: edit ? tt('눌러서 속성 편집') : p.name,
       onclick: (e) => { if (edit && Date.now() - resizedAt > 300 && !e.target.classList.contains('rz')) openPropMenu(dbp.id, p.id, e.currentTarget, view.id) } },
     h('span', { class: 'pi' }, typeIcon(p.type)), h('span', { class: 'pn' }, p.name))
     if (edit) th.append(h('div', { class: 'rz', onpointerdown: (e) => startResize(e, dbp.id, view.id, p.id, th) }))
     if (edit) bindColDrag(th, dbp.id, view.id, p.id)
     head.append(th)
   }
-  if (edit) head.append(h('div', { class: 'db-th add', title: '속성 추가', onclick: (e) => addProp(dbp.id, e.currentTarget, view.id) }, svgIcon('plus')))
+  if (edit) head.append(h('div', { class: 'db-th add', title: tt('속성 추가'), onclick: (e) => addProp(dbp.id, e.currentTarget, view.id) }, svgIcon('plus')))
   wrap.append(head)
   const mkRow = (r) => {
     // 왼쪽 손잡이 칸은 가로로 스크롤해도 제자리에 붙어 있다(sticky)
     const tr = h('div', { class: 'db-tr', dataset: { row: r.id } },
-      edit ? h('div', { class: 'db-gut db-rh', title: '끌어서 옮기기\n클릭해서 메뉴 열기', onpointerdown: (e) => onRowHandle(e, dbp.id, view.id, r.id, tr) }, '⋮⋮') : h('div', { class: 'db-gut' }))
+      edit ? h('div', { class: 'db-gut db-rh', title: tt('끌어서 옮기기\n클릭해서 메뉴 열기'), onpointerdown: (e) => onRowHandle(e, dbp.id, view.id, r.id, tr) }, '⋮⋮') : h('div', { class: 'db-gut' }))
     for (const p of props) {
       const td = h('div', { class: 'db-td' + (p.type === 'title' ? ' title' : '') + (edit && editableProp(p) ? ' ed' : '') + ' t-' + p.type, style: `width:${colW(view, p)}px` }, renderValue(r, p))
-      if (p.type === 'title') td.append(h('button', { class: 'db-open', title: '페이지로 열기', onclick: (e) => { e.stopPropagation(); openRow(r.id, e.currentTarget) } }, '열기'))
+      if (p.type === 'title') td.append(h('button', { class: 'db-open', title: tt('페이지로 열기'), onclick: (e) => { e.stopPropagation(); openRow(r.id, e.currentTarget) } }, tt('열기')))
       bindValueCell(td, dbp.id, r.id, p.id)
       tr.append(td)
     }
     return tr
   }
   const grouped = groupedBody(dbp, view, rows, edit, wrap, mkRow, { foot: (rs) => hasCalc(view) && calcRow(dbp, view, props, rs, edit, 'grp') })
-  if (!rows.length) wrap.append(h('div', { class: 'db-empty' }, dbRows(dbp).length ? '조건에 맞는 행이 없습니다' : '행이 없습니다'))
-  if (edit && !groupHasAdd(wrap, grouped)) wrap.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico('+ 새로 만들기'))) // 그룹화했으면 그룹마다 있다
+  if (!rows.length) wrap.append(h('div', { class: 'db-empty' }, dbRows(dbp).length ? tt('조건에 맞는 행이 없습니다') : tt('행이 없습니다')))
+  if (edit && !groupHasAdd(wrap, grouped)) wrap.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico(tt('+ 새로 만들기')))) // 그룹화했으면 그룹마다 있다
   wrap.append(calcRow(dbp, view, props, rows, edit))
-  if (!hasCalc(view)) wrap.append(h('div', { class: 'db-count' }, `개수 ${rows.length}`))
+  if (!hasCalc(view)) wrap.append(h('div', { class: 'db-count' }, tt('개수 {n}', { n: rows.length })))
   return wrap
 }
 function startResize(e, dbId, viewId, propId, th) {

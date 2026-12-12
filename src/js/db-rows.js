@@ -85,11 +85,11 @@ function moveRowPage(rowId, refId, after) {
 }
 function rowMenu(rowId, anchor) {
   openMenu(anchor.getBoundingClientRect(), [
-    { label: '열기', icon: '◧', action: () => openRow(rowId, anchor) },
-    { label: '전체 페이지로 열기', icon: '↗', action: () => { dropPeek(); go(rowId) } },
-    { label: '복제', icon: '⧉', action: () => duplicateRow(rowId) },
+    { label: tt('열기'), icon: '◧', action: () => openRow(rowId, anchor) },
+    { label: tt('전체 페이지로 열기'), icon: '↗', action: () => { dropPeek(); go(rowId) } },
+    { label: tt('복제'), icon: '⧉', action: () => duplicateRow(rowId) },
     ...subRowMenu(rowId, anchor),
-    { label: '삭제', icon: '🗑', danger: true, action: () => deleteRow(rowId) },
+    { label: tt('삭제'), icon: '🗑', danger: true, action: () => deleteRow(rowId) },
   ], { keyboard: true })
 }
 

@@ -3,7 +3,7 @@ function boardView(dbp, view, rows, edit) {
   const body = h('div', { class: 'db-body db-board' })
   const gp = propById(dbp, view.group)
   if (!gp) {
-    body.append(h('div', { class: 'db-empty' }, '그룹으로 나눌 속성이 없습니다. 그룹 메뉴에서 고르세요.'))
+    body.append(h('div', { class: 'db-empty' }, tt('그룹으로 나눌 속성이 없습니다. 그룹 메뉴에서 고르세요.')))
     return body
   }
   const sp = propById(dbp, view.subGroup)
@@ -13,7 +13,7 @@ function boardView(dbp, view, rows, edit) {
   const colEl = (c, rs, lane) => {
     const col = h('div', { class: 'db-col', dataset: lane ? { col: c.key, sub: lane.key } : { col: c.key } }, !lane && colHead(c))
     for (const r of rs) col.append(card(dbp, view, r, shown, edit, 'db-card'))
-    if (edit) col.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, c.key, lane ? lane.key : undefined), edit: true }) }, ico('+ 새로 만들기')))
+    if (edit) col.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, c.key, lane ? lane.key : undefined), edit: true }) }, ico(tt('+ 새로 만들기'))))
     return col
   }
   if (!sp) { for (const c of cols) body.append(colEl(c, c.rows, null)); return body }
@@ -38,7 +38,7 @@ function boardColValue(gp, colId, cur = null) {
 }
 function card(dbp, view, r, shown, edit, cls) {
   const t = h('div', { class: 'ct' }, renderValue(r, propById(dbp, 'title')))
-  if (!r.title) t.append(h('span', { class: 'faint' }, '제목 없음'))
+  if (!r.title) t.append(h('span', { class: 'faint' }, tt('제목 없음')))
   const el = h('div', { class: cls, dataset: { row: r.id } }, t)
   for (const p of shown) {
     if (isEmptyVal(r, p)) continue

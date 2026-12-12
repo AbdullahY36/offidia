@@ -1,0 +1,93 @@
+// ---- 다국어: 화면 글의 언어 ------------------------------------------------------------
+// 화면에 보이는 글은 한국어 원문을 그대로 키로 쓴다: tt('검색') → 지금 언어의 번역, 없으면 원문(한국어).
+// - 자리 표시: tt('속성 “{name}”이 없습니다', { name }) — {이름}이 vars의 값으로 바뀐다(vars에 없는 이름은 그대로 둔다).
+// - 복수형: 번역 값이 { one, other } 객체면 vars.n(없으면 첫 숫자 값)으로 고른다(Intl.PluralRules).
+// - 같은 원문이 자리마다 다르게 옮겨져야 하면 셋째 인자로 맥락을 준다: tt('제목', null, 'heading') → 사전 키 'heading::제목'.
+// - 첫 인자는 늘 글자 그대로(문자열 리터럴)여야 한다. node tools/i18n.mjs 가 소스에서 키를 모아 빠진 번역을 찾는다.
+// - 사전: I18N[언어] = { 원문: 번역 }. 영어는 i18n-en.js. 새 문구를 쓰면 node tools/i18n.mjs --sync 로 자리를 만든다.
+// - 언어는 이 브라우저(localStorage)에 두고, 없으면 브라우저 언어를 따른다(모르는 언어면 영어).
+//   부팅할 때 한 번 정하므로 모듈 최상위의 표·상수도 tt()로 만들 수 있다. 바꾸면 저장을 마친 뒤 다시 연다.
+// - 번역하지 않는 한글(입력을 알아듣는 패턴, 검색 키워드 등)은 그 줄 끝에 // i18n-ignore 를 단다.
+const UI_LANG_KEY = 'offidia:lang'
+const UI_LANGS = { ko: '한국어', en: 'English' } // i18n-ignore — 언어 이름은 늘 그 언어로 적는다
+const I18N = {}
+const UI_LANG = (() => {
+  let saved = null
+  try { saved = JSON.parse(localStorage.getItem(UI_LANG_KEY) || 'null') } catch { /* 저장소를 못 쓰는 환경 */ }
+  if (saved && UI_LANGS[saved]) return saved
+  const prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).map((l) => String(l).toLowerCase())
+  for (const l of prefs) { const base = l.split('-')[0]; if (UI_LANGS[base]) return base }
+  return 'en'
+})()
+const UI_LOCALE = { ko: 'ko-KR', en: 'en-US' }[UI_LANG]
+document.documentElement.lang = UI_LANG
+
+let uiPlural = null
+function tt(src, vars, ctx) {
+  const dict = I18N[UI_LANG]
+  let s = null
+  if (dict) {
+    if (ctx && Object.prototype.hasOwnProperty.call(dict, ctx + '::' + src)) s = dict[ctx + '::' + src]
+    else if (Object.prototype.hasOwnProperty.call(dict, src)) s = dict[src]
+  }
+  if (s == null || s === '') s = src
+  if (typeof s === 'object') {
+    let n = vars && typeof vars.n === 'number' ? vars.n : null
+    if (n == null && vars) for (const v of Object.values(vars)) if (typeof v === 'number') { n = v; break }
+    if (!uiPlural && typeof Intl !== 'undefined' && Intl.PluralRules) uiPlural = new Intl.PluralRules(UI_LOCALE)
+    const cat = n == null ? 'other' : uiPlural ? uiPlural.select(n) : n === 1 ? 'one' : 'other'
+    s = s[cat] != null ? s[cat] : s.other != null ? s.other : src
+  }
+  return vars ? String(s).replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) && vars[k] != null ? String(vars[k]) : m)) : s
+}
+
+// ---- 날짜·시간 표기: 지금 언어에 맞춘다(한국어는 예전 표기 그대로) ----
+// 인자는 달력의 숫자(월은 1~12)다. 시간대 변환은 부르는 쪽이 이미 해 둔 값을 쓴다.
+const uiPad2 = (n) => String(n).padStart(2, '0')
+const uiDtf = {}
+function uiFmt(opts, y, m, d) {
+  const key = JSON.stringify(opts)
+  if (!uiDtf[key]) uiDtf[key] = new Intl.DateTimeFormat(UI_LOCALE, opts)
+  return uiDtf[key].format(new Date(y, m - 1, d || 1, 12))
+}
+/** 2026년 12월 · December 2026 */
+const fmtYM = (y, m) => (UI_LANG === 'ko' ? `${y}년 ${m}월` : uiFmt({ year: 'numeric', month: 'long' }, y, m)) // i18n-ignore
+/** 12월 25일 · Dec 25 */
+const fmtMD = (m, d) => (UI_LANG === 'ko' ? `${m}월 ${d}일` : uiFmt({ month: 'short', day: 'numeric' }, 2000, m, d)) // i18n-ignore
+/** 2026년 12월 25일 · Dec 25, 2026 */
+const fmtYMD = (y, m, d) => (UI_LANG === 'ko' ? `${y}년 ${m}월 ${d}일` : uiFmt({ year: 'numeric', month: 'short', day: 'numeric' }, y, m, d)) // i18n-ignore
+/** 12월 · Dec (짧은 달 이름) */
+const fmtMonth = (m) => (UI_LANG === 'ko' ? `${m}월` : uiFmt({ month: 'short' }, 2000, m)) // i18n-ignore
+/** 2026년 · 2026 */
+const fmtYear = (y) => (UI_LANG === 'ko' ? `${y}년` : String(y)) // i18n-ignore
+/** 오후 3:00 · 3:00 PM */
+const fmtHM = (hh, mm) => (UI_LANG === 'ko' ? `${hh < 12 ? '오전' : '오후'} ${hh % 12 || 12}:${uiPad2(mm)}` : `${hh % 12 || 12}:${uiPad2(mm)} ${hh < 12 ? 'AM' : 'PM'}`) // i18n-ignore
+/** 요일 이름. i: 0(일)~6(토). form: 'short'(일 · Sun) | 'long'(일요일 · Sunday) */
+const UI_DOW = {
+  ko: { short: ['일', '월', '화', '수', '목', '금', '토'], long: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'] }, // i18n-ignore
+  en: { short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], long: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] },
+}
+const fmtDow = (i, form = 'short') => (UI_DOW[UI_LANG] || UI_DOW.en)[form][((i % 7) + 7) % 7]
+/** 글자 정렬: 지금 언어의 순서(숫자는 크기대로) */
+const uiCollator = typeof Intl !== 'undefined' && Intl.Collator ? new Intl.Collator(UI_LOCALE, { numeric: true }) : null
+const cmpText = (a, b) => (uiCollator ? uiCollator.compare(String(a), String(b)) : String(a).localeCompare(String(b)))
+
+// ---- 언어 바꾸기: ⋯ 메뉴 → 언어 ----
+/** 고른 언어를 기억하고(null = 브라우저 설정 따르기) 저장을 마친 뒤 다시 연다. */
+async function setUiLang(lang) {
+  const next = lang && UI_LANGS[lang] ? lang : null
+  try { if (next) localStorage.setItem(UI_LANG_KEY, JSON.stringify(next)); else localStorage.removeItem(UI_LANG_KEY) } catch { /* 저장소를 못 쓰는 환경 */ }
+  try {
+    endRun()
+    if (F.handle && dirty()) await flush()
+    if (dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) // 파일에 못 쓴 변경은 임시본으로: 다시 열면 복구를 묻는다
+  } catch { /* 저장은 다시 연 뒤 임시본·파일 감시가 맡는다 */ }
+  S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다: 변경은 위에서 파일이나 임시본에 남겼다
+  location.reload()
+}
+function openUiLangMenu(rect) {
+  const saved = lsGet(UI_LANG_KEY, null)
+  const item = (code, label) => ({ label: label + ((saved || null) === code ? '  ✓' : ''), action: () => { if ((saved || null) !== code) void setUiLang(code) } })
+  openMenu(rect, [{ section: tt('언어') + (UI_LANG === 'en' ? '' : ' · Language') },
+    item(null, tt('브라우저 설정 따르기')), ...Object.keys(UI_LANGS).map((c) => item(c, UI_LANGS[c]))], { keyboard: true })
+}

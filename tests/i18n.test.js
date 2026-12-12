@@ -1,0 +1,142 @@
+// 다국어: 언어 정하기(브라우저 언어 · 저장한 설정), tt()의 자리 표시·복수형, 영어 화면에 한글이 남지 않는지, 언어 바꾸기
+const H = require('./lib/harness'), { chromium, ok, eq } = H
+H.prep({ 'i18n.html': 'empty+hook' })
+const HANGUL = /[가-힣]/
+// 한글이 든 줄만 모아 실패 때 보인다
+const hangulLines = (text) => String(text).split('\n').map((l) => l.trim()).filter((l) => HANGUL.test(l))
+
+// docId를 주지 않는다: loadDoc이 시작 문서의 docId를 이어받아, 다시 열었을 때 임시본이 같은 문서로 찾아진다
+const DOC = { format: 'offidia/notes', version: 1, title: 'Workspace', home: 'h', pages: [
+  { id: 'h', title: 'Home', icon: '', parent: null, blocks: [
+    { id: 'b1', type: 'p', html: 'Plain text' },
+    { id: 'b2', type: 'todo', html: 'Task', checked: false },
+    { id: 'b3', type: 'database', db: 'T' },
+  ] },
+  { id: 'T', title: 'Tasks', parent: 'h', blocks: [], db: { props: [
+    { id: 'title', name: 'Name', type: 'title' },
+    { id: 'st', name: 'Status', type: 'status', options: [{ id: 'o1', name: 'Todo', color: 'default', group: 'todo' }, { id: 'o2', name: 'Doing', color: 'blue', group: 'doing' }, { id: 'o3', name: 'Done', color: 'green', group: 'done' }] },
+    { id: 'd', name: 'Due', type: 'date' },
+    { id: 'n', name: 'Points', type: 'number' },
+  ], views: [
+    { id: 'v1', name: 'Table', type: 'table' },
+    { id: 'v2', name: 'Board', type: 'board', group: 'st' },
+    { id: 'v3', name: 'Calendar', type: 'calendar', date: 'd' },
+  ] } },
+  { id: 'r1', title: 'Alpha', parent: 'T', blocks: [], props: { st: 'o1', d: '2026-12-25', n: 3 } },
+  { id: 'r2', title: 'Beta', parent: 'T', blocks: [], props: { st: 'o3', d: '2026-12-03', n: 5 } },
+] }
+
+;(async () => {
+  const br = await chromium.launch()
+  const open = async (locale, init) => {
+    const ctx = await br.newContext({ locale, viewport: { width: 1300, height: 900 } })
+    await ctx.addInitScript(H.noPicker)
+    if (init) await ctx.addInitScript(init)
+    const page = await ctx.newPage(); page.setDefaultTimeout(6000)
+    const errs = H.watchErrors(page)
+    await page.goto(H.url('i18n.html'))
+    await page.waitForFunction(() => !!window.offidia)
+    return { ctx, page, errs, ev: (f, a) => page.evaluate(f, a), w: (ms) => page.waitForTimeout(ms) }
+  }
+  try {
+    // ---- 언어 정하기 ----
+    {
+      const T = await open('ko-KR')
+      eq('ko-KR → ko', await T.ev(() => [document.documentElement.lang, window.__ev('UI_LANG'), window.__ev('UI_LOCALE')]), ['ko', 'ko', 'ko-KR'])
+      eq('ko: 시작 문서는 한국어', await T.ev(() => window.offidia.doc().pages[0].title), '시작하기')
+      eq('ko: 날짜 표기는 예전 그대로', await T.ev(() => window.__ev("[fmtYM(2026, 12), fmtMD(12, 25), fmtYMD(2027, 1, 3), fmtHM(15, 5), fmtHM(0, 0), fmtDow(0), fmtDow(1, 'long')]")),
+        ['2026년 12월', '12월 25일', '2027년 1월 3일', '오후 3:05', '오전 12:00', '일', '월요일'])
+      ok(!T.errs.length, 'ko: no console errors', T.errs)
+      await T.ctx.close()
+    }
+    {
+      const T = await open('ja-JP')
+      eq('지원하지 않는 언어 → en', await T.ev(() => window.__ev('UI_LANG')), 'en')
+      await T.ctx.close()
+    }
+    {
+      const T = await open('ko-KR', () => localStorage.setItem('offidia:lang', '"en"'))
+      eq('저장한 설정이 브라우저 언어보다 앞선다', await T.ev(() => window.__ev('UI_LANG')), 'en')
+      await T.ctx.close()
+    }
+
+    // ---- tt(): 자리 표시 · 복수형 · 맥락 · 없는 번역 ----
+    const T = await open('en-US')
+    const { page, ev, w } = T
+    eq('tt mechanics', await ev(() => window.__ev(`
+      I18N.en['__file'] = { one: '{n} file', other: '{n} files' }
+      I18N.en['__hi'] = 'Hi {name}, {name}!'
+      I18N.en['menu::__ctx'] = 'Menu'
+      I18N.en['__ctx'] = 'Plain'
+      ;[tt('__file', { n: 1 }), tt('__file', { n: 3 }), tt('__hi', { name: 'Kim' }), tt('__ctx', null, 'menu'), tt('__ctx'), tt('__ctx', null, 'other'),
+        tt('번역 없는 원문 {x}', { x: 1 }), tt('{a} 그대로', {})]
+    `)), ['1 file', '3 files', 'Hi Kim, Kim!', 'Menu', 'Plain', 'Plain', '번역 없는 원문 1', '{a} 그대로'])
+    eq('en: 날짜 표기', await ev(() => window.__ev("[fmtYM(2026, 12), fmtMD(12, 25), fmtYMD(2027, 1, 3), fmtHM(15, 5), fmtHM(0, 0), fmtDow(0), fmtDow(1, 'long'), fmtMonth(3), fmtYear(2026)]")),
+      ['December 2026', 'Dec 25', 'Jan 3, 2027', '3:05 PM', '12:00 AM', 'Sun', 'Monday', 'Mar', '2026'])
+
+    // ---- 영어 화면: 시작 문서와 앱 껍데기에 한글이 없다 ----
+    eq('en: html lang', await ev(() => document.documentElement.lang), 'en')
+    let text = await ev(() => document.body.innerText)
+    ok(!hangulLines(text).length, 'en: starter doc + shell has no Hangul', hangulLines(text).slice(0, 12))
+
+    // 편집 모드, 슬래시 메뉴
+    ok(await ev((d) => window.offidia.loadDoc(JSON.stringify(d)), DOC), 'loadDoc')
+    await ev(() => window.offidia.setMode('edit')); await w(300)
+    text = await ev(() => document.querySelector('#app').innerText)
+    ok(!hangulLines(text).length, 'en: page with database (table) has no Hangul', hangulLines(text).slice(0, 12))
+    await page.click('[data-edit="b1"]'); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('/'); await w(300)
+    text = await ev(() => (document.querySelector('.slash, .menu') || {}).innerText || '')
+    ok(text.length > 20 && !hangulLines(text).length, 'en: slash menu has no Hangul', hangulLines(text).slice(0, 12))
+    await page.keyboard.type('table'); await w(200)
+    text = await ev(() => (document.querySelector('.slash, .menu') || {}).innerText || '')
+    ok(/Table/i.test(text), 'en: slash menu finds "table"', text.slice(0, 200))
+    await page.keyboard.press('Escape'); await w(150)
+
+    // ⋯ 메뉴
+    await page.click('.topbar button[title="More"]'); await w(300)
+    text = await ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
+    ok(/Language/.test(text) && !hangulLines(text).length, 'en: more menu has no Hangul', hangulLines(text).slice(0, 12))
+    await page.keyboard.press('Escape'); await w(150)
+
+    // 데이터베이스 보기: 보드 · 캘린더
+    for (const v of ['Board', 'Calendar']) {
+      await ev((name) => { const t = [...document.querySelectorAll('.db .db-tab')].find((e) => e.textContent.trim() === name); t.click() }, v); await w(400)
+      text = await ev(() => (document.querySelector('.db') || {}).innerText || '')
+      ok(!hangulLines(text).length, `en: ${v} view has no Hangul`, hangulLines(text).slice(0, 12))
+    }
+
+    // 블록 메뉴(손잡이)
+    await page.hover('[data-edit="b2"]'); await w(200)
+    await ev(() => { const g = document.querySelector('.g-handle'); g && g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 })); g && g.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 1, clientY: 1 })); g && g.click() }); await w(300)
+    text = await ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
+    if (text) ok(!hangulLines(text).length, 'en: block menu has no Hangul', hangulLines(text).slice(0, 12))
+    await page.keyboard.press('Escape'); await w(150)
+
+    // 날짜 멘션: 영어로 친 날짜를 알아듣고 영어로 보인다
+    await page.click('[data-edit="b1"]'); await page.keyboard.press('End'); await page.keyboard.type(' @tomorrow'); await w(250)
+    await page.keyboard.press('Enter'); await w(250)
+    const chip = await ev(() => { const t = document.querySelector('[data-edit="b1"] time'); return t ? t.textContent : null })
+    eq('en: @tomorrow → Tomorrow chip', chip, 'Tomorrow')
+
+    // ---- 언어 바꾸기: ⋯ → Language → 한국어 → 다시 열림 ----
+    await ev(() => window.__ev('openUiLangMenu({ left: 100, top: 100, right: 100, bottom: 100, width: 0, height: 0 })')); await w(300)
+    text = await ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
+    ok(/Use browser setting/.test(text) && /한국어/.test(text) && /English/.test(text), 'language menu items', text)
+    await Promise.all([page.waitForNavigation(), ev(() => { const it = [...document.querySelectorAll('.menu *')].find((e) => e.children.length === 0 && e.textContent.trim() === '한국어'); it.closest('[class*=mi], button, [role=menuitem]').click() })])
+    await page.waitForFunction(() => !!window.offidia)
+    eq('switched to ko (saved)', await ev(() => [document.documentElement.lang, localStorage.getItem('offidia:lang'), document.querySelector('.mode-btn').textContent]), ['ko', '"ko"', '✏️ 편집'])
+    // 파일에 연결하지 않은 편집은 임시본으로 남고, 다시 열면 복구를 묻는다
+    ok(await ev(() => !document.querySelector('.banner').hidden), 'draft banner after reload')
+    await ev(() => document.querySelector('.banner button.primary').click()); await w(300)
+    eq('document restored from draft', await ev(() => window.offidia.doc().pages.some((p) => p.id === 'r1')), true)
+    // 브라우저 설정 따르기 → 저장한 값을 지우고 브라우저 언어(en)로
+    await ev(() => window.__ev('openUiLangMenu({ left: 100, top: 100, right: 100, bottom: 100, width: 0, height: 0 })')); await w(300)
+    await Promise.all([page.waitForNavigation(), ev(() => { const it = [...document.querySelectorAll('.menu *')].find((e) => e.children.length === 0 && /^브라우저 설정 따르기/.test(e.textContent.trim())); it.closest('[class*=mi], button, [role=menuitem]').click() })])
+    await page.waitForFunction(() => !!window.offidia)
+    eq('back to browser language', await ev(() => [document.documentElement.lang, localStorage.getItem('offidia:lang')]), ['en', null])
+    ok(!T.errs.length, 'en: no console errors', T.errs)
+    await T.ctx.close()
+  } finally {
+    await br.close()
+  }
+})()

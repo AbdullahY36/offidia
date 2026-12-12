@@ -27,7 +27,7 @@ function customEmojiGrid(list, pick, { add = false } = {}) {
   const edit = S.mode === 'edit'
   const grid = h('div', { class: 'emoji-grid ep-custom' }, list.map((e) => h('button', { title: `:${e.name}:`, dataset: { emoji: e.name }, onclick: () => pick(e.src),
     oncontextmenu: edit ? (ev) => { ev.preventDefault(); customEmojiMenu(e.name, ev.currentTarget.getBoundingClientRect()) } : null }, iconNode(e.src))))
-  if (add && edit) grid.append(h('button', { class: 'ep-add', title: '사용자 이모지 추가 (그림을 올리고 이름 붙이기)', onclick: (ev) => addCustomEmoji(ev.currentTarget.getBoundingClientRect()) }, svgIcon('plus')))
+  if (add && edit) grid.append(h('button', { class: 'ep-add', title: tt('사용자 이모지 추가 (그림을 올리고 이름 붙이기)'), onclick: (ev) => addCustomEmoji(ev.currentTarget.getBoundingClientRect()) }, svgIcon('plus')))
   return grid
 }
 function addCustomEmoji(rect) {
@@ -37,31 +37,31 @@ function addCustomEmoji(rect) {
     if (!f) return
     const src = await iconToAsset(f)
     const base = str(f.name).replace(/\.[^.]+$/, '').toLowerCase().replace(/[^\p{L}\p{N}_+-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 32)
-    promptPop(rect, '이모지 이름 (글자·숫자·_ - 32자까지, 예: 회사로고)', base, (v) => saveCustomEmoji(v, src))
+    promptPop(rect, tt('이모지 이름 (글자·숫자·_ - 32자까지, 예: 회사로고)'), base, (v) => saveCustomEmoji(v, src))
   })
 }
 function saveCustomEmoji(nameRaw, src) {
   const name = str(nameRaw).trim().toLowerCase().replace(/^:|:$/g, '')
-  if (!emojiNameOk(name)) { toast('이름은 글자·숫자·_ - 로 32자까지 쓸 수 있습니다'); return false }
+  if (!emojiNameOk(name)) { toast(tt('이름은 글자·숫자·_ - 로 32자까지 쓸 수 있습니다')); return false }
   const list = customEmojis().filter((e) => e.name !== name)
   S.doc.emojis = [...list, { name, src }]
   quietTouch()
-  toast(`사용자 이모지 :${name}: 를 추가했습니다`)
+  toast(tt('사용자 이모지 :{name}: 를 추가했습니다', { name }))
   return true
 }
 function customEmojiMenu(name, rect) {
   openMenu(rect, [{ section: `:${name}:` },
-    { label: '이름 바꾸기', icon: '✎', action: () => promptPop(rect, '새 이름', name, (v) => {
+    { label: tt('이름 바꾸기'), icon: '✎', action: () => promptPop(rect, tt('새 이름'), name, (v) => {
       const e = customEmojis().find((x) => x.name === name)
       const nv = str(v).trim().toLowerCase()
       if (!e || nv === name) return
-      if (customEmojis().some((x) => x.name === nv)) { toast('같은 이름의 사용자 이모지가 이미 있습니다'); return }
+      if (customEmojis().some((x) => x.name === nv)) { toast(tt('같은 이름의 사용자 이모지가 이미 있습니다')); return }
       if (saveCustomEmoji(nv, e.src)) { S.doc.emojis = customEmojis().filter((x) => x.name !== name); if (!S.doc.emojis.length) delete S.doc.emojis; quietTouch() }
     }) },
-    { label: '삭제', icon: '🗑', danger: true, hint: '이미 아이콘으로 쓴 곳은 그대로', action: () => {
+    { label: tt('삭제'), icon: '🗑', danger: true, hint: tt('이미 아이콘으로 쓴 곳은 그대로'), action: () => {
       S.doc.emojis = customEmojis().filter((x) => x.name !== name)
       if (!S.doc.emojis.length) delete S.doc.emojis
       quietTouch()
-      toast(`:${name}: 를 지웠습니다`)
+      toast(tt(':{name}: 를 지웠습니다', { name }))
     } }], { keyboard: true })
 }

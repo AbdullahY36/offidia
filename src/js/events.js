@@ -62,7 +62,7 @@ function bindEvents() {
     if (e.key === 'Escape') hideFmt()
   })
   window.addEventListener('beforeunload', (e) => {
-    if (!dirty()) return
+    if (!dirty() || S.reloading) return // S.reloading: 언어 바꾸기가 변경을 남긴 뒤 다시 여는 중
     if (F.handle) flush()
     e.preventDefault()
     e.returnValue = ''

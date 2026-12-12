@@ -91,7 +91,7 @@ function normalizeDoc(raw) {
   if (raw.format && raw.format !== FORMAT) return null
   const doc = { ...raw, format: FORMAT, version: Number.isInteger(raw.version) ? raw.version : 1 }
   doc.docId = str(raw.docId) || uuid()
-  doc.title = str(raw.title) || '내 노트'
+  doc.title = str(raw.title) || tt('내 노트')
   doc.assets = {}
   // 자산: 이미지·미디어, 그리고 데이터베이스의 파일 속성에 담은 파일(data: 주소)
   if (isObj(raw.assets)) for (const [k, v] of Object.entries(raw.assets)) if (validAssetData(str(v))) doc.assets[k] = v
@@ -125,7 +125,7 @@ function normalizeDoc(raw) {
   normalizeExtras(doc, raw, fixId) // 휴지통 · 페이지 템플릿 · 버전 기록
   normalizeEmojis(doc) // 사용자 이모지
   normalizeDbExtras(doc, byId) // 링크된 보기(블록의 views), 새 행 템플릿
-  if (!doc.pages.length) doc.pages.push(newPage('새 페이지'))
+  if (!doc.pages.length) doc.pages.push(newPage(tt('새 페이지')))
   syncEnforce(doc, syncState(doc)) // 동기화 블록: 사본에 원본 내용을 펼친다
   linkedFix(doc) // 링크된 보기: 빈 보기 묶음·겹친 보기 id
   if (!byId.has(doc.home)) doc.home = doc.pages[0].id
@@ -142,60 +142,60 @@ function starterDoc(docId = uuid()) {
   const home = 'p-start', demo = 'p-demo'
   const B = (type, html, extra) => Object.assign(newBlock(type), type === 'code' ? { text: html } : type === 'page' ? { page: html } : { html }, extra)
   return normalizeDoc({
-    format: FORMAT, version: 1, docId, title: '내 노트', home, modified: nowIso(),
+    format: FORMAT, version: 1, docId, title: tt('내 노트'), home, modified: nowIso(),
     pages: [
-      { id: home, title: '시작하기', icon: '👋', parent: null, created: nowIso(), blocks: [
-        B('p', 'offidia는 <b>HTML 파일 하나</b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요.'),
-        B('callout', '오른쪽 위 <b>편집</b> 버튼을 누르고 지금 열려 있는 이 HTML 파일을 선택하면, 이후의 모든 변경이 이 파일에 실시간으로 저장됩니다. (Chrome · Edge)', { icon: '✏️' }),
-        B('h2', '편집 모드에서'),
-        B('bullet', '<code>/</code> 를 입력하면 블록 메뉴가 열립니다.'),
-        B('bullet', '줄 맨 앞에서 <code>#</code> <code>-</code> <code>1.</code> <code>[]</code> <code>&gt;</code> <code>```</code> <code>---</code> 를 입력하면 마크다운처럼 바뀝니다.'),
-        B('bullet', '글자를 선택하면 서식 도구가 나타납니다. <code>Ctrl+B</code> <code>Ctrl+I</code> <code>Ctrl+U</code> <code>Ctrl+E</code>(코드) <code>Ctrl+K</code>(링크)'),
-        B('bullet', '<code>Tab</code> · <code>Shift+Tab</code> 으로 들여쓰고, 줄 왼쪽의 ⋮⋮ 손잡이를 끌어 블록을 옮깁니다. 손잡이를 누르면 메뉴(삭제·복제·전환·색)가 열립니다.'),
-        B('bullet', '<code>Esc</code> 로 지금 블록을 선택하고, 빈 곳에서 끌거나 글자를 다른 블록까지 끌면 여러 블록이 선택됩니다. 선택한 블록은 한꺼번에 옮기고 복사·삭제할 수 있어요.'),
-        B('bullet', '<code>[[</code> 나 <code>@</code> 로 다른 페이지를 링크합니다. 링크된 페이지의 제목 아래에 <b>백링크</b>가 보여요.'),
-        B('bullet', '<code>/표</code> <code>/보드</code> <code>/캘린더</code> 로 데이터베이스를 만듭니다. 행은 각각 페이지이고 속성(선택·날짜·숫자…)을 가집니다.'),
-        B('bullet', '<code>Ctrl+Z</code> 실행 취소 · <code>Ctrl+Shift+Z</code> 다시 실행 · <code>Ctrl+P</code> 페이지 검색 · <code>Ctrl+S</code> 바로 저장'),
-        B('h2', '실시간 파일 저장'),
-        B('number', '편집 모드에 처음 들어갈 때 한 번, 이 HTML 파일을 골라 쓰기 권한을 줍니다.'),
-        B('number', '입력할 때마다 잠시 뒤 파일의 <b>문서 블록만</b> 다시 씁니다. 앱 코드는 바이트 그대로 둡니다.'),
-        B('number', '다른 프로그램이 파일을 고치면 감지해서 다시 불러옵니다. 양쪽이 모두 바뀌었으면 어느 쪽을 남길지 묻습니다.'),
-        B('todo', 'HTML 파일 하나로 노트 쓰기', { checked: true }),
-        B('todo', '하위 페이지 만들어 보기'),
-        B('toggle', 'Firefox · Safari에서는?'),
-        B('p', '파일에 직접 쓰는 API(File System Access)가 없어서 <code>Ctrl+S</code> 로 새 파일을 내려받습니다. 저장 전 변경은 이 브라우저에 임시로 보관됩니다.', { indent: 1 }),
+      { id: home, title: tt('시작하기'), icon: '👋', parent: null, created: nowIso(), blocks: [
+        B('p', tt('offidia는 <b>HTML 파일 하나</b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요.')),
+        B('callout', tt('오른쪽 위 <b>편집</b> 버튼을 누르고 지금 열려 있는 이 HTML 파일을 선택하면, 이후의 모든 변경이 이 파일에 실시간으로 저장됩니다. (Chrome · Edge)'), { icon: '✏️' }),
+        B('h2', tt('편집 모드에서')),
+        B('bullet', tt('<code>/</code> 를 입력하면 블록 메뉴가 열립니다.')),
+        B('bullet', tt('줄 맨 앞에서 <code>#</code> <code>-</code> <code>1.</code> <code>[]</code> <code>&gt;</code> <code>```</code> <code>---</code> 를 입력하면 마크다운처럼 바뀝니다.')),
+        B('bullet', tt('글자를 선택하면 서식 도구가 나타납니다. <code>Ctrl+B</code> <code>Ctrl+I</code> <code>Ctrl+U</code> <code>Ctrl+E</code>(코드) <code>Ctrl+K</code>(링크)')),
+        B('bullet', tt('<code>Tab</code> · <code>Shift+Tab</code> 으로 들여쓰고, 줄 왼쪽의 ⋮⋮ 손잡이를 끌어 블록을 옮깁니다. 손잡이를 누르면 메뉴(삭제·복제·전환·색)가 열립니다.')),
+        B('bullet', tt('<code>Esc</code> 로 지금 블록을 선택하고, 빈 곳에서 끌거나 글자를 다른 블록까지 끌면 여러 블록이 선택됩니다. 선택한 블록은 한꺼번에 옮기고 복사·삭제할 수 있어요.')),
+        B('bullet', tt('<code>[[</code> 나 <code>@</code> 로 다른 페이지를 링크합니다. 링크된 페이지의 제목 아래에 <b>백링크</b>가 보여요.')),
+        B('bullet', tt('<code>/표</code> <code>/보드</code> <code>/캘린더</code> 로 데이터베이스를 만듭니다. 행은 각각 페이지이고 속성(선택·날짜·숫자…)을 가집니다.')),
+        B('bullet', tt('<code>Ctrl+Z</code> 실행 취소 · <code>Ctrl+Shift+Z</code> 다시 실행 · <code>Ctrl+P</code> 페이지 검색 · <code>Ctrl+S</code> 바로 저장')),
+        B('h2', tt('실시간 파일 저장')),
+        B('number', tt('편집 모드에 처음 들어갈 때 한 번, 이 HTML 파일을 골라 쓰기 권한을 줍니다.')),
+        B('number', tt('입력할 때마다 잠시 뒤 파일의 <b>문서 블록만</b> 다시 씁니다. 앱 코드는 바이트 그대로 둡니다.')),
+        B('number', tt('다른 프로그램이 파일을 고치면 감지해서 다시 불러옵니다. 양쪽이 모두 바뀌었으면 어느 쪽을 남길지 묻습니다.')),
+        B('todo', tt('HTML 파일 하나로 노트 쓰기'), { checked: true }),
+        B('todo', tt('하위 페이지 만들어 보기')),
+        B('toggle', tt('Firefox · Safari에서는?')),
+        B('p', tt('파일에 직접 쓰는 API(File System Access)가 없어서 <code>Ctrl+S</code> 로 새 파일을 내려받습니다. 저장 전 변경은 이 브라우저에 임시로 보관됩니다.'), { indent: 1 }),
         B('page', demo),
       ] },
-      { id: demo, title: '블록 둘러보기', icon: '🧩', parent: home, created: nowIso(), blocks: [
-        B('p', '<b>굵게</b>, <i>기울임</i>, <u>밑줄</u>, <s>취소선</s>, <code>코드</code>, <mark>형광펜</mark>, <a href="https://example.com">링크</a>.'),
-        B('quote', '단순한 것이 오래 간다.'),
+      { id: demo, title: tt('블록 둘러보기'), icon: '🧩', parent: home, created: nowIso(), blocks: [
+        B('p', tt('<b>굵게</b>, <i>기울임</i>, <u>밑줄</u>, <s>취소선</s>, <code>코드</code>, <mark>형광펜</mark>, <a href="https://example.com">링크</a>.')),
+        B('quote', tt('단순한 것이 오래 간다.')),
         B('divider'),
-        B('h3', '목록'),
-        B('bullet', '항목 하나'),
-        B('bullet', '중첩된 항목', { indent: 1 }),
-        B('bullet', '더 깊이', { indent: 2 }),
-        B('number', '첫째'),
-        B('number', '둘째'),
-        B('h3', '코드'),
-        B('code', 'function hello(name) {\n  return `안녕, ${name}!`\n}', { lang: 'javascript' }),
-        B('callout', '콜아웃은 눈에 띄어야 하는 내용을 담습니다.', { icon: '💡' }),
-        B('h3', '데이터베이스'),
+        B('h3', tt('목록')),
+        B('bullet', tt('항목 하나')),
+        B('bullet', tt('중첩된 항목'), { indent: 1 }),
+        B('bullet', tt('더 깊이'), { indent: 2 }),
+        B('number', tt('첫째')),
+        B('number', tt('둘째')),
+        B('h3', tt('코드')),
+        B('code', tt('function hello(name) {\n  return `안녕, ${name}!`\n}'), { lang: 'javascript' }),
+        B('callout', tt('콜아웃은 눈에 띄어야 하는 내용을 담습니다.'), { icon: '💡' }),
+        B('h3', tt('데이터베이스')),
         Object.assign(newBlock('database'), { db: 'p-books' }),
       ] },
-      { id: 'p-books', title: '읽을 책', icon: '', parent: demo, created: nowIso(), blocks: [], db: {
+      { id: 'p-books', title: tt('읽을 책'), icon: '', parent: demo, created: nowIso(), blocks: [], db: {
         props: [
-          { id: 'title', name: '이름', type: 'title' },
-          { id: 'c-state', name: '상태', type: 'status', options: [{ id: 'o-todo', name: '읽을 예정', color: 'default' }, { id: 'o-doing', name: '읽는 중', color: 'blue' }, { id: 'o-done', name: '다 읽음', color: 'green' }] },
-          { id: 'c-tags', name: '분야', type: 'multi_select', options: [{ id: 'o-sci', name: '과학', color: 'purple' }, { id: 'o-essay', name: '에세이', color: 'orange' }, { id: 'o-dev', name: '개발', color: 'blue' }] },
-          { id: 'c-score', name: '평점', type: 'number' },
-          { id: 'c-date', name: '시작한 날', type: 'date' },
+          { id: 'title', name: tt('이름'), type: 'title' },
+          { id: 'c-state', name: tt('상태'), type: 'status', options: [{ id: 'o-todo', name: tt('읽을 예정'), color: 'default' }, { id: 'o-doing', name: tt('읽는 중'), color: 'blue' }, { id: 'o-done', name: tt('다 읽음'), color: 'green' }] },
+          { id: 'c-tags', name: tt('분야'), type: 'multi_select', options: [{ id: 'o-sci', name: tt('과학'), color: 'purple' }, { id: 'o-essay', name: tt('에세이'), color: 'orange' }, { id: 'o-dev', name: tt('개발'), color: 'blue' }] },
+          { id: 'c-score', name: tt('평점'), type: 'number' },
+          { id: 'c-date', name: tt('시작한 날'), type: 'date' },
         ],
-        views: [{ id: 'v-table', name: '표', type: 'table' }, { id: 'v-board', name: '보드', type: 'board', group: 'c-state' }, { id: 'v-cal', name: '캘린더', type: 'calendar', date: 'c-date' }],
+        views: [{ id: 'v-table', name: tt('표'), type: 'table' }, { id: 'v-board', name: tt('보드'), type: 'board', group: 'c-state' }, { id: 'v-cal', name: tt('캘린더'), type: 'calendar', date: 'c-date' }],
       } },
-      { id: 'p-book1', title: '요리의 과학', icon: '🍳', parent: 'p-books', created: nowIso(), props: { 'c-state': 'o-doing', 'c-tags': ['o-sci'], 'c-score': 4, 'c-date': new Date().toISOString().slice(0, 10) },
-        blocks: [B('p', '행은 페이지입니다. 여기에 메모를 남기세요.')] },
-      { id: 'p-book2', title: '느리게 걷기', icon: '', parent: 'p-books', created: nowIso(), props: { 'c-state': 'o-done', 'c-tags': ['o-essay'], 'c-score': 5 }, blocks: [] },
-      { id: 'p-book3', title: '작은 프로그램의 설계', icon: '', parent: 'p-books', created: nowIso(), props: { 'c-state': 'o-todo', 'c-tags': ['o-dev', 'o-sci'] }, blocks: [] },
+      { id: 'p-book1', title: tt('요리의 과학'), icon: '🍳', parent: 'p-books', created: nowIso(), props: { 'c-state': 'o-doing', 'c-tags': ['o-sci'], 'c-score': 4, 'c-date': new Date().toISOString().slice(0, 10) },
+        blocks: [B('p', tt('행은 페이지입니다. 여기에 메모를 남기세요.'))] },
+      { id: 'p-book2', title: tt('느리게 걷기'), icon: '', parent: 'p-books', created: nowIso(), props: { 'c-state': 'o-done', 'c-tags': ['o-essay'], 'c-score': 5 }, blocks: [] },
+      { id: 'p-book3', title: tt('작은 프로그램의 설계'), icon: '', parent: 'p-books', created: nowIso(), props: { 'c-state': 'o-todo', 'c-tags': ['o-dev', 'o-sci'] }, blocks: [] },
     ],
   })
 }

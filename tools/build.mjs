@@ -31,6 +31,8 @@
 //   node tools/icons.mjs <icons.json> 으로 다시 만든다. 쓰는데 묶음에 없는 이름이 있으면 빌드가 멈춘다.
 // - 이모지 그림: 이모지 아이콘은 src/js/twemoji-data.js(소스에 적힌 이모지의 Twemoji SVG를 압축한 것, 자동 생성)로 그린다.
 //   EMOJI_DATA 등에 새 이모지를 적으면 node tools/twemoji.mjs <svg 폴더> 로 다시 만든다. 빠진 것은 경고만 한다(글꼴로 그려진다).
+// - 다국어: 화면 글은 tt('한국어 원문', vars) 로 쓰고 번역은 src/js/i18n-<언어>.js 에 둔다(규칙은 src/js/i18n.js 머리 주석).
+//   node tools/i18n.mjs 가 빠진 번역과 tt()로 감싸지 않은 한글 문자열을 보이고, --sync 로 사전 자리를 정리한다.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -40,6 +42,7 @@ import { fileURLToPath } from 'node:url'
 import { MARK, assemble, extractDoc } from './assemble.mjs'
 import { missingIcons } from './icons.mjs'
 import { missingEmoji } from './twemoji.mjs'
+import { i18nReport } from './i18n.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -95,6 +98,19 @@ for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(
 {
   const miss = missingEmoji(opt.src)
   if (miss.length) console.warn(`알림: twemoji-data.js 에 없는 이모지 ${miss.length}개(글꼴로 그려집니다): ${miss.slice(0, 12).map(([em, w]) => `${em} ${w[0]}`).join(', ')}${miss.length > 12 ? ' …' : ''} — node tools/twemoji.mjs 로 다시 만드세요`)
+}
+
+// 다국어: tt()의 첫 인자가 문자열 리터럴인지, 이름 tt 를 지역 이름으로 가리지 않는지, 번역의 자리 표시가 원문과 맞는지(오류).
+// 빠진 번역과 tt()로 감싸지 않은 한글 문자열은 알리기만 한다. 자세히는 node tools/i18n.mjs
+{
+  let r = null
+  try { r = i18nReport(opt.src) } catch (e) { errors.push('다국어 검사: ' + e.message) }
+  if (r) {
+    errors.push(...r.errors)
+    const miss = Object.entries(r.langs).filter(([, L]) => L.missing.length).map(([lang, L]) => `${lang} ${L.missing.length}개`)
+    if (miss.length) console.warn(`알림: 빠진 번역 ${miss.join(', ')} (원문이 그대로 보입니다) — node tools/i18n.mjs --sync 로 자리를 만들고 채우세요`)
+    if (r.loose.length) console.warn(`알림: tt()로 감싸지 않은 한글 문자열 ${r.loose.length}개 — node tools/i18n.mjs 로 확인하세요(번역하지 않을 글이면 그 줄에 // i18n-ignore)`)
+  }
 }
 
 // 문법: 뼈대의 껍데기까지 합친 스크립트 전체를 node --check 로 본다. 오류 줄은 조각 파일의 줄로 바꿔 알려 준다.

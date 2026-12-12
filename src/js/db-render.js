@@ -13,12 +13,12 @@ function renderDb(dbp, opts = {}) {
     const head = h('div', { class: 'db-head' })
     if (opts.lk) head.append(linkedTitle(dbp))
     else if (edit && !dbLocked(dbp.id)) {
-      const ti = h('input', { class: 'db-title', type: 'text', value: dbp.title, placeholder: '제목 없음', spellcheck: 'false', 'aria-label': '데이터베이스 이름' })
+      const ti = h('input', { class: 'db-title', type: 'text', value: dbp.title, placeholder: tt('제목 없음'), spellcheck: 'false', 'aria-label': tt('데이터베이스 이름') })
       ti.addEventListener('keydown', (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); ti.blur() } else if (e.key === 'Escape') { ti.value = dbp.title; ti.blur() } })
       ti.addEventListener('change', () => { const v = ti.value, d0 = dbPageOf(dbp.id); if (d0 && v !== d0.title) dbCommit(() => { const d = dbPageOf(dbp.id); if (d) d.title = v }) })
       head.append(ti)
-    } else head.append(h('span', { class: 'db-title' }, dbp.title || '제목 없음'))
-    head.append(h('a', { class: 'db-full', href: '#p/' + dbp.id, title: '전체 페이지로 열기' }, svgIcon('arrow-up-right')))
+    } else head.append(h('span', { class: 'db-title' }, dbp.title || tt('제목 없음')))
+    head.append(h('a', { class: 'db-full', href: '#p/' + dbp.id, title: tt('전체 페이지로 열기') }, svgIcon('arrow-up-right')))
     root.append(head)
   }
   root.append(renderDbBar(dbp, view, edit, opts.lk), renderDbChips(dbp, view, edit), renderDbBody(dbp, view, edit))
@@ -53,17 +53,17 @@ function renderDbBar(dbp, view, edit, lk = '') {
       if (v !== view) { DBUI.view.set(lk || dbp.id, v.id); refreshDb(dbp.id) } else if (edit) openViewSettings(dbp.id, v.id, e.currentTarget)
     } }, h('span', { class: 'vi' }, uiIcon(VIEW_TYPES[v.type].icon)), v.name))
   }
-  if (edit) tabs.append(h('button', { class: 'db-tab add', title: '보기 추가', onclick: (e) => openAddView(dbp.id, e.currentTarget) }, svgIcon('plus')))
+  if (edit) tabs.append(h('button', { class: 'db-tab add', title: tt('보기 추가'), onclick: (e) => openAddView(dbp.id, e.currentTarget) }, svgIcon('plus')))
   keepTabScroll(tabs, lk || dbp.id)
   const tools = h('div', { class: 'db-tools' },
-    edit && h('button', { class: 'db-filter' + (view.filters.length ? ' on' : ''), onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, '필터'),
-    edit && h('button', { class: 'db-sort' + (view.sorts.length ? ' on' : ''), onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, '정렬'),
-    edit && GROUP_VIEWS.has(view.type) && h('button', { class: 'db-group' + (view.group ? ' on' : ''), onclick: (e) => openGroupPop(dbp.id, view.id, e.currentTarget) }, '그룹'),
+    edit && h('button', { class: 'db-filter' + (view.filters.length ? ' on' : ''), onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, tt('필터')),
+    edit && h('button', { class: 'db-sort' + (view.sorts.length ? ' on' : ''), onclick: (e) => openSortPop(dbp.id, view.id, e.currentTarget) }, tt('정렬')),
+    edit && GROUP_VIEWS.has(view.type) && h('button', { class: 'db-group' + (view.group ? ' on' : ''), onclick: (e) => openGroupPop(dbp.id, view.id, e.currentTarget) }, tt('그룹')),
     searchBox(dbp),
     autoBarButton(dbp, edit),
-    h('button', { class: 'db-more', title: '보기 설정', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, svgIcon('ellipsis')),
-    edit && h('button', { class: 'db-new', onclick: () => newRowFromBar(dbp.id, view.id) }, '새로 만들기'),
-    edit && h('button', { class: 'db-new-more', title: '템플릿', 'aria-label': '템플릿', onclick: (e) => openTemplateMenu(dbp.id, view.id, e.currentTarget) }, svgIcon('chevron-down')))
+    h('button', { class: 'db-more', title: tt('보기 설정'), onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, svgIcon('ellipsis')),
+    edit && h('button', { class: 'db-new', onclick: () => newRowFromBar(dbp.id, view.id) }, tt('새로 만들기')),
+    edit && h('button', { class: 'db-new-more', title: tt('템플릿'), 'aria-label': tt('템플릿'), onclick: (e) => openTemplateMenu(dbp.id, view.id, e.currentTarget) }, svgIcon('chevron-down')))
   return h('div', { class: 'db-bar' }, tabs, tools)
 }
 /** 보기 탭이 넘칠 때: 다시 그려도 보던 가로 위치를 지키고, 지금 보기의 탭이 가려져 있으면 보이는 곳으로 민다. 화면 상태라 문서에 넣지 않는다. */
@@ -88,10 +88,10 @@ function keepTabScroll(tabs, key) {
 }
 function searchBox(dbp) {
   const q = DBUI.query.get(dbp.id) || ''
-  const input = h('input', { class: 'db-search' + (q ? ' on' : ''), type: 'text', placeholder: '검색…', value: q, 'aria-label': '데이터베이스 검색' })
+  const input = h('input', { class: 'db-search' + (q ? ' on' : ''), type: 'text', placeholder: tt('검색…'), value: q, 'aria-label': tt('데이터베이스 검색') })
   input.addEventListener('input', () => { if (input.value) DBUI.query.set(dbp.id, input.value); else DBUI.query.delete(dbp.id); input.classList.toggle('on', !!input.value); refreshDb(dbp.id, true) })
   input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); input.value = ''; DBUI.query.delete(dbp.id); refreshDb(dbp.id, true); input.blur() } })
-  return h('label', { class: 'db-sbox', title: '검색' }, h('span', null, svgIcon('search')), input)
+  return h('label', { class: 'db-sbox', title: tt('검색') }, h('span', null, svgIcon('search')), input)
 }
 function renderDbChips(dbp, view, edit) {
   const box = h('div', { class: 'db-chips' })
@@ -104,8 +104,8 @@ function renderDbChips(dbp, view, edit) {
     if (!p) continue
     let val = ''
     if (!NO_VALUE_OPS.has(f.op)) {
-      if (OPTION_TYPES.has(p.type)) val = str(f.value).startsWith('g:') ? `그룹 ${STATUS_GROUPS[f.value.slice(2)] || ''}` : (optOf(p, f.value) || {}).name || ''
-      else if (opKind(p) === 'date') val = f.value === 'today' ? '오늘' : fmtDate(f.value)
+      if (OPTION_TYPES.has(p.type)) val = str(f.value).startsWith('g:') ? tt('그룹 {name}', { name: STATUS_GROUPS[f.value.slice(2)] || '' }) : (optOf(p, f.value) || {}).name || ''
+      else if (opKind(p) === 'date') val = f.value === 'today' ? tt('오늘') : fmtDate(f.value)
       else val = String(f.value ?? '')
     }
     box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: (e) => openFilterPop(dbp.id, view.id, e.currentTarget) }, `${p.name}: ${opLabel(p, f.op)}${val ? ' ' + val : ''}`))
@@ -119,7 +119,7 @@ function renderDbChips(dbp, view, edit) {
 function renderValue(row, p) {
   const v = propVal(row, p)
   switch (effType(p)) {
-    case 'relation': return h('span', { class: 'pills' }, relRows(row, p).map((r) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: '이 행 열기', onclick: (e) => relChipClick(e, r.id) }, r.icon ? iconNode(r.icon) : '📄', ' ', r.title || '제목 없음')))
+    case 'relation': return h('span', { class: 'pills' }, relRows(row, p).map((r) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: tt('이 행 열기'), onclick: (e) => relChipClick(e, r.id) }, r.icon ? iconNode(r.icon) : '📄', ' ', r.title || tt('제목 없음'))))
     case 'files': return v.length ? h('span', { class: 'db-files' }, v.map((f) => fileChip(f))) : ''
     case 'button': return h('button', { class: 'db-btn', type: 'button', title: buttonHint(p, dbPageOf(row.parent)), onclick: (e) => { e.stopPropagation(); runDbButton(row.parent, row.id, p.id) } }, str(p.label) || p.name)
     case 'unique_id': return h('span', { class: 'faint' }, valText(row, p))

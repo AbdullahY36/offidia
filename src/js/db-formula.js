@@ -18,7 +18,7 @@ function fxTokens(src) {
       const close = c === '“' ? '”' : c
       let j = i + 1, s = ''
       for (;;) {
-        if (j >= n) fxFail('따옴표가 닫히지 않았습니다')
+        if (j >= n) fxFail(tt('따옴표가 닫히지 않았습니다'))
         const d = src[j]
         if (d === '\\' && j + 1 < n) { const e = src[j + 1]; s += e === 'n' ? '\n' : e === 't' ? '\t' : e; j += 2; continue }
         if (d === close) break
@@ -33,7 +33,7 @@ function fxTokens(src) {
     const two = src.slice(i, i + 2)
     if (['==', '!=', '>=', '<=', '&&', '||'].includes(two)) { out.push({ t: 'op', v: two, at: i }); i += 2; continue }
     if ('+-*/%^<>!(),.?:'.includes(c)) { out.push({ t: 'op', v: c, at: i }); i++; continue }
-    fxFail(c === '=' ? '같은지 비교는 == 로 씁니다' : `쓸 수 없는 글자 “${c}” (${i + 1}번째)`)
+    fxFail(c === '=' ? tt('같은지 비교는 == 로 씁니다') : tt('쓸 수 없는 글자 “{ch}” ({pos}번째)', { ch: c, pos: i + 1 }))
   }
   return out
 }
@@ -41,8 +41,8 @@ function fxParse(src) {
   const toks = fxTokens(src)
   let k = 0
   const isOp = (v) => !!toks[k] && toks[k].t === 'op' && toks[k].v === v
-  const where = () => (toks[k] ? ` (${toks[k].at + 1}번째 글자 “${toks[k].v}” 근처)` : ' (식의 끝)')
-  const eat = (v) => { if (!isOp(v)) fxFail(`“${v}”가 필요합니다` + where()); k++ }
+  const where = () => ' (' + (toks[k] ? tt('{pos}번째 글자 “{tok}” 근처', { pos: toks[k].at + 1, tok: toks[k].v }) : tt('식의 끝')) + ')'
+  const eat = (v) => { if (!isOp(v)) fxFail(tt('“{tok}”가 필요합니다', { tok: v }) + where()); k++ }
   const args = () => {
     const a = []
     eat('(')
@@ -52,7 +52,7 @@ function fxParse(src) {
   }
   function primary() {
     const t = toks[k]
-    if (!t) fxFail('식이 끝나지 않았습니다')
+    if (!t) fxFail(tt('식이 끝나지 않았습니다'))
     k++
     if (t.t === 'num' || t.t === 'str') return ['lit', t.v]
     if (t.t === 'op' && t.v === '(') { const a = cond(); eat(')'); return a }
@@ -62,14 +62,14 @@ function fxParse(src) {
       return low === 'true' ? ['lit', true] : low === 'false' ? ['lit', false] : ['name', t.v]
     }
     k--
-    fxFail(`여기에 올 수 없는 “${t.v}”` + where())
+    fxFail(tt('여기에 올 수 없는 “{tok}”', { tok: t.v }) + where())
   }
   function postfix() { // a.함수(b) = 함수(a, b)
     let a = primary()
     while (isOp('.')) {
       k++
       const t = toks[k]
-      if (!t || t.t !== 'id') fxFail('“.” 뒤에는 함수 이름이 와야 합니다' + where())
+      if (!t || t.t !== 'id') fxFail(tt('“.” 뒤에는 함수 이름이 와야 합니다') + where())
       k++
       a = ['call', t.v, [a, ...(isOp('(') ? args() : [])]]
     }
@@ -108,7 +108,7 @@ function fxParse(src) {
     return ['if', a, b, cond()]
   }
   const ast = cond()
-  if (k < toks.length) fxFail(`여기에 올 수 없는 “${toks[k].v}”` + where())
+  if (k < toks.length) fxFail(tt('여기에 올 수 없는 “{tok}”', { tok: toks[k].v }) + where())
   return ast
 }
 /** 속성 이름이 바뀌면 그 이름을 쓰던 식도 따라 고친다: prop("옛 이름") → prop("새 이름"), 맨이름은 prop("새 이름")으로. 못 읽는 식은 그대로. */
@@ -141,7 +141,7 @@ function fxCompile(expr) {
   expr = str(expr)
   let f = FX_CACHE.get(expr)
   if (f) return f
-  try { f = { ast: fxParse(expr) } } catch (e) { f = { err: e instanceof FxError ? e.message : '식을 읽을 수 없습니다' } }
+  try { f = { ast: fxParse(expr) } } catch (e) { f = { err: e instanceof FxError ? e.message : tt('식을 읽을 수 없습니다') } }
   if (FX_CACHE.size > 400) FX_CACHE.clear()
   FX_CACHE.set(expr, f)
   return f
@@ -173,7 +173,7 @@ function fxNum(v) {
   if (typeof v === 'boolean') return v ? 1 : 0
   if (v instanceof Date) return v.getTime()
   if (typeof v === 'string') { const n = Number(v.replace(/,/g, '')); if (!Number.isNaN(n)) return n }
-  fxFail(`숫자가 아닙니다: ${fxStr(v).slice(0, 20)}`)
+  fxFail(tt('숫자가 아닙니다: {value}', { value: fxStr(v).slice(0, 20) }))
 }
 const fxBool = (v) => (typeof v === 'boolean' ? v : v == null ? false : typeof v === 'number' ? v !== 0 && !Number.isNaN(v) : typeof v === 'string' ? v !== '' : Array.isArray(v) ? v.length > 0 : true)
 const fxEmpty = (v) => v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'number' && Number.isNaN(v))
@@ -182,7 +182,7 @@ function fxD(v) {
   if (v instanceof Date) return fxOkDate(v) ? v : null
   if (typeof v === 'number') return fxDate(new Date(v), true)
   if (typeof v === 'string') { const d = fxFromDateVal(parseDateRangeLoose(v)); if (d) return d }
-  fxFail(`날짜가 아닙니다: ${fxStr(v).slice(0, 20)}`)
+  fxFail(tt('날짜가 아닙니다: {value}', { value: fxStr(v).slice(0, 20) }))
 }
 function fxEq(a, b) {
   if (fxEmptyish(a) && fxEmptyish(b)) return true
@@ -195,7 +195,7 @@ function fxEq(a, b) {
 const fxEmptyish = (v) => v == null || v === '' || (Array.isArray(v) && !v.length)
 function fxCmp(a, b) {
   if (a instanceof Date || b instanceof Date) { const x = fxD(a), y = fxD(b); return (x ? x.getTime() : 0) - (y ? y.getTime() : 0) }
-  if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b, 'ko', { numeric: true })
+  if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b, 'ko', { numeric: true }) // 수식 결과가 화면 언어에 따라 달라지지 않게 비교 규칙은 고정한다
   return fxNum(a) - fxNum(b)
 }
 function fxBin(op, x, y, cx) {
@@ -216,15 +216,16 @@ function fxBin(op, x, y, cx) {
     case '<=': return fxCmp(a, b) <= 0
     case '>=': return fxCmp(a, b) >= 0
   }
-  fxFail(`연산 “${op}”을 알 수 없습니다`)
+  fxFail(tt('연산 “{op}”을 알 수 없습니다', { op }))
 }
-const FX_UNITS = { year: ['years', 'year', 'y', '년'], quarter: ['quarters', 'quarter', 'q', '분기'], month: ['months', 'month', '월', '개월', '달'], week: ['weeks', 'week', 'w', '주'],
-  day: ['days', 'day', 'd', '일'], hour: ['hours', 'hour', 'h', '시간'], minute: ['minutes', 'minute', 'min', 'm', '분'], second: ['seconds', 'second', 'sec', 's', '초'], millisecond: ['milliseconds', 'millisecond', 'ms'] }
+// 단위 이름: 식에 쓰는 입력 낱말(영어 · 한국어 모두 받는다)이라 번역하지 않는다.
+const FX_UNITS = { year: ['years', 'year', 'y', '년'], quarter: ['quarters', 'quarter', 'q', '분기'], month: ['months', 'month', '월', '개월', '달'], week: ['weeks', 'week', 'w', '주'], // i18n-ignore
+  day: ['days', 'day', 'd', '일'], hour: ['hours', 'hour', 'h', '시간'], minute: ['minutes', 'minute', 'min', 'm', '분'], second: ['seconds', 'second', 'sec', 's', '초'], millisecond: ['milliseconds', 'millisecond', 'ms'] } // i18n-ignore
 function fxUnit(u, fallback) {
   const s = fxStr(u).trim().toLowerCase()
   if (!s && fallback) return fallback
   for (const [k, names] of Object.entries(FX_UNITS)) if (names.includes(s)) return k
-  fxFail(`단위 “${s}”을 알 수 없습니다 (years · months · weeks · days · hours · minutes)`)
+  fxFail(tt('단위 “{unit}”을 알 수 없습니다 (years · months · weeks · days · hours · minutes)', { unit: s }))
 }
 function fxAddMonths(d, n) {
   const r = new Date(d.getTime()), day = r.getDate()
@@ -264,12 +265,13 @@ function fxBetween(a, b, unit) {
   }
   return Math.trunc(ms / { week: 6048e5, day: 864e5, hour: 36e5, minute: 6e4, second: 1000, millisecond: 1 }[u]) + 0
 }
-const FX_DOW = ['일', '월', '화', '수', '목', '금', '토']
+/** formatDate의 MMMM: 긴 달 이름(12월 · December). MMM은 fmtMonth(12월 · Dec) */
+const fxMonthLong = (m) => (UI_LANG === 'ko' ? fmtMonth(m) : uiFmt({ month: 'long' }, 2000, m))
 function fxFormatDate(d, fmt) {
   if (!d) return ''
-  const H = d.getHours()
-  const T = { YYYY: d.getFullYear(), YY: pad2(d.getFullYear() % 100), MMMM: d.getMonth() + 1 + '월', MMM: d.getMonth() + 1 + '월', MM: pad2(d.getMonth() + 1), M: d.getMonth() + 1,
-    DD: pad2(d.getDate()), D: d.getDate(), dddd: FX_DOW[d.getDay()] + '요일', ddd: FX_DOW[d.getDay()], dd: FX_DOW[d.getDay()], d: d.getDay(),
+  const H = d.getHours(), Mo = d.getMonth() + 1, W = d.getDay()
+  const T = { YYYY: d.getFullYear(), YY: pad2(d.getFullYear() % 100), MMMM: fxMonthLong(Mo), MMM: fmtMonth(Mo), MM: pad2(Mo), M: Mo,
+    DD: pad2(d.getDate()), D: d.getDate(), dddd: fmtDow(W, 'long'), ddd: fmtDow(W, 'short'), dd: fmtDow(W, 'short'), d: W,
     HH: pad2(H), H, hh: pad2(H % 12 || 12), h: H % 12 || 12, mm: pad2(d.getMinutes()), m: d.getMinutes(), ss: pad2(d.getSeconds()), s: d.getSeconds(), A: H < 12 ? 'AM' : 'PM', a: H < 12 ? 'am' : 'pm' }
   return fmt.replace(/\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|dddd|ddd|dd|d|HH|H|hh|h|mm|m|ss|s|A|a/g, (t, lit) => (lit != null ? lit : String(T[t])))
 }
@@ -281,7 +283,7 @@ const fxRound = (x, d = 0) => { const f = Math.pow(10, Math.max(-10, Math.min(10
 const fxDatePart = (fn) => (a) => { const d = fxD(a[0]); return d ? fn(d) : null }
 // 함수 표(이름은 소문자). if · ifs · and · or 는 필요한 인자만 계산하므로 fxEval이 직접 다룬다.
 const FX = Object.assign(Object.create(null), {
-  prop: (a, cx) => { const name = fxStr(a[0]), p = cx.dbp.db.props.find((x) => x.name === name); if (!p) fxFail(`속성 “${name}”이 없습니다`); return fxProp(cx, p) },
+  prop: (a, cx) => { const name = fxStr(a[0]), p = cx.dbp.db.props.find((x) => x.name === name); if (!p) fxFail(tt('속성 “{name}”이 없습니다', { name })); return fxProp(cx, p) },
   empty: (a) => fxEmpty(a[0]),
   not: (a) => !fxBool(a[0]),
   concat: (a) => (a.some(Array.isArray) ? a.flatMap(fxList) : a.map(fxStr).join('')),
@@ -333,14 +335,14 @@ const FX = Object.assign(Object.create(null), {
   id: (a, cx) => cx.row.id,
 })
 FX.start = FX.datestart; FX.end = FX.dateend
-// 수식 편집기에 보여 주는 도움말: [넣을 글자, 설명]
+// 수식 편집기에 보여 주는 도움말: [보여 줄 꼴, 설명]. 누르면 꼴의 "(" 앞(함수 이름)만 넣으므로, 번역도 함수 이름과 "("로 시작해야 한다.
 const FX_HELP = [
-  ['prop("이름")', '속성 값'], ['if(조건, 참, 거짓)', '조건에 따라 고르기'], ['ifs(조건1, 값1, …, 그 밖)', '여러 조건'], ['and(a, b)', '모두 참 (a and b)'], ['or(a, b)', '하나라도 참 (a or b)'], ['not(a)', '반대'], ['empty(값)', '비었는가'],
-  ['concat(a, b, …)', '글자 잇기'], ['format(값)', '글자로 바꾸기'], ['length(글자)', '글자 수'], ['contains(글자, 찾을 글자)', '포함하는가'], ['replace(글자, 찾을 것, 바꿀 것)', '처음 하나 바꾸기'], ['replaceAll(글자, 찾을 것, 바꿀 것)', '모두 바꾸기'],
-  ['lower(글자)', '소문자'], ['upper(글자)', '대문자'], ['slice(글자, 시작, 끝)', '일부 자르기'], ['toNumber(값)', '숫자로 바꾸기'],
-  ['round(수, 자릿수)', '반올림'], ['floor(수)', '내림'], ['ceil(수)', '올림'], ['abs(수)', '절댓값'], ['min(a, b, …)', '가장 작은 수'], ['max(a, b, …)', '가장 큰 수'], ['sum(a, b, …)', '합계'], ['mean(a, b, …)', '평균'],
-  ['now()', '지금'], ['today()', '오늘'], ['dateAdd(날짜, 수, "days")', '날짜 더하기'], ['dateSubtract(날짜, 수, "days")', '날짜 빼기'], ['dateBetween(날짜1, 날짜2, "days")', '날짜1 − 날짜2'],
-  ['formatDate(날짜, "YYYY-MM-DD")', '날짜를 글자로'], ['dateStart(날짜)', '기간의 시작'], ['dateEnd(날짜)', '기간의 끝'], ['year(날짜)', '연 · month · date · day(요일 0~6) · hour · minute'],
+  [tt('prop("이름")'), tt('속성 값')], [tt('if(조건, 참, 거짓)'), tt('조건에 따라 고르기')], [tt('ifs(조건1, 값1, …, 그 밖)'), tt('여러 조건')], ['and(a, b)', tt('모두 참 (a and b)')], ['or(a, b)', tt('하나라도 참 (a or b)')], ['not(a)', tt('반대')], [tt('empty(값)'), tt('비었는가')],
+  ['concat(a, b, …)', tt('글자 잇기')], [tt('format(값)'), tt('글자로 바꾸기')], [tt('length(글자)'), tt('글자 수')], [tt('contains(글자, 찾을 글자)'), tt('포함하는가')], [tt('replace(글자, 찾을 것, 바꿀 것)'), tt('처음 하나 바꾸기')], [tt('replaceAll(글자, 찾을 것, 바꿀 것)'), tt('모두 바꾸기')],
+  [tt('lower(글자)'), tt('소문자')], [tt('upper(글자)'), tt('대문자')], [tt('slice(글자, 시작, 끝)'), tt('일부 자르기')], [tt('toNumber(값)'), tt('숫자로 바꾸기')],
+  [tt('round(수, 자릿수)'), tt('반올림')], [tt('floor(수)'), tt('내림')], [tt('ceil(수)'), tt('올림')], [tt('abs(수)'), tt('절댓값')], ['min(a, b, …)', tt('가장 작은 수')], ['max(a, b, …)', tt('가장 큰 수')], ['sum(a, b, …)', tt('합계')], ['mean(a, b, …)', tt('평균')],
+  ['now()', tt('지금')], ['today()', tt('오늘')], [tt('dateAdd(날짜, 수, "days")'), tt('날짜 더하기')], [tt('dateSubtract(날짜, 수, "days")'), tt('날짜 빼기')], [tt('dateBetween(날짜1, 날짜2, "days")'), tt('날짜1 − 날짜2')],
+  [tt('formatDate(날짜, "YYYY-MM-DD")'), tt('날짜를 글자로')], [tt('dateStart(날짜)'), tt('기간의 시작')], [tt('dateEnd(날짜)'), tt('기간의 끝')], [tt('year(날짜)'), tt('연 · month · date · day(요일 0~6) · hour · minute')],
 ]
 function fxEval(n, cx) {
   switch (n[0]) {
@@ -350,7 +352,7 @@ function fxEval(n, cx) {
       if (p) return fxProp(cx, p)
       const low = n[1].toLowerCase()
       if (low in FX && FX[low].length === 0) return FX[low]([], cx)
-      return fxFail(`“${n[1]}”을 알 수 없습니다. 속성은 prop("이름")으로 씁니다.`)
+      return fxFail(tt('“{name}”을 알 수 없습니다. 속성은 prop("이름")으로 씁니다.', { name: n[1] }))
     }
     case 'neg': return -fxNum(fxEval(n[1], cx))
     case 'not': return !fxBool(fxEval(n[1], cx))
@@ -358,11 +360,11 @@ function fxEval(n, cx) {
     case 'bin': return fxBin(n[1], n[2], n[3], cx)
     case 'call': {
       const low = n[1].toLowerCase(), a = n[2]
-      if (low === 'if') { if (a.length < 2) fxFail('if(조건, 참일 때, 거짓일 때)처럼 씁니다'); return fxBool(fxEval(a[0], cx)) ? fxEval(a[1], cx) : a[2] ? fxEval(a[2], cx) : null }
+      if (low === 'if') { if (a.length < 2) fxFail(tt('if(조건, 참일 때, 거짓일 때)처럼 씁니다')); return fxBool(fxEval(a[0], cx)) ? fxEval(a[1], cx) : a[2] ? fxEval(a[2], cx) : null }
       if (low === 'ifs') { for (let i = 0; i + 1 < a.length; i += 2) if (fxBool(fxEval(a[i], cx))) return fxEval(a[i + 1], cx); return a.length % 2 ? fxEval(a[a.length - 1], cx) : null }
       if (low === 'and') { for (const x of a) if (!fxBool(fxEval(x, cx))) return false; return true }
       if (low === 'or') { for (const x of a) if (fxBool(fxEval(x, cx))) return true; return false }
-      if (!(low in FX)) fxFail(`함수 “${n[1]}”을 알 수 없습니다`)
+      if (!(low in FX)) fxFail(tt('함수 “{name}”을 알 수 없습니다', { name: n[1] }))
       return FX[low](a.map((x) => fxEval(x, cx)), cx)
     }
   }
@@ -392,7 +394,7 @@ function formulaRaw(row, p, dbp = dbPageOf(row.parent)) {
   const c = dbCache(), key = row.id + '|' + p.id
   if (c.vals.has(key)) return c.vals.get(key)
   let out = null
-  if (c.stack.has(key)) throw new FxCycle(`순환 참조: “${p.name}”이 자기 자신을 다시 참조합니다`)
+  if (c.stack.has(key)) throw new FxCycle(tt('순환 참조: “{name}”이 자기 자신을 다시 참조합니다', { name: p.name }))
   if (dbp && str(p.expr).trim()) {
     c.stack.add(key)
     try { const f = fxCompile(p.expr); if (f.ast) out = fxEval(f.ast, { row, dbp }) }
@@ -428,18 +430,18 @@ function formulaCheck(dbp, expr) {
   let bad = null
   const walk = (n) => {
     if (!Array.isArray(n) || bad) return
-    if (n[0] === 'call' && n[1].toLowerCase() === 'prop' && n[2][0] && n[2][0][0] === 'lit' && !names.has(fxStr(n[2][0][1]))) bad = `속성 “${fxStr(n[2][0][1])}”이 없습니다`
-    else if (n[0] === 'call' && !(n[1].toLowerCase() in FX) && !['if', 'ifs', 'and', 'or'].includes(n[1].toLowerCase())) bad = `함수 “${n[1]}”을 알 수 없습니다`
-    else if (n[0] === 'name' && !names.has(n[1]) && !(n[1].toLowerCase() in FX)) bad = `“${n[1]}”을 알 수 없습니다. 속성은 prop("이름")으로 씁니다.`
+    if (n[0] === 'call' && n[1].toLowerCase() === 'prop' && n[2][0] && n[2][0][0] === 'lit' && !names.has(fxStr(n[2][0][1]))) bad = tt('속성 “{name}”이 없습니다', { name: fxStr(n[2][0][1]) })
+    else if (n[0] === 'call' && !(n[1].toLowerCase() in FX) && !['if', 'ifs', 'and', 'or'].includes(n[1].toLowerCase())) bad = tt('함수 “{name}”을 알 수 없습니다', { name: n[1] })
+    else if (n[0] === 'name' && !names.has(n[1]) && !(n[1].toLowerCase() in FX)) bad = tt('“{name}”을 알 수 없습니다. 속성은 prop("이름")으로 씁니다.', { name: n[1] })
     for (const x of n) if (Array.isArray(x)) { if (typeof x[0] === 'string') walk(x); else x.forEach(walk) }
   }
   walk(f.ast)
   if (bad) return { error: bad }
   const row = dbRows(dbp)[0]
-  if (!row) return { sample: '행이 없어 미리 볼 수 없습니다' }
+  if (!row) return { sample: tt('행이 없어 미리 볼 수 없습니다') }
   try {
     const v = fxEval(f.ast, { row, dbp })
-    return { sample: '첫 행: ' + (v == null || v === '' ? '(빈 값)' : typeof v === 'boolean' ? (v ? '✓ 참' : '거짓') : typeof v === 'string' ? `"${v}"` : fxStr(v)) }
-  } catch (e) { return { error: e instanceof FxError ? e.message : '계산할 수 없습니다' } }
+    return { sample: tt('첫 행: {value}', { value: v == null || v === '' ? tt('(빈 값)') : typeof v === 'boolean' ? (v ? tt('✓ 참') : tt('거짓')) : typeof v === 'string' ? `"${v}"` : fxStr(v) }) }
+  } catch (e) { return { error: e instanceof FxError ? e.message : tt('계산할 수 없습니다') } }
 }
 

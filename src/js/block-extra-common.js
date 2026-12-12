@@ -37,7 +37,7 @@ function runSlashItem(it, b, el, empty) {
 function blockMenuExtras(b) {
   const out = []
   if (isHeading(b.type)) {
-    out.push({ label: b.toggle ? '토글 해제' : '토글 제목으로', icon: '▶', hint: '접고 펼 수 있는 제목', action: () => {
+    out.push({ label: b.toggle ? tt('토글 해제') : tt('토글 제목으로'), icon: '▶', hint: tt('접고 펼 수 있는 제목'), action: () => {
       const cur = blockById(b.id)
       if (cur) commit(() => { if (cur.toggle) { delete cur.toggle; delete cur.open } else { cur.toggle = true; cur.open = true } })
       focusSink()
@@ -155,7 +155,7 @@ function flattenBoxes(list) {
 // ---- 토글 제목 -------------------------------------------------------------------
 // 제목 블록(h1~h3)에 toggle:true가 붙은 것. 접고 펴기·자식 다루기는 토글 목록과 같은 코드를 쓴다(isToggle).
 for (const n of [1, 2, 3]) {
-  MORE_SLASH.push({ t: 'th' + n, label: `토글 제목 ${n}`, hint: '접고 펼 수 있는 제목', icon: '▸H' + n, kw: `toggle heading h${n} 토글 제목 접기 헤딩`,
+  MORE_SLASH.push({ t: 'th' + n, label: tt('토글 제목 {n}', { n }), hint: tt('접고 펼 수 있는 제목'), icon: '▸H' + n, kw: `toggle heading h${n} 토글 제목 접기 헤딩`,
     convert: (b) => { convertBlock(b, 'h' + n); b.toggle = true; b.open = true } })
 }
 

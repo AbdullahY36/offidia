@@ -6,11 +6,11 @@
 // 값은 관계형 값 그대로다. 상위 항목은 하나뿐이고 순환은 만들 수 없다(setRelation → hierGuard).
 // 설정이 가리키는 속성 쌍이 없어지거나 짝이 풀리면 기능은 저절로 꺼진다(subCfg·depCfg가 null).
 const HIER = { key: null, sub: new Map(), open: new Map() } // 계산 캐시(문서가 바뀌면 버린다) · 문서에 넣지 않는 펼침 상태(보기 모드·잠긴 보기)
-const SUB_MODES = [['nested', '중첩해서 표시'], ['parents', '상위 항목만'], ['flat', '평면 목록']]
+const SUB_MODES = [['nested', tt('중첩해서 표시')], ['parents', tt('상위 항목만')], ['flat', tt('평면 목록')]]
 const SUB_NEST_VIEWS = new Set(['table', 'list', 'timeline'])
 const SUB_INDENT = 18
-const DEP_SHIFTS = [['overlap', '겹칠 때만 이동'], ['gap', '간격 유지하며 이동'], ['none', '이동 안 함']]
-Object.assign(ROLLUP_CALCS, { percent_done: '완료 비율' })
+const DEP_SHIFTS = [['overlap', tt('겹칠 때만 이동')], ['gap', tt('간격 유지하며 이동')], ['none', tt('이동 안 함')]]
+Object.assign(ROLLUP_CALCS, { percent_done: tt('완료 비율') })
 /** 자기 DB를 향하고 서로 짝인 관계형 속성 둘 → [a, b]. 아니면 null. */
 function hierPair(dbp, aId, bId) {
   const a = dbp && propById(dbp, aId), b = dbp && propById(dbp, bId)
@@ -157,14 +157,14 @@ function subSeq(dbp, view, rows, ghostOk, o = {}) {
 }
 /** subSeq의 한 항목을 그린다: 행(mk로 만든 요소에 들여쓰기·▸ 토글을 끼운다) 또는 "+ 새 하위 항목" 줄 */
 function subEl(dbp, view, s, mk, edit) {
-  if (s.add) return h('div', { class: 'db-sub-add', style: `--sd:${s.depth}`, dataset: { sub: s.add }, onclick: () => subAddChild(dbp.id, view.id, s.add) }, ico('+ 새 하위 항목'))
+  if (s.add) return h('div', { class: 'db-sub-add', style: `--sd:${s.depth}`, dataset: { sub: s.add }, onclick: () => subAddChild(dbp.id, view.id, s.add) }, ico(tt('+ 새 하위 항목')))
   const el = mk(s.r)
   if (view.type === 'list') { const m = hierMarks(s.r), lt = m && el.querySelector('.lt'); if (lt) lt.append(m) }
   if (s.plain) return el
   el.dataset.depth = s.depth
-  if (s.ghost) { el.classList.add('sub-ghost'); if (!el.title) el.title = '조건에 맞지 않지만, 맞는 하위 항목이 있어 보여 줍니다' }
+  if (s.ghost) { el.classList.add('sub-ghost'); if (!el.title) el.title = tt('조건에 맞지 않지만, 맞는 하위 항목이 있어 보여 줍니다') }
   const tg = s.kids || (edit && s.canAdd)
-    ? h('button', { class: 'db-sub-tg' + (s.kids ? '' : ' none'), type: 'button', title: s.open ? '하위 항목 접기' : s.kids ? `하위 항목 ${s.kids}개 펼치기` : '하위 항목 추가', 'aria-expanded': String(!!s.open),
+    ? h('button', { class: 'db-sub-tg' + (s.kids ? '' : ' none'), type: 'button', title: s.open ? tt('하위 항목 접기') : s.kids ? tt('하위 항목 {n}개 펼치기', { n: s.kids }) : tt('하위 항목 추가'), 'aria-expanded': String(!!s.open),
       onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); e.preventDefault(); subToggle(dbp.id, view.id, s.r.id) } }, svgIcon(s.open ? 'chevron-down' : 'chevron-right'))
     : h('span', { class: 'db-sub-tg' })
   const host = view.type === 'list' ? el : el.querySelector('.db-td.title, .tl-c.title')
@@ -203,8 +203,8 @@ function subRowMenu(rowId, anchor) {
   const row = pageById(rowId), dbp = row && dbPageOf(row.parent), t = dbp && subTree(dbp)
   if (!t) return []
   const root = anchor && anchor.closest ? anchor.closest('.db') : null, viewId = root ? root.dataset.view || '' : ''
-  const out = [{ label: '하위 항목 추가', icon: '↳', action: () => subAddChild(dbp.id, viewId, rowId) }]
-  if (t.up.has(rowId)) out.push({ label: '최상위 항목으로', icon: '⤒', action: () => dbCommit(() => { const d = dbPageOf(dbp.id), r = pageById(rowId); if (d && r) subSetParent(d, r, null) }) })
+  const out = [{ label: tt('하위 항목 추가'), icon: '↳', action: () => subAddChild(dbp.id, viewId, rowId) }]
+  if (t.up.has(rowId)) out.push({ label: tt('최상위 항목으로'), icon: '⤒', action: () => dbCommit(() => { const d = dbPageOf(dbp.id), r = pageById(rowId); if (d && r) subSetParent(d, r, null) }) })
   return out
 }
 /** setRelation에서: 하위 항목·종속성 속성에 넣을 수 있는 값만 남긴다.
@@ -257,7 +257,7 @@ function onSubRowDrag(e, dbId, viewId, rowId, tr) {
   const clear = () => { for (const c of table.querySelectorAll('.sub-drop')) c.classList.remove('sub-drop') }
   window.addEventListener('pointerup', clear, { once: true })
   dbDrag(e, {
-    ghost: () => (pageById(rowId) || {}).title || '제목 없음',
+    ghost: () => (pageById(rowId) || {}).title || tt('제목 없음'),
     click: () => rowMenu(rowId, tr.querySelector('.db-rh')),
     locate: (x, y, line) => {
       moved = true
@@ -303,44 +303,44 @@ function hierMarks(row) {
   const dbp = row && row.parent ? dbPageOf(row.parent) : null
   if (!dbp || !isObj(dbp.db.deps)) return null
   const bl = depBlockers(dbp, row)
-  return bl.length ? h('span', { class: 'db-blocked', title: '차단됨 — 끝나지 않은 선행 항목: ' + bl.map((r) => r.title || '제목 없음').join(', ') }, svgIcon('ban')) : null
+  return bl.length ? h('span', { class: 'db-blocked', title: tt('차단됨 — 끝나지 않은 선행 항목: {items}', { items: bl.map((r) => r.title || tt('제목 없음')).join(', ') }) }, svgIcon('ban')) : null
 }
 /** 보드·갤러리 카드의 하위 항목 배지: "↳ 완료/전체"와 진행 막대(완료를 읽을 속성이 없으면 개수만) */
 function hierBadge(dbp, r, el) {
   const t = isObj(dbp.db.subitems) ? subTree(dbp) : null, ks = t && t.kids.get(r.id)
   if (!ks || !ks.length) return
   const dp = doneProp(dbp), done = dp ? ks.filter((k) => valDone(k, dp)).length : 0
-  el.append(h('div', { class: 'cp sub-badge', title: dp ? `하위 항목 ${ks.length}개 중 ${done}개 완료` : `하위 항목 ${ks.length}개` }, '↳ ', dp ? `${done}/${ks.length}` : String(ks.length),
+  el.append(h('div', { class: 'cp sub-badge', title: dp ? tt('하위 항목 {total}개 중 {done}개 완료', { total: ks.length, done }) : tt('하위 항목 {n}개', { n: ks.length }) }, '↳ ', dp ? `${done}/${ks.length}` : String(ks.length),
     dp ? h('i', { class: 'bar' }, h('b', { style: `width:${Math.round((done / ks.length) * 100)}%` })) : null))
 }
 /** 행 페이지(옆 창 포함)의 속성 영역: 상위 경로 · 하위 항목(진행률, 추가) · 차단됨 */
 function hierRowPanel(box, row, dbp, edit) {
   if (row.tpl || (!isObj(dbp.db.subitems) && !isObj(dbp.db.deps))) return
   const pm = pageMap(), t = subTree(dbp)
-  const chip = (r, mark) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: '이 행 열기', onclick: (e) => relChipClick(e, r.id) }, mark || '', r.icon ? iconNode(r.icon) : '📄', ' ', r.title || '제목 없음')
+  const chip = (r, mark) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: tt('이 행 열기'), onclick: (e) => relChipClick(e, r.id) }, mark || '', r.icon ? iconNode(r.icon) : '📄', ' ', r.title || tt('제목 없음'))
   const line = (cls, icon, name, kids) => h('div', { class: 'db-prop db-hier ' + cls }, h('div', { class: 'k' }, h('span', { class: 'pi' }, uiIcon(icon)), h('span', { class: 'pn' }, name)), h('div', { class: 'v' }, [kids].flat(3)))
   if (t) {
     const ups = subAncestors(dbp, row.id).reverse().map((id) => pm.get(id)).filter(Boolean)
-    if (ups.length) box.append(line('up', '↰', '상위 경로', ups.flatMap((r, i) => [i ? h('span', { class: 'faint' }, '›') : null, chip(r)])))
+    if (ups.length) box.append(line('up', '↰', tt('상위 경로'), ups.flatMap((r, i) => [i ? h('span', { class: 'faint' }, '›') : null, chip(r)])))
     const ks = t.kids.get(row.id) || [], dp = doneProp(dbp), done = dp ? ks.filter((k) => valDone(k, dp)).length : 0
-    if (ks.length || edit) box.append(line('kids', '↳', '하위 항목 진행', [
-      ks.length ? h('span', { class: 'faint sum' }, dp ? `${done}/${ks.length} 완료 (${Math.round((done / ks.length) * 100)}%)` : `${ks.length}개`) : null,
+    if (ks.length || edit) box.append(line('kids', '↳', tt('하위 항목 진행'), [
+      ks.length ? h('span', { class: 'faint sum' }, dp ? tt('{done}/{total} 완료 ({pct}%)', { done, total: ks.length, pct: Math.round((done / ks.length) * 100) }) : tt('{n}개', { n: ks.length })) : null,
       ks.map((k) => chip(k, dp ? h('span', { class: 'dn' }, svgIcon(valDone(k, dp) ? 'circle-check' : 'circle')) : null)),
-      edit ? h('button', { class: 'db-sub-new', type: 'button', onclick: (e) => subAddFromPage(dbp.id, row.id, e.currentTarget) }, ico('+ 하위 항목 추가')) : null]))
+      edit ? h('button', { class: 'db-sub-new', type: 'button', onclick: (e) => subAddFromPage(dbp.id, row.id, e.currentTarget) }, ico(tt('+ 하위 항목 추가'))) : null]))
   }
   const bl = depBlockers(dbp, row)
-  if (bl.length) box.append(line('blocked', '⛔', '차단됨', [h('span', { class: 'faint' }, '끝나지 않은 선행 항목'), bl.map((r) => chip(r))]))
+  if (bl.length) box.append(line('blocked', '⛔', tt('차단됨'), [h('span', { class: 'faint' }, tt('끝나지 않은 선행 항목')), bl.map((r) => chip(r))]))
 }
 function subAddFromPage(dbId, parentId, anchor) {
-  promptPop(anchor.getBoundingClientRect(), '새 하위 항목 이름', '', (name) => commit(() => subNewChild(dbId, parentId, name.trim())))
+  promptPop(anchor.getBoundingClientRect(), tt('새 하위 항목 이름'), '', (name) => commit(() => subNewChild(dbId, parentId, name.trim())))
 }
 /** 진행률 롤업(하위 항목의 완료 비율)을 만든다(commit 안에서). 완료를 읽을 상태·체크박스 속성이 없으면 체크박스 "완료"를 만든다. */
 function subAddProgress(dbp) {
   const cfg = subCfg(dbp)
   if (!cfg) return null
   let dp = doneProp(dbp)
-  if (!dp) { dp = { id: uid('c'), name: hierName(dbp, '완료'), type: 'checkbox' }; dbp.db.props.push(dp) }
-  const p = { id: uid('c'), name: hierName(dbp, '진행률'), type: 'rollup', rel: cfg.cp.id, target: dp.id, calc: 'percent_done', format: 'number' }
+  if (!dp) { dp = { id: uid('c'), name: hierName(dbp, tt('완료')), type: 'checkbox' }; dbp.db.props.push(dp) }
+  const p = { id: uid('c'), name: hierName(dbp, tt('진행률')), type: 'rollup', rel: cfg.cp.id, target: dp.id, calc: 'percent_done', format: 'number' }
   dbp.db.props.push(p)
   dbCacheClear()
   return p
@@ -359,7 +359,7 @@ function hierCandidates(dbp, kind) {
 /** 켜기(commit 안에서). kind: 'subitems' | 'deps'. pick: 기존 관계형 속성 id(상위 항목 / 선행 항목으로 쓴다). 없으면 속성 쌍을 새로 만든다. */
 function hierEnable(dbp, kind, pick = '') {
   if (!dbp) return
-  const sub = kind === 'subitems', names = sub ? ['상위 항목', '하위 항목'] : ['선행 항목', '후행 항목']
+  const sub = kind === 'subitems', names = sub ? [tt('상위 항목'), tt('하위 항목')] : [tt('선행 항목'), tt('후행 항목')]
   let a = (pick && hierCandidates(dbp, kind).find((p) => p.id === pick)) || null, b = a ? pairOf(a) : null
   if (a && !b) { delete a.pair; pairRelation(dbp, a); b = pairOf(a) }
   if (!a || !b) {
@@ -391,37 +391,37 @@ function hierSettingsRows(box, dbId, viewId, at) {
   if (!dbp || !view) return
   const anchor = { getBoundingClientRect: () => at }, sub = subCfg(dbp), dep = depCfg(dbp)
   const lab = (pairs, k) => (pairs.find(([x]) => x === k) || ['', ''])[1]
-  box.append(popBtn(`↳ 하위 항목: ${sub ? lab(SUB_MODES, subMode(dbp, view)) : '꺼짐'}`, () => openSubPop(dbId, viewId, anchor), 'hier-sub'),
-    popBtn(withIcon('route', `종속성: ${dep ? lab(DEP_SHIFTS, dep.shift) : '꺼짐'}`), () => openDepPop(dbId, viewId, anchor), 'hier-dep'))
+  box.append(popBtn(tt('↳ 하위 항목: {mode}', { mode: sub ? lab(SUB_MODES, subMode(dbp, view)) : tt('꺼짐') }), () => openSubPop(dbId, viewId, anchor), 'hier-sub'),
+    popBtn(withIcon('route', tt('종속성: {mode}', { mode: dep ? lab(DEP_SHIFTS, dep.shift) : tt('꺼짐') })), () => openDepPop(dbId, viewId, anchor), 'hier-dep'))
 }
 function hierOffUI(box, dbId, kind, hint, label, pickLabel) {
   const cands = hierCandidates(dbPageOf(dbId), kind)
   let pick = ''
   box.append(h('div', { class: 'faint pad hint' }, hint))
-  if (cands.length) box.append(setRow(pickLabel, popSel([['', '새 속성 쌍 만들기'], ...cands.map((p) => [p.id, p.name, 'arrow-left-right'])], '', (v) => { pick = v })))
+  if (cands.length) box.append(setRow(pickLabel, popSel([['', tt('새 속성 쌍 만들기')], ...cands.map((p) => [p.id, p.name, 'arrow-left-right'])], '', (v) => { pick = v })))
   box.append(popBtn(label, () => { if (dbLockGuard(dbId)) return; popCommit(() => hierEnable(dbPageOf(dbId), kind, pick)) }, 'wide hier-on'))
 }
 function hierOffBtns(dbId, kind) {
   const off = (remove) => { if (dbLockGuard(dbId)) return; popCommit(() => hierDisable(dbPageOf(dbId), kind, remove)) }
-  return h('div', { class: 'acts' }, popBtn('끄기 (속성은 남김)', () => off(false), 'hier-off'), popBtn('🗑 끄고 속성 쌍 삭제', () => off(true), 'danger hier-del'))
+  return h('div', { class: 'acts' }, popBtn(tt('끄기 (속성은 남김)'), () => off(false), 'hier-off'), popBtn(tt('🗑 끄고 속성 쌍 삭제'), () => off(true), 'danger hier-del'))
 }
 function openSubPop(dbId, viewId, anchor) {
   openPop(anchor, () => {
     const dbp = dbPageOf(dbId), view = viewOf(dbId, viewId)
     if (!dbp || !view) return null
-    const box = h('div', { class: 'hpop' }, h('div', { class: 'sec' }, '하위 항목')), cfg = subCfg(dbp)
-    if (!cfg) { hierOffUI(box, dbId, 'subitems', '행 아래에 행을 중첩합니다. 이 데이터베이스를 향한 양방향 관계형 속성 쌍(상위 항목 / 하위 항목)으로 저장합니다.', '하위 항목 켜기', '상위 항목 속성'); return box }
+    const box = h('div', { class: 'hpop' }, h('div', { class: 'sec' }, tt('하위 항목'))), cfg = subCfg(dbp)
+    if (!cfg) { hierOffUI(box, dbId, 'subitems', tt('행 아래에 행을 중첩합니다. 이 데이터베이스를 향한 양방향 관계형 속성 쌍(상위 항목 / 하위 항목)으로 저장합니다.'), tt('하위 항목 켜기'), tt('상위 항목 속성')); return box }
     const V = (fn) => { if (viewLockGuard(dbId, viewId)) { rebuildPop(); return } popCommit(() => { const v = viewOf(dbId, viewId); if (v) fn(v) }) }
-    box.append(setRow('이 보기에서', popSel(SUB_MODES, subMode(dbp, view), (m) => V((v) => { if (m === 'nested') delete v.sub; else v.sub = m }))))
+    box.append(setRow(tt('이 보기에서'), popSel(SUB_MODES, subMode(dbp, view), (m) => V((v) => { if (m === 'nested') delete v.sub; else v.sub = m }))))
     if (subMode(dbp, view) === 'nested') {
       if (SUB_NEST_VIEWS.has(view.type)) box.append(h('div', { class: 'row' },
-        popBtn('모두 펼치기', () => V((v) => subOpenWrite(v, (set) => { for (const id of subTree(dbPageOf(dbId)).kids.keys()) set.add(id) })), 'hier-open'),
-        popBtn('모두 접기', () => V((v) => { delete v.subOpen }), 'hier-close')))
-      else box.append(h('div', { class: 'faint pad hint' }, '이 레이아웃에서는 중첩하지 않고 따로 보여 줍니다(보드·갤러리 카드에는 하위 항목 수와 진행률 배지가 붙습니다).'))
+        popBtn(tt('모두 펼치기'), () => V((v) => subOpenWrite(v, (set) => { for (const id of subTree(dbPageOf(dbId)).kids.keys()) set.add(id) })), 'hier-open'),
+        popBtn(tt('모두 접기'), () => V((v) => { delete v.subOpen }), 'hier-close')))
+      else box.append(h('div', { class: 'faint pad hint' }, tt('이 레이아웃에서는 중첩하지 않고 따로 보여 줍니다(보드·갤러리 카드에는 하위 항목 수와 진행률 배지가 붙습니다).')))
     }
-    box.append(h('div', { class: 'faint pad hint' }, `속성: ${cfg.pp.name}(상위) · ${cfg.cp.name}(하위). 표에서 행을 다른 행 위로 끌면 그 행의 하위 항목이 됩니다. 필터에 맞는 하위 항목의 상위는 맞지 않아도 흐리게 보여 줍니다.`))
+    box.append(h('div', { class: 'faint pad hint' }, tt('속성: {parent}(상위) · {child}(하위). 표에서 행을 다른 행 위로 끌면 그 행의 하위 항목이 됩니다. 필터에 맞는 하위 항목의 상위는 맞지 않아도 흐리게 보여 줍니다.', { parent: cfg.pp.name, child: cfg.cp.name })))
     const has = dbp.db.props.some((p) => p.type === 'rollup' && p.rel === cfg.cp.id && p.calc === 'percent_done')
-    box.append(popBtn(has ? '◔ 진행률 롤업이 있습니다' : '◔ 진행률 롤업 추가 (하위 항목 완료 비율)', () => { if (has || dbLockGuard(dbId)) return; popCommit(() => subAddProgress(dbPageOf(dbId))) }, 'wide hier-prog'))
+    box.append(popBtn(has ? tt('◔ 진행률 롤업이 있습니다') : tt('◔ 진행률 롤업 추가 (하위 항목 완료 비율)'), () => { if (has || dbLockGuard(dbId)) return; popCommit(() => subAddProgress(dbPageOf(dbId))) }, 'wide hier-prog'))
     box.append(hierOffBtns(dbId, 'subitems'))
     return box
   }, { cls: 'wide' })
@@ -430,19 +430,19 @@ function openDepPop(dbId, viewId, anchor) {
   openPop(anchor, () => {
     const dbp = dbPageOf(dbId), view = viewOf(dbId, viewId)
     if (!dbp || !view) return null
-    const box = h('div', { class: 'hpop' }, h('div', { class: 'sec' }, '종속성')), cfg = depCfg(dbp)
-    if (!cfg) { hierOffUI(box, dbId, 'deps', '어떤 항목이 끝나야 다음 항목을 시작할 수 있는지 잇습니다. 이 데이터베이스를 향한 양방향 관계형 속성 쌍(선행 항목 / 후행 항목)으로 저장하고, 타임라인 보기에 화살표로 그립니다.', '종속성 켜기', '선행 항목 속성'); return box }
+    const box = h('div', { class: 'hpop' }, h('div', { class: 'sec' }, tt('종속성'))), cfg = depCfg(dbp)
+    if (!cfg) { hierOffUI(box, dbId, 'deps', tt('어떤 항목이 끝나야 다음 항목을 시작할 수 있는지 잇습니다. 이 데이터베이스를 향한 양방향 관계형 속성 쌍(선행 항목 / 후행 항목)으로 저장하고, 타임라인 보기에 화살표로 그립니다.'), tt('종속성 켜기'), tt('선행 항목 속성')); return box }
     const D = (fn) => { if (dbLockGuard(dbId)) { rebuildPop(); return } popCommit(() => { const d = dbPageOf(dbId); if (d && isObj(d.db.deps)) fn(d.db.deps) }) }
     const dates = dbp.db.props.filter((p) => p.type === 'date'), dd = depDates(dbp)
-    box.append(setRow('날짜 자동 이동', popSel(DEP_SHIFTS, cfg.shift, (m) => D((d) => { d.shift = m }))),
-      setToggle('주말 건너뛰기', cfg.weekends, (on) => D((d) => { d.weekends = !!on })),
-      setRow('날짜 기준', popSel([['', `자동${dd ? ' (' + dd.dp.name + ')' : ''}`], ...dates.map((p) => [p.id, p.name])], propById(dbp, dbp.db.deps.date) ? dbp.db.deps.date : '', (id) => D((d) => { if (id) d.date = id; else delete d.date }))))
-    if (view.type === 'timeline') box.append(setToggle('이 보기에 화살표 보이기', !(isObj(view.timeline) && view.timeline.deps === false), (on) => {
+    box.append(setRow(tt('날짜 자동 이동'), popSel(DEP_SHIFTS, cfg.shift, (m) => D((d) => { d.shift = m }))),
+      setToggle(tt('주말 건너뛰기'), cfg.weekends, (on) => D((d) => { d.weekends = !!on })),
+      setRow(tt('날짜 기준'), popSel([['', dd ? tt('자동 ({name})', { name: dd.dp.name }) : tt('자동')], ...dates.map((p) => [p.id, p.name])], propById(dbp, dbp.db.deps.date) ? dbp.db.deps.date : '', (id) => D((d) => { if (id) d.date = id; else delete d.date }))))
+    if (view.type === 'timeline') box.append(setToggle(tt('이 보기에 화살표 보이기'), !(isObj(view.timeline) && view.timeline.deps === false), (on) => {
       if (viewLockGuard(dbId, viewId)) { rebuildPop(); return }
       popCommit(() => { const v = viewOf(dbId, viewId); if (!v) return; v.timeline = { ...(isObj(v.timeline) ? v.timeline : {}) }; if (on) delete v.timeline.deps; else v.timeline.deps = false })
     }))
-    box.append(h('div', { class: 'faint pad hint' }, `속성: ${cfg.bp.name}(선행) · ${cfg.sp.name}(후행). 타임라인에서 막대 끝의 점을 끌어 다른 행에 놓으면 이어지고, 화살표를 누르면 끊깁니다. 선행 항목의 날짜가 바뀌면 후행 항목이 따라 옮겨집니다(실행 취소 한 번). 후행이 선행이 끝나기 전에 시작하면 화살표가 빨갛게 됩니다.`
-      + (doneProp(dbp) ? '' : ' 상태나 체크박스 속성이 있으면 끝나지 않은 선행 항목이 있는 행에 ⛔를 붙입니다.')))
+    box.append(h('div', { class: 'faint pad hint' }, tt('속성: {pred}(선행) · {succ}(후행). 타임라인에서 막대 끝의 점을 끌어 다른 행에 놓으면 이어지고, 화살표를 누르면 끊깁니다. 선행 항목의 날짜가 바뀌면 후행 항목이 따라 옮겨집니다(실행 취소 한 번). 후행이 선행이 끝나기 전에 시작하면 화살표가 빨갛게 됩니다.', { pred: cfg.bp.name, succ: cfg.sp.name })
+      + (doneProp(dbp) ? '' : ' ' + tt('상태나 체크박스 속성이 있으면 끝나지 않은 선행 항목이 있는 행에 ⛔를 붙입니다.'))))
     box.append(hierOffBtns(dbId, 'deps'))
     return box
   }, { cls: 'wide' })
@@ -555,15 +555,15 @@ function depCascade(dbp, cfg, dd, delta, skip = null) {
     delta.set(id, ne - sq.e)
     moved++
   }
-  if (moved) { dbCacheClear(); toast(`종속성에 따라 ${moved}개 항목의 날짜를 옮겼습니다`, 2200) }
+  if (moved) { dbCacheClear(); toast(tt('종속성에 따라 {n}개 항목의 날짜를 옮겼습니다', { n: moved }), 2200) }
   return moved
 }
 /** 종속성 잇기: pred가 끝나야 succ를 시작한다. 겹치면(자동 이동이 켜져 있을 때) succ를 pred 다음으로 옮긴다. */
 function depLink(dbId, predId, succId) {
   const dbp = dbPageOf(dbId), cfg = dbp && depCfg(dbp), a = pageById(predId), b = pageById(succId)
   if (!cfg || !a || !b || a === b || a.parent !== dbId || b.parent !== dbId) return false
-  if (relIds(b, cfg.bp).includes(predId)) { toast('이미 이어져 있습니다'); return false }
-  if (depReaches(dbp, cfg, succId, predId)) { toast('순환하는 종속성은 만들 수 없습니다'); return false }
+  if (relIds(b, cfg.bp).includes(predId)) { toast(tt('이미 이어져 있습니다')); return false }
+  if (depReaches(dbp, cfg, succId, predId)) { toast(tt('순환하는 종속성은 만들 수 없습니다')); return false }
   dbCommit(() => {
     const d = dbPageOf(dbId), c = d && depCfg(d), x = pageById(predId), y = pageById(succId)
     if (!c || !x || !y) return
@@ -579,7 +579,7 @@ function depUnlink(dbId, predId, succId) {
     setRelation(y, c.bp, relIds(y, c.bp).filter((id) => id !== predId))
     y.updated = nowIso()
   })
-  toast('종속성을 끊었습니다 (Ctrl+Z로 되돌리기)', 1800)
+  toast(tt('종속성을 끊었습니다 (Ctrl+Z로 되돌리기)'), 1800)
 }
 /** 화살표 길: 선행 막대의 오른쪽 끝 → 후행 막대의 왼쪽 끝(직각으로 꺾는다) */
 function depPath(x1, y1, x2, y2) {
@@ -614,13 +614,13 @@ function depDecorate(dbp, view, inner, g) {
         if (!b || !nx) continue
         const sb = tlSpan(nx, g.dp, g.ep), bad = !!sa && !!sb && sb.s <= sa.e, path = depPath(a.x2, a.y, b.x1, b.y)
         const grp = sv('g', { class: 'tl-dep' + (bad ? ' bad' : ''), 'data-from': id, 'data-to': sid },
-          sv('title', null, `${row.title || '제목 없음'} → ${nx.title || '제목 없음'}` + (bad ? '\n후행 항목이 선행 항목이 끝나기 전에 시작합니다' : '') + (g.edit ? '\n눌러서 종속성 끊기' : '')),
+          sv('title', null, `${row.title || tt('제목 없음')} → ${nx.title || tt('제목 없음')}` + (bad ? '\n' + tt('후행 항목이 선행 항목이 끝나기 전에 시작합니다') : '') + (g.edit ? '\n' + tt('눌러서 종속성 끊기') : '')),
           sv('path', { class: 'hit', d: path }), sv('path', { class: 'ln', d: path }), sv('path', { class: 'hd', d: `M${Math.round(b.x1 * 10) / 10},${Math.round(b.y * 10) / 10}l-6,-4v8z` }))
         if (g.edit) grp.addEventListener('click', (e) => { e.stopPropagation(); depUnlink(dbId, id, sid) })
         svg.append(grp)
       }
       if (g.edit) {
-        const dot = h('i', { class: 'tl-dot', title: '끌어서 다른 행에 놓으면 종속성을 만듭니다 (이 항목 → 놓은 항목)', dataset: { row: id }, style: `left:${Math.round(a.x2 + 3)}px` })
+        const dot = h('i', { class: 'tl-dot', title: tt('끌어서 다른 행에 놓으면 종속성을 만듭니다 (이 항목 → 놓은 항목)'), dataset: { row: id }, style: `left:${Math.round(a.x2 + 3)}px` })
         dot.addEventListener('pointerdown', (e) => depDotDrag(e, dbId, id, inner, svg, a))
         a.bar.parentNode.append(dot)
       }

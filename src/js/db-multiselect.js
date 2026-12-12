@@ -9,7 +9,7 @@ function decorateDbBody(body, dbp, view, edit) {
     body.classList.add('selable')
     const head = body.querySelector('.db-thead')
     if (head) {
-      const all = h('input', { type: 'checkbox', title: '모두 선택', 'aria-label': '모두 선택' })
+      const all = h('input', { type: 'checkbox', title: tt('모두 선택'), 'aria-label': tt('모두 선택') })
       all.addEventListener('click', (e) => {
         e.stopPropagation()
         const ids = Array.from(body.querySelectorAll('.db-tr[data-row]')).map((r) => r.dataset.row)
@@ -22,7 +22,7 @@ function decorateDbBody(body, dbp, view, edit) {
       head.prepend(h('div', { class: 'db-gut db-ck' }, all))
     }
     for (const tr of body.querySelectorAll('.db-tr[data-row]')) {
-      const ck = h('input', { type: 'checkbox', title: '선택 (Shift+클릭: 범위)', 'aria-label': '행 선택' })
+      const ck = h('input', { type: 'checkbox', title: tt('선택 (Shift+클릭: 범위)'), 'aria-label': tt('행 선택') })
       ck.addEventListener('click', (e) => { e.stopPropagation(); toggleRowSel(tr, tr.dataset.row, e.shiftKey) })
       tr.prepend(h('div', { class: 'db-gut db-ck' }, ck))
     }
@@ -79,13 +79,13 @@ function updateSelBar() {
     if (selBar) { selBar.remove(); selBar = null }
     return
   }
-  if (!selBar) { selBar = h('div', { class: 'db-selbar', role: 'toolbar', 'aria-label': '선택한 행' }); document.body.append(selBar) }
+  if (!selBar) { selBar = h('div', { class: 'db-selbar', role: 'toolbar', 'aria-label': tt('선택한 행') }); document.body.append(selBar) }
   const btn = (label, onclick, cls, title) => h('button', { class: cls || null, type: 'button', title: title || null, onmousedown: (e) => e.preventDefault(), onclick }, label)
-  selBar.replaceChildren(h('span', { class: 'n' }, `${DBSEL.ids.size}개 선택됨`),
-    btn('속성 편집', (e) => openBulkEdit(e.currentTarget)),
-    btn('복제', duplicateSelRows),
-    btn('삭제', deleteSelRows, 'danger', 'Delete'),
-    btn('✕', clearRowSel, 'x', '선택 해제 (Esc)'))
+  selBar.replaceChildren(h('span', { class: 'n' }, tt('{n}개 선택됨', { n: DBSEL.ids.size })),
+    btn(tt('속성 편집'), (e) => openBulkEdit(e.currentTarget)),
+    btn(tt('복제'), duplicateSelRows),
+    btn(tt('삭제'), deleteSelRows, 'danger', 'Delete'),
+    btn('✕', clearRowSel, 'x', tt('선택 해제 (Esc)')))
 }
 function deleteSelRows() {
   const doomed = new Set()
@@ -119,7 +119,7 @@ function openBulkEdit(anchor) {
   if (!dbp) return
   const rect = anchor.getBoundingClientRect()
   closePop()
-  openMenu(rect, [{ section: `${DBSEL.ids.size}개 행의 속성 편집` }, ...dbp.db.props.filter(editableProp).map((p) => (
+  openMenu(rect, [{ section: tt('{n}개 행의 속성 편집', { n: DBSEL.ids.size }) }, ...dbp.db.props.filter(editableProp).map((p) => (
     { label: p.name, icon: (DB_TYPES[p.type] || {}).icon, action: () => openBulkValue(p.id, rect) }))], { keyboard: true })
 }
 function openBulkValue(propId, rect) {
@@ -140,7 +140,7 @@ function openBulkValue(propId, rect) {
   openPop({ getBoundingClientRect: () => rect }, () => {
     const p = P(), rows = selRows()
     if (!p || !rows.length) return null
-    const box = h('div', { class: 'bpop' }, h('div', { class: 'sec' }, `${p.name} — ${rows.length}개 행에 적용`))
+    const box = h('div', { class: 'bpop' }, h('div', { class: 'sec' }, tt('{prop} — {n}개 행에 적용', { prop: p.name, n: rows.length })))
     if (OPTION_TYPES.has(p.type)) {
       const multi = p.type === 'multi_select'
       const has = (r, id) => { const v = propVal(r, p); return multi ? Array.isArray(v) && v.includes(id) : v === id }
@@ -155,19 +155,19 @@ function openBulkValue(propId, rect) {
         list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => apply((row, q) => put(row, q, o.id, multi && n === rows.length), multi) },
           pill(o, p.type === 'status'), n === rows.length ? h('span', { class: 'ck' }, svgIcon('check')) : n ? h('span', { class: 'ck faint' }, '–') : null))
       }
-      box.append(list, textInput('새 옵션 이름을 입력하고 Enter', (name) => { if (name.trim()) apply((row, q) => put(row, q, optionByName(q, name, true).id, false), multi) }))
+      box.append(list, textInput(tt('새 옵션 이름을 입력하고 Enter'), (name) => { if (name.trim()) apply((row, q) => put(row, q, optionByName(q, name, true).id, false), multi) }))
     } else if (p.type === 'checkbox') {
-      box.append(popBtn('☑ 체크', () => apply((row, q) => setPropVal(row, q, true))), popBtn('☐ 체크 해제', () => apply((row, q) => setPropVal(row, q, false))))
+      box.append(popBtn(tt('☑ 체크'), () => apply((row, q) => setPropVal(row, q, true))), popBtn(tt('☐ 체크 해제'), () => apply((row, q) => setPropVal(row, q, false))))
     } else if (p.type === 'date') {
       // 시작만 넣으면 하루, 끝도 넣으면 기간('시작/끝'). 끝을 쓰려면 끝을 먼저 넣고 시작을 고른다(시작을 고르는 순간 적용된다)
-      const inp = h('input', { type: 'date', class: 'dq', 'aria-label': '날짜(시작)' }), end = h('input', { type: 'date', class: 'dq dq-end', 'aria-label': '끝 날짜(선택)', title: '끝 날짜(선택) — 기간으로 넣으려면 먼저 고르세요' })
+      const inp = h('input', { type: 'date', class: 'dq', 'aria-label': tt('날짜(시작)') }), end = h('input', { type: 'date', class: 'dq dq-end', 'aria-label': tt('끝 날짜(선택)'), title: tt('끝 날짜(선택) — 기간으로 넣으려면 먼저 고르세요') })
       const put = () => { if (inp.value) apply((row, q) => setPropVal(row, q, inp.value + (end.value && end.value > inp.value ? '/' + end.value : ''))) }
       inp.addEventListener('change', put)
-      box.append(inp, h('label', { class: 'row to' }, h('span', { class: 'lb' }, '끝(선택)'), end, popBtn('기간 적용', put)), popBtn('오늘', () => apply((row, q) => setPropVal(row, q, ymd(new Date())))))
+      box.append(inp, h('label', { class: 'row to' }, h('span', { class: 'lb' }, tt('끝(선택)')), end, popBtn(tt('기간 적용'), put)), popBtn(tt('오늘'), () => apply((row, q) => setPropVal(row, q, ymd(new Date())))))
     } else {
-      box.append(textInput('값을 입력하고 Enter', (val) => apply((row, q) => setPropVal(row, q, q.type === 'title' ? val : fromText(q, val)))))
+      box.append(textInput(tt('값을 입력하고 Enter'), (val) => apply((row, q) => setPropVal(row, q, q.type === 'title' ? val : fromText(q, val)))))
     }
-    if (p.type !== 'checkbox') box.append(h('div', { class: 'acts' }, popBtn('값 비우기', () => apply((row, q) => setPropVal(row, q, q.type === 'title' ? '' : null)))))
+    if (p.type !== 'checkbox') box.append(h('div', { class: 'acts' }, popBtn(tt('값 비우기'), () => apply((row, q) => setPropVal(row, q, q.type === 'title' ? '' : null)))))
     return box
   }, { focus: '.pq, .dq' })
 }

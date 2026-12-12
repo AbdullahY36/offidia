@@ -7,33 +7,34 @@
 //  - 행 순서 = 문서 pages 배열에서의 순서(정렬이 없으면 이 순서로 보인다). 행 본문은 보통 페이지처럼 blocks.
 //  - 인라인 DB = 블록 { type: 'database', db: DB 페이지 id }. 그 DB 페이지의 parent는 블록이 있는 페이지.
 //  보기 상태(지금 보기, 검색어, 캘린더 달)는 문서에 넣지 않는다(바꿔도 파일이 바뀌지 않게).
-const DB_TYPES = {
-  title: { label: '제목', icon: 'type' }, text: { label: '텍스트', icon: 'text' }, number: { label: '숫자', icon: 'hash' },
-  select: { label: '선택', icon: 'circle-chevron-down' }, multi_select: { label: '다중 선택', icon: 'list' }, status: { label: '상태', icon: 'circle-dot-dashed' },
-  date: { label: '날짜', icon: 'calendar' }, checkbox: { label: '체크박스', icon: 'square-check' }, url: { label: 'URL', icon: 'link' },
-  email: { label: '이메일', icon: 'at-sign' }, phone: { label: '전화번호', icon: 'phone' },
-  created_time: { label: '생성 일시', icon: 'clock' }, last_edited_time: { label: '최종 편집 일시', icon: 'clock-arrow-up' },
-  formula: { label: '수식', icon: 'sigma' }, relation: { label: '관계형', icon: 'arrow-up-right' }, rollup: { label: '롤업', icon: 'search' },
-  files: { label: '파일과 미디어', icon: 'paperclip' }, button: { label: '버튼', icon: 'mouse-pointer-click' }, unique_id: { label: 'ID', icon: 'fingerprint' },
+const DB_TYPES = { // label: 화면 이름(지금 언어). 저장 값은 키(type)다(label은 새 속성의 기본 이름으로만 쓰인다).
+  title: { label: tt('제목'), icon: 'type' }, text: { label: tt('텍스트'), icon: 'text' }, number: { label: tt('숫자'), icon: 'hash' },
+  select: { label: tt('선택'), icon: 'circle-chevron-down' }, multi_select: { label: tt('다중 선택'), icon: 'list' }, status: { label: tt('상태'), icon: 'circle-dot-dashed' },
+  date: { label: tt('날짜'), icon: 'calendar' }, checkbox: { label: tt('체크박스'), icon: 'square-check' }, url: { label: 'URL', icon: 'link' },
+  email: { label: tt('이메일'), icon: 'at-sign' }, phone: { label: tt('전화번호'), icon: 'phone' },
+  created_time: { label: tt('생성 일시'), icon: 'clock' }, last_edited_time: { label: tt('최종 편집 일시'), icon: 'clock-arrow-up' },
+  formula: { label: tt('수식'), icon: 'sigma' }, relation: { label: tt('관계형'), icon: 'arrow-up-right' }, rollup: { label: tt('롤업'), icon: 'search' },
+  files: { label: tt('파일과 미디어'), icon: 'paperclip' }, button: { label: tt('버튼'), icon: 'mouse-pointer-click' }, unique_id: { label: 'ID', icon: 'fingerprint' },
 }
 const OPTION_TYPES = new Set(['select', 'multi_select', 'status'])
 // 칸에서 직접 고칠 수 없는 유형. 수식·롤업·버튼은 저장된 값이 없고(계산), ID는 행을 만들 때 매긴다.
 const READONLY_TYPES = new Set(['created_time', 'last_edited_time', 'formula', 'rollup', 'button', 'unique_id'])
-const STATUS_GROUPS = { todo: '할 일', doing: '진행 중', done: '완료' }
+const STATUS_GROUPS = { todo: tt('할 일'), doing: tt('진행 중'), done: tt('완료') } // 키(todo·doing·done)가 저장 값, 값은 화면 이름
 const statusGroup = (o) => (o && STATUS_GROUPS[o.group] ? o.group : 'todo')
-const ROLLUP_CALCS = { show: '원본 표시', show_unique: '고유한 값 표시', count: '모두 세기', count_values: '값 세기', unique: '고유한 값 세기',
-  empty: '빈 값 세기', not_empty: '비어 있지 않은 값 세기', percent_empty: '빈 값 비율', percent_not_empty: '비어 있지 않은 값 비율',
-  sum: '합계', avg: '평균', median: '중앙값', min: '최소', max: '최대', range: '범위',
-  checked: '체크됨', unchecked: '체크 안 됨', percent_checked: '체크됨 비율', percent_unchecked: '체크 안 됨 비율',
-  earliest: '가장 이른 날짜', latest: '가장 늦은 날짜', date_range: '날짜 범위(일)' }
+const ROLLUP_CALCS = { show: tt('원본 표시'), show_unique: tt('고유한 값 표시'), count: tt('모두 세기'), count_values: tt('값 세기'), unique: tt('고유한 값 세기'),
+  empty: tt('빈 값 세기'), not_empty: tt('비어 있지 않은 값 세기'), percent_empty: tt('빈 값 비율'), percent_not_empty: tt('비어 있지 않은 값 비율'),
+  sum: tt('합계'), avg: tt('평균'), median: tt('중앙값'), min: tt('최소'), max: tt('최대'), range: tt('범위'),
+  checked: tt('체크됨'), unchecked: tt('체크 안 됨'), percent_checked: tt('체크됨 비율'), percent_unchecked: tt('체크 안 됨 비율'),
+  earliest: tt('가장 이른 날짜'), latest: tt('가장 늦은 날짜'), date_range: tt('날짜 범위(일)') }
 /** 속성 종류 아이콘(SVG) */
 const typeIcon = (t) => svgIcon((DB_TYPES[t] || {}).icon || 'text')
-const VIEW_TYPES = { table: { label: '표', icon: 'table' }, board: { label: '보드', icon: 'square-kanban' }, list: { label: '목록', icon: 'list' },
-  gallery: { label: '갤러리', icon: 'layout-grid' }, calendar: { label: '캘린더', icon: 'calendar-days' } }
-const NUM_FORMATS = { number: '숫자', comma: '쉼표 숫자', percent: '퍼센트', won: '원 (₩)', dollar: '달러 ($)' }
+const VIEW_TYPES = { table: { label: tt('표'), icon: 'table' }, board: { label: tt('보드'), icon: 'square-kanban' }, list: { label: tt('목록'), icon: 'list' },
+  gallery: { label: tt('갤러리'), icon: 'layout-grid' }, calendar: { label: tt('캘린더'), icon: 'calendar-days' } }
+const NUM_FORMATS = { number: tt('숫자'), comma: tt('쉼표 숫자'), percent: tt('퍼센트'), won: tt('원 (₩)'), dollar: tt('달러 ($)') }
 const OPT_COLORS = ['default', ...COLOR_NAMES]
-const optColorLabel = (c) => (c === 'default' ? '기본' : COLOR_LABEL[c] || c)
-const statusDefault = () => [{ id: uid('o'), name: '시작 전', color: 'default', group: 'todo' }, { id: uid('o'), name: '진행 중', color: 'blue', group: 'doing' }, { id: uid('o'), name: '완료', color: 'green', group: 'done' }]
+const optColorLabel = (c) => (c === 'default' ? tt('기본') : COLOR_LABEL[c] || c)
+// 새 속성·옵션의 기본 이름은 만들 때의 화면 언어로 짓는다. 코드는 속성·옵션을 이름이 아니라 id·type·group으로 찾는다.
+const statusDefault = () => [{ id: uid('o'), name: tt('시작 전'), color: 'default', group: 'todo' }, { id: uid('o'), name: tt('진행 중'), color: 'blue', group: 'doing' }, { id: uid('o'), name: tt('완료'), color: 'green', group: 'done' }]
 /** 상태 옵션에 그룹이 하나도 없으면(1.3.0 문서) 자리로 정한다: 첫째 = 할 일, 마지막 = 완료, 사이 = 진행 중. */
 function fixStatusGroups(options) {
   const any = options.some((o) => STATUS_GROUPS[o.group])
@@ -68,7 +69,7 @@ function normalizeDb(raw) {
     normalizePropExtra(out, p)
     return out
   })
-  if (!hasTitle) props.unshift({ id: 'title', name: '이름', type: 'title' })
+  if (!hasTitle) props.unshift({ id: 'title', name: tt('이름'), type: 'title' })
   else props.sort((a, b) => (a.type === 'title' ? -1 : b.type === 'title' ? 1 : 0))
   const ids = new Set(props.map((p) => p.id))
   const vseen = new Set()
@@ -111,12 +112,12 @@ function makeView(type, props, id = uid('v')) {
 function ensureViewDeps(db, v) {
   if (v.type === 'board' && !db.props.some((p) => p.id === v.group)) {
     let g = db.props.find((p) => p.type === 'status') || db.props.find((p) => p.type === 'select')
-    if (!g) { g = { id: uid('c'), name: '상태', type: 'status', options: statusDefault() }; db.props.push(g) }
+    if (!g) { g = { id: uid('c'), name: tt('상태'), type: 'status', options: statusDefault() }; db.props.push(g) }
     v.group = g.id
   }
   if (v.type === 'calendar' && !db.props.some((p) => p.id === v.date && p.type === 'date')) {
     let d = db.props.find((p) => p.type === 'date')
-    if (!d) { d = { id: uid('c'), name: '날짜', type: 'date' }; db.props.push(d) }
+    if (!d) { d = { id: uid('c'), name: tt('날짜'), type: 'date' }; db.props.push(d) }
     v.date = d.id
   }
   ensureViewDepsExtra(db, v)
@@ -126,11 +127,11 @@ function ensureViewDeps(db, v) {
 function createDbPages(parent, viewType = 'table', title = '') {
   const page = newPage(title, parent)
   page.blocks = []
-  const props = [{ id: 'title', name: '이름', type: 'title' }]
-  if (viewType === 'board') props.push({ id: uid('c'), name: '상태', type: 'status', options: statusDefault() })
-  else if (viewType === 'calendar') props.push({ id: uid('c'), name: '날짜', type: 'date' })
+  const props = [{ id: 'title', name: tt('이름'), type: 'title' }]
+  if (viewType === 'board') props.push({ id: uid('c'), name: tt('상태'), type: 'status', options: statusDefault() })
+  else if (viewType === 'calendar') props.push({ id: uid('c'), name: tt('날짜'), type: 'date' })
   else if (DB_SEED_PROPS[viewType]) props.push(...DB_SEED_PROPS[viewType]())
-  else props.push({ id: uid('c'), name: '태그', type: 'multi_select', options: [] })
+  else props.push({ id: uid('c'), name: tt('태그'), type: 'multi_select', options: [] })
   page.db = normalizeDb({ props, views: [makeView(viewType, props)] })
   const rows = viewType === 'table' || viewType === 'list' ? [0, 1, 2].map(() => newRowPage(page.id)) : []
   return [page, ...rows]

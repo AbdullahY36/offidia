@@ -1,11 +1,12 @@
 // ---- 필터·정렬 ----------------------------------------------------------------
+// [연산 id(저장 값), 화면 이름]. 화면 이름은 필터 맥락('filter::')으로 옮긴다.
 const FILTER_OPS = {
-  text: [['contains', '포함'], ['not_contains', '포함하지 않음'], ['is', '같음'], ['is_not', '같지 않음'], ['starts', '시작'], ['empty', '비어 있음'], ['not_empty', '비어 있지 않음']],
-  number: [['eq', '='], ['ne', '≠'], ['gt', '>'], ['lt', '<'], ['ge', '≥'], ['le', '≤'], ['empty', '비어 있음'], ['not_empty', '비어 있지 않음']],
-  option: [['is', '같음'], ['is_not', '같지 않음'], ['empty', '비어 있음'], ['not_empty', '비어 있지 않음']],
-  multi: [['has', '포함'], ['has_not', '포함하지 않음'], ['empty', '비어 있음'], ['not_empty', '비어 있지 않음']],
-  date: [['is', '같음'], ['before', '이전'], ['after', '이후'], ['on_before', '같거나 이전'], ['on_after', '같거나 이후'], ['empty', '비어 있음'], ['not_empty', '비어 있지 않음']],
-  checkbox: [['checked', '체크됨'], ['unchecked', '체크 안 됨']],
+  text: [['contains', tt('포함', null, 'filter')], ['not_contains', tt('포함하지 않음', null, 'filter')], ['is', tt('같음', null, 'filter')], ['is_not', tt('같지 않음', null, 'filter')], ['starts', tt('시작', null, 'filter')], ['empty', tt('비어 있음', null, 'filter')], ['not_empty', tt('비어 있지 않음', null, 'filter')]],
+  number: [['eq', '='], ['ne', '≠'], ['gt', '>'], ['lt', '<'], ['ge', '≥'], ['le', '≤'], ['empty', tt('비어 있음', null, 'filter')], ['not_empty', tt('비어 있지 않음', null, 'filter')]],
+  option: [['is', tt('같음', null, 'filter')], ['is_not', tt('같지 않음', null, 'filter')], ['empty', tt('비어 있음', null, 'filter')], ['not_empty', tt('비어 있지 않음', null, 'filter')]],
+  multi: [['has', tt('포함', null, 'filter')], ['has_not', tt('포함하지 않음', null, 'filter')], ['empty', tt('비어 있음', null, 'filter')], ['not_empty', tt('비어 있지 않음', null, 'filter')]],
+  date: [['is', tt('같음', null, 'filter')], ['before', tt('이전', null, 'filter')], ['after', tt('이후', null, 'filter')], ['on_before', tt('같거나 이전', null, 'filter')], ['on_after', tt('같거나 이후', null, 'filter')], ['empty', tt('비어 있음', null, 'filter')], ['not_empty', tt('비어 있지 않음', null, 'filter')]],
+  checkbox: [['checked', tt('체크됨', null, 'filter')], ['unchecked', tt('체크 안 됨', null, 'filter')]],
 }
 const NO_VALUE_OPS = new Set(['empty', 'not_empty', 'checked', 'unchecked'])
 /** 필터 연산의 종류. 속성(권장 — 수식·롤업의 결과 유형을 푼다)이나 유형 이름을 받는다. */
@@ -64,7 +65,7 @@ function cmpKeys(a, b, desc) {
   if (a === null && b === null) return 0
   if (a === null) return 1 // 빈 값은 방향과 상관없이 맨 뒤
   if (b === null) return -1
-  const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'ko', { numeric: true })
+  const c = typeof a === 'number' && typeof b === 'number' ? a - b : cmpText(a, b)
   return desc ? -c : c
 }
 function viewRows(dbp, view, query = '') {
@@ -135,14 +136,14 @@ const filterPrune = (items, keep) => items.filter((n) => { if (!isFilterGroup(n)
 function filterNodeText(dbp, n) {
   if (isFilterGroup(n)) {
     const parts = n.items.map((x) => filterNodeText(dbp, x)).filter(Boolean)
-    return parts.length ? `(${parts.join(n.group === 'or' ? ' 또는 ' : ' 그리고 ')})` : ''
+    return parts.length ? `(${parts.join(' ' + (n.group === 'or' ? tt('또는', null, 'filterJoin') : tt('그리고', null, 'filterJoin')) + ' ')})` : ''
   }
   const p = propById(dbp, n.prop)
   if (!p || !filterActive(n)) return ''
   let val = ''
   if (!NO_VALUE_OPS.has(n.op)) {
     if (OPTION_TYPES.has(p.type)) val = (optOf(p, n.value) || {}).name || ''
-    else if (opKind(p) === 'date') val = n.value === 'today' ? '오늘' : fmtDate(n.value)
+    else if (opKind(p) === 'date') val = n.value === 'today' ? tt('오늘') : fmtDate(n.value)
     else val = String(n.value ?? '')
   }
   return `${p.name}: ${opLabel(p, n.op)}${val ? ' ' + val : ''}`
@@ -154,7 +155,7 @@ function filterGroupChips(dbp, view, edit, box) {
     const t = isFilterGroup(n) ? filterNodeText(dbp, n) : ''
     if (t) box.append(h('button', { class: 'db-chip grp', disabled: !edit, title: t, onclick: open }, t))
   }
-  if (view.filterOp === 'or' && view.filters.length > 1) box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: open }, '필터 중 하나라도 만족(또는)'))
+  if (view.filterOp === 'or' && view.filters.length > 1) box.append(h('button', { class: 'db-chip', disabled: !edit, onclick: open }, tt('필터 중 하나라도 만족(또는)')))
 }
 /** 필터 편집기의 한 단계(재귀). path = 이 묶음의 위치 */
 function filterListEl(dbId, viewId, path) {
@@ -167,27 +168,27 @@ function filterListEl(dbId, viewId, path) {
   const el = h('div', { class: 'flist' })
   items.forEach((n, i) => {
     const at = [...path, i]
-    const lead = h('span', { class: 'fj' }, i === 0 ? '조건' : i === 1 ? popSel([['and', '그리고'], ['or', '또는']], op, setOp) : op === 'or' ? '또는' : '그리고')
-    const del = tip(popBtn('×', () => popCommit(() => { filterList(V(), path).splice(i, 1) }), 'x'), '삭제')
+    const lead = h('span', { class: 'fj' }, i === 0 ? tt('조건', null, 'filter') : i === 1 ? popSel([['and', tt('그리고')], ['or', tt('또는')]], op, setOp) : op === 'or' ? tt('또는') : tt('그리고'))
+    const del = tip(popBtn('×', () => popCommit(() => { filterList(V(), path).splice(i, 1) }), 'x'), tt('삭제'))
     if (isFilterGroup(n)) {
       el.append(h('div', { class: 'fnode' }, lead, h('div', { class: 'fgrp' }, filterListEl(dbId, viewId, at)),
-        tip(popBtn('풀기', () => popCommit(() => { const list = filterList(V(), path); list.splice(i, 1, ...list[i].items) }), 'x'), '묶음을 풀어 조건들로 바꾸기'), del))
+        tip(popBtn(tt('풀기'), () => popCommit(() => { const list = filterList(V(), path); list.splice(i, 1, ...list[i].items) }), 'x'), tt('묶음을 풀어 조건들로 바꾸기')), del))
       return
     }
     const p = propById(dbp, n.prop)
-    if (!p) { el.append(h('div', { class: 'fnode' }, lead, h('div', { class: 'fcond faint' }, '(없는 속성)'), del)); return }
+    if (!p) { el.append(h('div', { class: 'fnode' }, lead, h('div', { class: 'fcond faint' }, tt('(없는 속성)')), del)); return }
     const propSel = popSel(dbp.db.props.map((x) => [x.id, x.name, DB_TYPES[x.type].icon]), n.prop, (pid) => popCommit(() => {
       const np = propById(dbPageOf(dbId), pid)
       filterList(V(), path)[i] = { prop: pid, op: FILTER_OPS[opKind(np)][0][0], value: '' }
     }))
     const opSel = popSel(FILTER_OPS[opKind(p)], n.op, (o) => popCommit(() => { filterAt(V(), at).op = o }))
     el.append(h('div', { class: 'fnode' }, lead, h('div', { class: 'fcond' }, propSel, opSel, filterValueControl(dbId, viewId, at, p, n)),
-      canNest && tip(popBtn('⊞', () => popCommit(() => { const list = filterList(V(), path); list[i] = { group: op === 'or' ? 'and' : 'or', items: [list[i]] } }), 'x'), '필터 그룹으로 바꾸기'), del))
+      canNest && tip(popBtn('⊞', () => popCommit(() => { const list = filterList(V(), path); list[i] = { group: op === 'or' ? 'and' : 'or', items: [list[i]] } }), 'x'), tt('필터 그룹으로 바꾸기')), del))
   })
   const fresh = () => ({ prop: 'title', op: 'contains', value: '' })
   el.append(h('div', { class: 'fadd' },
-    popBtn('+ 필터 추가', () => popCommit(() => { filterList(V(), path).push(fresh()) }), 'wide'),
-    canNest && popBtn('+ 필터 그룹 추가', () => popCommit(() => { filterList(V(), path).push({ group: op === 'or' ? 'and' : 'or', items: [fresh()] }) }), 'wide')))
+    popBtn(tt('+ 필터 추가'), () => popCommit(() => { filterList(V(), path).push(fresh()) }), 'wide'),
+    canNest && popBtn(tt('+ 필터 그룹 추가'), () => popCommit(() => { filterList(V(), path).push({ group: op === 'or' ? 'and' : 'or', items: [fresh()] }) }), 'wide')))
   return el
 }
 

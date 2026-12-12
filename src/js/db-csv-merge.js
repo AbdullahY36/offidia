@@ -16,7 +16,7 @@ const csvKeyOfRow = (row, p) => {
 async function mergeCsv(dbId, text) {
   const table = parseCsv(text), dbp0 = dbPageOf(dbId)
   if (!dbp0 || dbLockGuard(dbId)) return
-  if (table.length < 2) { toast('합칠 행이 없습니다 (첫 줄은 속성 이름이어야 합니다)'); return }
+  if (table.length < 2) { toast(tt('합칠 행이 없습니다 (첫 줄은 속성 이름이어야 합니다)')); return }
   const [head, ...body] = table
   const targets = dbp0.db.props.filter((p) => p.type === 'title' || editableProp(p))
   // 자동 매칭: 이름이 같은 속성 → (제목이 아직 안 잡혔으면) 이름/Name/제목/Title 열 → 나머지는 새 속성
@@ -45,8 +45,8 @@ async function mergeCsv(dbId, text) {
     const pl = plan(), keys = keyChoices()
     const rows = head.map((name, ci) => {
       const sample = body.map((r) => str(r[ci]).trim()).find(Boolean) || ''
-      const sel = popSel([['', '— 무시 —'], ['+', '새 속성으로 만들기', 'plus'], ...targets.map((p) => [p.id, p.name, (DB_TYPES[p.type] || {}).icon])], st.map[ci], (v) => { st.map[ci] = v; paint() })
-      return h('div', { class: 'mrow' }, h('div', { class: 'col' }, h('b', null, name.trim() || `열 ${ci + 1}`), sample ? h('small', null, sample) : null), h('span', { class: 'ar' }, svgIcon('arrow-right')), sel)
+      const sel = popSel([['', tt('— 무시 —')], ['+', tt('새 속성으로 만들기'), 'plus'], ...targets.map((p) => [p.id, p.name, (DB_TYPES[p.type] || {}).icon])], st.map[ci], (v) => { st.map[ci] = v; paint() })
+      return h('div', { class: 'mrow' }, h('div', { class: 'col' }, h('b', null, name.trim() || tt('열 {n}', { n: ci + 1 })), sample ? h('small', null, sample) : null), h('span', { class: 'ar' }, svgIcon('arrow-right')), sel)
     })
     const radio = (val, label) => {
       const r = h('input', { type: 'radio', name: 'csvm-mode' })
@@ -56,17 +56,17 @@ async function mergeCsv(dbId, text) {
     }
     const dup = st.map.some((m, i) => m && m !== '+' && st.map.indexOf(m) !== i)
     box.replaceChildren(...[
-      h('div', { class: 'sec' }, `열 → 속성 (${body.length}개 행)`), h('div', { class: 'map' }, rows),
-      dup ? h('div', { class: 'warn' }, '같은 속성에 여러 열이 연결되어 있습니다. 뒤쪽 열의 값이 남습니다.') : null,
-      h('div', { class: 'sec' }, '방식'),
-      radio('append', '행 추가만'),
-      radio('upsert', ['키 속성이 같은 행은 갱신하고, 없으면 추가 ', keys.length ? popSel(keys.map((p) => [p.id, p.name]), pl.kp ? pl.kp.id : '', (v) => { st.key = v; st.mode = 'upsert'; paint() }) : h('span', { class: 'faint' }, '(연결된 기존 속성이 없어 모두 추가됩니다)')]),
-      h('div', { class: 'sum' }, `추가 ${pl.add}개 · 갱신 ${pl.update}개`, pl.fresh ? ` · 새 속성 ${pl.fresh}개` : '', pl.skipped ? ` · 무시하는 열 ${pl.skipped}개` : ''),
-      h('div', { class: 'faint note' }, '갱신할 때 CSV의 빈 칸은 기존 값을 지우지 않습니다. 선택 속성에 없는 옵션은 자동으로 추가됩니다.'),
+      h('div', { class: 'sec' }, tt('열 → 속성 ({n}개 행)', { n: body.length })), h('div', { class: 'map' }, rows),
+      dup ? h('div', { class: 'warn' }, tt('같은 속성에 여러 열이 연결되어 있습니다. 뒤쪽 열의 값이 남습니다.')) : null,
+      h('div', { class: 'sec' }, tt('방식')),
+      radio('append', tt('행 추가만')),
+      radio('upsert', [tt('키 속성이 같은 행은 갱신하고, 없으면 추가') + ' ', keys.length ? popSel(keys.map((p) => [p.id, p.name]), pl.kp ? pl.kp.id : '', (v) => { st.key = v; st.mode = 'upsert'; paint() }) : h('span', { class: 'faint' }, tt('(연결된 기존 속성이 없어 모두 추가됩니다)'))]),
+      h('div', { class: 'sum' }, tt('추가 {add}개 · 갱신 {update}개', { add: pl.add, update: pl.update }), pl.fresh ? ' · ' + tt('새 속성 {n}개', { n: pl.fresh }) : '', pl.skipped ? ' · ' + tt('무시하는 열 {n}개', { n: pl.skipped }) : ''),
+      h('div', { class: 'faint note' }, tt('갱신할 때 CSV의 빈 칸은 기존 값을 지우지 않습니다. 선택 속성에 없는 옵션은 자동으로 추가됩니다.')),
     ].filter(Boolean))
   }
   paint()
-  const ok = await modal({ title: 'CSV 합치기', body: box, actions: [{ label: '취소' }, { label: '적용', value: true, primary: true }] })
+  const ok = await modal({ title: tt('CSV 합치기'), body: box, actions: [{ label: tt('취소') }, { label: tt('적용'), value: true, primary: true }] })
   if (!ok) return
   const pl = plan()
   let add = 0, update = 0
@@ -76,7 +76,7 @@ async function mergeCsv(dbId, text) {
     const cols = st.map.map((m, ci) => {
       if (!m) return null
       if (m !== '+') return propById(dbp, m) || null
-      const p = { id: uid('c'), name: head[ci].trim() || `열 ${ci + 1}`, type: inferType(body.map((r) => r[ci] ?? '')) }
+      const p = { id: uid('c'), name: head[ci].trim() || tt('열 {n}', { n: ci + 1 }), type: inferType(body.map((r) => r[ci] ?? '')) }
       if (OPTION_TYPES.has(p.type)) p.options = []
       if (p.type === 'number') p.format = 'number'
       dbp.db.props.push(p)
@@ -106,6 +106,6 @@ async function mergeCsv(dbId, text) {
       })
     }
   })
-  toast(`CSV를 합쳤습니다: 추가 ${add}개 · 갱신 ${update}개 (Ctrl+Z로 되돌리기)`)
+  toast(tt('CSV를 합쳤습니다: 추가 {add}개 · 갱신 {update}개 (Ctrl+Z로 되돌리기)', { add, update }))
 }
 

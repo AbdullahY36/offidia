@@ -30,7 +30,7 @@ function frontMatter(text) {
   return { body: text.slice(m[0].length), yaml: m[1], title: t ? t[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '' }
 }
 function importProgress(title) {
-  const msg = h('p', null, '준비 중…'), fill = h('i')
+  const msg = h('p', null, tt('준비 중…')), fill = h('i')
   const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, title), msg, h('div', { class: 'x-bar' }, fill)))
   document.body.append(back)
   let last = 0
@@ -123,18 +123,18 @@ async function importReadTree(entries, o, prog, R) {
     if (!files.has(name)) { files.set(name, en); lower.set(name.toLowerCase(), en) }
   }
   const nodes = new Map()
-  const titleOf = (key) => key.split('/').pop().replace(/\s+[0-9a-f]{32}$/i, '').trim() || '제목 없음'
+  const titleOf = (key) => key.split('/').pop().replace(/\s+[0-9a-f]{32}$/i, '').trim() || tt('제목 없음')
   const rank = { csv: 3, md: 2, html: 1 }
   for (const [path, en] of files) {
     const ext = extOf(path)
     const kind = /^(md|markdown|txt)$/.test(ext) ? 'md' : /^html?$/.test(ext) ? 'html' : /^(csv|tsv)$/.test(ext) ? 'csv' : ''
-    if (!kind) { if (!IMG_EXT[ext]) R.skipped.push(`${path} — 지원하지 않는 형식`); continue }
+    if (!kind) { if (!IMG_EXT[ext]) R.skipped.push(tt('{path} — 지원하지 않는 형식', { path })); continue }
     let key = stemOf(path), all = false
     // 노션은 DB마다 "이름.csv"(지금 보기)와 "이름_all.csv"(전체)를 함께 준다 → 전체 쪽을 쓴다
     if (kind === 'csv' && /_all$/i.test(key) && (/[0-9a-f]{32}_all$/i.test(key) || files.has(key.slice(0, -4) + '.' + ext))) { all = true; key = key.slice(0, -4) }
     const old = nodes.get(key)
     if (old && (rank[old.kind] > rank[kind] || (old.kind === kind && !(all && !old.all)))) {
-      if (!(old.kind === 'csv' && kind !== 'html')) R.skipped.push(`${path} — 같은 이름의 페이지가 이미 있습니다`)
+      if (!(old.kind === 'csv' && kind !== 'html')) R.skipped.push(tt('{path} — 같은 이름의 페이지가 이미 있습니다', { path }))
       continue
     }
     nodes.set(key, { key, kind, ext, all, path, en, title: titleOf(key), dir: dirOf(path), blocks: [], order: [] })
@@ -165,17 +165,17 @@ async function importReadTree(entries, o, prog, R) {
   for (const nd of list) {
     n++
     if (nd.kind === 'folder') continue
-    await prog.set(`${nd.title} 읽는 중… (${n}/${list.length})`, 0.15 + 0.5 * n / list.length)
+    await prog.set(tt('{title} 읽는 중… ({done}/{total})', { title: nd.title, done: n, total: list.length }), 0.15 + 0.5 * n / list.length)
     try {
       const text = decodeText(await nd.en.bytes())
       if (nd.kind === 'md') importReadMd(nd, text, o, nodes.get(dirOf(nd.key)))
       else if (nd.kind === 'html') {
-        if (nd.key === prefix + 'index' && nodes.size > 1 && !/class="[^"]*page-body/.test(text) && /<a\s[^>]*href="[^"]+\.html"/i.test(text)) { nodes.delete(nd.key); R.skipped.push(`${nd.path} — 목차 파일`); continue }
+        if (nd.key === prefix + 'index' && nodes.size > 1 && !/class="[^"]*page-body/.test(text) && /<a\s[^>]*href="[^"]+\.html"/i.test(text)) { nodes.delete(nd.key); R.skipped.push(tt('{path} — 목차 파일', { path: nd.path })); continue }
         importReadHtml(nd, text)
       } else nd.csv = text
       if (nd.kind === 'csv') { nd.kind = 'db'; nd.blocks = []; const head = parseCsv(nd.csv)[0] || []; nd.heads = new Set(head.map((x) => x.trim())) }
     } catch (err) {
-      R.skipped.push(`${nd.path} — 읽지 못했습니다 (${err && err.message ? err.message : err})`)
+      R.skipped.push(tt('{path} — 읽지 못했습니다 ({error})', { path: nd.path, error: err && err.message ? err.message : err }))
       nd.kind = 'folder'
       nd.blocks = []
     }
@@ -191,10 +191,10 @@ async function importReadTree(entries, o, prog, R) {
   for (const nd of nodes.values()) for (const b of nd.blocks) if (b.type === 'image' && str(b.src).startsWith(IMPORT_IMG)) want.set(decodeURIComponent(b.src.slice(IMPORT_IMG.length)), '')
   let k = 0
   for (const path of want.keys()) {
-    await prog.set(`이미지 담는 중… (${++k}/${want.size})`, 0.65 + 0.25 * k / want.size)
+    await prog.set(tt('이미지 담는 중… ({done}/{total})', { done: ++k, total: want.size }), 0.65 + 0.25 * k / want.size)
     const en = files.get(path) || lower.get(path.toLowerCase()), type = IMG_EXT[extOf(path)]
-    if (!en || !type) { R.skipped.push(`${path} — 이미지 파일이 묶음에 없습니다`); continue }
-    try { want.set(path, await fileToAsset(new Blob([await en.bytes()], { type }))); R.images++ } catch { R.skipped.push(`${path} — 이미지를 읽지 못했습니다`) }
+    if (!en || !type) { R.skipped.push(tt('{path} — 이미지 파일이 묶음에 없습니다', { path })); continue }
+    try { want.set(path, await fileToAsset(new Blob([await en.bytes()], { type }))); R.images++ } catch { R.skipped.push(tt('{path} — 이미지를 읽지 못했습니다', { path })) }
   }
   for (const nd of nodes.values()) {
     for (const b of nd.blocks) {
@@ -294,10 +294,10 @@ async function importApply(tree, docs, o, R) {
   try {
     for (const nd of nodes) { nd.parent = tree.nodes.get(dirOf(nd.key)) || null; nd.kids = [] }
     for (const nd of nodes) if (nd.parent) nd.parent.kids.push(nd)
-    for (const nd of nodes) if (nd.kind === 'db' && nd.parent && nd.parent.kind === 'db') { nd.kind = 'folder'; R.skipped.push(`${nd.path} — 데이터베이스 안의 데이터베이스는 행으로만 가져왔습니다`) }
+    for (const nd of nodes) if (nd.kind === 'db' && nd.parent && nd.parent.kind === 'db') { nd.kind = 'folder'; R.skipped.push(tt('{path} — 데이터베이스 안의 데이터베이스는 행으로만 가져왔습니다', { path: nd.path })) }
     const sortKids = (list, order) => list.sort((a, b) => {
       const x = order.indexOf(a.key), y = order.indexOf(b.key)
-      return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y) || a.title.localeCompare(b.title, 'ko', { numeric: true })
+      return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y) || cmpText(a.title, b.title)
     })
     const roots = sortKids(nodes.filter((nd) => !nd.parent), [])
     // 1) 행이 아닌 노드마다 페이지를 만든다(행은 CSV를 넣을 때 생긴다)
@@ -362,7 +362,7 @@ async function importApply(tree, docs, o, R) {
             const m = INERT.createElement('a')
             m.setAttribute('href', '#p/' + t.id)
             m.setAttribute('data-page', t.id)
-            m.textContent = t.page.title || '제목 없음'
+            m.textContent = t.page.title || tt('제목 없음')
             a.replaceWith(m)
           }
           b[f] = d.innerHTML
@@ -403,64 +403,64 @@ async function importApply(tree, docs, o, R) {
 async function importFiles(files, opt = {}) {
   files = Array.from(files || [])
   if (!files.length) return null
-  if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast('가져오려면 편집 모드로 바꾸세요'); return null } }
+  if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return null } }
   const target = pageById(opt.parent)
   const o = { parent: target && !target.db ? target.id : null, frontmatter: !!opt.frontmatter }
   const R = { pages: 0, dbs: 0, rows: 0, images: 0, skipped: [], first: null }
-  const prog = importProgress('가져오는 중')
+  const prog = importProgress(tt('가져오는 중'))
   try {
     const entries = [], docs = []
     for (const [i, f] of files.entries()) {
-      await prog.set(`${f.name} 여는 중…`, 0.15 * i / files.length)
+      await prog.set(tt('{name} 여는 중…', { name: f.name }), 0.15 * i / files.length)
       const ext = extOf(f.name)
       try {
         const u8 = new Uint8Array(await f.arrayBuffer())
         if (ext === 'zip') entries.push(...await zipReadDeep(u8))
-        else if (ext === 'json') { const d = parseDocText(decodeText(u8)); if (d) docs.push(d); else R.skipped.push(`${f.name} — offidia 문서(JSON)가 아닙니다`) }
+        else if (ext === 'json') { const d = parseDocText(decodeText(u8)); if (d) docs.push(d); else R.skipped.push(tt('{name} — offidia 문서(JSON)가 아닙니다', { name: f.name })) }
         else if (ext === 'html' || ext === 'htm') {
           const block = extractDocBlock(decodeText(u8))
           if (block === null) entries.push({ name: f.name, bytes: async () => u8 }) // 보통 HTML 페이지
-          else { const d = block ? parseDocText(block) : null; if (d) docs.push(d); else R.skipped.push(`${f.name} — 문서 블록이 비었거나 읽을 수 없습니다`) }
+          else { const d = block ? parseDocText(block) : null; if (d) docs.push(d); else R.skipped.push(tt('{name} — 문서 블록이 비었거나 읽을 수 없습니다', { name: f.name })) }
         } else if (ext === 'docx' || ext === 'enex') entries.push(...await officeEntries(f.name, u8, R))
         else entries.push({ name: f.name, bytes: async () => u8 })
       } catch (err) { R.skipped.push(`${f.name} — ${err && err.message ? err.message : err}`) }
     }
     const tree = entries.length ? await importReadTree(entries, o, prog, R) : null
-    await prog.set('문서에 넣는 중…', 0.95)
+    await prog.set(tt('문서에 넣는 중…'), 0.95)
     await importApply(tree, docs, o, R)
   } catch (err) {
     prog.close()
     console.error(err)
-    toast('가져오지 못했습니다: ' + (err && err.message ? err.message : err), 6000)
+    toast(tt('가져오지 못했습니다: {error}', { error: err && err.message ? err.message : err }), 6000)
     return null
   }
   prog.close()
   if (toastEl) toastEl.hidden = true // importCsv가 띄운 알림은 아래 요약으로 갈음한다
-  const got = [R.pages ? `페이지 ${R.pages}개` : '', R.dbs ? `데이터베이스 ${R.dbs}개(행 ${R.rows}개)` : '', R.images ? `이미지 ${R.images}개` : ''].filter(Boolean)
+  const got = [R.pages ? tt('페이지 {n}개', { n: R.pages }) : '', R.dbs ? tt('데이터베이스 {n}개({rows})', { n: R.dbs, rows: tt('행 {n}개', { n: R.rows }) }) : '', R.images ? tt('이미지 {n}개', { n: R.images }) : ''].filter(Boolean)
   const any = got.length > 0
-  await modal({ title: any ? '가져오기 완료' : '가져온 것이 없습니다', body: h('div', null,
-    h('p', null, any ? got.join(' · ') + '를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.' : '가져올 수 있는 페이지를 찾지 못했습니다.'),
-    R.skipped.length ? h('details', { class: 'x-skip', open: R.skipped.length <= 8 }, h('summary', null, `건너뛴 항목 ${R.skipped.length}개`),
+  await modal({ title: any ? tt('가져오기 완료') : tt('가져온 것이 없습니다'), body: h('div', null,
+    h('p', null, any ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
+    R.skipped.length ? h('details', { class: 'x-skip', open: R.skipped.length <= 8 }, h('summary', null, tt('건너뛴 항목 {n}개', { n: R.skipped.length })),
       h('ul', null, R.skipped.slice(0, 300).map((s) => h('li', null, s)))) : null) })
   return { pages: R.pages, databases: R.dbs, rows: R.rows, images: R.images, skipped: R.skipped }
 }
 function openImportDialog() {
   const saved = lsGet(IMPORT_KEY, {}), cur = curPage()
-  const where = h('select', null, h('option', { value: '' }, '최상위 페이지로'), cur && !cur.db ? h('option', { value: cur.id }, `“${cur.title || '제목 없음'}”의 하위 페이지로`) : null)
+  const where = h('select', null, h('option', { value: '' }, tt('최상위 페이지로')), cur && !cur.db ? h('option', { value: cur.id }, tt('“{title}”의 하위 페이지로', { title: cur.title || tt('제목 없음') })) : null)
   const fm = h('input', { type: 'checkbox' })
   fm.checked = !!saved.frontmatter
   const body = h('div', { class: 'x-form' },
     h('ul', { class: 'x-note' },
-      h('li', null, 'Markdown · 텍스트 (.md .markdown .txt) — 여러 개를 한꺼번에 고를 수 있습니다'),
-      h('li', null, '노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지'),
-      h('li', null, 'offidia 문서 (.html · JSON) — 페이지를 이 문서에 합칩니다'),
-      h('li', null, 'CSV — 새 데이터베이스로'),
-      h('li', null, 'Word (.docx) — 제목·목록·표·서식·링크·그림'),
-      h('li', null, 'Evernote 내보내기 (.enex) — 노트마다 페이지 하나, 할 일·그림까지')),
-    h('label', { class: 'x-row' }, h('span', null, '넣을 곳'), where),
-    h('label', { class: 'x-row' }, h('span', null, '프런트매터(--- … ---)를 코드 블록으로 보존'), fm),
-    h('p', { class: 'x-note' }, '편집 모드에서는 파일을 이 창에 끌어다 놓아도 가져옵니다.'))
-  modal({ title: '가져오기', body, actions: [{ label: '취소' }, { label: '파일 선택…', primary: true, run: () => {
+      h('li', null, tt('Markdown · 텍스트 (.md .markdown .txt) — 여러 개를 한꺼번에 고를 수 있습니다')),
+      h('li', null, tt('노션 내보내기 zip (“Markdown 및 CSV” 또는 “HTML”) — 하위 페이지·이미지·데이터베이스까지')),
+      h('li', null, tt('offidia 문서 (.html · JSON) — 페이지를 이 문서에 합칩니다')),
+      h('li', null, tt('CSV — 새 데이터베이스로')),
+      h('li', null, tt('Word (.docx) — 제목·목록·표·서식·링크·그림')),
+      h('li', null, tt('Evernote 내보내기 (.enex) — 노트마다 페이지 하나, 할 일·그림까지'))),
+    h('label', { class: 'x-row' }, h('span', null, tt('넣을 곳')), where),
+    h('label', { class: 'x-row' }, h('span', null, tt('프런트매터(--- … ---)를 코드 블록으로 보존')), fm),
+    h('p', { class: 'x-note' }, tt('편집 모드에서는 파일을 이 창에 끌어다 놓아도 가져옵니다.')))
+  modal({ title: tt('가져오기'), body, actions: [{ label: tt('취소') }, { label: tt('파일 선택…'), primary: true, run: () => {
     const opt = { parent: where.value || null, frontmatter: fm.checked }
     lsSet(IMPORT_KEY, { frontmatter: fm.checked })
     const input = h('input', { type: 'file', accept: IMPORT_ACCEPT, multiple: true, style: 'display:none' })
@@ -474,7 +474,7 @@ function openImportDialog() {
 function importDrop(e) {
   const files = Array.from(e.dataTransfer.files || [])
   if (!files.some((f) => /^(md|markdown|txt|zip|json|csv|tsv|html?|docx|enex)$/.test(extOf(f.name)))) return false
-  if (S.mode !== 'edit') { toast('가져오려면 편집 모드로 바꾸세요'); return true }
+  if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return true }
   importFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter })
   return true
 }

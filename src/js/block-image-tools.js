@@ -1,6 +1,6 @@
 // ---- 이미지: 크기 조절 · 정렬 · 전체 화면 · 다운로드 -------------------------------------------
 // 모델: b.width(보여 줄 너비 px, 없으면 원래 크기) · b.align('center' | 'right', 없으면 왼쪽).
-const IMG_ALIGN = [['left', '왼쪽', 1], ['center', '가운데', 4], ['right', '오른쪽', 7]]
+const IMG_ALIGN = [['left', tt('왼쪽 정렬'), 1], ['center', tt('가운데 정렬'), 4], ['right', tt('오른쪽 정렬'), 7]]
 const alignIcon = (x) => `<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="14" height="2" rx="1"/><rect x="${x}" y="7" width="8" height="2" rx="1"/><rect x="1" y="12" width="14" height="2" rx="1"/></svg>`
 /** renderBlock이 그린 이미지에 틀(크기 손잡이 · 도구)을 씌우고 너비·정렬을 반영한다. */
 function imageExtras(el, fig, img, b, edit) {
@@ -14,12 +14,12 @@ function imageExtras(el, fig, img, b, edit) {
     onmousedown: (e) => e.preventDefault(), onclick }, label.startsWith('<') ? null : ico(label))
   const cur = b.align || 'left'
   frame.append(h('div', { class: 'img-tools' },
-    edit && IMG_ALIGN.map(([a, label, x]) => btn(alignIcon(x), label + ' 정렬', () => setImageAlign(b.id, a), cur === a)),
-    btn('⤢', '전체 화면으로 보기', () => openLightbox(b.id)),
-    btn('⬇', '다운로드', () => downloadImage(b.id)),
-    edit && btn('⋯', '이미지 메뉴 (캡션 · 바꾸기 · 파일에 담기 …)', (e) => { selectBlocks([b.id]); openBlockMenu(e.currentTarget) })))
+    edit && IMG_ALIGN.map(([a, label, x]) => btn(alignIcon(x), label, () => setImageAlign(b.id, a), cur === a)),
+    btn('⤢', tt('전체 화면으로 보기'), () => openLightbox(b.id)),
+    btn('⬇', tt('다운로드'), () => downloadImage(b.id)),
+    edit && btn('⋯', tt('이미지 메뉴 (캡션 · 바꾸기 · 파일에 담기 …)'), (e) => { selectBlocks([b.id]); openBlockMenu(e.currentTarget) })))
   if (edit) {
-    for (const side of ['l', 'r']) frame.append(h('div', { class: 'img-rs ' + side, title: '끌어서 크기 조절', onpointerdown: (e) => startImageResize(e, b.id, frame, side), onmousedown: (e) => e.stopPropagation() }))
+    for (const side of ['l', 'r']) frame.append(h('div', { class: 'img-rs ' + side, title: tt('끌어서 크기 조절'), onpointerdown: (e) => startImageResize(e, b.id, frame, side), onmousedown: (e) => e.stopPropagation() }))
     img.addEventListener('dblclick', () => openLightbox(b.id))
   } else {
     img.classList.add('zoomable')
@@ -73,11 +73,11 @@ function imageMenuItems(b) {
   if (!b || b.type !== 'image' || !resolveSrc(b.src)) return []
   const cur = b.align || 'left'
   return [
-    ...IMG_ALIGN.map(([a, label]) => ({ label: label + ' 정렬' + (cur === a ? '  ✓' : ''), icon: h('span', { html: alignIcon(IMG_ALIGN.find((x) => x[0] === a)[2]), style: 'display:grid' }), action: () => setImageAlign(b.id, a) })),
-    b.width && { label: '원래 크기로', icon: '↔', hint: `지금 너비 ${b.width}px`, action: () => { commit(() => { delete b.width }); if (BS.ids.length) focusSink() } },
-    { label: '캡션', icon: '✎', action: () => { clearBlockSel(); focusEditable(b.id + ':caption', 'end') } },
-    { label: '전체 화면으로 보기', icon: '⤢', action: () => openLightbox(b.id) },
-    { label: '다운로드', icon: '⬇', action: () => downloadImage(b.id) },
+    ...IMG_ALIGN.map(([a, label]) => ({ label: label + (cur === a ? '  ✓' : ''), icon: h('span', { html: alignIcon(IMG_ALIGN.find((x) => x[0] === a)[2]), style: 'display:grid' }), action: () => setImageAlign(b.id, a) })),
+    b.width && { label: tt('원래 크기로'), icon: '↔', hint: tt('지금 너비 {width}px', { width: b.width }), action: () => { commit(() => { delete b.width }); if (BS.ids.length) focusSink() } },
+    { label: tt('캡션'), icon: '✎', action: () => { clearBlockSel(); focusEditable(b.id + ':caption', 'end') } },
+    { label: tt('전체 화면으로 보기'), icon: '⤢', action: () => openLightbox(b.id) },
+    { label: tt('다운로드'), icon: '⬇', action: () => downloadImage(b.id) },
   ].filter(Boolean)
 }
 const IMG_DL_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'image/avif': '.avif', 'image/bmp': '.bmp' }
@@ -99,7 +99,7 @@ async function downloadImage(id) {
     setTimeout(() => URL.revokeObjectURL(url), 2000)
   } catch {
     window.open(src, '_blank', 'noopener')
-    toast('원본 사이트가 내려받기를 허용하지 않아 새 탭에서 열었습니다', 4000)
+    toast(tt('원본 사이트가 내려받기를 허용하지 않아 새 탭에서 열었습니다'), 4000)
   }
 }
 // 전체 화면 보기(라이트박스): Esc · 바깥 클릭으로 닫기, 이미지 클릭 · 휠 · ＋/－ 로 확대.
@@ -118,7 +118,7 @@ function openLightbox(id) {
   closeLightbox(); closeMenu(); closePop(); hideFmt()
   let zoom = 1, fitW = 0 // zoom 1 = 화면에 맞춤
   const img = h('img', { src, alt: htmlToText(b.caption), draggable: 'false' })
-  const pct = h('span', { class: 'lb-pct' }, '맞춤')
+  const pct = h('span', { class: 'lb-pct' }, tt('맞춤'))
   const stage = h('div', { class: 'lb-stage' }, img)
   const setZoom = (z, at) => {
     z = Math.max(1, Math.min(8, Math.round(z * 100) / 100))
@@ -131,18 +131,18 @@ function openLightbox(id) {
     zoom = z
     img.classList.toggle('zoomed', z > 1)
     img.style.width = z > 1 ? Math.round(fitW * z) + 'px' : ''
-    pct.textContent = z > 1 ? Math.round(z * 100) + '%' : '맞춤'
+    pct.textContent = z > 1 ? Math.round(z * 100) + '%' : tt('맞춤')
     const r1 = img.getBoundingClientRect()
     stage.scrollLeft += r1.left + fx * r1.width - px
     stage.scrollTop += r1.top + fy * r1.height - py
   }
   const btn = (label, title, onclick) => h('button', { type: 'button', title, onclick: (e) => { e.stopPropagation(); onclick() } }, ico(label))
   const cap = htmlToText(b.caption).trim()
-  const el = h('div', { class: 'lightbox', tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': '이미지 전체 화면 보기', 'data-transient': '' },
+  const el = h('div', { class: 'lightbox', tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': tt('이미지 전체 화면 보기'), 'data-transient': '' },
     stage,
     h('div', { class: 'lb-bar', onclick: (e) => e.stopPropagation() },
-      btn('－', '축소 (-)', () => setZoom(zoom / 1.5)), pct, btn('＋', '확대 (+)', () => setZoom(zoom * 1.5)),
-      btn('⬇', '다운로드', () => downloadImage(id)), btn('✕', '닫기 (Esc)', closeLightbox)),
+      btn('－', tt('축소 (-)'), () => setZoom(zoom / 1.5)), pct, btn('＋', tt('확대 (+)'), () => setZoom(zoom * 1.5)),
+      btn('⬇', tt('다운로드'), () => downloadImage(id)), btn('✕', tt('닫기 (Esc)'), closeLightbox)),
     cap ? h('div', { class: 'lb-cap' }, cap) : null)
   img.addEventListener('click', (e) => { e.stopPropagation(); setZoom(zoom > 1 ? 1 : 2, e) })
   stage.addEventListener('click', (e) => { if (e.target === stage) closeLightbox() })

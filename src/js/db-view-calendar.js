@@ -2,15 +2,15 @@
 function calendarView(dbp, view, rows, edit) {
   const body = h('div', { class: 'db-body db-calbox' })
   const dp = propById(dbp, view.date)
-  if (!dp || dp.type !== 'date') { body.append(h('div', { class: 'db-empty' }, '날짜 속성이 없습니다. ⋯ 보기 설정에서 고르세요.')); return body }
+  if (!dp || dp.type !== 'date') { body.append(h('div', { class: 'db-empty' }, tt('날짜 속성이 없습니다. ⋯ 보기 설정에서 고르세요.'))); return body }
   const key = dbp.id + ':' + view.id, now = new Date()
   const [Y, M] = DBUI.month.get(key) || [now.getFullYear(), now.getMonth()]
   const go_ = (y, m) => { const d = new Date(y, m, 1); DBUI.month.set(key, [d.getFullYear(), d.getMonth()]); refreshDb(dbp.id, true) }
-  body.append(h('div', { class: 'db-cal-h' }, h('b', { class: 'ym' }, `${Y}년 ${M + 1}월`),
+  body.append(h('div', { class: 'db-cal-h' }, h('b', { class: 'ym' }, fmtYM(Y, M + 1)),
     h('span', { class: 'sp' }),
-    h('button', { title: '이전 달', onclick: () => go_(Y, M - 1) }, '‹'),
-    h('button', { onclick: () => go_(now.getFullYear(), now.getMonth()) }, '오늘'),
-    h('button', { title: '다음 달', onclick: () => go_(Y, M + 1) }, '›')))
+    h('button', { title: tt('이전 달'), onclick: () => go_(Y, M - 1) }, '‹'),
+    h('button', { onclick: () => go_(now.getFullYear(), now.getMonth()) }, tt('오늘')),
+    h('button', { title: tt('다음 달'), onclick: () => go_(Y, M + 1) }, '›')))
   const byDay = new Map()
   for (const r of rows) { // 기간(시작~끝)은 걸친 날마다 넣는다
     const v = propVal(r, dp), d0 = datePart(v), d1 = dateEndPart(v)
@@ -21,19 +21,19 @@ function calendarView(dbp, view, rows, edit) {
   for (const list of byDay.values()) list.sort((x, y) => spanKey(x).localeCompare(spanKey(y)))
   const first = new Date(Y, M, 1), start = new Date(Y, M, 1 - first.getDay())
   const weeks = Math.ceil((first.getDay() + new Date(Y, M + 1, 0).getDate()) / 7)
-  const grid = h('div', { class: 'db-cal' }, ['일', '월', '화', '수', '목', '금', '토'].map((d) => h('div', { class: 'dow' }, d)))
+  const grid = h('div', { class: 'db-cal' }, [0, 1, 2, 3, 4, 5, 6].map((i) => h('div', { class: 'dow' }, fmtDow(i))))
   const today = ymd(now)
   for (let i = 0; i < weeks * 7; i++) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = ymd(d)
     const cell = h('div', { class: 'day' + (d.getMonth() !== M ? ' out' : '') + (k === today ? ' today' : ''), dataset: { date: k } },
       h('div', { class: 'dh' }, h('span', { class: 'dn' }, String(d.getDate())),
-        edit && h('button', { class: 'dadd', title: '이 날짜에 새로 만들기', onclick: () => addRow(dbp.id, view.id, { preset: { [dp.id]: k }, edit: true }) }, svgIcon('plus'))))
+        edit && h('button', { class: 'dadd', title: tt('이 날짜에 새로 만들기'), onclick: () => addRow(dbp.id, view.id, { preset: { [dp.id]: k }, edit: true }) }, svgIcon('plus'))))
     for (const r of byDay.get(k) || []) {
       const dv = propVal(r, dp), d0 = datePart(dv), d1 = dateEndPart(dv), span = d0 !== d1
       // 기간 일정은 이어진 띠로: 첫날·주의 첫 칸에만 제목을 쓰고, 사이 칸은 좌우를 붙인다
       const head = !span || k === d0 || i % 7 === 0
-      const ev = h('div', { class: 'ev' + (span ? ' span' + (k === d0 ? ' s0' : '') + (k === d1 ? ' s1' : '') : ''), dataset: { row: r.id }, title: (r.title || '제목 없음') + (span ? `\n${fmtDateRange(dv)}` : '') },
-        head ? [r.icon ? [iconNode(r.icon), ' '] : '', r.title || h('span', { class: 'faint' }, '제목 없음')] : ' ')
+      const ev = h('div', { class: 'ev' + (span ? ' span' + (k === d0 ? ' s0' : '') + (k === d1 ? ' s1' : '') : ''), dataset: { row: r.id }, title: (r.title || tt('제목 없음')) + (span ? `\n${fmtDateRange(dv)}` : '') },
+        head ? [r.icon ? [iconNode(r.icon), ' '] : '', r.title || h('span', { class: 'faint' }, tt('제목 없음'))] : ' ')
       if (edit) ev.addEventListener('pointerdown', (e) => onEventDown(e, dbp.id, view.id, r.id, ev))
       else ev.addEventListener('click', () => openRow(r.id, ev))
       cell.append(ev)
@@ -42,7 +42,7 @@ function calendarView(dbp, view, rows, edit) {
   }
   body.append(grid)
   const undated = rows.filter((r) => !datePart(propVal(r, dp))).length
-  if (undated) body.append(h('div', { class: 'db-count' }, `날짜 없는 행 ${undated}개 (표 보기에서 볼 수 있습니다)`))
+  if (undated) body.append(h('div', { class: 'db-count' }, tt('날짜 없는 행 {n}개 (표 보기에서 볼 수 있습니다)', { n: undated })))
   return body
 }
 const VIEW_RENDER = { table: tableView, board: boardView, list: listView, gallery: galleryView, calendar: calendarView }

@@ -35,7 +35,7 @@ const cmKind = (t) => (t.inline ? 'inline' : t.block ? 'block' : 'page')
 const cmFind = (page, tid) => (page && Array.isArray(page.comments) ? page.comments.find((t) => t.id === tid) : null) || null
 function cmTime(iso) {
   const d = new Date(iso)
-  return iso && !isNaN(d) ? d.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+  return iso && !isNaN(d) ? d.toLocaleString(UI_LOCALE, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
 }
 /** 글 안의 댓글 표시: 스레드 id → 그 표시가 있는 첫 블록 id */
 function cmMarks(page) {
@@ -106,7 +106,7 @@ function cmMoveThreads(from, to, moved) {
 const cmSearchText = (p) => (Array.isArray(p.comments) ? ' ' + p.comments.flatMap((t) => t.items.map((c) => c.text)).join(' ') : '')
 function cmCountHint() {
   const n = cmThreads(curPage()).filter((t) => !t.resolved).length
-  return n ? `열린 댓글 ${n}개` : '이 페이지의 댓글'
+  return n ? tt('열린 댓글 {n}개', { n }) : tt('이 페이지의 댓글')
 }
 
 // 모델 조작: 모두 commit 안에서 부른다. 페이지와 스레드는 id로 다시 찾는다(실행 취소로 객체가 바뀌어도 되게).
@@ -158,7 +158,7 @@ function cmInput(value, ph, onEnter, onEsc) {
 function cmComposer(ph, onSubmit, icon = '') {
   const send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; onSubmit(v) }
   const ta = cmInput('', ph, send, () => { if (cmPopOpen() && pop.el.contains(ta)) closePop(); else ta.blur() })
-  return h('div', { class: 'cm-compose' + (icon ? ' has-ic' : '') }, icon ? h('span', { class: 'cm-ic' }, svgIcon(icon)) : null, ta, h('div', { class: 'cm-row' }, cmBtn('보내기', send, 'Enter', 'primary')))
+  return h('div', { class: 'cm-compose' + (icon ? ' has-ic' : '') }, icon ? h('span', { class: 'cm-ic' }, svgIcon(icon)) : null, ta, h('div', { class: 'cm-row' }, cmBtn(tt('보내기'), send, 'Enter', 'primary')))
 }
 /** 편집 상태처럼 모델이 안 바뀌는 화면 변화 뒤: 팝오버와 페이지 토론을 다시 그린다. */
 function cmRefresh() {
@@ -178,32 +178,32 @@ function cmItemEl(pageId, t, c, edit, first) {
       cmDo(pageId, t.id, (p, th) => { const it = th.items.find((x) => x.id === c.id); if (it) { it.text = v; it.edited = nowIso() } })
     }
     const cancel = () => { CM.editing = null; cmRefresh() }
-    const ta = cmInput(c.text, '댓글', save, cancel)
+    const ta = cmInput(c.text, tt('댓글'), save, cancel)
     setTimeout(() => { if (document.contains(ta)) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length) } }, 0)
-    return h('div', { class: 'cm-item' }, ta, h('div', { class: 'cm-row' }, cmBtn('취소', cancel, 'Esc'), cmBtn('저장', save, 'Enter', 'primary')))
+    return h('div', { class: 'cm-item' }, ta, h('div', { class: 'cm-row' }, cmBtn(tt('취소'), cancel, 'Esc'), cmBtn(tt('저장'), save, 'Enter', 'primary')))
   }
   const acts = edit ? h('span', { class: 'cm-acts' },
-    first && !t.resolved ? cmBtn('✓ 해결', () => {
+    first && !t.resolved ? cmBtn(tt('✓ 해결'), () => {
       const mine = CM.pop && CM.pop.tid === t.id
       cmDo(pageId, t.id, (p, th) => cmSetResolved(p, th, true))
       if (mine && cmPopOpen()) closePop()
-    }, '해결하고 숨기기 (댓글 보기에서 다시 열 수 있어요)', 'keep') : null,
-    first && t.resolved ? cmBtn('↺ 다시 열기', () => cmDo(pageId, t.id, (p, th) => cmSetResolved(p, th, false)), null, 'keep') : null,
-    cmBtn('편집', () => { CM.editing = key; cmRefresh() }),
-    cmBtn('삭제', () => cmDo(pageId, t.id, (p, th) => {
+    }, tt('해결하고 숨기기 (댓글 보기에서 다시 열 수 있어요)'), 'keep') : null,
+    first && t.resolved ? cmBtn(tt('↺ 다시 열기'), () => cmDo(pageId, t.id, (p, th) => cmSetResolved(p, th, false)), null, 'keep') : null,
+    cmBtn(tt('편집'), () => { CM.editing = key; cmRefresh() }),
+    cmBtn(tt('삭제'), () => cmDo(pageId, t.id, (p, th) => {
       th.items = th.items.filter((x) => x.id !== c.id)
       if (!th.items.length) cmRemoveThread(p, th)
-    }), t.items.length === 1 ? '댓글과 스레드 삭제' : '댓글 삭제', 'danger')) : null
+    }), t.items.length === 1 ? tt('댓글과 스레드 삭제') : tt('댓글 삭제'), 'danger')) : null
   return h('div', { class: 'cm-item' },
-    h('div', { class: 'cm-meta' }, h('span', null, cmTime(c.created) + (c.edited ? ' · 편집됨' : '')), acts),
+    h('div', { class: 'cm-meta' }, h('span', null, cmTime(c.created) + (c.edited ? ' · ' + tt('편집됨') : '')), acts),
     h('div', { class: 'cm-text' }, c.text))
 }
 function cmThreadEl(pageId, t, edit, { quote = true } = {}) {
   const box = h('div', { class: 'cm-thread' + (t.resolved ? ' resolved' : ''), dataset: { thread: t.id } })
   if (quote && t.inline && t.quote) box.append(h('div', { class: 'cm-quote' }, t.quote))
   t.items.forEach((c, i) => box.append(cmItemEl(pageId, t, c, edit, i === 0)))
-  if (t.resolved) box.append(h('div', { class: 'cm-foot' }, ico('✓ 해결됨' + (typeof t.resolved === 'string' && cmTime(t.resolved) ? ' · ' + cmTime(t.resolved) : ''))))
-  else if (edit) box.append(cmComposer('답글 달기…', (text) => cmDo(pageId, t.id, (p, th) => th.items.push({ id: uid('ci'), text, created: nowIso() }))))
+  if (t.resolved) box.append(h('div', { class: 'cm-foot' }, ico(tt('✓ 해결됨') + (typeof t.resolved === 'string' && cmTime(t.resolved) ? ' · ' + cmTime(t.resolved) : ''))))
+  else if (edit) box.append(cmComposer(tt('답글 달기…'), (text) => cmDo(pageId, t.id, (p, th) => th.items.push({ id: uid('ci'), text, created: nowIso() }))))
   return box
 }
 
@@ -214,7 +214,7 @@ function cmRenderPageDiscussion(p, edit) {
   // contenteditable=false: 빈 곳에서 끌어도 블록 사각형 선택이 시작되지 않는다(NO_RUBBER)
   const box = h('div', { class: 'cm-page', contenteditable: 'false' })
   for (const t of list) box.append(cmThreadEl(p.id, t, edit))
-  if (edit) box.append(cmComposer('댓글 추가…', (text) => cmDo(p.id, null, (page) => cmAdd(page, {}, text)), 'message-square'))
+  if (edit) box.append(cmComposer(tt('댓글 추가…'), (text) => cmDo(p.id, null, (page) => cmAdd(page, {}, text)), 'message-square'))
   return box
 }
 // 블록 오른쪽 말풍선: 열린 블록 댓글의 개수
@@ -224,7 +224,7 @@ function cmDecorateRow(el, b) {
   let n = 0
   for (const t of p.comments) if (!t.inline && t.block === b.id && !t.resolved) n += t.items.length
   if (!n) return
-  el.append(h('button', { class: 'cm-badge', type: 'button', tabindex: '-1', contenteditable: 'false', title: `댓글 ${n}개`,
+  el.append(h('button', { class: 'cm-badge', type: 'button', tabindex: '-1', contenteditable: 'false', title: tt('댓글 {n}개', { n }),
     onmousedown: (e) => e.preventDefault(), onclick: (e) => { e.stopPropagation(); cmOpenForBlock(b.id, e.currentTarget) } }, svgIcon('message-square'), h('span', null, String(n))))
 }
 // 스레드 팝오버. 상태 st: { kind: 'block'|'inline', block, tid, start?, end?, quote? } — tid가 없으면 새 댓글을 쓰는 중.
@@ -243,14 +243,14 @@ function cmBuildPop() {
   const t = st.tid ? live.find((x) => x.id === st.tid) : st.kind === 'block' ? live.find((x) => cmKind(x) === 'block' && x.block === st.block && !x.resolved) : null
   if (t) { st.tid = t.id; return h('div', null, cmThreadEl(page.id, t, edit)) }
   if (st.tid || !edit || !blockById(st.block, page)) return null // 스레드가 사라졌다(삭제, 실행 취소)
-  return h('div', null, st.quote ? h('div', { class: 'cm-quote' }, st.quote) : null, cmComposer('댓글 추가…', (text) => cmSubmitNew(st, text)))
+  return h('div', null, st.quote ? h('div', { class: 'cm-quote' }, st.quote) : null, cmComposer(tt('댓글 추가…'), (text) => cmSubmitNew(st, text)))
 }
 function cmSubmitNew(st, text) {
   const page = curPage()
   if (!page || !blockById(st.block, page)) return closePop()
   if (st.kind === 'inline') {
     const el = editableEl(st.key || st.block)
-    if (!el || el.textContent.length < st.end) { closePop(); toast('댓글을 달 글을 찾을 수 없습니다'); return }
+    if (!el || el.textContent.length < st.end) { closePop(); toast(tt('댓글을 달 글을 찾을 수 없습니다')); return }
     cmClearPending()
     commit(() => {
       const t = cmAdd(page, { block: st.block, inline: true, quote: st.quote }, text)
@@ -327,9 +327,9 @@ function cmOpenPanel(anchor) {
   openPop(anchor, cmBuildPanel, { cls: 'cm-pop cm-panel' })
 }
 function cmWhere(page, t) {
-  if (cmKind(t) === 'page') return '📄 페이지 토론'
+  if (cmKind(t) === 'page') return tt('📄 페이지 토론')
   const b = blockById(t.block, page)
-  if (!t.inline) return '💬 ' + (b ? blockLabel(b) : '블록')
+  if (!t.inline) return '💬 ' + (b ? blockLabel(b) : tt('블록'))
   let cur = ''
   for (const x of page.blocks) for (const part of blockHtmls(x)) cmEditMarks(part, (s, id) => { if (id === t.id && !s.querySelector('span[data-comment="' + t.id + '"]')) cur += s.textContent })
   return '🖍 “' + (cur.replace(/\s+/g, ' ').trim().slice(0, 80) || t.quote || '') + '”'
@@ -351,10 +351,10 @@ function cmBuildPanel() {
   const tab = (k, label, n) => h('button', { class: 'cm-tab' + (CM.tab === k ? ' on' : ''), type: 'button', onmousedown: (e) => e.preventDefault(),
     onclick: () => { CM.tab = k; CM.editing = null; rebuildPop() } }, `${label} ${n}`)
   return h('div', null,
-    h('div', { class: 'cm-tabs' }, tab('open', '열린 댓글', open.length), tab('resolved', '해결된 댓글', done.length)),
+    h('div', { class: 'cm-tabs' }, tab('open', tt('열린 댓글'), open.length), tab('resolved', tt('해결된 댓글'), done.length)),
     list.length ? list.map((t) => h('div', { class: 'cm-entry' },
-      h('button', { class: 'cm-where', type: 'button', title: '이 위치로 이동', onclick: () => cmGoTo(t) }, cmWhere(page, t)),
+      h('button', { class: 'cm-where', type: 'button', title: tt('이 위치로 이동'), onclick: () => cmGoTo(t) }, cmWhere(page, t)),
       cmThreadEl(page.id, t, edit, { quote: false })))
-      : h('div', { class: 'cm-empty' }, CM.tab === 'resolved' ? '해결된 댓글이 없습니다' : '열린 댓글이 없습니다. 블록 메뉴(⋮⋮)의 “댓글”이나 Ctrl+Shift+M으로 남겨 보세요.'))
+      : h('div', { class: 'cm-empty' }, CM.tab === 'resolved' ? tt('해결된 댓글이 없습니다') : tt('열린 댓글이 없습니다. 블록 메뉴(⋮⋮)의 “댓글”이나 Ctrl+Shift+M으로 남겨 보세요.')))
 }
 
