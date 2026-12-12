@@ -5,8 +5,8 @@
 // · 쓰기 도구는 문서를 바꾸므로 먼저 사용자에게 묻는다(승인 카드: 허용 · 이 대화에서 모두 허용 · 거부). 권한 모드는 대화마다:
 //   ask(편집 전 묻기, 기본) · auto(묻지 않고 실행) · read(읽기만: 쓰기 도구를 모델에 주지 않는다).
 //   보기 모드에서는 auto여도 묻는다(허용하면 편집 모드로 바꾼다).
-// · 쓰기 하나 = commit 하나 = 실행 취소 한 번. 잠긴 페이지 · 템플릿은 바꾸지 않는다. 데이터베이스는 이름만 바꿀 수 있다
-//   (속성 · 행 · 보기는 아직 다루지 않는다).
+// · 쓰기 하나 = commit 하나 = 실행 취소 한 번(aiCommit: 도중에 실패하면 되돌린다). 잠긴 페이지 · 템플릿은 바꾸지 않는다.
+//   데이터베이스(만들기 · 속성 · 행 · 보기) 도구는 ai-agent-db.js가 더한다(DB 모듈 뒤에 읽힌다).
 // · 도구는 prep(인자)로 먼저 확인하고 미리보기를 만든 뒤, 허용되면 apply()로 바꾼다. 묻는 동안 문서가 바뀌었을 수 있어
 //   허용된 뒤에 prep을 한 번 더 부른다.
 // · 모델이 쓴 Markdown의 바깥 이미지 · 동영상 · 임베드 · 북마크 썸네일은 사용자가 이 대화에 직접 적었거나 문서에 이미 있는
@@ -16,6 +16,12 @@ const AI_RESULT_CHARS = 60000 // 도구 결과 하나의 글자 상한
 const AI_READ_CHARS = 30000 // read_page 한 번에 돌려주는 블록 Markdown의 글자 상한(넘으면 next_offset)
 const AI_PERMS = ['ask', 'auto', 'read']
 const aiErr = (msg) => Object.assign(new Error(msg), { aiTool: true })
+/** 바꾸기 하나 = 실행 취소 한 번. 도중에 실패하면 반쯤 바뀐 문서를 남기지 않고 되돌린 뒤 오류를 다시 던진다 */
+function aiCommit(fn) {
+  let err = null
+  commit(() => { try { fn() } catch (e) { err = e } })
+  if (err) { undo(); S.redo.pop(); dbCacheClear(); throw err }
+}
 
 // ---- 도우미 ----
 const aiLivePage = (id) => {
@@ -31,7 +37,7 @@ function aiEditablePage(id, { title = false } = {}) {
   const p = aiLivePage(id)
   if (p.tpl) throw aiErr('This page is a database template; the assistant cannot change templates.')
   if (pageLocked(p)) throw aiErr(`Page "${titleOf(p)}" is locked. Ask the user to unlock it first.`)
-  if (p.db && !title) throw aiErr(`Page "${titleOf(p)}" is a database. Changing database properties, rows or views is not supported yet; only update_page (title, icon) works on it.`)
+  if (p.db && !title) throw aiErr(`Page "${titleOf(p)}" is a database, which has no blocks. Use add_database_rows, update_database_rows, delete_database_rows, update_database_properties or update_database_views.`)
   return p
 }
 /** 블록 하나의 Markdown(목록 · 들여쓰기 없이 그 블록만) */
@@ -118,7 +124,7 @@ const AI_TOOLS = [
       for (const p of S.doc.pages) {
         if (p.tpl || hidden.has(p.id)) continue
         const title = (p.title || '').toLowerCase()
-        const blocks = (p.blocks || []).map((b) => ({ id: b.id, text: blockPlain(b) })).filter((b) => b.text.trim())
+        const blocks = [...(p.blocks || []).map((b) => ({ id: b.id, text: blockPlain(b) })), ...(isRowPage(p) ? [{ id: undefined, text: rowSearchText(p).trim() }] : [])].filter((b) => b.text.trim())
         const body = blocks.map((b) => b.text.toLowerCase()).join('\n')
         if (!terms.every((t) => title.includes(t) || body.includes(t))) continue
         const score = terms.filter((t) => title.includes(t)).length * 10 + terms.reduce((n, t) => n + (body.split(t).length - 1), 0)
@@ -135,21 +141,17 @@ const AI_TOOLS = [
   },
   {
     name: 'read_page', label: '페이지 읽기', icon: 'file-text',
-    description: 'Read one page. Returns its blocks in order, each with its id, type, indent level and Markdown. You need block ids to update, insert after or delete blocks. Long pages come in parts: call again with offset = next_offset.',
+    description: 'Read one page. Returns its blocks in order, each with its id, type, indent level and Markdown; you need block ids to update, insert after or delete blocks. For a database it returns its properties, views and rows with their values; for a database row also its property values. Long results come in parts: call again with offset = next_offset.',
     parameters: { type: 'object', required: ['page_id'], properties: {
       page_id: { type: 'string' },
-      offset: { type: 'integer', description: 'Index of the first block to return (default 0).' } } },
+      offset: { type: 'integer', description: 'Index of the first block (or database row) to return (default 0).' } } },
     run(a) {
       const p = aiLivePage(a.page_id)
       const head = { id: p.id, title: p.title || '', icon: iconText(p.icon) || undefined, kind: aiPageKind(p), parent_id: p.parent || null, path: aiPath(p) || undefined,
         locked: pageLocked(p) || undefined, updated: p.updated || p.created || undefined,
         child_pages: childPages(p.id).filter((c) => !c.tpl).slice(0, 50).map((c) => ({ id: c.id, title: c.title || '' })) }
-      if (p.db) {
-        let md = ''
-        try { md = dbToMarkdown(p) } catch { md = '' }
-        return { ...head, note: 'This is a database. Its rows are child pages (list_pages with parent_id). The assistant cannot change database properties, rows or views yet.', markdown: aiClip(md, AI_READ_CHARS) }
-      }
-      if (isRowPage(p)) { try { head.properties = rowPropsMarkdown(p) } catch { /* 속성 없이 */ } }
+      if (p.db) return { ...head, ...aiDbInfo(p, a.offset) } // 속성 · 보기 · 행 값(ai-agent-db.js)
+      if (isRowPage(p)) { head.database_id = p.parent; head.values = aiRowInfo(dbPageOf(p.parent), p).values }
       const blocks = p.blocks || [], from = Math.max(0, Math.floor(Number(a.offset)) || 0)
       const out = []
       let used = 0, i = from
@@ -186,7 +188,7 @@ const AI_TOOLS = [
           const icon = aiIcon(a.icon)
           if (icon) np.icon = icon
           np.updated = np.created
-          commit(() => {
+          aiCommit(() => {
             S.doc.pages.splice(aiPageSlot(parent && parent.id), 0, np)
             if (parent) { S.expanded.add(parent.id); lsSet(expandKey(), [...S.expanded]) }
           })
@@ -220,7 +222,7 @@ const AI_TOOLS = [
           const add = cloneJson(list)
           for (const b of add) setIndent(b, indentOf(b) + base)
           const blank = blocks.length === 1 && blocks[0].type === 'p' && !blockPlain(blocks[0]).trim() // 빈 새 페이지: 빈 문단을 바꾼다
-          commit(() => {
+          aiCommit(() => {
             if (blank && i < 0) blocks.splice(0, 1, ...add)
             else blocks.splice(i >= 0 ? subtreeEnd(blocks, i) : a.position === 'start' ? 0 : blocks.length, 0, ...add)
             aiStamp(p)
@@ -251,7 +253,7 @@ const AI_TOOLS = [
           for (const b of add) setIndent(b, indentOf(b) + base)
           add[0].id = cur.id // 댓글 · 블록 링크가 그대로 붙어 있게
           if (add[0].type === cur.type && cur.color) add[0].color = cur.color
-          commit(() => { p.blocks.splice(i, 1, ...add); aiStamp(p) })
+          aiCommit(() => { p.blocks.splice(i, 1, ...add); aiStamp(p) })
           return { ok: true, page_id: p.id, block_ids: add.slice(0, 50).map((b) => b.id) }
         },
         done: () => `${aiQuote(p)}의 블록 고침`,
@@ -271,7 +273,7 @@ const AI_TOOLS = [
         title: '페이지 내용 전체 바꾸기', target: aiQuote(p), note: `블록 ${p.blocks.length}개 → ${Math.max(1, list.length)}개`, old: p.blocks.slice(0, 200), blocks: list,
         apply() {
           const add = list.length ? cloneJson(list) : [newBlock('p')]
-          commit(() => { p.blocks = add; aiStamp(p) })
+          aiCommit(() => { p.blocks = add; aiStamp(p) })
           return { ok: true, page_id: p.id, block_count: add.length }
         },
         done: (r) => `${aiQuote(p)} 내용 바꿈 · 블록 ${r.block_count}개`,
@@ -298,7 +300,7 @@ const AI_TOOLS = [
       return {
         title: '블록 삭제', target: aiQuote(p), note: `블록 ${gone.length}개`, old: gone,
         apply() {
-          commit(() => {
+          aiCommit(() => {
             if (!kids) for (const id of ids) { const i = blockIndex(id, p); if (i < 0) continue; for (let j = i + 1, end = subtreeEnd(p.blocks, i); j < end; j++) setIndent(p.blocks[j], indentOf(p.blocks[j]) - 1) }
             p.blocks = p.blocks.filter((b) => !doomed.has(b.id))
             if (!p.blocks.length) p.blocks.push(newBlock('p'))
@@ -326,10 +328,50 @@ const AI_TOOLS = [
       return {
         title: '페이지 이름 · 아이콘 바꾸기', target: `“${aiClip(was, 40)}”` + (title != null && title !== p.title ? ` → “${aiClip(title || '제목 없음', 40)}”` : '') + (icon != null ? ` · 아이콘 ${icon || '없음'}` : ''),
         apply() {
-          commit(() => { if (title != null) p.title = title; if (icon != null) p.icon = icon; aiStamp(p) })
+          aiCommit(() => { if (title != null) p.title = title; if (icon != null) p.icon = icon; aiStamp(p) })
           return { ok: true, page_id: p.id, title: p.title }
         },
         done: (r) => (title != null && title !== was ? `페이지 이름 바꿈 · “${aiClip(was, 30)}” → “${aiClip(r.title || '제목 없음', 30)}”` : `${aiQuote(p)} 아이콘 바꿈`),
+        page: () => p.id,
+      }
+    },
+  },
+  {
+    name: 'move_page', label: '페이지 옮기기', icon: 'move-right', write: true,
+    description: 'Move a page (with its sub-pages) under another page or to the top level, optionally right after one of the new parent\'s child pages. Database rows stay in their database.',
+    parameters: { type: 'object', required: ['page_id'], properties: {
+      page_id: { type: 'string' },
+      parent_id: { type: 'string', description: 'New parent page id, or "root" for the top level. Can be left out when after_page_id is given.' },
+      after_page_id: { type: 'string', description: 'Place it right after this sibling page (default: last).' } } },
+    prep(a) {
+      const p = aiLivePage(a.page_id)
+      if (p.tpl) throw aiErr('Cannot move a template.')
+      if (isRowPage(p)) throw aiErr('This page is a database row; rows stay in their database. Use add_database_rows / delete_database_rows to move data.')
+      if (p.db && p.parent && (pageById(p.parent).blocks || []).some((b) => b.type === 'database' && b.db === p.id)) throw aiErr(`Database "${titleOf(p)}" is shown inline on its parent page and moves with that block. Ask the user to move it.`)
+      const after = str(a.after_page_id) ? aiLivePage(a.after_page_id) : null
+      const pid = str(a.parent_id) || (after ? after.parent || 'root' : '')
+      if (!pid) throw aiErr('Give parent_id (a page id, or "root" for the top level).')
+      const parent = pid === 'root' ? null : aiLivePage(pid)
+      if (parent && (parent.id === p.id || pageDescendants(p.id).some((d) => d.id === parent.id))) throw aiErr('Cannot move a page inside itself or its own sub-pages.')
+      if (parent && parent.db) throw aiErr('Cannot move a page into a database (it would become a row). Use add_database_rows instead.')
+      if (parent && parent.tpl) throw aiErr('Cannot move a page into a template.')
+      if (after && (after.id === p.id || (after.parent || null) !== (parent ? parent.id : null))) throw aiErr('after_page_id must be another child page of the new parent.')
+      const from = p.parent ? pageById(p.parent) : null
+      return {
+        title: '페이지 옮기기', target: `${aiQuote(p)} · ${from ? aiQuote(from) : '맨 위'} → ${parent ? aiQuote(parent) + ' 아래' : '맨 위'}` + (after ? ` · ${aiQuote(after)} 다음` : ''),
+        apply() {
+          aiCommit(() => {
+            const pages = S.doc.pages
+            pages.splice(pages.indexOf(p), 1)
+            p.parent = parent ? parent.id : null
+            const sibs = pages.filter((q) => (q.parent || null) === p.parent)
+            pages.splice(after ? pages.indexOf(after) + 1 : sibs.length ? pages.indexOf(sibs[sibs.length - 1]) + 1 : parent ? pages.indexOf(parent) + 1 : pages.length, 0, p)
+            if (parent) { S.expanded.add(parent.id); lsSet(expandKey(), [...S.expanded]) }
+            dbCacheClear()
+          })
+          return { ok: true, page_id: p.id, parent_id: p.parent }
+        },
+        done: () => `${aiQuote(p)}을(를) ${parent ? aiQuote(parent) + ' 아래로' : '맨 위로'} 옮김`,
         page: () => p.id,
       }
     },
@@ -356,6 +398,8 @@ const AI_TOOLS = [
   },
 ]
 const AI_TOOL = Object.fromEntries(AI_TOOLS.map((t) => [t.name, t]))
+/** 도구를 더한다(ai-agent-db.js). 순서대로 모델에 보인다 */
+function aiAddTools(list) { for (const t of list) { AI_TOOLS.push(t); AI_TOOL[t.name] = t } }
 const aiToolIcon = (name) => (AI_TOOL[name] && AI_TOOL[name].icon) || 'sparkles'
 /** 모델에 줄 도구 목록. read 모드면 읽기 도구만 */
 function aiToolSpecs(perm) {
