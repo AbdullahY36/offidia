@@ -103,6 +103,10 @@ block-equation.js
 sync-file.js
 sync-connect.js
 app-mode-save.js
+cloud-core.js
+cloud-dropbox.js
+cloud-gdrive.js
+cloud-ui.js
 ui-dialog.js
 search.js
 ui-more-menu.js

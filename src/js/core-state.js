@@ -45,7 +45,7 @@ function touched() {
   for (const fn of changeHooks) fn()
 }
 function snapshot() {
-  return { pages: JSON.stringify(S.doc.pages), title: S.doc.title, home: S.doc.home, pageId: S.pageId, caret: captureCaret(), sel: BS.ids.slice(), x: extraSnap() }
+  return { pages: JSON.stringify(S.doc.pages), title: S.doc.title, icon: S.doc.icon, home: S.doc.home, pageId: S.pageId, caret: captureCaret(), sel: BS.ids.slice(), x: extraSnap() }
 }
 function checkpoint() {
   S.undo.push(snapshot())
@@ -93,6 +93,7 @@ function restore(snap) {
   S.doc.pages = JSON.parse(snap.pages)
   extraRestore(snap.x)
   S.doc.title = snap.title
+  S.doc.icon = str(snap.icon)
   S.doc.home = snap.home
   const target = pageById(snap.pageId) ? snap.pageId : pageById(S.pageId) ? S.pageId : S.doc.home
   if (target !== S.pageId) { S.pageId = target; setHash(target, true) }

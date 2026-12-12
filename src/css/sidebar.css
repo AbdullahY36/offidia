@@ -2,7 +2,13 @@
 .sidebar{width:250px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font-size:14px}
 body.side-hidden .sidebar{display:none}
 .ws{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-weight:600}
-.ws .ws-logo{flex:none;width:20px;height:20px;color:var(--fg)}
+.ws .ws-icon{flex:none;width:22px;height:22px;margin:-1px;padding:0;border:0;border-radius:4px;background:none;color:var(--fg);display:grid;place-items:center;font-size:18px;line-height:1;cursor:pointer}
+.ws .ws-icon:disabled{cursor:default}
+.ws .ws-icon:not(:disabled):hover{background:var(--hover)}
+.ws .ws-icon .emo,.ws .ws-icon .icon-img{width:18px;height:18px;display:block}
+.ws .ws-icon.empty{color:var(--faint);opacity:0;transition:opacity .15s}
+.ws .ws-icon.empty svg{width:16px;height:16px}
+.ws:hover .ws-icon.empty,.ws .ws-icon.empty:focus-visible{opacity:1}
 .ws .ws-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline:none;border-radius:4px;padding:2px 4px}
 .editing .ws .ws-name:hover{background:var(--hover)}
 .side-btn{display:flex;align-items:center;gap:8px;margin:0 6px;padding:5px 8px;border:0;background:none;border-radius:5px;cursor:pointer;color:var(--muted);text-align:left;width:calc(100% - 12px)}

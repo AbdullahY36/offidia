@@ -1,4 +1,4 @@
-// 날짜·시간 칸: 브라우저의 달력·시간 창 대신 앱의 달력과 시간 목록이 펼쳐지는지(ui-datetime.js), 앱 로고
+// 날짜·시간 칸: 브라우저의 달력·시간 창 대신 앱의 달력과 시간 목록이 펼쳐지는지(ui-datetime.js)
 const H = require('./lib/harness'), { ok } = H
 
 ;(async () => {
@@ -8,9 +8,8 @@ const H = require('./lib/harness'), { ok } = H
   const val = async () => (await ev(() => window.offidia.doc())).pages.find((p) => p.id === 'p-help-r1').props['c-help-date']
   const open = (sel) => ev((s) => !!document.querySelector(s), sel)
 
-  // ---- 로고: 사이드바와 탭 아이콘 ----
-  ok(await ev(() => { const s = document.querySelector('.ws .ws-logo'); return !!s && s.tagName === 'svg' && s.querySelectorAll('path').length === 2 && s.getBoundingClientRect().width === 20 }), '사이드바 로고는 SVG(책)')
-  ok(await ev(() => !document.querySelector('.ws').textContent.includes('📒')), '예전 📒 글자는 없다')
+  // ---- 사이드바: 앱 로고 대신 문서 아이콘(doc-icon.test.js) ----
+  ok(await ev(() => !document.querySelector('.ws .ws-logo, .ws svg.logo')), '사이드바에 앱 로고는 없다')
 
   // ---- DB 날짜 칸: 달력 ----
   await page.click('.db-tr[data-row="p-help-r1"] .db-td[data-prop="c-help-date"]')

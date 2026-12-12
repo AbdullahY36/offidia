@@ -1,0 +1,468 @@
+// 클라우드 저장(Dropbox · Google Drive): ⋯ 메뉴 › 클라우드에 연결. 공급자 주소를 가로채 가짜 서버로 돌린다(네트워크를 쓰지 않는다).
+// 가짜 서버는 실제 API의 모양을 따른다: Dropbox는 PKCE 코드 교환 · rev 조건부 업로드(409 path/conflict) · Dropbox-API-Arg 머리글,
+// Google은 기기 코드(authorization_pending → 허용) · headRevisionId · media/multipart 업로드.
+// 확인하는 것: 로그인, 새로 올리기, 편집 → 실시간 업로드, 다른 기기의 수정 반영, 충돌(두 갈래), 토큰 갱신,
+// 로그인 만료 → 끊고 임시본 → 다시 로그인, 새로고침 뒤 저절로 다시 잇기, 다른 문서 열기, 토큰이 문서 · 파일에 새지 않음.
+const H = require('./lib/harness'), { ok, eq } = H
+const crypto = require('crypto')
+const APP_KEY = 'dbx-app-key-test'
+const GID = 'test-client.apps.googleusercontent.com', GSECRET = 'GOCSPX-test-secret'
+const GID_WEB = 'web-client.apps.googleusercontent.com' // 있는 클라이언트지만 유형이 "웹 애플리케이션"
+const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (400|401|404|409|428)/
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, dropbox-api-arg, x-upload-content-type',
+  'access-control-allow-methods': 'GET, POST, PATCH, PUT, OPTIONS', 'access-control-expose-headers': 'dropbox-api-result, location' }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(40) } return false }
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+const send = (route, status, body, extra = {}) => route.fulfill({ status, headers: { ...CORS, 'content-type': typeof body === 'string' ? 'application/octet-stream' : 'application/json', ...extra },
+  body: typeof body === 'string' ? body : JSON.stringify(body) })
+const DOC_OPEN = 'id="offidia-doc">'
+function docBlock(html) { const i = html.indexOf(DOC_OPEN); if (i < 0) return null; const a = i + DOC_OPEN.length; return html.slice(a, html.indexOf('</script>', a)).trim() }
+const docOf = (html) => { try { return JSON.parse(docBlock(html)) } catch { return null } }
+function withDoc(html, doc) { const i = html.indexOf(DOC_OPEN) + DOC_OPEN.length, j = html.indexOf('</script>', i); return html.slice(0, i) + '\n' + JSON.stringify(doc).replace(/</g, '\\u003c') + '\n' + html.slice(j) }
+
+// ---- 가짜 Dropbox ----
+function fakeDropbox() {
+  const D = { files: new Map(), seq: 1, access: new Set(), refresh: new Set(), codes: new Map(), log: [], beforeUpload: null }
+  const rev = () => (D.seq++).toString(16).padStart(9, '0')
+  const meta = (f) => ({ '.tag': 'file', id: f.id, name: f.name, path_lower: '/' + f.name.toLowerCase(), path_display: '/' + f.name, rev: f.rev,
+    size: Buffer.byteLength(f.content), server_modified: new Date(f.mtime).toISOString().replace(/\.\d+Z$/, 'Z') })
+  D.put = (name, content) => { const f = { id: 'id:' + crypto.randomBytes(6).toString('hex'), name, content, rev: rev(), mtime: Date.now() }; D.files.set(f.id, f); return f }
+  D.change = (f, content) => { f.content = content; f.rev = rev(); f.mtime = Date.now() }
+  const find = (p) => D.files.get(p) || [...D.files.values()].find((f) => '/' + f.name.toLowerCase() === String(p).toLowerCase())
+  const notFound = { error_summary: 'path/not_found/..', error: { '.tag': 'path', path: { '.tag': 'not_found' } } }
+  D.handle = async (route) => {
+    const req = route.request(), url = new URL(req.url())
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    const hdr = req.headers(), auth = (hdr.authorization || '').replace(/^Bearer /, ''), path = url.pathname
+    const entry = { host: url.host, path, auth, arg: hdr['dropbox-api-arg'] || '', body: path === '/oauth2/token' ? req.postData() || '' : '', at: Date.now() }
+    D.log.push(entry)
+    if (path === '/oauth2/token') {
+      const p = new URLSearchParams(entry.body)
+      if (p.get('client_id') !== APP_KEY) return send(route, 400, { error: 'invalid_client', error_description: 'Invalid client_id' })
+      if (p.get('grant_type') === 'authorization_code') {
+        const ch = D.codes.get(p.get('code'))
+        if (!ch || b64url(crypto.createHash('sha256').update(p.get('code_verifier') || '').digest()) !== ch) return send(route, 400, { error: 'invalid_grant', error_description: 'code doesn\'t exist or has expired' })
+        D.codes.delete(p.get('code'))
+        const acc = 'dbx-acc-' + D.seq++, ref = 'dbx-ref-' + D.seq++
+        D.access.add(acc); D.refresh.add(ref)
+        return send(route, 200, { access_token: acc, token_type: 'bearer', expires_in: 14400, refresh_token: ref, uid: '1', account_id: 'dbid:x' })
+      }
+      if (p.get('grant_type') === 'refresh_token') {
+        if (!D.refresh.has(p.get('refresh_token'))) return send(route, 400, { error: 'invalid_grant', error_description: 'refresh token is invalid or revoked' })
+        const acc = 'dbx-acc-' + D.seq++; D.access.add(acc)
+        return send(route, 200, { access_token: acc, token_type: 'bearer', expires_in: 14400 })
+      }
+      return send(route, 400, { error: 'unsupported_grant_type' })
+    }
+    if (!D.access.has(auth)) return send(route, 401, { error_summary: 'expired_access_token/..', error: { '.tag': 'expired_access_token' } })
+    const json = () => { try { return JSON.parse(req.postData() || 'null') } catch { return null } }
+    if (path === '/2/users/get_current_account') return send(route, 200, { email: 'me@example.com', name: { display_name: 'Me' } })
+    if (path === '/2/auth/token/revoke') { D.access.delete(auth); return send(route, 200, null) }
+    if (path === '/2/files/list_folder') return send(route, 200, { entries: [...D.files.values()].map(meta), cursor: 'c1', has_more: false })
+    if (path === '/2/files/get_metadata') { const f = find((json() || {}).path); return f ? send(route, 200, meta(f)) : send(route, 409, notFound) }
+    if (path === '/2/files/download') {
+      const f = find(JSON.parse(entry.arg).path)
+      return f ? send(route, 200, f.content, { 'dropbox-api-result': asciiJson(meta(f)) }) : send(route, 409, notFound)
+    }
+    if (path === '/2/files/upload') {
+      const arg = JSON.parse(entry.arg), body = req.postDataBuffer().toString('utf8')
+      if (D.beforeUpload) { const fn = D.beforeUpload; D.beforeUpload = null; fn() } // 다른 기기가 바로 앞서 저장한 것처럼
+      const mode = arg.mode['.tag']
+      if (mode === 'add') {
+        let name = arg.path.replace(/^\//, '')
+        for (let n = 1; find('/' + name); n++) name = arg.path.replace(/^\//, '').replace(/(\.html?)$/i, ` (${n})$1`)
+        return send(route, 200, meta(D.put(name, body)))
+      }
+      const f = find(arg.path)
+      if (mode === 'update' && (!f || f.rev !== arg.mode.update)) return send(route, 409, { error_summary: 'path/conflict/file/..', error: { '.tag': 'path', reason: { '.tag': 'conflict', conflict: { '.tag': 'file' } } } })
+      if (!f) return send(route, 200, meta(D.put(arg.path.replace(/^\//, ''), body)))
+      D.change(f, body)
+      return send(route, 200, meta(f))
+    }
+    return send(route, 404, { error_summary: 'unknown endpoint' })
+  }
+  return D
+}
+
+// ---- 가짜 Google (OAuth 기기 코드 + Drive v3) ----
+function fakeGoogle() {
+  const G = { files: new Map(), seq: 1, access: new Set(), refresh: new Set(), polls: 0, log: [], beforeStat: null, sessions: new Map() }
+  G.put = (name, content) => { const f = { id: 'g' + crypto.randomBytes(5).toString('hex'), name, content, rev: 'h' + G.seq++, version: 1, mtime: Date.now(), trashed: false }; G.files.set(f.id, f); return f }
+  G.change = (f, content) => { f.content = content; f.rev = 'h' + G.seq++; f.version++; f.mtime = Date.now() }
+  const meta = (f) => ({ id: f.id, name: f.name, size: String(Buffer.byteLength(f.content)), modifiedTime: new Date(f.mtime).toISOString(), headRevisionId: f.rev, version: String(f.version), trashed: f.trashed })
+  const notFound = { error: { code: 404, message: 'File not found', errors: [{ reason: 'notFound' }] } }
+  G.handle = async (route) => {
+    const req = route.request(), url = new URL(req.url()), m = req.method()
+    if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    const auth = (req.headers().authorization || '').replace(/^Bearer /, '')
+    const entry = { m, host: url.host, path: url.pathname, q: url.search, auth, body: url.host === 'oauth2.googleapis.com' ? req.postData() || '' : '', at: Date.now() }
+    G.log.push(entry)
+    if (url.host === 'oauth2.googleapis.com') {
+      const p = new URLSearchParams(entry.body)
+      // 실제 Google 응답과 같은 문구: 유형이 틀린 클라이언트는 "Invalid client type.", 없는 ID는 "not found"
+      if (p.get('client_id') === GID_WEB && url.pathname === '/device/code') return send(route, 401, { error: 'invalid_client', error_description: 'Invalid client type.' })
+      if (p.get('client_id') !== GID) return send(route, 401, { error: 'invalid_client', error_description: 'The OAuth client was not found.' })
+      if (url.pathname === '/device/code') {
+        if (p.get('scope') !== 'https://www.googleapis.com/auth/drive.file') return send(route, 400, { error: 'invalid_scope' })
+        return send(route, 200, { device_code: 'DEV-1', user_code: 'ABCD-EFGH', verification_url: 'https://www.google.com/device', expires_in: 1800, interval: 1 })
+      }
+      if (url.pathname === '/token') {
+        if (p.get('client_secret') !== GSECRET) return send(route, 401, { error: 'invalid_client', error_description: 'Unauthorized' })
+        if (p.get('grant_type') === 'urn:ietf:params:oauth:grant-type:device_code') {
+          if (p.get('device_code') !== 'DEV-1') return send(route, 400, { error: 'invalid_grant' })
+          if (++G.polls < 2) return send(route, 428, { error: 'authorization_pending', error_description: 'Precondition Required' })
+          const acc = 'g-acc-' + G.seq++, ref = 'g-ref-' + G.seq++
+          G.access.add(acc); G.refresh.add(ref)
+          return send(route, 200, { access_token: acc, expires_in: 3599, refresh_token: ref, scope: 'https://www.googleapis.com/auth/drive.file', token_type: 'Bearer' })
+        }
+        if (p.get('grant_type') === 'refresh_token') {
+          if (!G.refresh.has(p.get('refresh_token'))) return send(route, 400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' })
+          const acc = 'g-acc-' + G.seq++; G.access.add(acc)
+          return send(route, 200, { access_token: acc, expires_in: 3599, token_type: 'Bearer' })
+        }
+      }
+      return send(route, 400, { error: 'unsupported_grant_type' })
+    }
+    const P = url.pathname
+    // 이어 올리기 2단계: 받은 주소(upload_id)로 내용을 보낸다. 이 주소는 토큰 없이 쓴다
+    if (url.searchParams.get('upload_id') && m === 'PUT') {
+      const se = G.sessions.get(url.searchParams.get('upload_id'))
+      if (!se) return send(route, 404, notFound)
+      const body = req.postDataBuffer().toString('utf8')
+      if (se.id) { const f = G.files.get(se.id); G.change(f, body); return send(route, 200, meta(f)) }
+      return send(route, 200, meta(G.put(se.md.name, body)))
+    }
+    if (!G.access.has(auth)) return send(route, 401, { error: { code: 401, message: 'Request had invalid authentication credentials.', status: 'UNAUTHENTICATED' } })
+    let mm
+    // 이어 올리기 1단계: 세션을 열고 Location 머리글로 주소를 준다
+    if ((mm = /^\/upload\/drive\/v3\/files(?:\/([^/]+))?$/.exec(P)) && url.searchParams.get('uploadType') === 'resumable') {
+      const uid = 'U' + G.seq++, id = mm[1] ? decodeURIComponent(mm[1]) : null
+      if (id && !G.files.get(id)) return send(route, 404, notFound)
+      G.sessions.set(uid, { id, md: JSON.parse(req.postData() || '{}') })
+      return route.fulfill({ status: 200, headers: { ...CORS, location: 'https://www.googleapis.com' + P + '?uploadType=resumable&upload_id=' + uid }, body: '' })
+    }
+    if (P === '/drive/v3/about') return send(route, 200, { user: { displayName: 'Me', emailAddress: 'me@gmail.com' } })
+    if (P === '/drive/v3/files' && m === 'GET') {
+      if (!/mimeType='text\/html'/.test(url.searchParams.get('q') || '')) return send(route, 400, { error: { code: 400, message: 'bad q' } })
+      return send(route, 200, { files: [...G.files.values()].filter((f) => !f.trashed).sort((a, b) => b.mtime - a.mtime).map(meta) })
+    }
+    if ((mm = /^\/drive\/v3\/files\/([^/]+)$/.exec(P)) && m === 'GET') {
+      const f = G.files.get(decodeURIComponent(mm[1]))
+      if (!f) return send(route, 404, notFound)
+      if (url.searchParams.get('alt') === 'media') return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'text/html' }, body: f.content })
+      if (G.beforeStat) { const fn = G.beforeStat; G.beforeStat = null; fn() }
+      return send(route, 200, meta(f))
+    }
+    if ((mm = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(P)) && m === 'PATCH' && url.searchParams.get('uploadType') === 'media') {
+      const f = G.files.get(decodeURIComponent(mm[1]))
+      if (!f) return send(route, 404, notFound)
+      G.change(f, req.postDataBuffer().toString('utf8'))
+      return send(route, 200, meta(f))
+    }
+    if (P === '/upload/drive/v3/files' && m === 'POST' && url.searchParams.get('uploadType') === 'multipart') {
+      const b = /boundary=([^;]+)/.exec(req.headers()['content-type'] || '')[1], body = req.postDataBuffer().toString('utf8')
+      const parts = body.split('--' + b).slice(1, 3).map((s) => s.slice(s.indexOf('\r\n\r\n') + 4).replace(/\r\n$/, ''))
+      const md = JSON.parse(parts[0])
+      if (md.mimeType !== 'text/html') return send(route, 400, { error: { code: 400, message: 'mimeType' } })
+      return send(route, 200, meta(G.put(md.name, parts[1])))
+    }
+    return send(route, 404, notFound)
+  }
+  return G
+}
+
+;(async () => {
+  const D = fakeDropbox()
+  const T = await H.open({ kind: 'empty+hook', edit: true, ignore: IGNORE })
+  const { page } = T
+  await T.ctx.route(/^https:\/\/(api|content)\.dropboxapi\.com\//, D.handle)
+  const ev = (s) => page.evaluate((x) => window.__ev(x), s)
+  const status = () => page.evaluate(() => window.offidia.status())
+  const ls = (k) => page.evaluate((x) => JSON.parse(localStorage.getItem(x) || 'null'), k)
+  const docStr = () => page.evaluate(() => JSON.stringify(window.offidia.doc()))
+  const addText = (t) => page.evaluate((x) => { const d = window.offidia.doc(); const p = d.pages.find((q) => q.id === d.home); p.blocks.unshift({ id: 'm-' + Math.random().toString(36).slice(2, 8), type: 'p', html: x }); return window.offidia.loadDoc(d) }, t)
+  const toastText = () => page.evaluate(() => (document.querySelector('.toast:not([hidden])') || {}).textContent || '')
+  const openMore = async () => { await page.click('.topbar .tb-btn[title="더 보기"]'); await page.waitForSelector('.menu') }
+  const primary = () => page.click('.modal .acts button.primary')
+  const fast = () => ev('Object.assign(CLOUD_PACE, { write: 120, max: 500, again: 120, retry: 300, poll: 250 })')
+  await fast()
+  const homeId = (await page.evaluate(() => window.offidia.doc().docId))
+
+  // ---- 메뉴 → 대화상자(드롭다운) ----
+  await openMore()
+  const item = await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('클라우드에 연결')); return it && { text: it.textContent, icon: (it.querySelector('svg') || {}).dataset?.icon } })
+  ok(item && /Dropbox · Google Drive/.test(item.text), 'menu: 클라우드에 연결… item with providers hint', item)
+  eq('menu: item uses the cloud icon', item && item.icon, 'cloud')
+  await page.click('.menu .item:has-text("클라우드에 연결")')
+  await page.waitForSelector('.modal.cl-modal')
+  eq('dialog: provider dropdown lists Dropbox and Google Drive', await page.evaluate(() => [...document.querySelectorAll('.cl-provider option')].map((o) => [o.value, o.textContent])), [['dropbox', 'Dropbox'], ['gdrive', 'Google Drive']])
+  eq('dialog: Dropbox selected first', await page.inputValue('.cl-provider'), 'dropbox')
+  eq('dialog: only the selected provider pane is shown', await page.evaluate(() => [...document.querySelectorAll('.cl-prov')].map((s) => [s.dataset.provider, s.hidden])), [['dropbox', false], ['gdrive', true]])
+  ok(await page.evaluate(() => document.querySelector('.cl-prov[data-provider="dropbox"] details.cl-app').open), 'dialog: app setup is open when no app key is set')
+  ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('.cl-prov[data-provider="dropbox"] .cl-key')), 'dialog: focus starts in the empty app key field')
+  const consoleLink = await page.evaluate(() => { const a = document.querySelector('.cl-prov[data-provider="dropbox"] .cl-link'); return a && [a.href, a.target, a.rel] })
+  ok(consoleLink && consoleLink[0] === 'https://www.dropbox.com/developers/apps' && consoleLink[1] === '_blank' && /noopener/.test(consoleLink[2]), 'dialog: developer console opens in a new tab', consoleLink)
+  await page.selectOption('.cl-provider', 'gdrive')
+  eq('dropdown: switching shows the Google pane', await page.evaluate(() => [...document.querySelectorAll('.cl-prov')].map((s) => s.hidden)), [true, false])
+  eq('dropdown: Google asks for client id and secret', await page.evaluate(() => [...document.querySelectorAll('.cl-prov[data-provider="gdrive"] .cl-key')].map((i) => [i.dataset.key, i.type])), [['clientId', 'text'], ['clientSecret', 'password']])
+  await page.waitForTimeout(400); await page.screenshot({ path: H.tmp('shot-cloud-dialog-google.png') })
+  await page.selectOption('.cl-provider', 'dropbox')
+  await page.screenshot({ path: H.tmp('shot-cloud-dialog.png') })
+  // 앱 키 없이 다음 → 안내하고 다시 연다
+  await primary()
+  await page.waitForFunction(() => /앱 키를 넣어야/.test((document.querySelector('.toast') || {}).textContent || ''))
+  await page.waitForSelector('.modal.cl-modal')
+  ok(true, 'no app key: dialog reopens with a hint')
+  await page.fill('.cl-prov[data-provider="dropbox"] .cl-key', APP_KEY)
+  await primary()
+
+  // ---- Dropbox 로그인: PKCE · 리다이렉트 없음 · 코드 붙여넣기 ----
+  await page.waitForSelector('.modal .cl-code-in')
+  const href = await page.getAttribute('.modal .cl-open', 'href')
+  const u = new URL(href)
+  eq('login: authorize page', u.origin + u.pathname, 'https://www.dropbox.com/oauth2/authorize')
+  eq('login: authorize params', ['client_id', 'response_type', 'token_access_type', 'code_challenge_method'].map((k) => u.searchParams.get(k)), [APP_KEY, 'code', 'offline', 'S256'])
+  ok(!u.searchParams.has('redirect_uri') && /^[\w-]{43}$/.test(u.searchParams.get('code_challenge') || ''), 'login: no redirect_uri, S256 challenge present', href)
+  eq('login: authorize link opens in a new tab', await page.evaluate(() => { const a = document.querySelector('.modal .cl-open'); return [a.target, /noopener/.test(a.rel)] }), ['_blank', true])
+  await page.waitForTimeout(400); await page.screenshot({ path: H.tmp('shot-cloud-dropbox-login.png') })
+  D.codes.set('CODE-OK', u.searchParams.get('code_challenge'))
+  await page.fill('.cl-code-in', 'WRONG-CODE')
+  await primary()
+  await page.waitForSelector('.modal .cl-err')
+  ok(/Dropbox 로그인 실패/.test(await page.textContent('.modal .cl-err')), 'login: a wrong code shows an error and asks again', await page.textContent('.modal .cl-err'))
+  await page.fill('.cl-code-in', '  CODE-OK  ')
+  await page.press('.cl-code-in', 'Enter')
+
+  // ---- 파일 고르기: 새로 올리기 ----
+  await page.waitForSelector('.modal .cl-files')
+  const tokenReq = D.log.filter((l) => l.path === '/oauth2/token').map((l) => new URLSearchParams(l.body)).pop()
+  ok(tokenReq && tokenReq.get('code') === 'CODE-OK' && tokenReq.get('code_verifier') && !tokenReq.has('client_secret') && !tokenReq.has('redirect_uri'), 'login: code exchanged with the PKCE verifier (no secret, no redirect)', tokenReq && [...tokenReq.keys()])
+  eq('pick: only "new file" when the app folder is empty', await page.evaluate(() => document.querySelectorAll('.cl-file').length), 1)
+  ok(/\.html$/.test(await page.inputValue('.cl-newname')), 'pick: new file name defaults to <title>.html', await page.inputValue('.cl-newname'))
+  await page.fill('.cl-newname', '내 노트')
+  await page.waitForTimeout(400); await page.screenshot({ path: H.tmp('shot-cloud-pick.png') })
+  await primary()
+  await page.waitForFunction(() => window.offidia.status().cloud === 'dropbox')
+  const f = [...D.files.values()][0]
+  eq('connect: one file in the app folder', [D.files.size, f && f.name], [1, '내 노트.html'])
+  const addArg = D.log.find((l) => l.path === '/2/files/upload').arg
+  ok(/^[\x20-\x7e]+$/.test(addArg) && addArg.includes('\\ub0b4') && JSON.parse(addArg).mode['.tag'] === 'add', 'connect: Dropbox-API-Arg is ASCII-escaped JSON (Korean name), mode add', addArg)
+  eq('connect: uploaded file is a full offidia HTML with this document', [/^<!DOCTYPE html>/i.test(f.content), (docOf(f.content) || {}).docId], [true, homeId])
+  const auth = await ls('offidia:cloud-auth:dropbox')
+  ok(auth && /^dbx-ref-/.test(auth.refresh) && /^dbx-acc-/.test(auth.access) && auth.account === 'me@example.com', 'connect: tokens and account kept in this browser', auth)
+  eq('connect: link remembered for this file', await ls('offidia:cloud-link:' + homeId), { p: 'dropbox', id: f.id, name: '내 노트.html', path: '/내 노트.html' })
+  eq('connect: app key kept in this browser', await ls('offidia:cloud-apps'), { dropbox: { appKey: APP_KEY } })
+  ok(/Dropbox · 내 노트\.html/.test(await page.textContent('.status')), 'status: shows "Dropbox · file name"', await page.textContent('.status'))
+  await page.waitForTimeout(400); await page.screenshot({ path: H.tmp('shot-cloud-connected.png'), clip: { x: 0, y: 0, width: 1300, height: 60 } })
+
+  // ---- 편집 → 실시간 업로드(rev 조건부) ----
+  const rev0 = f.rev
+  await addText('MARK-ONE')
+  ok(await until(() => f.content.includes('MARK-ONE')), 'edit: change uploaded to Dropbox')
+  const up = D.log.filter((l) => l.path === '/2/files/upload').pop()
+  eq('edit: upload is conditional on the last seen rev', JSON.parse(up.arg).mode, { '.tag': 'update', update: rev0 })
+  ok(JSON.parse(up.arg).strict_conflict === true && JSON.parse(up.arg).autorename === false, 'edit: strict_conflict on, autorename off', up.arg)
+  await page.waitForFunction(() => !window.offidia.status().dirty)
+  ok(/저장됨/.test(await page.textContent('.status')), 'edit: status returns to 저장됨', await page.textContent('.status'))
+  eq('edit: no draft left once uploaded', await ls('offidia:draft:' + homeId), null)
+
+  // ---- 다른 기기의 수정 → 저절로 반영 ----
+  D.change(f, f.content.replace('MARK-ONE', 'MARK-REMOTE'))
+  ok(await until(async () => (await docStr()).includes('MARK-REMOTE')), 'remote: change from another device appears here')
+  ok(/클라우드에서 바뀐 내용을 불러왔습니다/.test(await toastText()), 'remote: toast says it came from the cloud', await toastText())
+
+  // ---- 충돌: 다른 기기가 바로 앞서 저장 → 409 → 띠 → 내 버전으로 덮어쓰기 ----
+  D.beforeUpload = () => D.change(f, f.content.replace('MARK-REMOTE', 'MARK-OTHER-DEVICE'))
+  await addText('MARK-MINE')
+  await page.waitForSelector('.banner:not([hidden]) button.primary')
+  ok(/Dropbox · 내 노트\.html이\(가\) 다른 곳에서 바뀌었는데/.test(await page.textContent('.banner')), 'conflict: banner names the cloud file', await page.textContent('.banner'))
+  ok(/클라우드와 충돌/.test(await page.textContent('.status')), 'conflict: status says 클라우드와 충돌', await page.textContent('.status'))
+  ok(!f.content.includes('MARK-MINE'), 'conflict: the other device\'s save was not overwritten silently')
+  await page.screenshot({ path: H.tmp('shot-cloud-conflict.png'), clip: { x: 0, y: 0, width: 1300, height: 120 } })
+  await page.click('.banner button.primary')
+  ok(await until(() => f.content.includes('MARK-MINE')), 'conflict: 내 버전으로 덮어쓰기 uploads my version')
+  ok(f.content.includes('MARK-REMOTE') && !f.content.includes('MARK-OTHER-DEVICE'), 'conflict: cloud now holds exactly my version')
+
+  // ---- 접근 토큰 만료 → 갱신 토큰으로 다시 받고 이어서 저장 ----
+  const refreshes = () => D.log.filter((l) => l.path === '/oauth2/token' && /grant_type=refresh_token/.test(l.body)).length
+  const r0 = refreshes()
+  D.access.clear()
+  await addText('MARK-AFTER-REFRESH')
+  ok(await until(() => f.content.includes('MARK-AFTER-REFRESH')), 'token: expired access token refreshed, save goes through')
+  ok(refreshes() > r0, 'token: refresh_token grant used', refreshes() - r0)
+  const refreshReq = new URLSearchParams(D.log.filter((l) => /grant_type=refresh_token/.test(l.body)).pop().body)
+  ok(refreshReq.get('client_id') === APP_KEY && !refreshReq.has('client_secret'), 'token: refresh without an app secret', [...refreshReq.keys()])
+  await page.waitForFunction(() => !window.offidia.status().dirty)
+
+  // ---- 로그인 만료(갱신 토큰 취소) → 끊고 임시본 → 다시 로그인하면 같은 파일에 잇는다 ----
+  D.access.clear(); D.refresh.clear()
+  await addText('MARK-DRAFT')
+  await page.waitForFunction(() => !window.offidia.status().connected)
+  await page.waitForFunction(() => /로그인이 만료됐거나/.test((document.querySelector('.toast') || {}).textContent || ''))
+  ok(true, 'expired login: disconnects with a toast')
+  eq('expired login: tokens dropped, link kept', [await ls('offidia:cloud-auth:dropbox'), !!(await ls('offidia:cloud-link:' + homeId))], [null, true])
+  ok(await until(async () => JSON.stringify(await ls('offidia:draft:' + homeId) || '').includes('MARK-DRAFT'), 3000), 'expired login: unsaved change kept as a draft')
+  ok(!f.content.includes('MARK-DRAFT'), 'expired login: nothing uploaded without a valid login')
+  await page.click('.status')
+  await page.waitForSelector('.modal.cl-modal')
+  eq('relink: dialog preselects the linked provider', await page.inputValue('.cl-provider'), 'dropbox')
+  ok(/로그인 전/.test(await page.textContent('.cl-prov[data-provider="dropbox"] .cl-acct')), 'relink: account shows logged out')
+  await primary()
+  await page.waitForSelector('.modal .cl-code-in')
+  D.codes.set('CODE-2', new URL(await page.getAttribute('.modal .cl-open', 'href')).searchParams.get('code_challenge'))
+  await page.fill('.cl-code-in', 'CODE-2')
+  await primary()
+  // 파일 고르기 없이 같은 파일로. 여기에 저장 안 된 변경이 있으니 어느 쪽을 남길지 묻는다
+  await page.waitForSelector('.modal h2:has-text("파일이 바뀌어 있습니다")')
+  eq('relink: skips the file list', await page.evaluate(() => !!document.querySelector('.cl-files')), false)
+  await page.click('.modal .acts button:has-text("내 변경으로 덮어쓰기")')
+  ok(await until(() => f.content.includes('MARK-DRAFT')), 'relink: my unsaved change uploaded to the same file')
+  eq('relink: still one file', D.files.size, 1)
+  ok(await until(async () => (await ls('offidia:draft:' + homeId)) === null, 3000), 'relink: draft cleared after upload')
+
+  // ---- 토큰 · 앱 키는 문서 · 저장 파일에 들어가지 않는다 ----
+  const secrets = [APP_KEY, ...D.refresh, ...D.access]
+  const leak = await page.evaluate((s) => {
+    const texts = { doc: JSON.stringify(window.offidia.doc()), docText: window.offidia.docText(), serialize: window.offidia.serialize() }
+    return Object.entries(texts).filter(([, t]) => s.some((x) => t.includes(x))).map(([k]) => k)
+  }, secrets)
+  eq('no leak: tokens/app key not in doc, docText, serialized file', leak, [])
+  ok(!secrets.some((x) => f.content.includes(x)), 'no leak: tokens/app key not in the cloud file')
+
+  // ---- 새로고침: 로컬 사본은 처음 그대로 → 클라우드의 최신 내용을 불러와 묻지 않고 다시 잇는다 ----
+  await page.reload()
+  await page.waitForFunction(() => !!window.offidia)
+  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'reload: reconnects to Dropbox without asking')
+  ok((await docStr()).includes('MARK-DRAFT'), 'reload: shows the latest cloud content (local copy was stale)')
+  eq('reload: no dialog', await page.evaluate(() => !!document.querySelector('.modal-back')), false)
+  ok(await until(() => page.evaluate(() => document.body.classList.contains('editing')), 3000), 'reload: edit mode resumes')
+  await fast()
+
+  // ---- 연결 끊기 ----
+  await openMore()
+  ok(/Dropbox · 내 노트\.html/.test(await page.textContent('.menu .item:has-text("클라우드 연결 끊기")')), 'menu: disconnect item names the file')
+  await page.click('.menu .item:has-text("클라우드 연결 끊기")')
+  await page.waitForFunction(() => !window.offidia.status().connected)
+  eq('disconnect: link forgotten', await ls('offidia:cloud-link:' + homeId), null)
+  ok(!!(await ls('offidia:cloud-auth:dropbox')), 'disconnect: stays logged in (only the file link is dropped)')
+  ok(!T.errs.length, 'no console errors (Dropbox)', T.errs.slice(0, 6))
+
+  // ================= Google Drive: 기기 코드 · 다른 기기에서 올린 다른 문서 열기 =================
+  const G = fakeGoogle()
+  const B = await H.open({ kind: 'empty+hook', name: 'g.html', edit: true, ignore: IGNORE })
+  const gp = B.page
+  await B.ctx.route(/^https:\/\/(oauth2|www)\.googleapis\.com\//, G.handle)
+  const gev = (s) => gp.evaluate((x) => window.__ev(x), s)
+  const gls = (k) => gp.evaluate((x) => JSON.parse(localStorage.getItem(x) || 'null'), k)
+  const gdoc = () => gp.evaluate(() => JSON.stringify(window.offidia.doc()))
+  const gadd = (t) => gp.evaluate((x) => { const d = window.offidia.doc(); const p = d.pages.find((q) => q.id === d.home); p.blocks.unshift({ id: 'm-' + Math.random().toString(36).slice(2, 8), type: 'p', html: x }); return window.offidia.loadDoc(d) }, t)
+  await gev('Object.assign(CLOUD_PACE, { write: 120, max: 500, again: 120, retry: 300, poll: 250 })')
+  const gHome = await gp.evaluate(() => window.offidia.doc().docId)
+  // 다른 기기가 올려 둔 "다른 문서"
+  const seedDoc = await gp.evaluate(() => { const d = window.offidia.doc(); d.docId = 'drive-doc-1'; d.title = 'Drive 문서'; d.pages.find((p) => p.id === d.home).blocks.unshift({ id: 'seed-1', type: 'p', html: 'MARK-DRIVE-SEED' }); return d })
+  const gf = G.put('Drive 문서.html', withDoc(H.targetHtml({ empty: true }), seedDoc))
+
+  await gp.click('.topbar .tb-btn[title="더 보기"]'); await gp.waitForSelector('.menu')
+  await gp.click('.menu .item:has-text("클라우드에 연결")')
+  await gp.waitForSelector('.modal.cl-modal')
+  await gp.selectOption('.cl-provider', 'gdrive')
+  const gKey = (k) => '.cl-prov[data-provider="gdrive"] .cl-key[data-key="' + k + '"]'
+  // 앱 키가 틀리면 연결 화면을 원인과 함께 다시 연다 — 1) 유형이 웹 애플리케이션인 클라이언트
+  await gp.fill(gKey('clientId'), GID_WEB)
+  await gp.fill(gKey('clientSecret'), GSECRET)
+  await gp.click('.modal .acts button.primary')
+  await gp.waitForSelector('.modal.cl-modal .cl-keyerr')
+  const kerr1 = await gp.evaluate(() => { const pane = document.querySelector('.cl-prov[data-provider="gdrive"]'); return { sel: document.querySelector('.cl-provider').value, shown: !pane.hidden, text: pane.querySelector('.cl-keyerr').textContent, open: pane.querySelector('details.cl-app').open, need: pane.querySelector('.cl-need').textContent, id: pane.querySelector('.cl-key[data-key="clientId"]').value, focus: document.activeElement && document.activeElement.dataset.key } })
+  ok(kerr1.sel === 'gdrive' && kerr1.shown && kerr1.open && kerr1.need === '고쳐야 함' && kerr1.id === GID_WEB && kerr1.focus === 'clientId', 'google wrong client type: dialog reopens on Google with the app details open', kerr1)
+  ok(/TV 및 입력 제한 기기/.test(kerr1.text) && /새로 만들/.test(kerr1.text) && !/Invalid client type/.test(kerr1.text), 'google wrong client type: says which type to create, not the raw error', kerr1.text)
+  ok(!(await gls('offidia:cloud-auth:gdrive')), 'google wrong client type: not logged in')
+  await gp.waitForTimeout(300); await gp.screenshot({ path: H.tmp('shot-cloud-google-type.png') })
+  // 2) 없는 클라이언트 ID
+  await gp.fill(gKey('clientId'), 'nope.apps.googleusercontent.com')
+  await gp.click('.modal .acts button.primary')
+  ok(await until(async () => /찾지 못했습니다/.test(await gp.evaluate(() => (document.querySelector('.modal .cl-keyerr') || {}).textContent || ''))), 'google unknown client id: says the id was not found')
+  // 3) ID는 맞는데 보안 비밀이 다른 클라이언트의 것: 코드 창이 뜬 뒤 대기 단계에서 거절된다
+  await gp.fill(gKey('clientId'), GID)
+  await gp.fill(gKey('clientSecret'), 'GOCSPX-wrong')
+  await gp.click('.modal .acts button.primary')
+  await gp.waitForSelector('.modal .cl-usercode')
+  ok(await until(async () => /보안 비밀/.test(await gp.evaluate(() => (document.querySelector('.modal.cl-modal .cl-keyerr') || {}).textContent || '')), 8000), 'google wrong secret: code window closes and the dialog asks for the secret again')
+  eq('google wrong secret: no code window left behind', await gp.evaluate(() => document.querySelectorAll('.modal').length), 1)
+  // 4) 맞는 값이면 그대로 이어서 로그인
+  await gp.fill(gKey('clientSecret'), GSECRET)
+  await gp.click('.modal .acts button.primary')
+  await gp.waitForSelector('.modal .cl-usercode')
+  eq('google: device code shown with the verification link', [await gp.textContent('.cl-usercode'), await gp.getAttribute('.modal .cl-open', 'href')], ['ABCD-EFGH', 'https://www.google.com/device'])
+  await gp.waitForTimeout(400); await gp.screenshot({ path: H.tmp('shot-cloud-google-code.png') })
+  // 허용을 기다리다(authorization_pending) 허용되면 창이 저절로 닫히고 파일 목록으로
+  await gp.waitForSelector('.modal .cl-files', { timeout: 10000 })
+  ok(G.polls >= 2, 'google: polled the token endpoint until approved', G.polls)
+  const devReq = new URLSearchParams(G.log.find((l) => l.path === '/device/code').body)
+  eq('google: asks only for drive.file', devReq.get('scope'), 'https://www.googleapis.com/auth/drive.file')
+  const gAuth = await gls('offidia:cloud-auth:gdrive')
+  ok(gAuth && /^g-ref-/.test(gAuth.refresh) && gAuth.account === 'me@gmail.com', 'google: tokens and account kept', gAuth)
+  eq('google: file list shows the file made on another device', await gp.evaluate(() => [...document.querySelectorAll('.cl-file .cl-fname')].map((e) => e.textContent)), ['새 파일로 올리기', 'Drive 문서.html'])
+  await gp.click('.cl-file:has-text("Drive 문서.html")')
+  await gp.click('.modal .acts button.primary')
+  await gp.waitForSelector('.modal h2:has-text("다른 문서가 들어 있는 파일입니다")')
+  await gp.click('.modal .acts button:has-text("그 파일 내용 열기")')
+  await gp.waitForFunction(() => window.offidia.status().cloud === 'gdrive')
+  eq('google: opened the other document', await gp.evaluate(() => [window.offidia.doc().docId, window.offidia.doc().title]), ['drive-doc-1', 'Drive 문서'])
+  ok((await gdoc()).includes('MARK-DRIVE-SEED'), 'google: its content is shown')
+  eq('google: link kept under this HTML file\'s own start id', (await gls('offidia:cloud-link:' + gHome) || {}).id, gf.id)
+
+  // 편집 → 쓰기 직전 버전 확인 + media 업로드
+  await gadd('MARK-G1')
+  ok(await until(() => gf.content.includes('MARK-G1')), 'google: edit uploaded')
+  const lastPatch = G.log.map((l, i) => [l, i]).filter(([l]) => l.m === 'PATCH').pop()
+  const before = G.log.slice(0, lastPatch[1]).reverse().find((l) => l.path === '/drive/v3/files/' + gf.id)
+  ok(lastPatch && /uploadType=media/.test(lastPatch[0].q) && before && /fields=/.test(before.q), 'google: version checked right before a media upload', lastPatch && lastPatch[0].q)
+  // 다른 기기의 수정 → 반영
+  G.change(gf, gf.content.replace('MARK-G1', 'MARK-G-REMOTE'))
+  ok(await until(async () => (await gdoc()).includes('MARK-G-REMOTE')), 'google: remote change appears here')
+  // 충돌: 쓰기 직전 확인에서 버전이 다르다 → 띠 → 파일 내용 불러오기
+  await gev('clearInterval(F.poll)') // 감시를 멈춰 쓰기 직전 확인에서만 알아채게
+  G.change(gf, gf.content.replace('MARK-G-REMOTE', 'MARK-G-OTHER'))
+  await gadd('MARK-G-MINE')
+  await gp.waitForSelector('.banner:not([hidden]) button:has-text("파일 내용 불러오기")')
+  ok(/Google Drive · Drive 문서\.html/.test(await gp.textContent('.banner')), 'google conflict: banner names the Drive file', await gp.textContent('.banner'))
+  ok(!gf.content.includes('MARK-G-MINE'), 'google conflict: not overwritten')
+  await gp.click('.banner button:has-text("파일 내용 불러오기")')
+  ok(await until(async () => { const s = await gdoc(); return s.includes('MARK-G-OTHER') && !s.includes('MARK-G-MINE') }), 'google conflict: 파일 내용 불러오기 shows the other device\'s version')
+  await gev('startPolling()')
+
+  // 새로고침: 이 파일(g.html)의 문서는 시작 문서인데, 이어 둔 Drive 문서를 묻지 않고 불러온다
+  await gp.reload()
+  await gp.waitForFunction(() => !!window.offidia)
+  ok(await until(async () => (await gp.evaluate(() => window.offidia.status().cloud)) === 'gdrive', 10000), 'google reload: reconnects without asking')
+  eq('google reload: the linked Drive document is loaded', await gp.evaluate(() => window.offidia.doc().docId), 'drive-doc-1')
+  ok((await gdoc()).includes('MARK-G-OTHER'), 'google reload: latest Drive content')
+  eq('google reload: no dialog', await gp.evaluate(() => !!document.querySelector('.modal-back')), false)
+  // 5MB가 넘는 파일(그림이 든 문서 등): 한 번에 올리지 않고 이어 올리기(resumable)로
+  await gev('Object.assign(CLOUD_PACE, { write: 120, max: 500, again: 120, retry: 300, poll: 250 })')
+  await gp.evaluate(() => { const d = window.offidia.doc(); d.pages.push({ id: 'big-page', title: 'BIG', icon: '', parent: null, blocks: [{ id: 'big-1', type: 'p', html: 'MARK-BIG ' + 'x'.repeat(5400000) }] }); return window.offidia.loadDoc(d) })
+  ok(await until(() => gf.content.includes('MARK-BIG'), 20000), 'google: a file over 5MB is saved')
+  const resum = G.log.filter((l) => /uploadType=resumable/.test(l.q))
+  ok(resum.some((l) => l.m === 'PATCH' && !/upload_id/.test(l.q)) && resum.some((l) => l.m === 'PUT' && /upload_id=/.test(l.q) && !l.auth), 'google: over 5MB uses resumable upload (session, then PUT without the token)', resum.map((l) => l.m + ' ' + l.q))
+  ok(!G.log.some((l) => l.m === 'PATCH' && /uploadType=media/.test(l.q) && l.at > resum[0].at), 'google: no simple upload for the big file')
+  ok(!B.errs.length, 'no console errors (Google)', B.errs.slice(0, 6))
+
+  // ================= 파일에 직접 쓸 수 있는 브라우저: 연결 안내에 "클라우드…" =================
+  const C = await H.chromium.launch()
+  const cctx = await C.newContext({ viewport: { width: 1300, height: 900 } })
+  const cp = await cctx.newPage()
+  await cp.goto(H.url(H.copy('fsa.html', 'empty')))
+  await cp.waitForFunction(() => !!window.offidia)
+  if (await cp.evaluate(() => typeof window.showOpenFilePicker === 'function')) {
+    await cp.click('.mode-btn')
+    await cp.waitForSelector('.modal .acts button:has-text("클라우드")')
+    await cp.click('.modal .acts button:has-text("클라우드")')
+    await cp.waitForSelector('.modal.cl-modal')
+    ok(true, 'fsa: connect dialog offers 클라우드… which opens the cloud dialog')
+    await cp.keyboard.press('Escape')
+  } else ok(true, 'fsa: (skipped: this Chromium has no showOpenFilePicker)')
+
+  await H.closeAll(); process.exit(H.fails() ? 1 : 0)
+})()

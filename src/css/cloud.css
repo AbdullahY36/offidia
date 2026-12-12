@@ -1,0 +1,48 @@
+/* ---- 클라우드 저장 (cloud-ui.js): 연결 대화상자 · 로그인 · 파일 고르기 ---- */
+.modal.cl-modal{width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column}
+/* 내용이 길어도(앱 등록 정보 · 오류 안내) 버튼은 보이게: 본문만 스크롤한다 */
+.modal.cl-modal>.cl-form{overflow:auto;min-height:0;flex:1 1 auto;margin:0 -6px;padding:0 6px}
+.modal.cl-modal>h2,.modal.cl-modal>.acts{flex:none}
+.cl-form{gap:12px}
+.cl-form .x-row select{min-width:180px}
+.cl-prov{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cl-prov .x-note{margin:0}
+.cl-head{display:flex;align-items:center;gap:8px;min-width:0}
+.cl-head b{font-size:14px}
+.cl-acct{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cl-acct.on{color:var(--ok)}
+.cl-logout,.cl-copy{margin-left:auto;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.cl-logout:hover,.cl-copy:hover{background:var(--hover)}
+.cl-copy .icn{width:13px;height:13px}
+.cl-app{border-top:1px solid var(--line);padding-top:8px}
+.cl-app summary{cursor:pointer;font-size:13px;color:var(--muted);list-style-position:inside}
+.cl-need{font-size:12px;color:var(--warn);margin-left:4px}
+.cl-need.on{color:var(--ok)}
+.cl-app[open]{display:flex;flex-direction:column;gap:8px}
+.cl-steps{margin:0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--muted)}
+.cl-steps li+li{margin-top:6px}
+.cl-steps .x-note{margin:2px 0 0;font-size:12.5px}
+.cl-link,.cl-open{display:inline-flex;align-items:center;gap:2px;font-size:13px;color:var(--accent);text-decoration:none;border-radius:4px;padding:1px 2px;align-self:flex-start}
+.cl-link:hover,.cl-open:hover{text-decoration:underline}
+.cl-link .icn,.cl-open .icn{width:13px;height:13px}
+.cl-open{font-weight:600;font-size:14px}
+.cl-field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.cl-field input,.cl-code-in,.cl-newname{font:inherit;font-size:14px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);outline:none}
+.cl-field input:focus,.cl-code-in:focus,.cl-newname:focus{border-color:var(--accent)}
+.cl-field input.cl-key,.cl-code-in{font-family:var(--mono);font-size:13px}
+.cl-code-in{margin-top:6px}
+.cl-err,.cl-wait.err{color:var(--danger)!important}
+.modal .cl-keyerr{margin:0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--danger) 9%,transparent);font-size:13px;line-height:1.55}
+.modal .cl-wait{margin:0;font-size:13px}
+.cl-codebox{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cl-usercode{font-family:var(--mono);font-size:24px;font-weight:600;letter-spacing:.12em;color:var(--fg);background:var(--code-bg);border-radius:8px;padding:6px 14px;user-select:all}
+.cl-codebox .cl-copy{margin-left:0}
+.cl-files{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:46vh;overflow-y:auto}
+.cl-file{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;font-size:14px;min-width:0}
+.cl-file+.cl-file{border-top:1px solid var(--line)}
+.cl-file:hover{background:var(--hover)}
+.cl-file input[type=radio]{flex:none;accent-color:var(--accent);margin:0}
+.cl-fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-file.new .cl-fname{flex:none}
+.cl-file.new .cl-newname{flex:1;min-width:0}
+.cl-fmeta{flex:none;font-size:12px;color:var(--faint)}

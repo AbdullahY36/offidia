@@ -122,8 +122,11 @@ const ok = H.check
   await page.click('.page-icon')
   await page.click('.ep-x')
   p = await cur(); ok('아이콘 제거', p.icon === '')
-  ok('파비콘 기본으로(로고)', await page.evaluate(() => { const v = decodeURIComponent(document.querySelector('link[rel=icon]').getAttribute('href')); return v.startsWith('data:image/svg+xml,') && v.includes('viewBox="237.5 142 768 768"') && v.includes('prefers-color-scheme:dark') }))
-  await page.keyboard.press('Control+z')
+  ok('파비콘 기본으로(문서 아이콘)', await page.evaluate(() => { const img = document.querySelector('.ws .ws-icon img'); return !!img && document.querySelector('link[rel=icon]').getAttribute('href') === img.getAttribute('src') }))
+  await page.evaluate(() => { const d = window.offidia.doc(); d.icon = ''; window.offidia.loadDoc(d) })
+  ok('문서 아이콘도 없으면 로고', await page.evaluate(() => { const v = decodeURIComponent(document.querySelector('link[rel=icon]').getAttribute('href')); return v.startsWith('data:image/svg+xml,') && v.includes('viewBox="263.5 168 716 716"') && v.includes('prefers-color-scheme:dark') }))
+  await page.keyboard.press('Control+z') // 문서 아이콘 지운 것(loadDoc) 되돌리기
+  await page.keyboard.press('Control+z') // 페이지 아이콘 제거 되돌리기
   // 콜아웃 아이콘
   await page.click('.c-icon')
   await page.fill('.ep-search input', '경고'); await page.keyboard.press('Enter')
@@ -186,6 +189,18 @@ const ok = H.check
   await shot('locked')
   await page.click('.lock-badge')
   p = await cur(); ok('잠김 표시 눌러 해제', p.locked === undefined && (await page.evaluate(() => document.querySelector('.page-title').isContentEditable)))
+  ok('해제하면 다시 잠금 표시', await page.isVisible('.lock-badge') && (await page.textContent('.lock-badge')).includes('다시 잠금'))
+  await page.click('.lock-badge')
+  p = await cur(); ok('다시 잠금 눌러 잠금', p.locked === true && (await page.textContent('.lock-badge')).includes('잠김'))
+  await page.click('.lock-badge')
+  p = await cur(); ok('다시 해제', p.locked === undefined && (await page.textContent('.lock-badge')).includes('다시 잠금'))
+  const lockHome = p.id
+  await page.evaluate(() => { location.hash = '#p/p-demo' })
+  await page.waitForFunction(() => { const d = window.offidia.doc(); const q = d.pages.find((x) => x.id === 'p-demo'); return document.querySelector('.page-title').textContent === q.title })
+  ok('다른 페이지에서는 다시 잠금 없음', !(await page.isVisible('.lock-badge')))
+  await page.evaluate((id) => { location.hash = '#p/' + id }, lockHome)
+  await page.waitForFunction((id) => location.hash === '#p/' + id && document.querySelector('.page-title').isContentEditable, lockHome)
+  ok('돌아와도 다시 잠금 없음', !(await page.isVisible('.lock-badge')))
 
   // ---- 회귀: 입력, 실행 취소, 슬래시 ----
   await page.click('.blk .txt'); await page.keyboard.press('End'); await page.keyboard.type(' 추가글')
