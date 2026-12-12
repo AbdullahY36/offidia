@@ -114,6 +114,7 @@ zip.js
 export.js
 import.js
 import-office.js
+import-notion.js
 drop-files.js
 events.js
 motion.js
