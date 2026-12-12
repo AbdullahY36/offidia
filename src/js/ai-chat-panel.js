@@ -49,16 +49,25 @@ function aiChatClose() {
   if (!AC.open) return
   AC.open = false
   closePop(); closeMenu()
+  if (moOn()) {
+    const rect = AC.el.getBoundingClientRect()
+    if (rect.width) moGhost(AC.el, rect)?.classList.add('mo-ai-exit')
+    moDrawerSpace(AC.el, ui.main, false)
+  }
   AC.el.remove()
   document.body.classList.remove('ai-open', 'ai-docked')
 }
 /** 지금 모양(띄움/고정)대로 창을 붙인다 */
 function aiMount() {
+  $('.mo-ai-exit')?.remove()
+  const wasDocked = AC.el.isConnected && AC.el.classList.contains('ai-side')
+  if (wasDocked && AC.mode === 'float') moDrawerSpace(AC.el, ui.main, false)
   const side = AC.mode === 'side'
   AC.el.classList.toggle('ai-side', side)
   AC.el.classList.toggle('ai-float', !side)
   AC.el.style.setProperty('--ai-w', AC.w + 'px')
   if (side) $('#app').append(AC.el); else document.body.append(AC.el)
+  if (side && !wasDocked) moDrawerSpace(AC.el, ui.main, true)
   document.body.classList.add('ai-open')
   document.body.classList.toggle('ai-docked', side)
   AC.p.dock.replaceChildren(side ? svgIcon('picture-in-picture-2') : svgIcon('panel-right'))
@@ -67,9 +76,9 @@ function aiMount() {
 function aiSetMode(mode) {
   AC.mode = mode
   aiSaveUi()
-  const had = document.activeElement === AC.p.input
+  const focused = document.activeElement
   aiMount()
-  if (had) AC.p.input.focus()
+  if (AC.el.contains(focused)) focused.focus({ preventScroll: true })
 }
 
 // ---- 창 만들기 ----

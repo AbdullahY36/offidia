@@ -15,7 +15,7 @@
 // document의 capture/bubble 리스너(대상의 처리기가 다시 그린 뒤 bubble에서 새 요소를 찾는다)로.
 const MO = { peekShut: false, side: null, drawn: new WeakMap(), page: null, mode: null, peek: false, tree: null, sheet: null, sheetKey: '', scrolls: new WeakMap(), x: -1, y: -1, at: 0, tab: null, tick: null, fold: null }
 const MO_GONE = [ // body에서 빠질 때 사본으로 사라지는 것들
-  '.menu', '.dbpop', '.texpop', '.menu-filter', '.fmtbar', '.modal-back', '.lightbox', '.db-lightbox', '.fm-full', '.hint-tip',
+  '.menu', '.dbpop', '.texpop', '.menu-filter', '.fmtbar', '.db-selbar', '.modal-back', '.lightbox', '.db-lightbox', '.fm-full', '.hint-tip', '.drop-cover', '.ch-tip',
 ]
 const moOn = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)
 /** 감쇠 스프링(ω, ζ)을 CSS linear() 이징과 그 시간(ms)으로. liquid-glass의 springEasing과 같은 식. */
@@ -108,6 +108,7 @@ function moGhost(el, rect = null) {
   const end = () => { if (!done) { done = true; host.remove() } }
   c.addEventListener('animationend', (e) => { if (e.target === c) end() })
   setTimeout(end, rect ? 520 : 400)
+  return host
 }
 
 // ---- 팝업이 펼쳐지는 기준점: 연 단추(또는 글자 커서) 쪽 ---------------------------------------
@@ -247,7 +248,7 @@ function moUnfold(id, wasOpen) {
 // ---- 자리 옮김(FLIP) --------------------------------------------------------------------------
 // 그리기 전에 항목들의 자리를 재 두고(moFlipFrom), 다시 그린 뒤(moFlipTo) 같은 열쇠의 항목은 이전 자리에서 지금 자리로
 // 미끄러지게, 새 항목은 차례로 떠오르게 한다. 자리는 뿌리(스크롤되는 상자) 안의 내용 기준이라 스크롤과 무관하다.
-const MO_ROWS = '.db-tr[data-row], .db-li[data-row], .db-fcard[data-row], .db-card[data-row], .db-gcard[data-row]'
+const MO_ROWS = '.db-tr[data-row], .db-li[data-row], .db-fcard[data-row], .db-card[data-row], .db-gcard[data-row], .tl-row[data-row]'
 const MO_ITEMS = '.blk[data-id], ' + MO_ROWS
 // 페이지 단위로 잴 때는 data-mo 열쇠를 단 요소도 더한다: 머리(아이콘 · 단추 줄의 단추 · 제목 · 수정 시각 · 백링크),
 // 페이지 댓글, 페이지 바로 아래 상자(블록 묶음 · 행 속성 · 전체 페이지 DB — renderPage가 단다).
@@ -272,7 +273,7 @@ function moFlipFrom(roots, sel, keyOf) {
     const rr = root.getBoundingClientRect()
     for (const el of els) { const k = keyOf(el); if (!m.has(k)) { const p = moRel(el, root, rr); if (p.r.width || p.r.height) m.set(k, p) } }
   }
-  return m.size ? m : null
+  return m
 }
 function moFlipTo(from, roots, sel, keyOf) {
   if (!from || !moOn()) return
@@ -322,9 +323,39 @@ function moPageShift(box, change) {
   if (from) moFlipTo(from, [box], MO_PAGE_ITEMS, moItemKey)
 }
 /** refreshDb 앞뒤: 데이터베이스 하나만 다시 그릴 때(보기 바꾸기 · 정렬 · 필터 · 그룹 · 하위 항목 펼침) */
-const moDbEls = (dbId) => Array.from(document.querySelectorAll(`.db[data-db="${CSS.escape(dbId)}"]`))
-function moDbBefore(dbId) { return moOn() ? moFlipFrom(moDbEls(dbId), MO_ROWS, moItemKey) : null }
-function moDbAfter(dbId, from) { if (from) moFlipTo(from, moDbEls(dbId), MO_ROWS, moItemKey) }
+function moDbRefresh(el, redraw) {
+  if (!moOn()) return redraw()
+  const view = el.dataset.view
+  const from = moFlipFrom([el], MO_ROWS, moItemKey)
+  const next = redraw()
+  const body = next.querySelector(':scope > .db-body')
+  // 행이 없는 보기(차트, 양식, 빈 결과)는 본문 전체를 전환한다.
+  if (view !== next.dataset.view && body && (!from || !body.querySelector(MO_ROWS))) moEnter(body)
+  else moFlipTo(from, [next], MO_ROWS, moItemKey)
+}
+
+function moEnter(el, offset = 6) {
+  if (moOn() && el) moAnim(el, [{ opacity: 0, translate: `${offset}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 240, easing: MO_EASE_OUT })
+}
+
+// 고정 창이 차지하는 너비를 본문과 함께 움직인다. 화면을 덮는 창은 자체 애니메이션을 쓴다.
+function moDrawerSpace(el, content, opening) {
+  if (!moOn() || getComputedStyle(el).position !== 'relative') return
+  const width = el.offsetWidth
+  if (!width) return
+  const current = (node) => {
+    const active = node.getAnimations().find((a) => a.id === 'mo-drawer-space')
+    if (!active) return 0
+    const margin = parseFloat(getComputedStyle(node).marginRight) || 0
+    active.cancel()
+    return margin
+  }
+  const remaining = opening ? current(content) : current(el)
+  const target = opening ? el : content
+  const margin = (remaining + (opening ? -width : width)) + 'px'
+  const animation = moAnim(target, [{ marginRight: margin }, { marginRight: '0px' }], { duration: 240, easing: MO_EASE_OUT })
+  if (animation) animation.id = 'mo-drawer-space'
+}
 /** renderTree 앞뒤: 펼치고 접으면 아래 줄이 미끄러지고 새 줄이 떠오른다 */
 const moTreeKey = (el) => el.dataset.id
 function moTreeBefore() { return ui.tree && ui.tree.firstChild ? moFlipFrom([ui.tree], '.tnode[data-id]', moTreeKey) : null }

@@ -77,9 +77,9 @@ function openCalendar(inp) {
   placePopup(el, inp.getBoundingClientRect())
 }
 const calOk = (inp, k) => !((inp.min && k < inp.min) || (inp.max && k > inp.max))
-function calRender() {
+function calRender(direction = 0) {
   const st = dtMenu, inp = st.inp, view = st.view, today = ymd(new Date()), cur = inp.value
-  const nav = (n) => { st.view = new Date(view.getFullYear(), view.getMonth() + n, 1); calRender() }
+  const nav = (n) => { st.view = new Date(view.getFullYear(), view.getMonth() + n, 1); calRender(n) }
   const grid = h('div', { class: 'dc-grid' }, [0, 1, 2, 3, 4, 5, 6].map((i) => h('span', { class: 'dc-w' }, fmtDow(i))))
   const first = plusDays(view, -view.getDay())
   for (let i = 0; i < 42; i++) {
@@ -98,6 +98,7 @@ function calRender() {
     h('div', { class: 'cal-foot' },
       calOk(inp, today) ? btn(tt('오늘'), tt('오늘로'), () => calPick(today)) : h('span'),
       !inp.required && cur ? btn(tt('지우기'), tt('날짜 지우기'), () => { closeMenu(); dtSet(inp, '') }) : null))
+  if (direction) moEnter(grid, direction * 10)
 }
 function calPick(k) {
   const inp = dtMenu && dtMenu.inp
@@ -111,8 +112,10 @@ function calKeydown(e) {
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation() }
   const move = (d) => {
     st.at = ymd(d)
-    if (d.getFullYear() !== st.view.getFullYear() || d.getMonth() !== st.view.getMonth()) st.view = new Date(d.getFullYear(), d.getMonth(), 1)
-    calRender()
+    const next = new Date(d.getFullYear(), d.getMonth(), 1)
+    const direction = Math.sign(next - st.view)
+    st.view = next
+    calRender(direction)
   }
   const at = isoToDate(st.at)
   if (step) { stop(); move(plusDays(at, step)) }

@@ -43,13 +43,20 @@ function keepBodyScroll(body, viewId) {
   return body
 }
 function refreshDb(dbId, bodyOnly = false) {
-  const dbp = dbPageOf(dbId), mo = moDbBefore(dbId) // 움직임: 행 · 카드의 이전 자리
+  const dbp = dbPageOf(dbId)
+  if (!dbp) return
   for (const el of document.querySelectorAll(`.db[data-db="${CSS.escape(dbId)}"]`)) {
-    if (!dbp) continue
-    if (bodyOnly) { const b = el.querySelector(':scope > .db-body'); if (b) b.replaceWith(renderDbBody(dbp, activeView(dbp, (el._opts || {}).lk), S.mode === 'edit')) }
-    else el.replaceWith(renderDb(dbp, el._opts || {}))
+    moDbRefresh(el, () => {
+      if (bodyOnly) {
+        const body = el.querySelector(':scope > .db-body')
+        if (body) body.replaceWith(renderDbBody(dbp, activeView(dbp, (el._opts || {}).lk), S.mode === 'edit'))
+        return el
+      }
+      const next = renderDb(dbp, el._opts || {})
+      el.replaceWith(next)
+      return next
+    })
   }
-  moDbAfter(dbId, mo)
 }
 function renderDbBar(dbp, view, edit, lk = '') {
   const tabs = h('div', { class: 'db-tabs' })

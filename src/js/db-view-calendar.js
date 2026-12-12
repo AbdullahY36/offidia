@@ -5,7 +5,15 @@ function calendarView(dbp, view, rows, edit) {
   if (!dp || dp.type !== 'date') { body.append(h('div', { class: 'db-empty' }, tt('날짜 속성이 없습니다. ⋯ 보기 설정에서 고르세요.'))); return body }
   const key = dbp.id + ':' + view.id, now = new Date()
   const [Y, M] = DBUI.month.get(key) || [now.getFullYear(), now.getMonth()]
-  const go_ = (y, m) => { const d = new Date(y, m, 1); DBUI.month.set(key, [d.getFullYear(), d.getMonth()]); refreshDb(dbp.id, true) }
+  const go_ = (y, m) => {
+    const next = new Date(y, m, 1)
+    const delta = (next.getFullYear() - Y) * 12 + next.getMonth() - M
+    if (!delta) return
+    const root = body.closest('.db')
+    DBUI.month.set(key, [next.getFullYear(), next.getMonth()])
+    refreshDb(dbp.id, true)
+    moEnter(root?.querySelector('.db-cal'), Math.sign(delta) * 12)
+  }
   body.append(h('div', { class: 'db-cal-h' }, h('b', { class: 'ym' }, fmtYM(Y, M + 1)),
     h('span', { class: 'sp' }),
     h('button', { title: tt('이전 달'), onclick: () => go_(Y, M - 1) }, '‹'),

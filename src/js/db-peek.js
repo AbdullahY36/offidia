@@ -33,6 +33,7 @@ function dropPeek() {
   if (!p || !p.split) return 0
   const top = p.hostSc.scrollTop
   moPeekOut(p.el) // 움직임: 창이 그 자리에서 사라진다
+  if (p.mode === 'side') moDrawerSpace(p.el, ui.scroller, false)
   p.split.replaceWith(ui.scroller)
   return top
 }
@@ -90,6 +91,7 @@ function mountPeek() {
   const top = ui.scroller.scrollTop
   ui.scroller.replaceWith(P.split)
   box.append(ui.scroller)
+  if (P.mode === 'side') moDrawerSpace(P.el, ui.scroller, true)
   P.hostSc.scrollTop = top
   P.hostTop = top
   // 뒤 페이지: DB 밖을 누르면 창을 닫는다(글은 창을 닫아야 편집할 수 있다)

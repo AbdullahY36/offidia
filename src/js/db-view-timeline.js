@@ -88,9 +88,9 @@ function timelineView(dbp, view, rows, edit) {
   const page = (dir) => {
     const stepDays = viewW() * 0.8 / ppd, left = lo + sc.scrollLeft / ppd + dir * stepDays
     if (left < lo || left + viewW() / ppd > hi + 1) { st.left = left; if (dir < 0) st.from = Math.floor(left) + U.pad; else st.to = Math.ceil(left + viewW() / ppd) - U.pad; refreshDb(dbId, true) }
-    else sc.scrollTo({ left: X(left), behavior: 'smooth' })
+    else sc.scrollTo({ left: X(left), behavior: moOn() ? 'smooth' : 'instant' })
   }
-  const toToday = () => sc.scrollTo({ left: X(today + 0.5) - viewW() / 2, behavior: 'smooth' })
+  const toToday = () => sc.scrollTo({ left: X(today + 0.5) - viewW() / 2, behavior: moOn() ? 'smooth' : 'instant' })
   body.append(h('div', { class: 'tl-bar' },
     h('div', { class: 'seg' }, Object.entries(TL_UNITS).map(([u, x]) => h('button', { class: 'tl-unit' + (u === unit ? ' on' : ''), type: 'button', dataset: { unit: u }, onclick: () => setUnit(u) }, x.label))),
     h('span', { class: 'sp' }),

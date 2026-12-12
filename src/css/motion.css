@@ -79,6 +79,8 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
   .fmtbar{transform-origin:50% 100%;animation:mo-pop-sm .3s var(--spring-pop) backwards,mo-fade .12s var(--ease-out) backwards}
   .db-selbar:not([hidden]){animation:mo-up-c .44s var(--spring-pop) backwards,mo-fade .16s var(--ease-out) backwards}
   .modal-back,.peek.center,.lightbox,.db-lightbox{animation:mo-fade .2s var(--ease-out) backwards}
+  .fm-full,.drop-cover,.ch-tip,.banner:not([hidden]),.ai-fab{animation:mo-fade .16s var(--ease-out) backwards}
+  .fm-full .fm-card{animation:mo-item .28s var(--ease-out) backwards}
   .modal,.peek.center .peek-box{animation:mo-rise .6s var(--spring) backwards,mo-fade .2s var(--ease-out) backwards}
   .peek.side{animation:mo-slide .38s var(--ease-drawer) backwards}
   .toast:not([hidden]){animation:mo-toast .6s var(--spring) backwards,mo-fade .2s var(--ease-out) backwards}
@@ -87,7 +89,10 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
   .mo-out.modal-back{animation:mo-out .15s var(--ease-out) forwards}
   .mo-out.modal-back .modal{animation:mo-sink .15s var(--ease-out) forwards}
   .toast.mo-leaving{animation:mo-toast-out .15s var(--ease-out) forwards}
-  .mo-out:is(.lightbox,.db-lightbox,.fm-full){animation:mo-out .15s var(--ease-out) forwards}
+  .mo-out:is(.lightbox,.db-lightbox,.fm-full,.drop-cover,.ch-tip){animation:mo-out .15s var(--ease-out) forwards}
+  .mo-out.fm-full .fm-card{animation:none}
+  .mo-out.ai-panel.ai-float{animation:mo-pop-out .15s var(--ease-out) forwards}
+  .mo-out.ai-panel.ai-side{animation:mo-slide-out .2s var(--ease-out) forwards}
   .hint-tip{transform-origin:50% 0;animation:mo-pop-sm .3s var(--spring-pop) backwards,mo-fade .12s var(--ease-out) backwards}
   .mo-out.hint-tip{animation:mo-out .1s ease-out forwards}
   .mo-out.peek.side{animation:mo-slide-out .2s var(--ease-out) forwards}
@@ -116,7 +121,7 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 @media (hover:none){.page-tools button{translate:none}}
 /* 움직임 줄이기: 움직이는 것은 투명도로만 */
 @media (prefers-reduced-motion:reduce){
-  .menu,.dbpop,.texpop,.menu-filter,.fmtbar,.db-selbar:not([hidden]),.modal-back,.modal,.peek.center,.peek.side,.toast:not([hidden]),.lightbox,.db-lightbox{animation:mo-fade .15s ease-out backwards}
+  .menu,.dbpop,.texpop,.menu-filter,.fmtbar,.db-selbar:not([hidden]),.modal-back,.modal,.peek.center,.peek.side,.toast:not([hidden]),.lightbox,.db-lightbox,.fm-full,.drop-cover,.ch-tip,.banner:not([hidden]),.ai-fab{animation:mo-fade .15s ease-out backwards}
   .mo-ch{animation:none}
 }
 /* 테마 바꾸기: 누른 자리에서 새 테마가 원으로 번진다(View Transitions) */

@@ -14,7 +14,7 @@ const DOC = {
       { id: 'dbb', type: 'database', db: 'db1' }] },
     { id: 'b', title: '둘째 페이지', parent: null, blocks: [{ id: 'bp', type: 'p', html: '둘째' }] },
     { id: 'db1', title: '표', parent: 'a', blocks: [], db: { props: [{ id: 'title', name: '이름', type: 'title' }, { id: 'ck', name: '끝', type: 'checkbox' }],
-      views: [{ id: 'v1', name: '표', type: 'table' }, { id: 'v2', name: '목록', type: 'list' }] } },
+      views: [{ id: 'v1', name: '표', type: 'table' }, { id: 'v2', name: '목록', type: 'list' }, { id: 'v3', name: '차트', type: 'chart' }] } },
     { id: 'r1', title: '행', parent: 'db1', props: {}, blocks: [] },
   ],
 }
@@ -66,6 +66,12 @@ const DOC = {
   await page.click('button[title="더 보기"]')
   await sleep(30)
   ok(await ev(() => !document.querySelector('.menu')) && await ghosts(ev) === 1, '여는 단추를 다시 누르면 닫히고 사본 하나로 사라진다')
+  await sleep(450)
+
+  await page.click('.db-tab[data-view="v3"]')
+  ok(await ev(() => document.querySelector('.db-body').getAnimations().length > 0), '행이 없는 차트 보기: 본문이 부드럽게 나타난다')
+  await page.click('.db-tab[data-view="v1"]')
+  ok(await ev(() => document.querySelector('.db-tr[data-row="r1"]').getAnimations().length > 0), '차트에서 표로 돌아오면 행이 떠오른다')
   await sleep(450)
 
   // --- 대화상자: 어두워지는 바탕 + 92%에서 떠오름, 닫으면 가라앉으며 사라짐
@@ -174,6 +180,15 @@ const DOC = {
   ok(lb.text === '✏️ 편집' && lb.chars === 4, '단추 이름: 글자 하나씩(이모지는 한 글자로)', lb)
   await page.evaluate(() => window.offidia.setMode('edit'))
   await sleep(300)
+  await page.keyboard.press('Control+j')
+  await page.waitForSelector('.ai-panel')
+  await sleep(550)
+  await page.click('.ai-ib[title="오른쪽에 고정"]')
+  ok(await ev(() => document.querySelector('.ai-panel').getAnimations().some((a) => a.id === 'mo-drawer-space')), 'AI 고정 창: 본문이 창과 함께 좁아진다')
+  await sleep(450)
+  await page.keyboard.press('Escape')
+  ok(await ev(() => !document.querySelector('.ai-panel') && document.querySelector('.mo-ai-exit')?.inert && document.querySelector('.main').getAnimations().some((a) => a.id === 'mo-drawer-space')), 'AI 고정 창 닫기: 사본이 사라지면서 본문이 넓어진다')
+  await sleep(450)
 
   // --- 페이지 머리: 단추 줄은 제목 근처에 올렸을 때만 차례로 떠오르고, 커버 · 아이콘 · 댓글 칸 · 백링크가 생기고 사라질 때 움직인다
   const HD = { format: 'offidia/notes', version: 1, title: '머리', home: 'h', pages: [
@@ -249,6 +264,10 @@ const DOC = {
 
   // ================= 움직임 줄이기 =================
   ;({ ctx, page, errs, ev } = await run('reduce'))
+  await page.keyboard.press('Control+j')
+  await page.waitForSelector('.ai-panel')
+  await page.keyboard.press('Escape')
+  ok(await ev(() => !document.querySelector('.ai-panel') && !document.querySelector('.mo-ghost')), '움직임 줄이기: AI 채팅은 사본 없이 닫힌다')
   await page.click('button[title="더 보기"]')
   const r = await ev(() => { const el = document.querySelector('.menu'); return { anims: el.getAnimations().map((a) => a.animationName), stagger: el.classList.contains('mo-in') } })
   ok(r.anims.length === 1 && r.anims[0] === 'mo-fade' && !r.stagger, '움직임 줄이기: 메뉴는 투명도만', r)

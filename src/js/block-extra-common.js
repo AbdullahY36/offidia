@@ -79,7 +79,7 @@ function scrollToBlock(id) {
   }
   const row = rowEl(id)
   if (!row) return
-  row.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  row.scrollIntoView({ block: 'start', behavior: moOn() ? 'smooth' : 'instant' })
   row.classList.add('flash')
   setTimeout(() => row.classList.remove('flash'), 1400)
 }
