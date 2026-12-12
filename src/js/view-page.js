@@ -156,9 +156,11 @@ function boxIndentOf(b, blocks, draw) {
 
 const roman = (n) => [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v } return s }, '')
 const numLabel = (n, ind) => (ind % 3 === 1 ? String.fromCharCode(96 + ((n - 1) % 26) + 1) : ind % 3 === 2 ? roman(n) : n) + '.'
+let EXTRA_ASSETS = null // 가져오는 중 미리 보기: 아직 문서에 넣지 않은 자산(열쇠 → 데이터)
+const assetData = (key) => S.doc.assets[key] || (EXTRA_ASSETS && EXTRA_ASSETS[key]) || ''
 function resolveSrc(src) {
   if (!src) return ''
-  if (src.startsWith('asset:')) return S.doc.assets[src.slice(6)] || ''
+  if (src.startsWith('asset:')) return assetData(src.slice(6))
   return src
 }
 

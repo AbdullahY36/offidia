@@ -33,7 +33,9 @@ function mdInline(s, rawHtml = false) {
 }
 const EMOJI_HEAD = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s+/u
 /** Markdown 글 → 블록. 붙여넣기(줄마다 한 블록)와 파일 가져오기(opt.join: 이어지는 줄은 한 문단, 프런트매터·HTML 블록)에서 쓴다.
- *  opt.image(주소, 대체 글자) → 이미지 블록의 src (가져오기: zip 안의 상대 경로를 자산으로). */
+ *  opt.image(주소, 대체 글자) → 이미지 블록의 src (가져오기: zip 안의 상대 경로를 자산으로).
+ *  opt.breaks: 이어지는 줄도 줄바꿈으로(옵시디언 기본값 — 빈 줄 없는 줄들은 한 문단 안에서 줄을 바꾼다).
+ *  opt.special(줄들, i, opt) → { blocks, last } | null: 코드 블록이 아닌 줄을 먼저 받아 블록으로 바꾼다(옵시디언 콜아웃 · 임베드). last는 쓴 마지막 줄 */
 function mdToBlocks(text, opt = {}) {
   const out = []
   const lines = str(text).replace(/\r\n?/g, '\n').split('\n')
@@ -61,6 +63,7 @@ function mdToBlocks(text, opt = {}) {
       prev = null
       continue
     }
+    if (opt.special) { const sp = opt.special(lines, i, opt); if (sp) { addAll(sp.blocks, lead); i = sp.last; prev = null; continue } }
     if (line.startsWith('$$')) { // 블록 수식: $$ … $$ (여러 줄 가능)
       const sp = mdSpecialAt(lines, i)
       if (sp && sp.block.type === 'equation') { setIndent(sp.block, 0); addAll([sp.block], lead); i = sp.last; prev = null; continue }
@@ -121,7 +124,7 @@ function mdToBlocks(text, opt = {}) {
     else {
       const html = mdInline(/\\$/.test(line) ? line.slice(0, -1) : line, !!opt.join)
       if (opt.join && prev) { // 빈 줄 없이 이어지는 줄은 같은 문단. 줄 끝 공백 둘(또는 \)은 줄바꿈.
-        prev.b.html = sanitizeInline(prev.b.html + (/( {2,}|\\)$/.test(prevRaw) ? '<br>' : ' ') + html)
+        prev.b.html = sanitizeInline(prev.b.html + (opt.breaks || /( {2,}|\\)$/.test(prevRaw) ? '<br>' : ' ') + html)
         prevRaw = raw
         continue
       }

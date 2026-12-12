@@ -140,7 +140,7 @@ const blobUrls = new Map()
 /** 자산의 blob: 주소(한 번 만들어 재사용). type을 주면 그 형식으로 못박는다 — 내장 뷰어/다운로드가 엉뚱한 형식으로 열지 않게. */
 function assetBlobUrl(key, type) {
   const ck = key + '|' + (type || '')
-  const data = S.doc.assets[key]
+  const data = assetData(key)
   if (!data) return Promise.resolve('')
   const hit = blobUrls.get(ck)
   if (hit && hit.data === data) return hit.url
@@ -438,7 +438,7 @@ function renderMediaFile(fig, b, edit) {
   const t = b.type, meta = MEDIA_META[t], asset = b.src.startsWith('asset:'), key = asset ? b.src.slice(6) : '', remote = isRemote(b.src)
   const name = b.name || nameOfUrl(b.src) || meta.label
   const missing = (why) => h('div', { class: 'img-missing' }, `${meta.icon} ${why}`, h('small', null, asset ? name : b.src))
-  if (asset && !S.doc.assets[key]) { fig.append(missing(tt('파일이 이 문서에 들어 있지 않습니다'))); return }
+  if (asset && !assetData(key)) { fig.append(missing(tt('파일이 이 문서에 들어 있지 않습니다'))); return }
   const setSrc = (node, type) => {
     if (asset) assetBlobUrl(key, type).then((u) => { if (u) node.src = u })
     else node.src = b.src

@@ -120,6 +120,7 @@ ui-more-menu.js
 zip.js
 export.js
 import.js
+import-obsidian.js
 import-office.js
 import-notion.js
 drop-files.js

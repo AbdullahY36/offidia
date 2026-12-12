@@ -8,6 +8,20 @@
 .x-bar{height:6px;border-radius:3px;background:var(--hover);overflow:hidden;margin-top:14px}
 .x-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
 .modal .x-eta{margin:8px 0 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.modal .acts .imp-fold svg,.modal .acts .imp-pv-wide svg{width:15px;height:15px;vertical-align:-3px}
+/* 접은 진행 창: 화면 구석의 작은 막대(누르면 다시 펼친다). 대화상자 아래 · 알림 아래 층 */
+.imp-pill{position:fixed;right:18px;bottom:18px;z-index:70;display:flex;align-items:stretch;width:min(360px,calc(100vw - 36px));background:var(--glass-solid,var(--bg));-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx);border:1px solid var(--line);border-radius:12px;box-shadow:var(--glass-shadow-lg,var(--shadow));overflow:hidden}
+.imp-pill button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+.imp-pill .imp-main{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:6px;align-items:center;padding:9px 12px;text-align:left}
+.imp-pill .imp-main:hover,.imp-pill .imp-pv:hover{background:var(--hover)}
+.imp-pill .imp-t{font-size:13px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.imp-pill .imp-t svg{width:15px;height:15px}
+.imp-pill .imp-n{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;font-variant-numeric:tabular-nums}
+.imp-pill .imp-bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--hover);overflow:hidden}
+.imp-pill .imp-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.imp-pill .imp-pv{flex:none;width:38px;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line)}
+.imp-pill .imp-pv svg{width:16px;height:16px}
+.imp-pill.done .imp-t,.imp-pill.done .imp-n{color:var(--accent)}
 .x-skip{font-size:13px;color:var(--muted);margin-top:8px}
 .x-skip summary{cursor:pointer}
 .x-skip ul{max-height:180px;overflow:auto;padding-left:18px;margin:6px 0 0}
