@@ -23,8 +23,8 @@ no server, no install, no account.
 </div>
 
 > [!NOTE]
-> The interface comes in English and Korean. It follows your browser's language; to switch, open the
-> **⋯** menu and choose **Language**.
+> The interface comes in English and Korean. It follows your browser's language; to switch, click the notebook
+> name at the bottom of the sidebar and choose **Language**.
 
 ## Why offidia
 
@@ -59,7 +59,8 @@ calendar, timeline** (day to year), **chart** (bar, line, donut), **form** or **
 
 - Properties: text, number, select, multi-select, status, date and date ranges, checkbox, URL, email,
   phone, files, created and edited time, auto ID, **formula**, **relation**, **rollup** and **button**.
-- Filters with and/or groups, multi-level sorts, grouping, and per-column totals, averages and counts.
+- Filters with and/or groups, multi-level sorts, grouping, frozen and wrapped columns, and per-column totals,
+  averages and counts.
 - Sub-items, dependencies on the timeline, row templates, automations, linked views on other pages,
   and CSV import, export and merge.
 
@@ -94,20 +95,38 @@ Covers (colors, gradients, your own images) with adjustable position, emoji, lin
 text color) or image icons, serif or monospace fonts, small text, full width, page lock, and light or dark themes
 (**Ctrl+Shift+L**).
 
-![Adding a gradient cover to a page, then switching the theme to dark from the more menu](docs/media/look.gif)
+![Adding a gradient cover to a page, then switching the theme to dark from the document menu](docs/media/look.gif)
 
-### Bring your notes in, take them out
+### Bring your notes in
 
-**Import** reads Markdown and plain text, Notion export zips, HTML, CSV/TSV, Word (`.docx`),
-Evernote (`.enex`) and other offidia documents. In edit mode you can also drop the files on the window.
-**From Notion…** in the same dialog skips the export zip: paste the secret of a Notion internal integration
-and offidia reads the pages you shared with it straight from the Notion API, including sub-pages, databases with their
-property types and relations, and uploaded images and files. Notion's built-in icons become the closest line icon in
-the same color. The browser talks to Notion directly; there is no server in between.
+Click the **Import** button at the bottom of the sidebar and choose files or a whole folder. In edit mode you can
+also drop them on the window.
+
+- **Notion**: an export zip (Markdown & CSV or HTML), or **From Notion…**, which skips the zip. Paste the secret of
+  a Notion internal integration and offidia reads the pages you shared with it straight from the Notion API:
+  sub-pages, databases with their property types, relations and views, linked views, and uploaded images and files.
+  Notion's built-in icons become the closest line icon in the same color. The browser talks to Notion directly;
+  there is no server in between. If an import is cut off, running it again reuses what was already downloaded.
+- **Obsidian**: the vault folder (**Choose folder…**) or its zip. Wikilinks, callouts, highlights, embedded
+  attachments and folder notes come along, and Bases become databases with their views and filters.
+- **Another offidia notebook**: **From offidia…** lists the pages of another `offidia.html` so you can pick
+  the ones to bring over. Links to pages you leave behind become plain text, and the notebook's page templates
+  and custom emoji can come too.
+- **A folder** of notes becomes a page, with its subfolders as sub-pages.
+- Markdown and plain text, HTML, CSV/TSV (as a new database), Word (`.docx`) and Evernote (`.enex`).
+
+While a long import runs, fold its window away and keep writing, or open a read-only preview of the pages read so
+far. Everything goes into the document at once at the end, and a single undo takes it back out.
+
+![Importing an Obsidian vault folder: notes with wikilinks, a callout and an image, and a Base that becomes a database with two views](docs/media/import.gif)
+
+![Picking two pages from another offidia notebook in the From offidia dialog and importing them with their sub-pages and rows](docs/media/import-offidia.gif)
+
+### Take them out
+
 **Export** writes a page, a page with its sub-pages, or everything as Markdown (databases as CSV),
-HTML or PDF, zipped when there is more than one file.
-
-![Importing a Markdown file: headings, to-dos, a code block, a table and a quote become a new page](docs/media/import.gif)
+HTML or PDF, zipped when there is more than one file. **Download a copy** saves a new `offidia.html` with your
+current notes inside. Both are in the document menu: click the notebook name at the bottom of the sidebar.
 
 ### Let other tools edit the file
 
@@ -125,11 +144,12 @@ If both sides changed, it asks which version to keep.
 - **Version history**: snapshots are kept while you edit; compare an old version with the current one and restore it.
 - **Trash** for deleted pages and their sub-pages, cleaned up after 30 days by default.
 - **Templates**: meeting notes, to-do list, journal, project plan, reading list and weekly plan, plus your own pages saved as templates.
-- **Mentions**: link pages with `[[` or `@`, insert dates with `@today` or `@tomorrow` and set reminders, add emoji with `:name:`.
+- **Mentions**: link pages with `[[` or `@`, insert dates with `@today` or `@tomorrow` and set reminders
+  that show up in the sidebar **Inbox**, add emoji with `:name:`.
 - **AI chat** about the current page, plus any pages you add with `@`. It uses your own OpenAI or OpenRouter
   API key; the key and the chat history stay in your browser and are never written into the file.
-- **Cloud saving**: connect the document to Dropbox or Google Drive and it is saved there as you type,
-  straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
+- **Cloud saving**: choose **Connect to cloud / file…** in the document menu to save to Dropbox or Google Drive
+  as you type, straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
 - **Undo and redo**, including imports and version restores.
 
 ## Getting started
@@ -165,7 +185,7 @@ Click it to read the release notes, then press **Update**:
 
 offidia asks GitHub for the latest release a few seconds after it opens, at most once every 12 hours,
 and remembers the answer, so the badge also shows offline. You can turn this off in the update dialog
-(**⋯ › Check for updates**). If the download fails, get `offidia.html` from the releases
+(document menu › **Check for updates**). If the download fails, get `offidia.html` from the releases
 page and choose it with **From a downloaded file…**.
 
 ## Keyboard shortcuts
@@ -222,6 +242,8 @@ offidia.status()           // { mode, connected, file, dirty, conflict, error, �
 offidia.flush()            // write pending changes to the file now
 offidia.exportFiles({ format: 'md', scope: 'all' })   // [{ name, data }] without downloading
 offidia.importFiles(files) // import File objects, like the Import dialog
+offidia.importOffidia(file, { only: ['p-…'] })  // merge picked pages from another offidia document
+offidia.importNotion({ token })                  // import from the Notion API
 // also: serialize(), docText(), export(), zip(), isTrashed(), livePages(), trash.*, templates.*, history.*
 ```
 
@@ -240,6 +262,8 @@ tools/
   split.mjs     offidia.html → src/ (for changes that arrive as a single file)
   test.mjs      runs tests/*.test.js in headless Chromium
   icons.mjs     regenerates the bundled Lucide icons (the UI subset, and with tags.json the full page-icon set)
+  twemoji.mjs   regenerates the bundled Twemoji images for the emoji the app uses
+  i18n.mjs      checks the translation dictionaries for missing or unused strings (--sync rewrites them)
   release.mjs   publishes a GitHub release (the Publish command)
   release-notes.mjs  release notes: from commit subjects, or written by OpenAI in GitHub Actions
 ```
