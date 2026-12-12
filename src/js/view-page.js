@@ -1,8 +1,43 @@
 // ---- 페이지 ----------------------------------------------------------------
 function renderPage() {
-  const mo = moPageBefore(ui.page) // 움직임: 블록 · 행의 이전 자리
-  renderPageBody()
+  const mo = moPageBefore(ui.page) // 움직임: 블록 · 행 · 머리 요소의 이전 자리
+  const head = headBefore()
+  headHover = head.hover
+  try { renderPageBody() } finally { headHover = false }
+  // 페이지 바로 아래 상자(블록 묶음 · 속성 · 전체 페이지 DB 등)도 한 덩어리로 미끄러지게 열쇠를 단다.
+  // 머리(.page-head)와 댓글(.cm-page)은 안의 요소가 따로 움직이므로 상자 자체에는 달지 않는다.
+  for (const el of ui.page.children) if (!el.dataset.mo && !el.matches('.page-head, .cm-page')) el.dataset.mo = 'x:' + (el.classList[0] || el.tagName)
+  if (head.hover) headHoverKeep()
   moPageAfter(ui.page, mo) // 같은 페이지면 남은 것은 미끄러지고 새것은 떠오른다
+  headIconAfter(head)
+}
+// 머리 연출: 같은 페이지에서 아이콘이 새로 생기거나 바뀌면 튀어 오르고, 지우면 사본이 오그라들며 사라진다.
+const HEAD_SEEN = new WeakMap() // 페이지 상자 → 지난번에 그린 { doc, id, icon } (문서를 새로 불러오면 연출하지 않는다)
+let headHover = false // renderPage가 그리는 동안: 이전 머리 위에 마우스가 있었다(새 머리를 .hover로 만든다)
+function headBefore() {
+  const old = ui.page.querySelector(':scope > .page-head'), el = old && old.querySelector(':scope > .page-icon')
+  return { seen: HEAD_SEEN.get(ui.page), el, rect: el && moOn() ? el.getBoundingClientRect() : null,
+    hover: !!old && (old.matches(':hover') || old.classList.contains('hover')) }
+}
+/** 마우스가 머리 위에 있는 채로 다시 그리면, 새 머리는 브라우저가 :hover를 다시 잴 때까지 올라가 있지 않은 것으로 그려져
+ *  단추 줄이 꺼졌다 다시 켜진다. 그래서 새 머리는 처음부터 .hover로 만들고(그리는 중에 스타일을 재도 켜진 채로),
+ *  마우스가 움직이면(그때는 :hover가 맞다) 걷는다. */
+function headHoverKeep() {
+  const head = ui.page.querySelector(':scope > .page-head.hover')
+  if (!head) return
+  const off = () => { clearTimeout(timer); document.removeEventListener('pointermove', off, true); head.classList.remove('hover') }
+  const timer = setTimeout(off, 700)
+  document.addEventListener('pointermove', off, true)
+}
+function headIconAfter(before) {
+  const p = curPage()
+  if (!p) return
+  HEAD_SEEN.set(ui.page, { doc: S.doc, id: p.id, icon: p.icon || '' })
+  const was = before.seen
+  if (!was || was.doc !== S.doc || was.id !== p.id || was.icon === (p.icon || '') || !moOn()) return
+  const el = ui.page.querySelector(':scope > .page-head > .page-icon')
+  if (el) moAnim(el, [{ scale: was.icon ? 0.7 : 0.4 }, { scale: 1 }], { duration: MO_TICK.ms, easing: MO_TICK.easing })
+  else if (before.el && before.rect && before.rect.width) moGhost(before.el, before.rect)
 }
 function renderPageBody() {
   const p = curPage(), edit = S.mode === 'edit' && !pageLocked(p)
@@ -10,20 +45,24 @@ function renderPageBody() {
   ui.page.textContent = ''
   ui.page.classList.toggle('db-page', !!p.db)
   if (pageHeadExtras(p)) return
+  if (CM.compose && CM.compose !== p.id) CM.compose = null
+  // 머리: 아이콘 · 단추 줄 · 제목 · 수정 시각 · 백링크. 단추 줄은 이 안에 마우스가 있을 때만 보인다.
+  const head = h('div', { class: 'page-head' + (headHover ? ' hover' : '') })
   const pickIcon = (anchor) => openEmojiPicker(anchor, (em) => commit(() => { p.icon = em }), { onRemove: p.icon ? () => commit(() => { p.icon = '' }) : null })
-  if (p.icon) ui.page.append(h('div', { class: 'page-icon', title: edit ? tt('아이콘 바꾸기') : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
-  ui.page.append(h('div', { class: 'page-tools edit-only' }, // 아이콘이 있으면 아이콘을 눌러 피커의 '제거'로 지운다
-    p.icon ? null : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, withIcon('smile-plus', tt('아이콘 추가')))))
+  if (p.icon) head.append(h('div', { class: 'page-icon', dataset: { mo: 'icon' }, title: edit ? tt('아이콘 바꾸기') : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
+  const tools = pageTools(p, edit, pickIcon)
+  if (tools) head.append(tools)
+  ui.page.append(head)
   applyPageLook(p, edit)
-  const title = h('h1', { class: 'page-title', 'data-edit': 'title', 'data-ph': tt('제목 없음'), spellcheck: 'false' })
+  const title = h('h1', { class: 'page-title', dataset: { mo: 'title' }, 'data-edit': 'title', 'data-ph': tt('제목 없음'), spellcheck: 'false' })
   title.textContent = p.title
   if (edit) title.contentEditable = 'plaintext-only'
-  ui.page.append(title)
-  if (p.updated && !p.db) ui.page.append(h('div', { class: 'page-meta' }, tt('마지막 수정 {time}', { time: new Date(p.updated).toLocaleString(UI_LOCALE) })))
+  head.append(title)
+  if (p.updated && !p.db) head.append(h('div', { class: 'page-meta', dataset: { mo: 'meta' } }, tt('마지막 수정 {time}', { time: new Date(p.updated).toLocaleString(UI_LOCALE) })))
   const backlinks = renderBacklinks(p)
-  if (backlinks) ui.page.append(backlinks)
-  const discussion = p.discussion === 'off' && !cmThreads(p).some((t) => cmKind(t) === 'page' && !t.resolved) ? null : cmRenderPageDiscussion(p, edit)
-  if (discussion) ui.page.append(discussion)
+  if (backlinks) head.append(backlinks)
+  const discussion = cmRenderPageDiscussion(p, edit)
+  if (discussion) { ui.page.append(discussion); cmAfterAppend(discussion) }
   ui.blocks = h('div', { class: 'blocks' })
   if (p.db) { // 전체 페이지 데이터베이스: 블록 대신 보기
     ui.page.append(renderDb(p, { full: true }))
@@ -39,6 +78,19 @@ function renderPageBody() {
   renderBlocks()
   if (owner) appendTemplateHint(p, owner, edit)
   renderTplHint(p, edit)
+}
+/** 제목 위 단추 줄: 아이콘 추가 · 커버 추가 · 댓글 추가 · 백링크. 머리에 마우스를 올렸을 때만 보인다(CSS).
+ *  편집 모드에서는 비어 있어도 자리를 지킨다(단추가 생기고 없어져도 제목이 움직이지 않게). 아이콘이 있으면 아이콘을 눌러 피커의 '제거'로 지운다. */
+function pageTools(p, edit, pickIcon) {
+  const btn = (key, icon, label, onclick) => h('button', { type: 'button', dataset: { mo: 'tool:' + key }, onclick }, withIcon(icon, label))
+  const kids = [
+    edit && !p.icon && btn('icon', 'smile-plus', tt('아이콘 추가'), (e) => pickIcon(e.currentTarget)),
+    edit && !p.cover && btn('cover', 'image', tt('커버 추가'), () => commit(() => { p.cover = randomCover() })),
+    edit && cmPageComposeOn(p) && btn('comment', 'message-square', tt('댓글 추가'), () => cmOpenPageCompose(p.id)),
+    blToolButton(p),
+  ].filter(Boolean)
+  if (!kids.length && S.mode !== 'edit') return null
+  return h('div', { class: 'page-tools' }, kids)
 }
 
 function renderBlocks() {

@@ -25,10 +25,10 @@
 .cm-foot{font-size:12px;color:var(--ok)}
 .cm-page{margin:-6px 0 18px;display:flex;flex-direction:column;gap:8px;font-size:14px}
 .cm-page .cm-thread{border:1px solid var(--line);border-radius:8px;padding:8px 12px 10px}
-.cm-thread .cm-compose .cm-row,.cm-page>.cm-compose .cm-row{display:none}
-.cm-thread .cm-compose:focus-within .cm-row,.cm-page>.cm-compose:focus-within .cm-row{display:flex}
-.cm-page>.cm-compose .cm-input:not(:focus){background:transparent;border-color:transparent}
-.cm-page>.cm-compose .cm-input:not(:focus):hover{background:var(--hover)}
+/* 답글 칸의 보내기 줄은 초점이 있을 때만. 페이지 댓글 칸은 "댓글 추가"로 열었을 때만 있으므로 늘 보인다
+   (초점이 빠질 때 줄이 먼저 접혀 아래 글이 튀지 않게) */
+.cm-thread .cm-compose .cm-row{display:none}
+.cm-thread .cm-compose:focus-within .cm-row{display:flex}
 .cm-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:6px}
 .cm-tab{border:0;background:none;color:var(--muted);padding:4px 10px;border-radius:5px;cursor:pointer;font-size:13px}
 .cm-tab:hover{background:var(--hover)}

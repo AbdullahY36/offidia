@@ -31,6 +31,7 @@ const ok = H.check
   await page.click('.page-tools button:has-text("커버 추가")')
   let p = await cur()
   ok('커버 추가 → 무작위 기본 커버', /^preset:/.test(p.cover), p.cover)
+  await page.waitForSelector('figure.page-cover', { state: 'visible', timeout: 2000 }).catch(() => {}) // 움직임을 켜면 높이 0에서 펼쳐진다
   ok('커버 요소 표시', await page.isVisible('figure.page-cover'))
   await page.hover('figure.page-cover')
   await page.click('.cover-tools button:has-text("커버 변경")')
@@ -71,6 +72,7 @@ const ok = H.check
   p = await cur(); ok('실행 취소로 커버 복원', /^asset:/.test(p.cover) && p.coverPos > 50)
   await page.hover('figure.page-cover')
   await page.click('.cover-tools button:has-text("제거")')
+  await page.waitForSelector('figure.page-cover', { state: 'hidden', timeout: 2000 }).catch(() => {}) // 움직임을 켜면 접힌 뒤 숨는다
   p = await cur(); ok('커버 제거', !p.cover && p.coverPos === undefined && !(await page.isVisible('figure.page-cover')))
   await page.keyboard.press('Control+z')
 
