@@ -31,22 +31,25 @@ function decorateGroups() {
   let cur = null
   const mark = (row, cls) => {
     row.classList.add(cls, cur.kind)
+    if (cur.kind === 'grp-sync') row.dataset.grp = cur.id // 마우스·캐럿에 따라 테두리와 막대를 보인다(syncUiApply)
     row.style.setProperty('--gi', cur.vis) // 화면에서의 들여쓰기(다단의 열 안에서는 모델과 다르다)
     row.append(h('span', { class: 'grp-frame', 'aria-hidden': 'true' }))
     cur.last = row
   }
   const close = () => { if (cur) cur.last.classList.add('grp-last'); cur = null }
   for (const row of blockRows()) { // 다단의 열 안에 든 줄까지 문서 순서로
-    row.classList.remove('grp-head', 'grp-in', 'grp-last', 'grp-sync', 'grp-tpl')
+    row.classList.remove('grp-head', 'grp-in', 'grp-last', 'grp-sync', 'grp-tpl', 'grp-hot', 'grp-on')
+    delete row.dataset.grp
     const b = blockById(row.dataset.id, p)
     if (!b) continue
     const ind = indentOf(b)
     if (cur && ind <= cur.ind) close()
     if (cur) { if (!row.parentElement.closest('.blk.grp-in')) mark(row, 'grp-in'); continue } // 묶음 안의 다단: 다단 줄 하나에만 테두리
     const kind = b.type === 'synced' ? 'grp-sync' : b.type === 'button' && b.editing != null && edit ? 'grp-tpl' : null
-    if (kind) { cur = { ind, vis: parseFloat(row.style.getPropertyValue('--indent')) || 0, kind, last: row }; mark(row, 'grp-head') }
+    if (kind) { cur = { id: b.id, ind, vis: parseFloat(row.style.getPropertyValue('--indent')) || 0, kind, last: row }; mark(row, 'grp-head') }
   }
   close()
+  syncUiApply()
 }
 /** 내보내기·복사용: 동기화 머리 블록은 빼고 자식을 한 단계 내어쓴다. 편집 중인 버튼 템플릿(버튼의 자식)은 뺀다. */
 function exportFlatten(list) {

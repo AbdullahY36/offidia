@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="offidia">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%92%3C/text%3E%3C/svg%3E">
-<title>offdia</title>
+<link rel="icon" href="data:,"><!-- 탭 아이콘: 스크립트가 로고(src/js/logo.js)로 채운다 -->
+<title>내 노트</title>
 <!--
   offidia: 파일 하나에 담긴 노트 편집기 (문서 + 뷰어 + 편집기).
 
@@ -45,7 +45,7 @@
   "docId": "new-iir41rm0da",
   "title": "offdia",
   "home": "p-start",
-  "modified": "2026-12-12T04:25:38.665Z",
+  "modified": "2026-12-12T04:57:33.271Z",
   "pages": [
     {"id":"p-start","title":"시작하기","icon":"👋","parent":null,"created":"2026-12-11T04:33:06.478Z","updated":"2026-12-12T02:35:56.754Z", "blocks": [
       {"id":"b-ff4niqqx","type":"p","html":"offidia는 \u003cb>HTML 파일 하나\u003c/b>가 곧 노트 앱입니다. 문서와 뷰어, 편집기가 모두 이 파일 안에 들어 있어요."},
@@ -98,7 +98,7 @@
       {"id":"b-77ovfd7u","type":"p","html":""},
       {"id":"b-5naf9w25","type":"p","html":""}
     ]},
-    {"id":"p-demo","title":"블록 둘러보기","icon":"😃","parent":"p-start","created":"2026-12-11T04:33:06.478Z","updated":"2026-12-12T04:25:38.665Z", "blocks": [
+    {"id":"p-demo","title":"블록 둘러보기","icon":"😃","parent":"p-start","created":"2026-12-11T04:33:06.478Z","updated":"2026-12-12T04:57:33.271Z", "blocks": [
       {"id":"b-9zxto3ih","type":"p","html":"\u003cb>굵게\u003c/b>, \u003ci>기울임\u003c/i>, \u003cu>밑줄\u003c/u>, \u003cs>취소선\u003c/s>, \u003ccode>코드\u003c/code>, \u003cmark>형광펜\u003c/mark>, \u003ca href=\"https://example.com\">링크\u003c/a>."},
       {"id":"b-f8h7dqwz","type":"quote","html":"단순한 것이 오래 간다."},
       {"id":"b-help008","type":"p","html":"글자 색과 배경: \u003cspan data-color=\"red\">빨강\u003c/span>, \u003cspan data-color=\"blue\">파랑\u003c/span>, \u003cspan data-color=\"yellow_bg\">노랑 배경\u003c/span>. 날짜: \u003ctime data-date=\"2026-12-25\">2026년 12월 25일\u003c/time>. 글 안의 수식: \u003cspan data-tex=\"E=mc^2\">E=mc^2\u003c/span>. 페이지 링크: \u003ca href=\"#p/p-start\" data-page=\"p-start\">시작하기\u003c/a>."},
@@ -190,7 +190,7 @@
       {"id":"b-13pizatj","type":"p","html":""},
       {"id":"b-369h2r13","type":"p","html":""}
     ]},
-    {"id":"p-help-db","title":"데이터베이스","icon":"🗂️","parent":"p-start","created":"2026-12-12T00:00:00.000Z","fullWidth":true,"updated":"2026-12-11T23:55:37.588Z", "blocks": [
+    {"id":"p-help-db","title":"데이터베이스","icon":"🗂️","parent":"p-start","created":"2026-12-12T00:00:00.000Z","fullWidth":true,"updated":"2026-12-12T04:35:12.647Z", "blocks": [
       {"id":"b-help078","type":"p","html":"데이터베이스는 페이지들을 표로 모은 것입니다. 행 하나하나가 페이지이고, 같은 내용을 여러 \u003cb>보기\u003c/b>로 볼 수 있습니다. \u003ccode>/표 보기\u003c/code> \u003ccode>/보드 보기\u003c/code> 처럼 슬래시 메뉴의 \u003cb>데이터베이스\u003c/b> 묶음에서 만듭니다."},
       {"id":"b-help079","type":"database","db":"p-help-tasks"},
       {"id":"b-help080","type":"p","html":"위 예시의 탭(표 · 보드 · 캘린더 · 타임라인 · 차트)을 눌러 보세요. 편집 모드에서 값을 바꾸면 모든 보기에 함께 반영됩니다."},
@@ -213,23 +213,24 @@
       {"id":"b-help097","type":"bullet","html":"보기 설정에서 \u003cb>CSV로 내보내기\u003c/b> · \u003cb>CSV 가져오기\u003c/b>(행 추가) · \u003cb>CSV 합치기\u003c/b>(열을 맞춰 갱신)를 합니다. \u003ccode>/CSV 가져오기\u003c/code> 는 CSV 파일로 새 표를 만듭니다."},
       {"id":"b-help098","type":"p","html":""}
     ]},
-    {"id":"p-help-tasks","title":"예시: 이번 주 할 일","icon":"✅","parent":"p-help-db","created":"2026-12-12T00:00:00.000Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-help-st","name":"상태","type":"status","options":[{"id":"o-help-todo","name":"시작 전","color":"default","group":"todo"},{"id":"o-help-doing","name":"진행 중","color":"blue","group":"doing"},{"id":"o-help-done","name":"완료","color":"green","group":"done"}]},{"id":"c-help-tag","name":"분류","type":"multi_select","options":[{"id":"o-help-t1","name":"글쓰기","color":"purple"},{"id":"o-help-t2","name":"정리","color":"orange"},{"id":"o-help-t3","name":"공부","color":"green"}]},{"id":"c-help-date","name":"날짜","type":"date"},{"id":"c-help-min","name":"분","type":"number","format":"number"},{"id":"c-help-hr","name":"시간","type":"formula","expr":"round(prop(\"분\") / 60 * 10) / 10","format":"number"},{"id":"c-help-done","name":"끝","type":"checkbox"}],"views":[{"id":"v-help-table","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{}},{"id":"v-help-board","name":"보드","type":"board","sorts":[],"filters":[],"hidden":[],"widths":{},"group":"c-help-st"},{"id":"v-help-cal","name":"캘린더","type":"calendar","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-help-date"},{"id":"v-help-tl","name":"타임라인","type":"timeline","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-help-date","timeline":{"unit":"day","cols":[]}},{"id":"v-help-chart","name":"차트","type":"chart","sorts":[],"filters":[],"hidden":[],"widths":{},"chart":{"kind":"bar","x":"c-help-st"}}]}, "blocks": [
+    {"id":"p-help-tasks","title":"예시: 이번 주 할 일","icon":"✅","parent":"p-help-db","created":"2026-12-12T00:00:00.000Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-help-st","name":"상태","type":"status","options":[{"id":"o-help-todo","name":"시작 전","color":"default","group":"todo"},{"id":"o-help-doing","name":"진행 중","color":"blue","group":"doing"},{"id":"o-help-done","name":"완료","color":"green","group":"done"}]},{"id":"c-help-tag","name":"분류","type":"multi_select","options":[{"id":"o-help-t1","name":"글쓰기","color":"purple"},{"id":"o-help-t2","name":"정리","color":"orange"},{"id":"o-help-t3","name":"공부","color":"green"}]},{"id":"c-help-date","name":"날짜","type":"date"},{"id":"c-help-min","name":"분","type":"number","format":"number"},{"id":"c-help-hr","name":"시간","type":"formula","expr":"round(prop(\"분\") / 60 * 10) / 10","format":"number"},{"id":"c-help-done","name":"끝","type":"checkbox"},{"id":"c-z44e5ho4","name":"관계형","type":"relation","db":"p-keya6b1g"},{"id":"c-w8y8xeaj","name":"관계형 2","type":"relation","db":"p-keya6b1g","pair":"c-76nz32gb"}],"views":[{"id":"v-help-table","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{}},{"id":"v-help-board","name":"보드","type":"board","sorts":[],"filters":[],"hidden":[],"widths":{},"group":"c-help-st"},{"id":"v-help-cal","name":"캘린더","type":"calendar","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-help-date"},{"id":"v-help-tl","name":"타임라인","type":"timeline","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-help-date","timeline":{"unit":"day","cols":[]}},{"id":"v-help-chart","name":"차트","type":"chart","sorts":[],"filters":[],"hidden":[],"widths":{},"chart":{"kind":"bar","x":"c-help-st"}}]}, "blocks": [
     ]},
-    {"id":"p-help-r1","title":"도움말 읽기","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-done","c-help-tag":["o-help-t3"],"c-help-date":"2026-12-14","c-help-min":20,"c-help-done":true}, "blocks": [
-      {"id":"b-help099","type":"p","html":"행도 페이지입니다. 여기에 메모를 적을 수 있습니다."}
+    {"id":"p-help-r1","title":"도움말 읽기","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-done","c-help-tag":["o-help-t3"],"c-help-date":"2026-12-14","c-help-min":20,"c-z44e5ho4":["p-dxxxa1qh"],"c-w8y8xeaj":["p-dxxxa1qh"]},"updated":"2026-12-12T04:35:46.607Z", "blocks": [
+      {"id":"b-help099","type":"p","html":"행도 페이지입니다. 여기에 메모를 적을 수 있습니다."},
+      {"id":"b-r24kzgdr","type":"p","html":""}
     ]},
-    {"id":"p-help-r2","title":"노트 옮겨 적기22","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-doing","c-help-tag":["o-help-t1","o-help-t2"],"c-help-date":"2026-12-15/2026-12-17","c-help-min":90},"updated":"2026-12-12T03:28:39.325Z", "blocks": [
+    {"id":"p-help-r2","title":"노트 옮겨 적기22","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-doing","c-help-tag":["o-help-t1","o-help-t2"],"c-help-date":"2026-12-15/2026-12-17","c-help-min":90,"c-w8y8xeaj":["p-dxxxa1qh"]},"updated":"2026-12-12T03:28:39.325Z", "blocks": [
       {"id":"b-help100","type":"p","html":"날짜에 기간을 넣으면 캘린더와 타임라인에 띠로 나옵니다."}
     ]},
     {"id":"p-help-r3","title":"폴더 정리","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-todo","c-help-tag":["o-help-t2"],"c-help-date":"2026-12-18","c-help-min":45}, "blocks": [
       {"id":"b-help101","type":"p","html":"보드 보기에서 카드를 끌어 상태를 바꿔 보세요."}
     ]},
-    {"id":"p-help-r4","title":"주간 돌아보기","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-todo","c-help-tag":["o-help-t1"],"c-help-date":"2026-12-19","c-help-min":30}, "blocks": [
+    {"id":"p-help-r4","title":"주간 돌아보기","icon":"","parent":"p-help-tasks","created":"2026-12-12T00:00:00.000Z","props":{"c-help-st":"o-help-todo","c-help-tag":["o-help-t1"],"c-help-date":"2026-12-19","c-help-min":30,"c-w8y8xeaj":["p-dxxxa1qh"]}, "blocks": [
       {"id":"b-help102","type":"p","html":"차트 보기는 상태별 개수를 막대로 보여 줍니다."}
     ]},
     {"id":"p-b1xr3w1m","title":"","icon":"","parent":"p-help-tasks","created":"2026-12-12T03:28:25.817Z","props":{}, "blocks": [
     ]},
-    {"id":"p-help-keys","title":"단축키와 입력 규칙","icon":"⌨️","parent":"p-start","created":"2026-12-12T00:00:00.000Z","updated":"2026-12-12T02:59:07.012Z","fav":1,"smallText":true,"fullWidth":true, "blocks": [
+    {"id":"p-help-keys","title":"단축키와 입력 규칙","icon":"⌨️","parent":"p-start","created":"2026-12-12T00:00:00.000Z","updated":"2026-12-12T04:51:33.366Z","fav":1,"smallText":true,"fullWidth":true, "blocks": [
       {"id":"b-help103","type":"p","html":"앱 안에서 \u003ccode>Ctrl+Shift+/\u003c/code> 를 누르면 같은 목록이 창으로 열립니다. Mac에서는 Ctrl 대신 ⌘ 를 씁니다."},
       {"id":"b-help104","type":"h2","html":"이동 · 보기"},
       {"id":"b-help105","type":"table","rows":[["하는 일","키"],["페이지 검색","\u003ccode>Ctrl+P\u003c/code>"],["뒤로 / 앞으로","\u003ccode>Ctrl+[\u003c/code> / \u003ccode>Ctrl+]\u003c/code>"],["상위 페이지로","\u003ccode>Ctrl+Shift+U\u003c/code>"],["사이드바 열기/닫기","\u003ccode>Ctrl+\\\u003c/code>"],["다크 모드 전환","\u003ccode>Ctrl+Shift+L\u003c/code> · \u003ccode>Ctrl+Alt+L\u003c/code>"],["모든 토글 펼치기/접기","\u003ccode>Ctrl+Alt+T\u003c/code>"],["바로 저장","\u003ccode>Ctrl+S\u003c/code>"],["버전 기록 / 지금 버전 저장","\u003ccode>Ctrl+Alt+H\u003c/code> / \u003ccode>Ctrl+Alt+S\u003c/code>"]],"hrow":true},
@@ -241,10 +242,13 @@
       {"id":"b-help111","type":"h2","html":"입력 규칙"},
       {"id":"b-help112","type":"table","rows":[["하는 일","키"],["제목 1 · 2 · 3","\u003ccode>#\u003c/code> \u003ccode>##\u003c/code> \u003ccode>###\u003c/code> + 스페이스"],["글머리 · 번호 · 할 일","\u003ccode>-\u003c/code> · \u003ccode>1.\u003c/code> · \u003ccode>[]\u003c/code> + 스페이스"],["인용 · 토글","\u003ccode>&gt;\u003c/code> · \u003ccode>&gt;&gt;\u003c/code> + 스페이스"],["코드 블록 · 구분선","\u003ccode>```\u003c/code> · \u003ccode>---\u003c/code>"],["굵게 · 기울임 · 취소선 · 코드","\u003ccode>**글**\u003c/code> \u003ccode>*글*\u003c/code> \u003ccode>~~글~~\u003c/code> \u003ccode>`글`\u003c/code>"],["글 안의 수식","\u003ccode>$$식$$\u003c/code>"],["자동 바꿈 → ← ↔ ⇒ —","\u003ccode>-&gt;\u003c/code> \u003ccode>&lt;-\u003c/code> \u003ccode>&lt;-&gt;\u003c/code> \u003ccode>=&gt;\u003c/code> \u003ccode>--\u003c/code>"],["이모지","\u003ccode>:\u003c/code> + 이름 (예: \u003ccode>:smile:\u003c/code>)"],["페이지 링크","\u003ccode>[[\u003c/code> 또는 \u003ccode>@\u003c/code> + 제목"],["날짜 · 알림","\u003ccode>@오늘\u003c/code> \u003ccode>@내일\u003c/code> \u003ccode>@12/25\u003c/code> \u003ccode>@2026-12-25 15:00\u003c/code>"],["색","\u003ccode>/빨강\u003c/code> \u003ccode>/파랑 배경\u003c/code> \u003ccode>/기본\u003c/code>"]],"hrow":true},
       {"id":"b-help113","type":"p","html":"ㄴㅇㄴㅇㅁㅇㄴㄻ/ㄳㄷ"},
-      {"id":"b-birx1hsj","type":"p","html":""},
       {"id":"b-fhnlq76d","type":"h2","html":"ㅇㄴㄴㅁㅇㄹ"},
       {"id":"b-cjp8x9om","type":"p","html":""},
-      {"id":"b-86iykc69","type":"p","html":"/"}
+      {"id":"b-86iykc69","type":"p","html":"\u003ci>sdffddffd\u003c/i>"},
+      {"id":"b-cut45tt6","type":"p","html":"\u003cb> ssssdfdfdf\u003c/b>"},
+      {"id":"b-5l5uvte8","type":"p","html":""},
+      {"id":"b-i3l3os6x","type":"p","html":""},
+      {"id":"b-birx1hsj","type":"p","html":""}
     ]},
     {"id":"p-v2d9mifp","title":"","icon":"","parent":"p-start","created":"2026-12-11T07:03:51.337Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-mab3pfsi","name":"태그","type":"multi_select","options":[]}],"views":[{"id":"v-xod1ai41","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{}}]},"updated":"2026-12-12T03:27:59.786Z", "blocks": [
     ]},
@@ -257,14 +261,14 @@
     ]},
     {"id":"p-7e7qj364","title":"","icon":"","parent":"p-v2d9mifp","created":"2026-12-12T03:27:59.785Z","props":{}, "blocks": [
     ]},
-    {"id":"p-keya6b1g","title":"","icon":"😁","parent":"p-start","created":"2026-12-11T08:09:27.479Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-ktrmg8v2","name":"날짜","type":"date"},{"id":"c-wd3pk9na","name":"상태","type":"status","options":[{"id":"o-jgmsz535","name":"시작 전","color":"default","group":"todo"},{"id":"o-4v1jvkte","name":"진행 중","color":"blue","group":"doing"},{"id":"o-x0vsvbks","name":"완료","color":"green","group":"done"}]}],"views":[{"id":"v-w222f9sy","name":"캘린더","type":"calendar","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-ktrmg8v2","group":"c-wd3pk9na"},{"id":"v-oul6qr0p","name":"목록","type":"list","sorts":[],"filters":[],"hidden":[],"widths":{}},{"id":"v-ejao4m1w","name":"보드","type":"board","sorts":[],"filters":[],"hidden":[],"widths":{},"group":"c-wd3pk9na"},{"id":"v-844z7hp1","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{"c-wd3pk9na":260}}]},"updated":"2026-12-11T23:54:54.383Z","cover":"preset:dusk", "blocks": [
+    {"id":"p-keya6b1g","title":"","icon":"😁","parent":"p-start","created":"2026-12-11T08:09:27.479Z","db":{"props":[{"id":"title","name":"이름","type":"title"},{"id":"c-ktrmg8v2","name":"날짜","type":"date"},{"id":"c-wd3pk9na","name":"상태","type":"status","options":[{"id":"o-jgmsz535","name":"시작 전","color":"default","group":"todo"},{"id":"o-4v1jvkte","name":"진행 중","color":"blue","group":"doing"},{"id":"o-x0vsvbks","name":"완료","color":"green","group":"done"}]},{"id":"c-edzn6f94","name":"롤업","type":"rollup","format":"number","rel":"c-76nz32gb","target":"title","calc":"count_values"},{"id":"c-76nz32gb","name":"관계형","type":"relation","db":"p-help-tasks","pair":"c-w8y8xeaj"}],"views":[{"id":"v-w222f9sy","name":"캘린더","type":"calendar","sorts":[],"filters":[],"hidden":[],"widths":{},"date":"c-ktrmg8v2","group":"c-wd3pk9na"},{"id":"v-oul6qr0p","name":"목록","type":"list","sorts":[],"filters":[],"hidden":[],"widths":{}},{"id":"v-ejao4m1w","name":"보드","type":"board","sorts":[],"filters":[],"hidden":[],"widths":{},"group":"c-wd3pk9na"},{"id":"v-844z7hp1","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{"c-wd3pk9na":260,"c-76nz32gb":431},"open":"full"}]},"updated":"2026-12-12T04:37:03.292Z","cover":"preset:dusk", "blocks": [
     ]},
-    {"id":"p-dxxxa1qh","title":"","icon":"","parent":"p-keya6b1g","created":"2026-12-11T23:54:23.093Z","props":{"c-ktrmg8v2":"2026-11-30","c-wd3pk9na":"o-x0vsvbks"},"updated":"2026-12-11T23:54:27.315Z", "blocks": [
+    {"id":"p-dxxxa1qh","title":"","icon":"","parent":"p-keya6b1g","created":"2026-12-11T23:54:23.093Z","props":{"c-ktrmg8v2":"2026-11-30","c-wd3pk9na":"o-x0vsvbks","c-76nz32gb":["p-help-r1","p-help-r4","p-help-r2"]},"updated":"2026-12-12T04:36:29.737Z", "blocks": [
       {"id":"b-jinkj9tt","type":"p","html":""}
     ]},
-    {"id":"p-koxmsr38","title":"회의록","icon":"📝","parent":null,"created":"2026-12-12T02:32:16.979Z","updated":"2026-12-12T02:32:23.535Z", "blocks": [
+    {"id":"p-koxmsr38","title":"회의록","icon":"📝","parent":null,"created":"2026-12-12T02:32:16.979Z","updated":"2026-12-12T04:50:45.789Z","fav":2, "blocks": [
       {"id":"b-wl9951hi","type":"p","html":"\u003cb>참석자\u003c/b> "},
-      {"id":"b-kgsrmyep","type":"p","html":"\u003cb>날짜\u003c/b> 2026년 12월 12일"},
+      {"id":"b-kgsrmyep","type":"p","html":"\u003cb>날짜\u003c/b> 2026년 12월 12일 \u003ctime data-date=\"2026-12-12\">2026년 12월 12일\u003c/time> "},
       {"id":"b-0vkdczke","type":"p","html":"\u003cb>장소\u003c/b> "},
       {"id":"b-wd7li5sw","type":"h2","html":"안건"},
       {"id":"b-rd67qtg1","type":"number","html":"첫 번째 안건"},
@@ -276,9 +280,10 @@
       {"id":"b-p6z8wmoy","type":"h2","html":"할 일"},
       {"id":"b-3lg4pmoj","type":"todo","html":"담당자 — 할 일 (기한)"},
       {"id":"b-3k3nxb4e","type":"todo","html":""},
-      {"id":"b-h0uliy2b","type":"callout","html":"다음 회의: ","icon":"🗓️"}
+      {"id":"b-h0uliy2b","type":"callout","html":"다음 회의: \u003ctime data-date=\"2026-12-12T09:00\">2026년 12월 12일 09:00\u003c/time> ","icon":"🗓️"},
+      {"id":"b-25ydlcdt","type":"p","html":""}
     ]},
-    {"id":"p-07cht1rg","title":"할 일 목록","icon":"🥨","parent":null,"created":"2026-12-12T02:34:14.554Z","updated":"2026-12-12T03:23:04.506Z", "blocks": [
+    {"id":"p-07cht1rg","title":"할 일 목록","icon":"🥨","parent":null,"created":"2026-12-12T02:34:14.554Z","updated":"2026-12-12T04:34:41.532Z","comments":[{"id":"cm-893pgmrq","items":[{"id":"ci-m4d8bxdl","text":"ㅁㄴㅇㄹ","created":"2026-12-12T04:34:41.531Z"}]}], "blocks": [
       {"id":"b-cal0b8ob","type":"h2","html":"오늘"},
       {"id":"b-6p20jfam","type":"todo","html":"가장 중요한 일 한 가지","checked":true},
       {"id":"b-gxbm4u8t","type":"todo","html":"","checked":true},
@@ -297,6 +302,9 @@
       {"id":"b-zvg3ibtm","type":"page","page":"p-help-r2"},
       {"id":"b-f2ymzuze","type":"synced","sync":"s-iyhzzrdy"},
       {"id":"b-xnjugnwz","type":"p","html":""}
+    ]},
+    {"id":"p-7buyes3r","title":"","icon":"","parent":null,"created":"2026-12-12T04:57:33.271Z", "blocks": [
+      {"id":"b-tlmwx2wx","type":"p","html":""}
     ]}
   ],
   "history": [
@@ -319,7 +327,14 @@
     {"id":"h-vgn9w5ki","page":"p-demo","at":"2026-12-12T04:22:52.022Z","kind":"auto","title":"블록 둘러보기","icon":"🧩","blocks":[{"id":"b-9zxto3ih","type":"p","html":"\u003cb>굵게\u003c/b>, \u003ci>기울임\u003c/i>, \u003cu>밑줄\u003c/u>, \u003cs>취소선\u003c/s>, \u003ccode>코드\u003c/code>, \u003cmark>형광펜\u003c/mark>, \u003ca href=\"https://example.com\">링크\u003c/a>."},{"id":"b-f8h7dqwz","type":"quote","html":"단순한 것이 오래 간다."},{"id":"b-help008","type":"p","html":"글자 색과 배경: \u003cspan data-color=\"red\">빨강\u003c/span>, \u003cspan data-color=\"blue\">파랑\u003c/span>, \u003cspan data-color=\"yellow_bg\">노랑 배경\u003c/span>. 날짜: \u003ctime data-date=\"2026-12-25\">2026년 12월 25일\u003c/time>. 글 안의 수식: \u003cspan data-tex=\"E=mc^2\">E=mc^2\u003c/span>. 페이지 링크: \u003ca href=\"#p/p-start\" data-page=\"p-start\">시작하기\u003c/a>."},{"id":"b-help009","type":"toc"},{"id":"b-r2rjmxo7","type":"divider"},{"id":"b-jw86ha8e","type":"h3","html":"목록"},{"id":"b-rus5lkp4","type":"bullet","html":"\u003cmark>\u003ccode>항목 하나\u003c/code>\u003c/mark>"},{"id":"b-z0p476ic","type":"bullet","html":"중첩된 항목","indent":1},{"id":"b-8hefw094","type":"bullet","html":"더 깊이","indent":2},{"id":"b-ad0uy0vc","type":"number","html":"첫째"},{"id":"b-fgyn62bj","type":"number","html":"둘째"},{"id":"b-kni59lkx","type":"h3","html":"코드"},{"id":"b-bf4sqrud","type":"code","text":"function hello(name) {\n  return `안녕, ${name}!`\n}","lang":"javascript"},{"id":"b-1g7j4a71","type":"callout","html":"콜아웃은 눈에 띄어야 하는 내용을 담습니다.","icon":"💡"},{"id":"b-help010","type":"callout","html":"블록 메뉴의 \u003cb>색\u003c/b>이나 \u003ccode>/초록 배경\u003c/code> 으로 블록 전체에 색을 입힐 수 있습니다.","icon":"🎨","color":"green_bg"},{"id":"b-help011","type":"h3","html":"토글"},{"id":"b-help012","type":"toggle","html":"토글 목록: ▶ 를 눌러 펼칩니다 (\u003ccode>&gt;&gt;\u003c/code> + 스페이스)","open":true},{"id":"b-help013","type":"p","html":"안에 들여쓴 블록이 접힙니다. \u003ccode>Ctrl+Enter\u003c/code> 로도 여닫습니다.","indent":1},{"id":"b-help014","type":"h3","html":"토글 제목 (\u003ccode>/토글 제목\u003c/code>)","toggle":true,"open":true},{"id":"b-help015","type":"p","html":"제목 아래의 내용을 통째로 접을 수 있습니다. \u003ccode>Ctrl+Alt+T\u003c/code> 는 페이지의 모든 토글을 한 번에 여닫습니다.","indent":1},{"id":"b-help016","type":"h3","html":"할 일"},{"id":"b-help017","type":"todo","html":"끝낸 일","checked":true},{"id":"b-help018","type":"todo","html":"남은 일 — \u003ccode>Ctrl+Enter\u003c/code> 로 체크","checked":true},{"id":"b-help019","type":"h3","html":"표와 다단"},{"id":"b-help020","type":"table","rows":[["블록","만드는 법","메모"],["단순 표","\u003ccode>/표\u003c/code>","칸 안에서 \u003ccode>Tab\u003c/code> 으로 다음 칸"],["다단","\u003ccode>/2열\u003c/code> ~ \u003ccode>/5열\u003c/code>","열 사이를 끌어 너비 조절"]],"hrow":true,"bg":[["","",""],["","","yellow_bg"],["","",""]]},{"id":"b-help021","type":"columns"},{"id":"b-help022","type":"column","indent":1},{"id":"b-help023","type":"p","html":"\u003cb>왼쪽 열\u003c/b>","indent":2},{"id":"b-help024","type":"bullet","html":"열 안에도 어떤 블록이든 넣을 수 있습니다.","indent":2},{"id":"b-help025","type":"column","indent":1},{"id":"b-help026","type":"p","html":"\u003cb>오른쪽 열\u003c/b>","indent":2},{"id":"b-help027","type":"callout","html":"블록을 다른 블록의 왼쪽·오른쪽 끝으로 끌어다 놓아도 다단이 됩니다.","icon":"↔️","indent":2},{"id":"b-help028","type":"h3","html":"수식과 다이어그램"},{"id":"b-help029","type":"equation","tex":"\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}"},{"id":"b-help030","type":"p","html":"\u003ccode>/블록 수식\u003c/code> 은 TeX로 쓰는 한 줄 수식, 글 안에서는 \u003ccode>$$식$$\u003c/code> 또는 \u003ccode>Ctrl+Shift+E\u003c/code> 입니다. 언어가 \u003ccode>mermaid\u003c/code> 인 코드 블록은 그림으로 미리 봅니다(flowchart · sequenceDiagram)."},{"id":"b-help031","type":"code","text":"flowchart LR\n  A[아이디어] --> B{쓸 만한가?}\n  B -->|예| C(노트에 적기)\n  B -->|아니오| D[버리기]","lang":"mermaid","caption":"코드 블록에는 캡션을 달 수 있고, 줄 바꿈을 켜고 끌 수 있습니다."},{"id":"b-help032","type":"h3","html":"미디어와 임베드"},{"id":"b-help033","type":"bookmark","url":"https://example.com/","title":"Example Domain","desc":"웹 북마크는 주소를 제목 · 설명 카드로 보여 줍니다.","thumb":"","caption":""},{"id":"b-help034","type":"p","html":"\u003ccode>/이미지\u003c/code> \u003ccode>/동영상\u003c/code> \u003ccode>/오디오\u003c/code> \u003ccode>/파일\u003c/code> \u003ccode>/PDF\u003c/code> \u003ccode>/임베드\u003c/code> 로 미디어를 넣습니다. 파일을 창에 끌어다 놓거나 붙여 넣어도 됩니다. 이미지는 모서리를 끌어 크기를 바꾸고 정렬할 수 있으며, YouTube · Vimeo · Figma · Google 지도 · CodePen 주소는 임베드로 열립니다."},{"id":"b-help035","type":"h3","html":"버튼과 동기화 블록"},{"id":"b-help036","type":"button","label":"할 일 추가","icon":"➕","actions":[{"type":"insert","where":"below","blocks":[{"id":"b-help-btn1","type":"todo","html":"새 할 일"}]}]},{"id":"b-help037","type":"p","html":"버튼(\u003ccode>/버튼\u003c/code>)은 누를 때마다 정해 둔 동작을 합니다: 블록 삽입 · 페이지 열기 · 새 하위 페이지 · URL 열기 · 데이터베이스에 행 추가."},{"id":"b-help038","type":"synced","sync":"s-help-demo","orig":true},{"id":"b-help039","type":"p","html":"동기화 블록(\u003ccode>/동기화 블록\u003c/code>) 안의 내용은 “복사해서 동기화”로 붙여 넣은 모든 곳에서 함께 바뀝니다.","indent":1},{"id":"b-help040","type":"h3","html":"이동 경로와 목차"},{"id":"b-help041","type":"breadcrumb"},{"id":"b-help042","type":"p","html":"\u003ccode>/이동 경로\u003c/code> 는 상위 페이지 경로를, \u003ccode>/목차\u003c/code> 는 이 페이지의 제목 목록(맨 위에 있는 것)을 보여 줍니다."},{"id":"b-baiqf9nm","type":"synced","sync":"s-iyhzzrdy","orig":true},{"id":"b-03zqzdep","type":"p","html":"","indent":1},{"id":"b-n1941gxq","type":"p","html":""}]},
     {"id":"h-kb5nliwe","page":"p-2zuv5m84","at":"2026-12-12T04:22:58.776Z","kind":"auto","title":"","icon":"","blocks":[{"id":"b-l9urwytw","type":"database","db":"p-help-tasks","views":[{"id":"v-purhioq8","name":"표","type":"table","sorts":[],"filters":[],"hidden":[],"widths":{}}]},{"id":"b-zvg3ibtm","type":"page","page":"p-help-r2"},{"id":"b-f2ymzuze","type":"synced","sync":"s-iyhzzrdy"},{"id":"b-03zqzdep@b-f2ymzuze","type":"p","html":"ㄴㅇㅁㄹ","indent":1},{"id":"b-xnjugnwz","type":"p","html":""}]},
     {"id":"h-38dw8l8p","page":"p-demo","at":"2026-12-12T04:22:49.169Z","kind":"auto","title":"블록 둘러보기","icon":"🧩","blocks":[{"id":"b-9zxto3ih","type":"p","html":"\u003cb>굵게\u003c/b>, \u003ci>기울임\u003c/i>, \u003cu>밑줄\u003c/u>, \u003cs>취소선\u003c/s>, \u003ccode>코드\u003c/code>, \u003cmark>형광펜\u003c/mark>, \u003ca href=\"https://example.com\">링크\u003c/a>."},{"id":"b-f8h7dqwz","type":"quote","html":"단순한 것이 오래 간다."},{"id":"b-help008","type":"p","html":"글자 색과 배경: \u003cspan data-color=\"red\">빨강\u003c/span>, \u003cspan data-color=\"blue\">파랑\u003c/span>, \u003cspan data-color=\"yellow_bg\">노랑 배경\u003c/span>. 날짜: \u003ctime data-date=\"2026-12-25\">2026년 12월 25일\u003c/time>. 글 안의 수식: \u003cspan data-tex=\"E=mc^2\">E=mc^2\u003c/span>. 페이지 링크: \u003ca href=\"#p/p-start\" data-page=\"p-start\">시작하기\u003c/a>."},{"id":"b-help009","type":"toc"},{"id":"b-r2rjmxo7","type":"divider"},{"id":"b-jw86ha8e","type":"h3","html":"목록"},{"id":"b-rus5lkp4","type":"bullet","html":"\u003cmark>\u003ccode>항목 하나\u003c/code>\u003c/mark>"},{"id":"b-z0p476ic","type":"bullet","html":"중첩된 항목","indent":1},{"id":"b-8hefw094","type":"bullet","html":"더 깊이","indent":2},{"id":"b-ad0uy0vc","type":"number","html":"첫째"},{"id":"b-fgyn62bj","type":"number","html":"둘째"},{"id":"b-kni59lkx","type":"h3","html":"코드"},{"id":"b-bf4sqrud","type":"code","text":"function hello(name) {\n  return `안녕, ${name}!`\n}","lang":"javascript"},{"id":"b-1g7j4a71","type":"callout","html":"콜아웃은 눈에 띄어야 하는 내용을 담습니다.","icon":"💡"},{"id":"b-help010","type":"callout","html":"블록 메뉴의 \u003cb>색\u003c/b>이나 \u003ccode>/초록 배경\u003c/code> 으로 블록 전체에 색을 입힐 수 있습니다.","icon":"🎨","color":"green_bg"},{"id":"b-help011","type":"h3","html":"토글"},{"id":"b-help012","type":"toggle","html":"토글 목록: ▶ 를 눌러 펼칩니다 (\u003ccode>&gt;&gt;\u003c/code> + 스페이스)","open":true},{"id":"b-help013","type":"p","html":"안에 들여쓴 블록이 접힙니다. \u003ccode>Ctrl+Enter\u003c/code> 로도 여닫습니다.","indent":1},{"id":"b-help014","type":"h3","html":"토글 제목 (\u003ccode>/토글 제목\u003c/code>)","toggle":true,"open":true},{"id":"b-help015","type":"p","html":"제목 아래의 내용을 통째로 접을 수 있습니다. \u003ccode>Ctrl+Alt+T\u003c/code> 는 페이지의 모든 토글을 한 번에 여닫습니다.","indent":1},{"id":"b-help016","type":"h3","html":"할 일"},{"id":"b-help017","type":"todo","html":"끝낸 일","checked":true},{"id":"b-help018","type":"todo","html":"남은 일 — \u003ccode>Ctrl+Enter\u003c/code> 로 체크","checked":true},{"id":"b-help019","type":"h3","html":"표와 다단"},{"id":"b-help020","type":"table","rows":[["블록","만드는 법","메모"],["단순 표","\u003ccode>/표\u003c/code>","칸 안에서 \u003ccode>Tab\u003c/code> 으로 다음 칸"],["다단","\u003ccode>/2열\u003c/code> ~ \u003ccode>/5열\u003c/code>","열 사이를 끌어 너비 조절"]],"hrow":true,"bg":[["","",""],["","","yellow_bg"],["","",""]]},{"id":"b-help021","type":"columns"},{"id":"b-help022","type":"column","indent":1},{"id":"b-help023","type":"p","html":"\u003cb>왼쪽 열\u003c/b>","indent":2},{"id":"b-help024","type":"bullet","html":"열 안에도 어떤 블록이든 넣을 수 있습니다.","indent":2},{"id":"b-help025","type":"column","indent":1},{"id":"b-help026","type":"p","html":"\u003cb>오른쪽 열\u003c/b>","indent":2},{"id":"b-help027","type":"callout","html":"블록을 다른 블록의 왼쪽·오른쪽 끝으로 끌어다 놓아도 다단이 됩니다.","icon":"↔️","indent":2},{"id":"b-help028","type":"h3","html":"수식과 다이어그램"},{"id":"b-help029","type":"equation","tex":"\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}"},{"id":"b-help030","type":"p","html":"\u003ccode>/블록 수식\u003c/code> 은 TeX로 쓰는 한 줄 수식, 글 안에서는 \u003ccode>$$식$$\u003c/code> 또는 \u003ccode>Ctrl+Shift+E\u003c/code> 입니다. 언어가 \u003ccode>mermaid\u003c/code> 인 코드 블록은 그림으로 미리 봅니다(flowchart · sequenceDiagram)."},{"id":"b-help031","type":"code","text":"flowchart LR\n  A[아이디어] --> B{쓸 만한가?}\n  B -->|예| C(노트에 적기)\n  B -->|아니오| D[버리기]","lang":"mermaid","caption":"코드 블록에는 캡션을 달 수 있고, 줄 바꿈을 켜고 끌 수 있습니다."},{"id":"b-help032","type":"h3","html":"미디어와 임베드"},{"id":"b-help033","type":"bookmark","url":"https://example.com/","title":"Example Domain","desc":"웹 북마크는 주소를 제목 · 설명 카드로 보여 줍니다.","thumb":"","caption":""},{"id":"b-help034","type":"p","html":"\u003ccode>/이미지\u003c/code> \u003ccode>/동영상\u003c/code> \u003ccode>/오디오\u003c/code> \u003ccode>/파일\u003c/code> \u003ccode>/PDF\u003c/code> \u003ccode>/임베드\u003c/code> 로 미디어를 넣습니다. 파일을 창에 끌어다 놓거나 붙여 넣어도 됩니다. 이미지는 모서리를 끌어 크기를 바꾸고 정렬할 수 있으며, YouTube · Vimeo · Figma · Google 지도 · CodePen 주소는 임베드로 열립니다."},{"id":"b-help035","type":"h3","html":"버튼과 동기화 블록"},{"id":"b-help036","type":"button","label":"할 일 추가","icon":"➕","actions":[{"type":"insert","where":"below","blocks":[{"id":"b-help-btn1","type":"todo","html":"새 할 일"}]}]},{"id":"b-help037","type":"p","html":"버튼(\u003ccode>/버튼\u003c/code>)은 누를 때마다 정해 둔 동작을 합니다: 블록 삽입 · 페이지 열기 · 새 하위 페이지 · URL 열기 · 데이터베이스에 행 추가."},{"id":"b-help038","type":"synced","sync":"s-help-demo","orig":true},{"id":"b-help039","type":"p","html":"동기화 블록(\u003ccode>/동기화 블록\u003c/code>) 안의 내용은 “복사해서 동기화”로 붙여 넣은 모든 곳에서 함께 바뀝니다.","indent":1},{"id":"b-help040","type":"h3","html":"이동 경로와 목차"},{"id":"b-help041","type":"breadcrumb"},{"id":"b-help042","type":"p","html":"\u003ccode>/이동 경로\u003c/code> 는 상위 페이지 경로를, \u003ccode>/목차\u003c/code> 는 이 페이지의 제목 목록(맨 위에 있는 것)을 보여 줍니다."},{"id":"b-baiqf9nm","type":"synced","sync":"s-iyhzzrdy","orig":true},{"id":"b-03zqzdep","type":"p","html":"ㄴㅇㅁㄹ","indent":1},{"id":"b-n1941gxq","type":"p","html":""}]},
-    {"id":"h-odgjhc99","page":"p-demo","at":"2026-12-12T04:23:09.654Z","kind":"auto","title":"블록 둘러보기","icon":"🧩","blocks":[{"id":"b-9zxto3ih","type":"p","html":"\u003cb>굵게\u003c/b>, \u003ci>기울임\u003c/i>, \u003cu>밑줄\u003c/u>, \u003cs>취소선\u003c/s>, \u003ccode>코드\u003c/code>, \u003cmark>형광펜\u003c/mark>, \u003ca href=\"https://example.com\">링크\u003c/a>."},{"id":"b-f8h7dqwz","type":"quote","html":"단순한 것이 오래 간다."},{"id":"b-help008","type":"p","html":"글자 색과 배경: \u003cspan data-color=\"red\">빨강\u003c/span>, \u003cspan data-color=\"blue\">파랑\u003c/span>, \u003cspan data-color=\"yellow_bg\">노랑 배경\u003c/span>. 날짜: \u003ctime data-date=\"2026-12-25\">2026년 12월 25일\u003c/time>. 글 안의 수식: \u003cspan data-tex=\"E=mc^2\">E=mc^2\u003c/span>. 페이지 링크: \u003ca href=\"#p/p-start\" data-page=\"p-start\">시작하기\u003c/a>."},{"id":"b-help009","type":"toc"},{"id":"b-r2rjmxo7","type":"divider"},{"id":"b-jw86ha8e","type":"h3","html":"목록"},{"id":"b-rus5lkp4","type":"bullet","html":"\u003cmark>\u003ccode>항목 하나\u003c/code>\u003c/mark>"},{"id":"b-z0p476ic","type":"bullet","html":"중첩된 항목","indent":1},{"id":"b-8hefw094","type":"bullet","html":"더 깊이","indent":2},{"id":"b-ad0uy0vc","type":"number","html":"첫째"},{"id":"b-fgyn62bj","type":"number","html":"둘째"},{"id":"b-kni59lkx","type":"h3","html":"코드"},{"id":"b-bf4sqrud","type":"code","text":"function hello(name) {\n  return `안녕, ${name}!`\n}","lang":"javascript"},{"id":"b-1g7j4a71","type":"callout","html":"콜아웃은 눈에 띄어야 하는 내용을 담습니다.","icon":"💡"},{"id":"b-help010","type":"callout","html":"블록 메뉴의 \u003cb>색\u003c/b>이나 \u003ccode>/초록 배경\u003c/code> 으로 블록 전체에 색을 입힐 수 있습니다.","icon":"🎨","color":"green_bg"},{"id":"b-help011","type":"h3","html":"토글"},{"id":"b-help012","type":"toggle","html":"토글 목록: ▶ 를 눌러 펼칩니다 (\u003ccode>&gt;&gt;\u003c/code> + 스페이스)","open":true},{"id":"b-help013","type":"p","html":"안에 들여쓴 블록이 접힙니다. \u003ccode>Ctrl+Enter\u003c/code> 로도 여닫습니다.","indent":1},{"id":"b-help014","type":"h3","html":"토글 제목 (\u003ccode>/토글 제목\u003c/code>)","toggle":true,"open":true},{"id":"b-help015","type":"p","html":"제목 아래의 내용을 통째로 접을 수 있습니다. \u003ccode>Ctrl+Alt+T\u003c/code> 는 페이지의 모든 토글을 한 번에 여닫습니다.","indent":1},{"id":"b-help016","type":"h3","html":"할 일"},{"id":"b-help017","type":"todo","html":"끝낸 일","checked":true},{"id":"b-help018","type":"todo","html":"남은 일 — \u003ccode>Ctrl+Enter\u003c/code> 로 체크","checked":true},{"id":"b-help019","type":"h3","html":"표와 다단"},{"id":"b-help020","type":"table","rows":[["블록","만드는 법","메모"],["단순 표","\u003ccode>/표\u003c/code>","칸 안에서 \u003ccode>Tab\u003c/code> 으로 다음 칸"],["다단","\u003ccode>/2열\u003c/code> ~ \u003ccode>/5열\u003c/code>","열 사이를 끌어 너비 조절"]],"hrow":true,"bg":[["","",""],["","","yellow_bg"],["","",""]]},{"id":"b-help021","type":"columns"},{"id":"b-help022","type":"column","indent":1},{"id":"b-help023","type":"p","html":"\u003cb>왼쪽 열\u003c/b>","indent":2},{"id":"b-help024","type":"bullet","html":"열 안에도 어떤 블록이든 넣을 수 있습니다.","indent":2},{"id":"b-help025","type":"column","indent":1},{"id":"b-help026","type":"p","html":"\u003cb>오른쪽 열\u003c/b>","indent":2},{"id":"b-help027","type":"callout","html":"블록을 다른 블록의 왼쪽·오른쪽 끝으로 끌어다 놓아도 다단이 됩니다.","icon":"↔️","indent":2},{"id":"b-help028","type":"h3","html":"수식과 다이어그램"},{"id":"b-help029","type":"equation","tex":"\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}"},{"id":"b-help030","type":"p","html":"\u003ccode>/블록 수식\u003c/code> 은 TeX로 쓰는 한 줄 수식, 글 안에서는 \u003ccode>$$식$$\u003c/code> 또는 \u003ccode>Ctrl+Shift+E\u003c/code> 입니다. 언어가 \u003ccode>mermaid\u003c/code> 인 코드 블록은 그림으로 미리 봅니다(flowchart · sequenceDiagram)."},{"id":"b-help031","type":"code","text":"flowchart LR\n  A[아이디어] --> B{쓸 만한가?}\n  B -->|예| C(노트에 적기)\n  B -->|아니오| D[버리기]","lang":"mermaid","caption":"코드 블록에는 캡션을 달 수 있고, 줄 바꿈을 켜고 끌 수 있습니다."},{"id":"b-help032","type":"h3","html":"미디어와 임베드"},{"id":"b-help033","type":"bookmark","url":"https://example.com/","title":"Example Domain","desc":"웹 북마크는 주소를 제목 · 설명 카드로 보여 줍니다.","thumb":"","caption":""},{"id":"b-help034","type":"p","html":"\u003ccode>/이미지\u003c/code> \u003ccode>/동영상\u003c/code> \u003ccode>/오디오\u003c/code> \u003ccode>/파일\u003c/code> \u003ccode>/PDF\u003c/code> \u003ccode>/임베드\u003c/code> 로 미디어를 넣습니다. 파일을 창에 끌어다 놓거나 붙여 넣어도 됩니다. 이미지는 모서리를 끌어 크기를 바꾸고 정렬할 수 있으며, YouTube · Vimeo · Figma · Google 지도 · CodePen 주소는 임베드로 열립니다."},{"id":"b-help035","type":"h3","html":"버튼과 동기화 블록"},{"id":"b-help036","type":"button","label":"할 일 추가","icon":"➕","actions":[{"type":"insert","where":"below","blocks":[{"id":"b-help-btn1","type":"todo","html":"새 할 일"}]}]},{"id":"b-help037","type":"p","html":"버튼(\u003ccode>/버튼\u003c/code>)은 누를 때마다 정해 둔 동작을 합니다: 블록 삽입 · 페이지 열기 · 새 하위 페이지 · URL 열기 · 데이터베이스에 행 추가."},{"id":"b-help038","type":"synced","sync":"s-help-demo","orig":true},{"id":"b-help039","type":"p","html":"동기화 블록(\u003ccode>/동기화 블록\u003c/code>) 안의 내용은 “복사해서 동기화”로 붙여 넣은 모든 곳에서 함께 바뀝니다.","indent":1},{"id":"b-help040","type":"h3","html":"이동 경로와 목차"},{"id":"b-help041","type":"breadcrumb"},{"id":"b-help042","type":"p","html":"\u003ccode>/이동 경로\u003c/code> 는 상위 페이지 경로를, \u003ccode>/목차\u003c/code> 는 이 페이지의 제목 목록(맨 위에 있는 것)을 보여 줍니다."},{"id":"b-baiqf9nm","type":"synced","sync":"s-iyhzzrdy","orig":true},{"id":"b-03zqzdep","type":"p","html":"ㄴㅇㅁㄹ123123ㅇㄴㄹㄴㅇㄹ","indent":1},{"id":"b-n1941gxq","type":"synced","sync":"s-iyhzzrdy"},{"id":"b-03zqzdep@b-n1941gxq","type":"p","html":"ㄴㅇㅁㄹ123123ㅇㄴㄹㄴㅇㄹ","indent":1},{"id":"b-nlj8k1bb","type":"p","html":""}]}
+    {"id":"h-odgjhc99","page":"p-demo","at":"2026-12-12T04:23:09.654Z","kind":"auto","title":"블록 둘러보기","icon":"🧩","blocks":[{"id":"b-9zxto3ih","type":"p","html":"\u003cb>굵게\u003c/b>, \u003ci>기울임\u003c/i>, \u003cu>밑줄\u003c/u>, \u003cs>취소선\u003c/s>, \u003ccode>코드\u003c/code>, \u003cmark>형광펜\u003c/mark>, \u003ca href=\"https://example.com\">링크\u003c/a>."},{"id":"b-f8h7dqwz","type":"quote","html":"단순한 것이 오래 간다."},{"id":"b-help008","type":"p","html":"글자 색과 배경: \u003cspan data-color=\"red\">빨강\u003c/span>, \u003cspan data-color=\"blue\">파랑\u003c/span>, \u003cspan data-color=\"yellow_bg\">노랑 배경\u003c/span>. 날짜: \u003ctime data-date=\"2026-12-25\">2026년 12월 25일\u003c/time>. 글 안의 수식: \u003cspan data-tex=\"E=mc^2\">E=mc^2\u003c/span>. 페이지 링크: \u003ca href=\"#p/p-start\" data-page=\"p-start\">시작하기\u003c/a>."},{"id":"b-help009","type":"toc"},{"id":"b-r2rjmxo7","type":"divider"},{"id":"b-jw86ha8e","type":"h3","html":"목록"},{"id":"b-rus5lkp4","type":"bullet","html":"\u003cmark>\u003ccode>항목 하나\u003c/code>\u003c/mark>"},{"id":"b-z0p476ic","type":"bullet","html":"중첩된 항목","indent":1},{"id":"b-8hefw094","type":"bullet","html":"더 깊이","indent":2},{"id":"b-ad0uy0vc","type":"number","html":"첫째"},{"id":"b-fgyn62bj","type":"number","html":"둘째"},{"id":"b-kni59lkx","type":"h3","html":"코드"},{"id":"b-bf4sqrud","type":"code","text":"function hello(name) {\n  return `안녕, ${name}!`\n}","lang":"javascript"},{"id":"b-1g7j4a71","type":"callout","html":"콜아웃은 눈에 띄어야 하는 내용을 담습니다.","icon":"💡"},{"id":"b-help010","type":"callout","html":"블록 메뉴의 \u003cb>색\u003c/b>이나 \u003ccode>/초록 배경\u003c/code> 으로 블록 전체에 색을 입힐 수 있습니다.","icon":"🎨","color":"green_bg"},{"id":"b-help011","type":"h3","html":"토글"},{"id":"b-help012","type":"toggle","html":"토글 목록: ▶ 를 눌러 펼칩니다 (\u003ccode>&gt;&gt;\u003c/code> + 스페이스)","open":true},{"id":"b-help013","type":"p","html":"안에 들여쓴 블록이 접힙니다. \u003ccode>Ctrl+Enter\u003c/code> 로도 여닫습니다.","indent":1},{"id":"b-help014","type":"h3","html":"토글 제목 (\u003ccode>/토글 제목\u003c/code>)","toggle":true,"open":true},{"id":"b-help015","type":"p","html":"제목 아래의 내용을 통째로 접을 수 있습니다. \u003ccode>Ctrl+Alt+T\u003c/code> 는 페이지의 모든 토글을 한 번에 여닫습니다.","indent":1},{"id":"b-help016","type":"h3","html":"할 일"},{"id":"b-help017","type":"todo","html":"끝낸 일","checked":true},{"id":"b-help018","type":"todo","html":"남은 일 — \u003ccode>Ctrl+Enter\u003c/code> 로 체크","checked":true},{"id":"b-help019","type":"h3","html":"표와 다단"},{"id":"b-help020","type":"table","rows":[["블록","만드는 법","메모"],["단순 표","\u003ccode>/표\u003c/code>","칸 안에서 \u003ccode>Tab\u003c/code> 으로 다음 칸"],["다단","\u003ccode>/2열\u003c/code> ~ \u003ccode>/5열\u003c/code>","열 사이를 끌어 너비 조절"]],"hrow":true,"bg":[["","",""],["","","yellow_bg"],["","",""]]},{"id":"b-help021","type":"columns"},{"id":"b-help022","type":"column","indent":1},{"id":"b-help023","type":"p","html":"\u003cb>왼쪽 열\u003c/b>","indent":2},{"id":"b-help024","type":"bullet","html":"열 안에도 어떤 블록이든 넣을 수 있습니다.","indent":2},{"id":"b-help025","type":"column","indent":1},{"id":"b-help026","type":"p","html":"\u003cb>오른쪽 열\u003c/b>","indent":2},{"id":"b-help027","type":"callout","html":"블록을 다른 블록의 왼쪽·오른쪽 끝으로 끌어다 놓아도 다단이 됩니다.","icon":"↔️","indent":2},{"id":"b-help028","type":"h3","html":"수식과 다이어그램"},{"id":"b-help029","type":"equation","tex":"\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}"},{"id":"b-help030","type":"p","html":"\u003ccode>/블록 수식\u003c/code> 은 TeX로 쓰는 한 줄 수식, 글 안에서는 \u003ccode>$$식$$\u003c/code> 또는 \u003ccode>Ctrl+Shift+E\u003c/code> 입니다. 언어가 \u003ccode>mermaid\u003c/code> 인 코드 블록은 그림으로 미리 봅니다(flowchart · sequenceDiagram)."},{"id":"b-help031","type":"code","text":"flowchart LR\n  A[아이디어] --> B{쓸 만한가?}\n  B -->|예| C(노트에 적기)\n  B -->|아니오| D[버리기]","lang":"mermaid","caption":"코드 블록에는 캡션을 달 수 있고, 줄 바꿈을 켜고 끌 수 있습니다."},{"id":"b-help032","type":"h3","html":"미디어와 임베드"},{"id":"b-help033","type":"bookmark","url":"https://example.com/","title":"Example Domain","desc":"웹 북마크는 주소를 제목 · 설명 카드로 보여 줍니다.","thumb":"","caption":""},{"id":"b-help034","type":"p","html":"\u003ccode>/이미지\u003c/code> \u003ccode>/동영상\u003c/code> \u003ccode>/오디오\u003c/code> \u003ccode>/파일\u003c/code> \u003ccode>/PDF\u003c/code> \u003ccode>/임베드\u003c/code> 로 미디어를 넣습니다. 파일을 창에 끌어다 놓거나 붙여 넣어도 됩니다. 이미지는 모서리를 끌어 크기를 바꾸고 정렬할 수 있으며, YouTube · Vimeo · Figma · Google 지도 · CodePen 주소는 임베드로 열립니다."},{"id":"b-help035","type":"h3","html":"버튼과 동기화 블록"},{"id":"b-help036","type":"button","label":"할 일 추가","icon":"➕","actions":[{"type":"insert","where":"below","blocks":[{"id":"b-help-btn1","type":"todo","html":"새 할 일"}]}]},{"id":"b-help037","type":"p","html":"버튼(\u003ccode>/버튼\u003c/code>)은 누를 때마다 정해 둔 동작을 합니다: 블록 삽입 · 페이지 열기 · 새 하위 페이지 · URL 열기 · 데이터베이스에 행 추가."},{"id":"b-help038","type":"synced","sync":"s-help-demo","orig":true},{"id":"b-help039","type":"p","html":"동기화 블록(\u003ccode>/동기화 블록\u003c/code>) 안의 내용은 “복사해서 동기화”로 붙여 넣은 모든 곳에서 함께 바뀝니다.","indent":1},{"id":"b-help040","type":"h3","html":"이동 경로와 목차"},{"id":"b-help041","type":"breadcrumb"},{"id":"b-help042","type":"p","html":"\u003ccode>/이동 경로\u003c/code> 는 상위 페이지 경로를, \u003ccode>/목차\u003c/code> 는 이 페이지의 제목 목록(맨 위에 있는 것)을 보여 줍니다."},{"id":"b-baiqf9nm","type":"synced","sync":"s-iyhzzrdy","orig":true},{"id":"b-03zqzdep","type":"p","html":"ㄴㅇㅁㄹ123123ㅇㄴㄹㄴㅇㄹ","indent":1},{"id":"b-n1941gxq","type":"synced","sync":"s-iyhzzrdy"},{"id":"b-03zqzdep@b-n1941gxq","type":"p","html":"ㄴㅇㅁㄹ123123ㅇㄴㄹㄴㅇㄹ","indent":1},{"id":"b-nlj8k1bb","type":"p","html":""}]},
+    {"id":"h-40djx79y","page":"p-help-r1","at":"2026-12-12T00:00:00.000Z","kind":"auto","title":"도움말 읽기","icon":"","blocks":[{"id":"b-help099","type":"p","html":"행도 페이지입니다. 여기에 메모를 적을 수 있습니다."}],"props":{"c-help-st":"o-help-done","c-help-tag":["o-help-t3"],"c-help-date":"2026-12-14","c-help-min":20,"c-help-done":true}},
+    {"id":"h-iwbw8y7m","page":"p-help-r1","at":"2026-12-12T04:35:49.089Z","kind":"auto","title":"도움말 읽기","icon":"","blocks":[{"id":"b-help099","type":"p","html":"행도 페이지입니다. 여기에 메모를 적을 수 있습니다."},{"id":"b-r24kzgdr","type":"p","html":""}],"props":{"c-help-st":"o-help-done","c-help-tag":["o-help-t3"],"c-help-date":"2026-12-14","c-help-min":20,"c-z44e5ho4":["p-dxxxa1qh"]}},
+    {"id":"h-9945km9o","page":"p-koxmsr38","at":"2026-12-12T02:32:23.535Z","kind":"auto","title":"회의록","icon":"📝","blocks":[{"id":"b-wl9951hi","type":"p","html":"\u003cb>참석자\u003c/b> "},{"id":"b-kgsrmyep","type":"p","html":"\u003cb>날짜\u003c/b> 2026년 12월 12일"},{"id":"b-0vkdczke","type":"p","html":"\u003cb>장소\u003c/b> "},{"id":"b-wd7li5sw","type":"h2","html":"안건"},{"id":"b-rd67qtg1","type":"number","html":"첫 번째 안건"},{"id":"b-wc339boo","type":"number","html":"두 번째 안건"},{"id":"b-mhxlk6vs","type":"h2","html":"논의 내용"},{"id":"b-bfthd6j5","type":"bullet","html":""},{"id":"b-ri95hhsv","type":"h2","html":"결정 사항"},{"id":"b-g9ajcxm6","type":"bullet","html":""},{"id":"b-p6z8wmoy","type":"h2","html":"할 일"},{"id":"b-3lg4pmoj","type":"todo","html":"담당자 — 할 일 (기한)"},{"id":"b-3k3nxb4e","type":"todo","html":""},{"id":"b-h0uliy2b","type":"callout","html":"다음 회의: ","icon":"🗓️"}]},
+    {"id":"h-h8w9z8dc","page":"p-koxmsr38","at":"2026-12-12T04:46:20.977Z","kind":"auto","title":"회의록","icon":"📝","blocks":[{"id":"b-wl9951hi","type":"p","html":"\u003cb>참석자\u003c/b> "},{"id":"b-kgsrmyep","type":"p","html":"\u003cb>날짜\u003c/b> 2026년 12월 12일"},{"id":"b-0vkdczke","type":"p","html":"\u003cb>장소\u003c/b> "},{"id":"b-wd7li5sw","type":"h2","html":"안건"},{"id":"b-rd67qtg1","type":"number","html":"첫 번째 안건"},{"id":"b-wc339boo","type":"number","html":"두 번째 안건"},{"id":"b-mhxlk6vs","type":"h2","html":"논의 내용"},{"id":"b-bfthd6j5","type":"bullet","html":""},{"id":"b-ri95hhsv","type":"h2","html":"결정 사항"},{"id":"b-g9ajcxm6","type":"bullet","html":""},{"id":"b-p6z8wmoy","type":"h2","html":"할 일"},{"id":"b-3lg4pmoj","type":"todo","html":"담당자 — 할 일 (기한)"},{"id":"b-3k3nxb4e","type":"todo","html":""},{"id":"b-h0uliy2b","type":"callout","html":"다음 회의: \u003ctime data-date=\"2026-12-12T09:00\">2026년 12월 12일 09:00\u003c/time> ","icon":"🗓️"},{"id":"b-25ydlcdt","type":"p","html":""}]},
+    {"id":"h-ypk2sgcp","page":"p-koxmsr38","at":"2026-12-12T04:50:48.642Z","kind":"auto","title":"회의록","icon":"📝","blocks":[{"id":"b-wl9951hi","type":"p","html":"\u003cb>참석자\u003c/b> "},{"id":"b-kgsrmyep","type":"p","html":"\u003cb>날짜\u003c/b> 2026년 12월 12일 \u003ctime data-date=\"2026-12-12\">2026년 12월 12일\u003c/time> "},{"id":"b-0vkdczke","type":"p","html":"\u003cb>장소\u003c/b> "},{"id":"b-wd7li5sw","type":"h2","html":"안건"},{"id":"b-rd67qtg1","type":"number","html":"첫 번째 안건"},{"id":"b-wc339boo","type":"number","html":"두 번째 안건"},{"id":"b-mhxlk6vs","type":"h2","html":"논의 내용"},{"id":"b-bfthd6j5","type":"bullet","html":""},{"id":"b-ri95hhsv","type":"h2","html":"결정 사항"},{"id":"b-g9ajcxm6","type":"bullet","html":""},{"id":"b-p6z8wmoy","type":"h2","html":"할 일"},{"id":"b-3lg4pmoj","type":"todo","html":"담당자 — 할 일 (기한)"},{"id":"b-3k3nxb4e","type":"todo","html":""},{"id":"b-h0uliy2b","type":"callout","html":"다음 회의: \u003ctime data-date=\"2026-12-12T09:00\">2026년 12월 12일 09:00\u003c/time> ","icon":"🗓️"},{"id":"b-25ydlcdt","type":"p","html":""}]},
+    {"id":"h-jkfgkswz","page":"p-help-keys","at":"2026-12-12T04:51:59.785Z","kind":"auto","title":"단축키와 입력 규칙","icon":"⌨️","blocks":[{"id":"b-help103","type":"p","html":"앱 안에서 \u003ccode>Ctrl+Shift+/\u003c/code> 를 누르면 같은 목록이 창으로 열립니다. Mac에서는 Ctrl 대신 ⌘ 를 씁니다."},{"id":"b-help104","type":"h2","html":"이동 · 보기"},{"id":"b-help105","type":"table","rows":[["하는 일","키"],["페이지 검색","\u003ccode>Ctrl+P\u003c/code>"],["뒤로 / 앞으로","\u003ccode>Ctrl+[\u003c/code> / \u003ccode>Ctrl+]\u003c/code>"],["상위 페이지로","\u003ccode>Ctrl+Shift+U\u003c/code>"],["사이드바 열기/닫기","\u003ccode>Ctrl+\\\u003c/code>"],["다크 모드 전환","\u003ccode>Ctrl+Shift+L\u003c/code> · \u003ccode>Ctrl+Alt+L\u003c/code>"],["모든 토글 펼치기/접기","\u003ccode>Ctrl+Alt+T\u003c/code>"],["바로 저장","\u003ccode>Ctrl+S\u003c/code>"],["버전 기록 / 지금 버전 저장","\u003ccode>Ctrl+Alt+H\u003c/code> / \u003ccode>Ctrl+Alt+S\u003c/code>"]],"hrow":true},{"id":"b-help106","type":"h2","html":"블록"},{"id":"b-help107","type":"table","rows":[["하는 일","키"],["블록 명령 걸러 고르기(전환 · 색 · 삭제…)","\u003ccode>Ctrl+/\u003c/code>"],["텍스트 · 제목 1~3","\u003ccode>Ctrl+Shift+0\u003c/code> · \u003ccode>1\u003c/code>~\u003ccode>3\u003c/code>"],["할 일 · 글머리 · 번호 · 토글 · 코드","\u003ccode>Ctrl+Shift+4\u003c/code>~\u003ccode>8\u003c/code>"],["하위 페이지로","\u003ccode>Ctrl+Shift+9\u003c/code>"],["들여쓰기 / 내어쓰기","\u003ccode>Tab\u003c/code> / \u003ccode>Shift+Tab\u003c/code>"],["블록 위·아래로 옮기기","\u003ccode>Ctrl+Shift+↑\u003c/code> / \u003ccode>↓\u003c/code>"],["블록 복제","\u003ccode>Ctrl+D\u003c/code>"],["댓글","\u003ccode>Ctrl+Shift+M\u003c/code>"],["할 일 체크 · 토글 여닫기","\u003ccode>Ctrl+Enter\u003c/code>"],["지금 블록 선택 / 선택 늘리기","\u003ccode>Esc\u003c/code> / \u003ccode>Shift+↑\u003c/code> \u003ccode>↓\u003c/code>"],["모든 블록 선택","\u003ccode>Ctrl+A\u003c/code> 두 번"]],"hrow":true},{"id":"b-help108","type":"callout","html":"블록 전환은 \u003ccode>Ctrl+Shift+숫자\u003c/code> 대신 \u003ccode>Ctrl+Alt+숫자\u003c/code>(0~8)로도 됩니다. Windows 입력기가 \u003ccode>Ctrl+Shift+0\u003c/code> 을 가져갈 때 쓰세요.","icon":"💡"},{"id":"b-help109","type":"h2","html":"글자"},{"id":"b-help110","type":"table","rows":[["하는 일","키"],["굵게 · 기울임 · 밑줄","\u003ccode>Ctrl+B\u003c/code> · \u003ccode>I\u003c/code> · \u003ccode>U\u003c/code>"],["취소선","\u003ccode>Ctrl+Shift+S\u003c/code> · \u003ccode>Ctrl+Shift+X\u003c/code>"],["코드","\u003ccode>Ctrl+E\u003c/code>"],["형광펜","\u003ccode>Ctrl+Shift+H\u003c/code>"],["링크","\u003ccode>Ctrl+K\u003c/code> (글자를 고른 뒤)"],["수식","\u003ccode>Ctrl+Shift+E\u003c/code>"],["실행 취소 / 다시 실행","\u003ccode>Ctrl+Z\u003c/code> / \u003ccode>Ctrl+Shift+Z\u003c/code>"],["",""]],"hrow":true},{"id":"b-help111","type":"h2","html":"입력 규칙"},{"id":"b-help112","type":"table","rows":[["하는 일","키"],["제목 1 · 2 · 3","\u003ccode>#\u003c/code> \u003ccode>##\u003c/code> \u003ccode>###\u003c/code> + 스페이스"],["글머리 · 번호 · 할 일","\u003ccode>-\u003c/code> · \u003ccode>1.\u003c/code> · \u003ccode>[]\u003c/code> + 스페이스"],["인용 · 토글","\u003ccode>&gt;\u003c/code> · \u003ccode>&gt;&gt;\u003c/code> + 스페이스"],["코드 블록 · 구분선","\u003ccode>```\u003c/code> · \u003ccode>---\u003c/code>"],["굵게 · 기울임 · 취소선 · 코드","\u003ccode>**글**\u003c/code> \u003ccode>*글*\u003c/code> \u003ccode>~~글~~\u003c/code> \u003ccode>`글`\u003c/code>"],["글 안의 수식","\u003ccode>$$식$$\u003c/code>"],["자동 바꿈 → ← ↔ ⇒ —","\u003ccode>-&gt;\u003c/code> \u003ccode>&lt;-\u003c/code> \u003ccode>&lt;-&gt;\u003c/code> \u003ccode>=&gt;\u003c/code> \u003ccode>--\u003c/code>"],["이모지","\u003ccode>:\u003c/code> + 이름 (예: \u003ccode>:smile:\u003c/code>)"],["페이지 링크","\u003ccode>[[\u003c/code> 또는 \u003ccode>@\u003c/code> + 제목"],["날짜 · 알림","\u003ccode>@오늘\u003c/code> \u003ccode>@내일\u003c/code> \u003ccode>@12/25\u003c/code> \u003ccode>@2026-12-25 15:00\u003c/code>"],["색","\u003ccode>/빨강\u003c/code> \u003ccode>/파랑 배경\u003c/code> \u003ccode>/기본\u003c/code>"]],"hrow":true},{"id":"b-help113","type":"p","html":"ㄴㅇㄴㅇㅁㅇㄴㄻ/ㄳㄷ"},{"id":"b-fhnlq76d","type":"h2","html":"ㅇㄴㄴㅁㅇㄹ"},{"id":"b-cjp8x9om","type":"p","html":""},{"id":"b-86iykc69","type":"p","html":"\u003ci>sdffddffd\u003c/i>"},{"id":"b-cut45tt6","type":"p","html":"\u003cb> ssssdfdfdf\u003c/b>"},{"id":"b-5l5uvte8","type":"p","html":""},{"id":"b-i3l3os6x","type":"p","html":""},{"id":"b-birx1hsj","type":"p","html":""}]},
+    {"id":"h-x1qng09x","page":"p-demo","at":"2026-12-12T04:25:38.665Z","kind":"auto","title":"블록 둘러보기","icon":"😃","blocks":[{"id":"b-9zxto3ih","type":"p","html":"\u003cb>굵게\u003c/b>, \u003ci>기울임\u003c/i>, \u003cu>밑줄\u003c/u>, \u003cs>취소선\u003c/s>, \u003ccode>코드\u003c/code>, \u003cmark>형광펜\u003c/mark>, \u003ca href=\"https://example.com\">링크\u003c/a>."},{"id":"b-f8h7dqwz","type":"quote","html":"단순한 것이 오래 간다."},{"id":"b-help008","type":"p","html":"글자 색과 배경: \u003cspan data-color=\"red\">빨강\u003c/span>, \u003cspan data-color=\"blue\">파랑\u003c/span>, \u003cspan data-color=\"yellow_bg\">노랑 배경\u003c/span>. 날짜: \u003ctime data-date=\"2026-12-25\">2026년 12월 25일\u003c/time>. 글 안의 수식: \u003cspan data-tex=\"E=mc^2\">E=mc^2\u003c/span>. 페이지 링크: \u003ca href=\"#p/p-start\" data-page=\"p-start\">시작하기\u003c/a>."},{"id":"b-help009","type":"toc"},{"id":"b-r2rjmxo7","type":"divider"},{"id":"b-jw86ha8e","type":"h3","html":"목록"},{"id":"b-rus5lkp4","type":"bullet","html":"\u003cmark>\u003ccode>항목 하나\u003c/code>\u003c/mark>"},{"id":"b-z0p476ic","type":"bullet","html":"중첩된 항목","indent":1},{"id":"b-8hefw094","type":"bullet","html":"더 깊이","indent":2},{"id":"b-ad0uy0vc","type":"number","html":"첫째"},{"id":"b-fgyn62bj","type":"number","html":"둘째"},{"id":"b-kni59lkx","type":"h3","html":"코드"},{"id":"b-bf4sqrud","type":"code","text":"function hello(name) {\n  return `안녕, ${name}!`\n}","lang":"javascript"},{"id":"b-1g7j4a71","type":"callout","html":"콜아웃은 눈에 띄어야 하는 내용을 담습니다.","icon":"💡"},{"id":"b-help010","type":"callout","html":"블록 메뉴의 \u003cb>색\u003c/b>이나 \u003ccode>/초록 배경\u003c/code> 으로 블록 전체에 색을 입힐 수 있습니다.","icon":"🎨","color":"green_bg"},{"id":"b-help011","type":"h3","html":"토글"},{"id":"b-help012","type":"toggle","html":"토글 목록: ▶ 를 눌러 펼칩니다 (\u003ccode>&gt;&gt;\u003c/code> + 스페이스)","open":true},{"id":"b-help013","type":"p","html":"안에 들여쓴 블록이 접힙니다. \u003ccode>Ctrl+Enter\u003c/code> 로도 여닫습니다.","indent":1},{"id":"b-help014","type":"h3","html":"토글 제목 (\u003ccode>/토글 제목\u003c/code>)","toggle":true,"open":true},{"id":"b-help015","type":"p","html":"제목 아래의 내용을 통째로 접을 수 있습니다. \u003ccode>Ctrl+Alt+T\u003c/code> 는 페이지의 모든 토글을 한 번에 여닫습니다.","indent":1},{"id":"b-help016","type":"h3","html":"할 일"},{"id":"b-help017","type":"todo","html":"끝낸 일","checked":true},{"id":"b-help018","type":"todo","html":"남은 일 — \u003ccode>Ctrl+Enter\u003c/code> 로 체크","checked":true},{"id":"b-help019","type":"h3","html":"표와 다단"},{"id":"b-help020","type":"table","rows":[["블록","만드는 법","메모"],["단순 표","\u003ccode>/표\u003c/code>","칸 안에서 \u003ccode>Tab\u003c/code> 으로 다음 칸"],["다단","\u003ccode>/2열\u003c/code> ~ \u003ccode>/5열\u003c/code>","열 사이를 끌어 너비 조절"]],"hrow":true,"bg":[["","",""],["","","yellow_bg"],["","",""]]},{"id":"b-help021","type":"columns"},{"id":"b-help022","type":"column","indent":1},{"id":"b-help023","type":"p","html":"\u003cb>왼쪽 열\u003c/b>","indent":2},{"id":"b-help024","type":"bullet","html":"열 안에도 어떤 블록이든 넣을 수 있습니다.","indent":2},{"id":"b-help025","type":"column","indent":1},{"id":"b-help026","type":"p","html":"\u003cb>오른쪽 열\u003c/b>","indent":2},{"id":"b-help027","type":"callout","html":"블록을 다른 블록의 왼쪽·오른쪽 끝으로 끌어다 놓아도 다단이 됩니다.","icon":"↔️","indent":2},{"id":"b-help028","type":"h3","html":"수식과 다이어그램"},{"id":"b-help029","type":"equation","tex":"\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}"},{"id":"b-help030","type":"p","html":"\u003ccode>/블록 수식\u003c/code> 은 TeX로 쓰는 한 줄 수식, 글 안에서는 \u003ccode>$$식$$\u003c/code> 또는 \u003ccode>Ctrl+Shift+E\u003c/code> 입니다. 언어가 \u003ccode>mermaid\u003c/code> 인 코드 블록은 그림으로 미리 봅니다(flowchart · sequenceDiagram)."},{"id":"b-help031","type":"code","text":"flowchart LR\n  A[아이디어] --> B{쓸 만한가?}\n  B -->|예| C(노트에 적기)\n  B -->|아니오| D[버리기]","lang":"mermaid","caption":"코드 블록에는 캡션을 달 수 있고, 줄 바꿈을 켜고 끌 수 있습니다."},{"id":"b-help032","type":"h3","html":"미디어와 임베드"},{"id":"b-help033","type":"bookmark","url":"https://example.com/","title":"Example Domain","desc":"웹 북마크는 주소를 제목 · 설명 카드로 보여 줍니다.","thumb":"","caption":""},{"id":"b-help034","type":"p","html":"\u003ccode>/이미지\u003c/code> \u003ccode>/동영상\u003c/code> \u003ccode>/오디오\u003c/code> \u003ccode>/파일\u003c/code> \u003ccode>/PDF\u003c/code> \u003ccode>/임베드\u003c/code> 로 미디어를 넣습니다. 파일을 창에 끌어다 놓거나 붙여 넣어도 됩니다. 이미지는 모서리를 끌어 크기를 바꾸고 정렬할 수 있으며, YouTube · Vimeo · Figma · Google 지도 · CodePen 주소는 임베드로 열립니다."},{"id":"b-help035","type":"h3","html":"버튼과 동기화 블록"},{"id":"b-help036","type":"button","label":"할 일 추가","icon":"➕","actions":[{"type":"insert","where":"below","blocks":[{"id":"b-help-btn1","type":"todo","html":"새 할 일"}]}]},{"id":"b-help037","type":"p","html":"버튼(\u003ccode>/버튼\u003c/code>)은 누를 때마다 정해 둔 동작을 합니다: 블록 삽입 · 페이지 열기 · 새 하위 페이지 · URL 열기 · 데이터베이스에 행 추가."},{"id":"b-help038","type":"synced","sync":"s-help-demo","orig":true},{"id":"b-help039","type":"p","html":"동기화 블록(\u003ccode>/동기화 블록\u003c/code>) 안의 내용은 “복사해서 동기화”로 붙여 넣은 모든 곳에서 함께 바뀝니다.","indent":1},{"id":"b-help040","type":"h3","html":"이동 경로와 목차"},{"id":"b-help041","type":"breadcrumb"},{"id":"b-help042","type":"p","html":"\u003ccode>/이동 경로\u003c/code> 는 상위 페이지 경로를, \u003ccode>/목차\u003c/code> 는 이 페이지의 제목 목록(맨 위에 있는 것)을 보여 줍니다."},{"id":"b-baiqf9nm","type":"synced","sync":"s-iyhzzrdy","orig":true},{"id":"b-03zqzdep","type":"p","html":"ㄴㅇㅁㄹ123123ㅇㄴㄹㄴㅇㄹ","indent":1},{"id":"b-n1941gxq","type":"synced","sync":"s-iyhzzrdy"},{"id":"b-03zqzdep@b-n1941gxq","type":"p","html":"ㄴㅇㅁㄹ123123ㅇㄴㄹㄴㅇㄹ","indent":1},{"id":"b-nlj8k1bb","type":"p","html":""}]}
   ]
 }
 </script>
@@ -361,6 +376,7 @@ button{font:inherit;color:inherit}
 .sidebar{width:250px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font-size:14px}
 body.side-hidden .sidebar{display:none}
 .ws{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-weight:600}
+.ws .ws-logo{flex:none;width:20px;height:20px;color:var(--fg)}
 .ws .ws-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline:none;border-radius:4px;padding:2px 4px}
 .editing .ws .ws-name:hover{background:var(--hover)}
 .side-btn{display:flex;align-items:center;gap:8px;margin:0 6px;padding:5px 8px;border:0;background:none;border-radius:5px;cursor:pointer;color:var(--muted);text-align:left;width:calc(100% - 12px)}
@@ -681,24 +697,42 @@ body.md-resizing iframe{pointer-events:none}
 .bcfg .mini:hover{background:var(--hover);color:var(--fg)}
 .bcfg .mini.add{border:1px dashed var(--line)}
 .bcfg .mini.lnk{color:var(--accent)}
-.blk[data-type=synced] .body{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:12px;color:var(--muted);padding:3px 0 1px;min-width:0;user-select:none}
-.sync-tag{color:var(--t-red);font-weight:500;margin-right:auto;padding-right:8px}
-.sync-bar button{border:0;background:none;color:var(--muted);border-radius:4px;padding:1px 6px;cursor:pointer;font-size:12px}
+/* 동기화 블록(노션처럼): 머리 줄은 테두리 윗변 자리(4px)만 차지한다. 평소에는 테두리도 막대도 없고,
+   마우스를 올리면(.grp-hot) 옅은 테두리, 캐럿이 안에 있거나 블록을 고르면(.grp-on) 진한 테두리와 왼쪽 위에 뜬 막대 */
+.blk[data-type=synced]{height:4px;margin:4px 0 0}
+.sync-bar{position:absolute;left:calc(var(--indent,0)*26px - 8px);bottom:calc(100% + 6px);display:flex;align-items:center;gap:1px;padding:3px;border-radius:8px;background:var(--bg);box-shadow:var(--shadow);font-size:12.5px;line-height:1;color:var(--muted);white-space:nowrap;user-select:none;
+  visibility:hidden;opacity:0;transform:translateY(3px);transition:opacity .12s var(--ease-out,ease),transform .12s var(--ease-out,ease),visibility 0s linear .12s}
+.grp-on>.sync-bar{visibility:visible;opacity:1;transform:none;transition:opacity .12s var(--ease-out,ease),transform .12s var(--ease-out,ease)}
+.sync-bar button{display:inline-flex;align-items:center;gap:5px;height:26px;border:0;background:none;color:inherit;border-radius:5px;padding:0 8px;cursor:pointer;font:inherit}
 .sync-bar button:hover{background:var(--hover);color:var(--fg)}
+.sync-bar .icn{width:14px;height:14px;flex:none}
+.sync-bar .icn.dd{width:12px;height:12px;margin-left:-2px}
+.sync-bar .sync-tag{color:var(--t-red);font-weight:500}
+.sync-bar .sync-tag:hover{color:var(--t-red)}
+.sync-bar .sync-tag .n{color:var(--muted);font-weight:400}
+.sync-bar .more{padding:0 5px}
+.sync-bar .sep{flex:none;width:1px;height:16px;margin:0 3px;background:var(--line)}
 .grp-frame{position:absolute;z-index:-1;pointer-events:none;top:-2px;bottom:-2px;left:calc(var(--gi,0)*26px - 8px);right:-8px;border:0 solid var(--grp-c,var(--line));border-left-width:1px;border-right-width:1px}
-.grp-sync{--grp-c:color-mix(in srgb,var(--t-red) 55%,transparent)}
+.grp-sync{--grp-c:color-mix(in srgb,var(--t-red) 40%,transparent)}
+.grp-sync>.grp-frame{opacity:0;transition:opacity .15s var(--ease-out,ease)}
+.grp-sync.grp-hot>.grp-frame,.grp-sync.grp-on>.grp-frame{opacity:1}
+.grp-sync.grp-on{--grp-c:color-mix(in srgb,var(--t-red) 75%,transparent)}
+.grp-sync.grp-on>.grp-frame{border-left-width:2px;border-right-width:2px}
 .grp-tpl{--grp-c:var(--accent)}
 .grp-head>.grp-frame{top:0;border-top-width:1px;border-radius:6px 6px 0 0}
 .grp-last>.grp-frame{bottom:0;border-bottom-width:1px;border-radius:0 0 6px 6px}
 .grp-head.grp-last>.grp-frame{border-radius:6px}
+.grp-sync.grp-on.grp-head>.grp-frame{border-top-width:2px}
+.grp-sync.grp-on.grp-last>.grp-frame{border-bottom-width:2px}
+body.editing .blk.grp-sync.grp-last{margin-bottom:10px}
+.grp-sync.grp-last>.grp-frame{bottom:-6px}
 .blk[data-type=h1].grp-in>.grp-frame{top:calc(-1.6em - 2px)}
 .blk[data-type=h2].grp-in>.grp-frame{top:calc(-1.3em - 2px)}
 .blk[data-type=h3].grp-in>.grp-frame{top:calc(-1em - 2px)}
 .blk.grp-flash{animation:grp-flash 1.4s ease-out}
 @keyframes grp-flash{from{background:var(--sel)}to{background:transparent}}
-/* 보기 모드: 동기화 머리 줄과 테두리는 숨기고, 자식은 머리 줄 자리(한 단계 바깥)에 맞춘다 */
+/* 보기 모드: 동기화 머리 줄과 테두리는 숨긴다(자식은 편집 모드에서도 머리 줄과 같은 깊이로 그린다: renderRange) */
 body:not(.editing) .grp-frame,body:not(.editing) .blk[data-type=synced]{display:none}
-body:not(.editing) .blk.grp-in.grp-sync{padding-left:calc((var(--indent,0) - 1)*26px)}
 .blk[data-type=code] .mmd-modes{position:absolute;top:5px;left:84px;display:flex;gap:2px}
 .mmd-modes button{border:0;background:none;color:var(--faint);padding:2px 6px;border-radius:4px;cursor:pointer;font-size:12px}
 .mmd-modes button:hover{background:var(--hover)}
@@ -731,7 +765,7 @@ body:not(.editing) .blk.grp-in.grp-sync{padding-left:calc((var(--indent,0) - 1)*
 .mmd-svg .mtab{fill:var(--callout);stroke:var(--muted)}
 .mmd-svg .mact{fill:var(--callout);stroke:var(--muted)}
 @media (max-width:760px){.blk[data-mview=split] .body{flex-direction:column}.blk[data-mview=split] .mmd-view{border-left:0;border-top:1px solid var(--line);padding-top:16px}}
-@media print{.grp-frame,.blk[data-type=synced],.ubtn-cfg,.ubtn-tpl,.mmd-modes{display:none!important}.blk.grp-in.grp-sync{padding-left:calc((var(--indent,0) - 1)*26px)}.mmd-view{overflow:visible}}
+@media print{.grp-frame,.blk[data-type=synced],.ubtn-cfg,.ubtn-tpl,.mmd-modes{display:none!important}.blk.grp-sync.grp-last{margin-bottom:2px}.mmd-view{overflow:visible}}
 /* ---- 추가 블록: 토글 제목, 단순 표, 다단, 목차, 이동 경로, 수식 ---- */
 .blk[data-type=table]>.body,.blk[data-type=toc]>.body,.blk[data-type=breadcrumb]>.body,.blk[data-type=equation]>.body{flex:1;min-width:0}
 .blk.flash{animation:blk-flash 1.4s ease-out;border-radius:4px}
@@ -1333,7 +1367,7 @@ button.db-sub-tg:hover{background:var(--hover);color:var(--fg)}
 .dbpop{position:fixed;z-index:55;background:var(--bg);box-shadow:var(--shadow);border-radius:8px;min-width:240px;max-width:340px;max-height:70vh;overflow:auto;padding:8px;font-size:14px}
 .dbpop.wide{min-width:300px;max-width:470px}
 .dbpop .sec{padding:8px 4px 4px;font-size:12px;color:var(--faint);font-weight:600}
-.dbpop input[type=text],.dbpop input[type=date],.dbpop input[type=datetime-local],.dbpop select{font:inherit;font-size:14px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:4px 8px;outline:none;min-width:0}
+.dbpop input[type=text],.dbpop input[type=date],.dbpop input[type=time],.dbpop input[type=datetime-local],.dbpop select{font:inherit;font-size:14px;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:5px;padding:4px 8px;outline:none;min-width:0}
 .dbpop input:focus,.dbpop select:focus{border-color:var(--accent)}
 .dbpop .pname,.dbpop .vname,.dbpop .oq,.dbpop .pq,.dbpop .dq{width:100%;margin-bottom:4px}
 .dbpop .row{display:flex;align-items:center;gap:6px;padding:3px 0}
@@ -1514,7 +1548,11 @@ a.db-rel:hover{background:var(--press)}
 .dbpop .flink{flex:1;margin:0}
 .dbpop .bsets .frow select{flex:1;min-width:0}
 .dbpop .row.to{padding:0 0 4px}
-.dbpop .row.to .dq{margin:0}
+.dbpop .row.to .dq,.dbpop .row.to .dq-t{margin:0}
+.dbpop .dq-pair{display:flex;gap:6px;min-width:0}
+.dbpop .dq-pair .dq{flex:1;min-width:0}
+.dbpop .dq-t{flex:none;width:122px;margin-bottom:4px}
+.dbpop .row.to .dq-pair{flex:1}
 .dbpop input[type=checkbox]{accent-color:var(--accent)}
 @media (max-width:760px){.page.db-page{padding:40px 16px 30vh}.db-prop .k{width:110px}}
 @media print{.db-rh,.db-tools,.db-add-row,.db-th.add,.db-tab.add,.dadd{display:none!important}}
@@ -1740,6 +1778,24 @@ select.has-ic{background-image:var(--sel-ic)!important;background-repeat:no-repe
 .cm-compose.has-ic .cm-input{padding-left:32px}
 .cm-compose.has-ic:focus-within .cm-ic{opacity:0}
 .cm-compose.has-ic:focus-within .cm-input{padding-left:8px}
+/* 날짜·시간 칸(ui-datetime.js): 브라우저의 달력·시계 아이콘을 숨기고 같은 자리에 앱 아이콘을 그린다. 누르면 앱의 달력·시간 목록 */
+.dt-app input[type=date]::-webkit-calendar-picker-indicator,.dt-app input[type=time]::-webkit-calendar-picker-indicator{display:none}
+.dt-app input[type=date]:not(.native),.dt-app input[type=time]:not(.native){background-image:var(--ic-calendar)!important;background-repeat:no-repeat!important;background-position:right 7px center!important;background-size:14px 14px!important;padding-right:27px!important;cursor:pointer}
+.dt-app input[type=time]:not(.native){background-image:var(--ic-clock)!important}
+.dt-app input[type=date]:disabled,.dt-app input[type=time]:disabled{cursor:default;opacity:.6}
+/* 달력 */
+.menu.menu-cal{z-index:125;width:256px;min-width:0;max-width:none;max-height:none;overflow:visible;padding:8px 10px}
+.menu-cal .dc-head{padding:0 0 4px}
+.menu-cal .cal-b{display:inline-grid;place-items:center;height:26px;padding:0 9px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.menu-cal .cal-b.x{width:26px;padding:0}
+.menu-cal .cal-b:hover{background:var(--hover);color:var(--fg)}
+.menu-cal .cal-b .icn{width:16px;height:16px}
+.menu-cal .dc-day.kb:not(.on){background:var(--hover)}
+.menu-cal .dc-day.kb.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.menu-cal .dc-day:disabled{opacity:.35;cursor:default;background:none}
+.cal-foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px;padding-top:6px;border-top:1px solid var(--line)}
+/* 시간 목록: 고르기 칸 메뉴(.menu-sel)와 같은 모습, 폭만 좁게 */
+.menu.menu-time{min-width:140px}
 /* ---- 재질과 움직임 (liquid-glass의 원칙과 수치를 CSS로 옮김) --------------------------------
    · 바탕(사이드바 · 페이지 · 데이터베이스)은 담백하게 둔다. 페이지 위에 떠서 열리는 것(메뉴 · 팝오버 · 대화상자 ·
      알림 · 서식 막대)만 유리: 틴트 + 서리(blur 16px) + 채도 1.5배, 가장자리는 0.5px 선, 부드러운 그림자로 띄운다.
@@ -1765,7 +1821,7 @@ select.has-ic{background-image:var(--sel-ic)!important;background-repeat:no-repe
 }}
 
 /* ---- 유리 표면 ---- */
-.menu,.dbpop,.texpop,.fmtbar,.menu-filter,.db-selbar,.ch-tip{background:var(--glass);-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx);box-shadow:var(--glass-shadow)}
+.menu,.dbpop,.texpop,.fmtbar,.menu-filter,.db-selbar,.ch-tip,.sync-bar{background:var(--glass);-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx);box-shadow:var(--glass-shadow)}
 .menu,.dbpop,.texpop{border-radius:12px}
 .menu .item{border-radius:7px;margin:0 6px}
 .menu-filter,.fmtbar,.db-selbar{border-radius:10px}
@@ -1918,7 +1974,7 @@ function cyrb53(s, seed = 0) {
 }
 
 // ---- 아이콘 데이터 (자동 생성: node tools/icons.mjs — 손으로 고치지 않는다) ----------------------
-// 쓰는 것만 담은 129개. 각 값은 24×24 <svg> 의 안쪽(선 속성은 svgIcon 이 <svg> 에 단다).
+// 쓰는 것만 담은 130개. 각 값은 24×24 <svg> 의 안쪽(선 속성은 svgIcon 이 <svg> 에 단다).
 // 출처: Iconify @iconify-json/lucide 1.2.165
 // Lucide (https://lucide.dev) — ISC License
 // Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
@@ -1953,6 +2009,7 @@ const ICONS = {
   'chart-pie': '<path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z"/><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>',
   'check': '<path d="M20 6L9 17l-5-5"/>',
   'chevron-down': '<path d="m6 9l6 6l6-6"/>',
+  'chevron-left': '<path d="m15 18l-6-6l6-6"/>',
   'chevron-right': '<path d="m9 18l6-6l-6-6"/>',
   'chevrons-right': '<path d="m6 17l5-5l-5-5m7 10l5-5l-5-5"/>',
   'circle': '<circle cx="12" cy="12" r="10"/>',
@@ -2142,6 +2199,30 @@ function svgIconUrl(name, color) {
   const svg = `<svg xmlns="${SVG_NS}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
+// ---- 앱 로고(O가 새겨진 사전 책) ------------------------------------------------------
+// 출처: offdia-icon.svg (사용자 제공 벡터). 원본 viewBox(800×800, 그림을 translate로 옮겨 둔 것)의 빈 여백을 잘라
+// path 좌표 그대로 정사각형 viewBox에 맞췄다. 색은 칠하지 않고 쓰는 곳에서 정한다:
+// 화면(사이드바)에서는 글자색(currentColor), 탭 아이콘(파비콘)은 브라우저가 밝은지 어두운지에 따라 검정/흰색.
+const LOGO_VIEWBOX = '237.5 142 768 768'
+const LOGO_PATHS = [
+  'M 377 900.504 C 362.602 897.606 348.886 890.561 338.207 880.577 C 326.856 869.964 318.763 855.984 313.712 838.263 C 311.5 830.5 311.5 830.5 311.213 529.5 C 311.009 314.841 311.242 226.077 312.027 220.053 C 314.07 204.366 321.437 189.723 333.208 177.952 C 347.474 163.686 366.169 154.787 388.769 151.505 C 398.3 150.121 427.121 149.977 646.5 150.223 C 893.5 150.5 893.5 150.5 899.419 152.754 C 902.675 153.994 907.468 156.375 910.071 158.045 C 916.688 162.292 923.695 170.092 926.607 176.454 C 932.361 189.021 932.046 169.32 931.751 498.74 C 931.479 801.5 931.479 801.5 928.705 814.419 C 926.017 826.943 925.94 828.136 926.216 853.419 C 926.5 879.5 926.5 879.5 922.918 886 C 920.785 889.87 917.631 893.805 915.124 895.724 C 906.285 902.491 927.542 902.01 642.068 901.906 C 433.363 901.83 382.247 901.56 377 900.504 Z M 570.102 872.963 C 634.671 872.392 733.85 871.553 790.5 871.099 C 895.408 870.258 898.013 870.15 899.294 866.615 C 899.516 866.002 899.339 862.35 898.9 858.5 C 897.129 842.957 898.069 825.526 901.554 809.25 C 902.25 806 902.25 806 641.73 806 C 383.791 806 381.148 806.02 374.855 808.005 C 367.372 810.365 360.185 815.382 355.989 821.175 C 350.154 829.229 348.455 840.988 351.683 850.98 C 354.711 860.357 365.225 869.747 375.929 872.633 C 381.857 874.231 419.352 874.295 570.102 872.963 Z M 886.615 776.794 C 888.328 775.856 890.47 773.53 891.374 771.625 C 892.888 768.433 892.997 745.967 892.759 485.331 C 892.5 202.5 892.5 202.5 890.075 197.13 C 887.121 190.588 881.919 186.52 874.677 185.088 C 871.267 184.414 793.158 183.968 645.775 183.782 C 422.05 183.5 422.05 183.5 419.275 186.273 C 416.5 189.045 416.5 189.045 416.207 478.773 C 416 683.876 416.23 769.592 416.994 772.237 C 419.101 779.538 398.207 778.965 653.5 778.72 C 868.154 778.515 883.708 778.386 886.615 776.794 Z',
+  'M 624.5 674.895 C 612.57 673.598 594.947 669.656 582 665.388 C 568.044 660.787 547.569 650.524 536.696 642.679 C 511.969 624.836 493.424 602.754 480.507 575.773 C 474.494 563.211 471.267 554.138 467.583 539.426 C 462.961 520.967 461.552 508.237 461.561 485 C 461.568 467.045 461.948 461.356 463.865 450.5 C 465.127 443.35 468.186 431.275 470.662 423.667 C 485.324 378.621 515.744 342.288 556.861 320.718 C 570.473 313.578 582.44 308.78 597.5 304.426 C 613.345 299.846 627.47 297.363 645.973 295.904 C 657.826 294.97 664.375 294.974 675.828 295.924 C 701.979 298.093 720.8 302.712 741.716 312.097 C 756.103 318.552 774.72 331.194 787.646 343.286 C 799.143 354.04 811.509 370.637 820.217 387 C 834.331 413.521 841.167 443.181 841.146 477.8 C 841.124 513.528 834.495 542.933 819.617 573.298 C 810.347 592.218 800.465 605.789 784.12 622.048 C 774.088 632.026 767.47 637.608 759 643.236 C 744.216 653.059 723.662 662.954 708.706 667.448 C 689.169 673.318 677.194 675.081 654 675.501 C 642.725 675.706 629.45 675.433 624.5 674.895 Z M 673.532 647.992 C 677.851 646.887 684.56 644.414 688.442 642.496 C 703.442 635.083 715.579 621.825 725.424 602.099 C 736.234 580.44 742.955 553.266 745.979 519 C 746.537 512.675 746.995 495.985 746.997 481.911 C 747.002 442.964 743.827 415.758 736.421 391.294 C 730.204 370.753 721.791 355.263 710.017 342.677 C 702.853 335.019 691.624 327.126 683.649 324.142 C 680.647 323.019 674.465 321.345 669.911 320.422 C 658.038 318.016 640.602 318.871 628.549 322.45 C 615.802 326.235 605.585 331.885 596.724 340.049 C 587.727 348.34 581.064 356.938 576.291 366.415 C 561.39 396.004 554.965 434.369 556.346 485.5 C 557.295 520.619 561.439 548.035 569.525 572.695 C 575.031 589.483 580.386 600.886 588.467 613.024 C 597.759 626.981 609.879 637.84 622.782 643.766 C 632.068 648.032 641.285 649.845 654.09 649.926 C 662.619 649.981 667.754 649.47 673.532 647.992 Z',
+]
+const logoPathsMarkup = () => LOGO_PATHS.map((d) => `<path fill-rule="evenodd" d="${d}"/>`).join('')
+/** 화면에 넣는 로고: 글자색을 따른다 */
+function logoSvg(cls) {
+  const s = document.createElementNS(SVG_NS, 'svg')
+  for (const [k, v] of [['viewBox', LOGO_VIEWBOX], ['fill', 'currentColor'], ['aria-hidden', 'true'], ['focusable', 'false']]) s.setAttribute(k, v)
+  s.setAttribute('class', 'logo' + (cls ? ' ' + cls : ''))
+  s.innerHTML = logoPathsMarkup()
+  return s
+}
+/** 탭 아이콘: 어두운 브라우저에서는 흰색 */
+function logoFaviconUrl() {
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="${SVG_NS}" viewBox="${LOGO_VIEWBOX}"><style>path{fill:#191919}@media (prefers-color-scheme:dark){path{fill:#f1f1f1}}</style>${logoPathsMarkup()}</svg>`)
+}
+// 뼈대의 탭 아이콘 자리(<link rel="icon">)를 로고로. 페이지 아이콘이 있으면 updateFavicon이 그때그때 바꾸고, 없으면 이 로고로 돌아온다.
+{ const link = document.querySelector('link[rel="icon"]'); if (link) link.setAttribute('href', logoFaviconUrl()) }
 // ---- 파일 형식: 문서 블록 찾기 / 텍스트 splice --------------------------------
 // 정규식 대신 indexOf: 앞에 공백을 붙인 정확한 id 속성으로 찾아 data-id 같은 유사품과 헷갈리지 않는다.
 const DOC_ATTR = ` id="${DOC_BLOCK_ID}"`
@@ -2724,7 +2805,7 @@ function buildShell() {
   ui.sideTop = h('div', { class: 'side-top' }) // 즐겨찾기 · 최근
   ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, svgIcon('star'))
   ui.sidebar = h('aside', { class: 'sidebar' },
-    h('div', { class: 'ws' }, h('span', null, '📒'), ui.wsName),
+    h('div', { class: 'ws' }, logoSvg('ws-logo'), ui.wsName),
     h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), '검색', h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, 'Ctrl+P')),
     (ui.remindBtn = h('button', { class: 'side-btn remind-btn', hidden: true, onclick: (e) => openReminderList(e.currentTarget) })),
     ui.sideTop,
@@ -2911,12 +2992,16 @@ function renderBlocks() {
   hideGutter()
   moBlocksAfter(ui.blocks, mo) // 움직임: 남은 블록은 미끄러지고 새 블록은 떠오른다
 }
-/** blocks[i, end)를 box 안에 그린다. base: 이 상자의 맨 왼쪽에 해당하는 들여쓰기(다단의 열 안에서는 0이 아니다). */
+/** blocks[i, end)를 box 안에 그린다. base: 이 상자의 맨 왼쪽에 해당하는 들여쓰기(다단의 열 안에서는 0이 아니다).
+ *  동기화 블록의 내용은 머리 블록과 같은 깊이로 그린다(노션처럼 둘레의 글과 줄이 맞는다. 모델에서는 머리의 자식이다). */
 function renderRange(box, blocks, i, end, base, edit) {
   let hideBelow = -1 // 닫힌 토글의 들여쓰기. 그보다 깊은 블록은 숨긴다.
+  let syncAt = -1 // 열려 있는 동기화 머리 블록의 들여쓰기
   const counters = []
   while (i < end) {
-    const b = blocks[i], ind = indentOf(b), vis = Math.max(0, ind - base)
+    const b = blocks[i], ind = indentOf(b)
+    if (syncAt >= 0 && ind <= syncAt) { counters.length = Math.min(counters.length, Math.max(0, syncAt - base)); syncAt = -1 }
+    const vis = Math.max(0, ind - base - (syncAt >= 0 ? 1 : 0))
     if (hideBelow >= 0) { if (ind > hideBelow) { i++; continue } hideBelow = -1 }
     counters.length = vis + 1
     counters[vis] = b.type === 'number' ? (counters[vis] || 0) + 1 : 0
@@ -2931,20 +3016,29 @@ function renderRange(box, blocks, i, end, base, edit) {
     }
     if (isToggle(b) && !b.open) hideBelow = ind
     if (tplHidden(b, edit)) hideBelow = ind
+    if (b.type === 'synced') syncAt = ind
     i++
   }
 }
-/** 화면에서의 들여쓰기: 다단의 열 안에 있으면 그 열을 기준으로 센다. */
+/** 상자 안의 들여쓰기: 다단의 열 안에 있으면 그 열을 기준으로 센다(편집 규칙도 이 값을 쓴다). */
 function visIndentOf(b, blocks = curPage().blocks) {
-  let ind = indentOf(b)
+  return boxIndentOf(b, blocks, false)
+}
+/** 화면에 그리는 들여쓰기: visIndentOf에서 동기화 블록 안이면 한 단계 덜 들인다(renderRange와 같은 규칙). */
+function drawIndentOf(b, blocks = curPage().blocks) {
+  return boxIndentOf(b, blocks, true)
+}
+function boxIndentOf(b, blocks, draw) {
+  let ind = indentOf(b), shift = 0
   const all = ind
   for (let j = blocks.indexOf(b) - 1; j >= 0 && ind > 0; j--) {
     const x = blocks[j], ix = indentOf(x)
     if (ix >= ind) continue
-    if (x.type === 'column') return all - ix - 1
+    if (x.type === 'column') return all - ix - 1 - shift
+    if (draw && x.type === 'synced') shift++
     ind = ix
   }
-  return all
+  return all - shift
 }
 
 const roman = (n) => [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v } return s }, '')
@@ -2956,7 +3050,7 @@ function resolveSrc(src) {
 }
 
 function renderBlock(b, num, edit, vis) {
-  const ind = vis == null ? visIndentOf(b) : vis
+  const ind = vis == null ? drawIndentOf(b) : vis
   const el = h('div', { class: 'blk', dataset: { id: b.id, type: b.type }, style: `--indent:${ind}` })
   if (b.color) {
     const bg = b.color.endsWith('_bg'), name = bg ? b.color.slice(0, -3) : b.color
@@ -3800,22 +3894,25 @@ function decorateGroups() {
   let cur = null
   const mark = (row, cls) => {
     row.classList.add(cls, cur.kind)
+    if (cur.kind === 'grp-sync') row.dataset.grp = cur.id // 마우스·캐럿에 따라 테두리와 막대를 보인다(syncUiApply)
     row.style.setProperty('--gi', cur.vis) // 화면에서의 들여쓰기(다단의 열 안에서는 모델과 다르다)
     row.append(h('span', { class: 'grp-frame', 'aria-hidden': 'true' }))
     cur.last = row
   }
   const close = () => { if (cur) cur.last.classList.add('grp-last'); cur = null }
   for (const row of blockRows()) { // 다단의 열 안에 든 줄까지 문서 순서로
-    row.classList.remove('grp-head', 'grp-in', 'grp-last', 'grp-sync', 'grp-tpl')
+    row.classList.remove('grp-head', 'grp-in', 'grp-last', 'grp-sync', 'grp-tpl', 'grp-hot', 'grp-on')
+    delete row.dataset.grp
     const b = blockById(row.dataset.id, p)
     if (!b) continue
     const ind = indentOf(b)
     if (cur && ind <= cur.ind) close()
     if (cur) { if (!row.parentElement.closest('.blk.grp-in')) mark(row, 'grp-in'); continue } // 묶음 안의 다단: 다단 줄 하나에만 테두리
     const kind = b.type === 'synced' ? 'grp-sync' : b.type === 'button' && b.editing != null && edit ? 'grp-tpl' : null
-    if (kind) { cur = { ind, vis: parseFloat(row.style.getPropertyValue('--indent')) || 0, kind, last: row }; mark(row, 'grp-head') }
+    if (kind) { cur = { id: b.id, ind, vis: parseFloat(row.style.getPropertyValue('--indent')) || 0, kind, last: row }; mark(row, 'grp-head') }
   }
   close()
+  syncUiApply()
 }
 /** 내보내기·복사용: 동기화 머리 블록은 빼고 자식을 한 단계 내어쓴다. 편집 중인 버튼 템플릿(버튼의 자식)은 뺀다. */
 function exportFlatten(list) {
@@ -4211,25 +4308,97 @@ function syncOwner(blocks, i) {
   }
   return null
 }
+// ---- 화면: 노션처럼 평소에는 보통 글과 같고, 마우스를 올리면 옅은 테두리, 캐럿이 안에 있으면(또는 블록을 고르면)
+// 진한 테두리와 왼쪽 위의 작은 막대(원본/사본 · 쓰인 곳 · 복사해서 동기화 · ⋯)가 나타난다.
+// 머리 블록 줄은 테두리의 윗변 자리만 차지하고(손잡이로 묶음 전체를 끌 수 있다), 막대는 그 위에 떠 있다.
+const SYNC_UI = { hot: null, on: null, keep: null } // 마우스가 올라간 묶음 · 캐럿이 든 묶음 · 막대의 메뉴가 열려 있는 묶음(머리 블록 id)
 function syncRender(el, b, edit) {
-  const where = syncFind(S.doc, b.sync), n = where.length
-  el.append(h('div', { class: 'body sync-bar' },
-    h('span', { class: 'sync-tag' }, ico(`🔄 동기화 블록 · ${b.orig ? '원본' : '사본'}${n > 1 ? ` · ${n}곳에서 함께 바뀜` : ''}`)),
-    h('button', { title: '복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다', onclick: () => syncCopy(b) }, '복사해서 동기화'),
-    !b.orig && h('button', { onclick: () => syncGoTo(where.find((x) => x.head.orig)) }, '원본으로 이동'),
-    n > 1 && h('button', { onclick: (e) => openMenu(e.currentTarget.getBoundingClientRect(), where.map((x) => ({ icon: pageIcon(x.page),
-      label: x.page.title || '제목 없음', hint: (x.head.orig ? '원본' : '사본') + (x.head === b ? ' · 지금 여기' : ''), action: () => syncGoTo(x) })), { keyboard: true }) }, '사용 위치'),
-    edit && h('button', { title: '이 자리만 보통 블록으로 바꿉니다', onclick: () => syncUnsync(b.id) }, '동기화 해제')))
+  const where = syncFind(S.doc, b.sync), n = where.length, orig = where.find((x) => x.head.orig)
+  el.append(h('div', { class: 'sync-bar', role: 'toolbar', 'aria-label': '동기화 블록', onmousedown: (e) => e.preventDefault() }, // 캐럿을 글에 둔 채로 누른다
+    h('button', { class: 'sync-tag', title: n > 1 ? '이 블록이 쓰인 곳' : '이 블록은 아직 이 자리에만 있습니다', onclick: (e) => syncWhereMenu(e.currentTarget, b) },
+      svgIcon('refresh-cw'), b.orig ? '원본 편집 중' : '사본 편집 중', n > 1 && h('span', { class: 'n' }, `· ${n}곳`), svgIcon('chevron-down', 'dd')),
+    !b.orig && orig && h('button', { title: (orig.page.title || '제목 없음') + ' 페이지의 원본으로', onclick: () => syncGoTo(orig) }, '원본으로 이동', svgIcon('arrow-up-right')),
+    h('span', { class: 'sep' }),
+    h('button', { title: '복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다', onclick: () => syncCopy(b) }, svgIcon('copy'), '복사해서 동기화'),
+    edit && h('button', { class: 'more', title: '더 보기', 'aria-label': '더 보기', onclick: (e) => syncMoreMenu(e.currentTarget, b) }, svgIcon('ellipsis'))))
+}
+/** 막대에서 여는 메뉴: 열려 있는 동안은 캐럿이 빠져도 막대를 띄워 둔다 */
+function syncBarMenu(anchor, b, items) {
+  SYNC_UI.keep = b.id
+  syncUiUpdate()
+  openMenu(anchor.getBoundingClientRect(), items, { keyboard: true, onClose: () => { SYNC_UI.keep = null; syncUiUpdate() } })
+}
+function syncWhereMenu(anchor, b) {
+  syncBarMenu(anchor, b, syncFind(S.doc, b.sync).map((x) => ({ icon: pageIcon(x.page), label: x.page.title || '제목 없음',
+    hint: (x.head.orig ? '원본' : '사본') + (x.head === b ? ' · 지금 여기' : ''), action: () => syncGoTo(x) })))
+}
+function syncMoreMenu(anchor, b) {
+  const n = syncFind(S.doc, b.sync).length
+  syncBarMenu(anchor, b, [
+    { label: '동기화 해제', icon: 'unlink', hint: '이 자리만 보통 블록으로', action: () => syncUnsync(b.id) },
+    n > 1 && { label: '모든 사본 동기화 해제', icon: 'unlink', hint: `${n}곳 모두 보통 블록으로`, action: () => syncUnsyncAll(b.sync) },
+  ].filter(Boolean))
+}
+/** 한 묶음(머리 블록 id)의 화면 줄들: 머리 줄과 그 안의 줄(다단은 다단 줄 하나) */
+const syncGroupRows = (id) => (id && ui.blocks ? $$(`.blk[data-grp="${CSS.escape(id)}"]`, ui.blocks) : [])
+function syncSetCls(cls, key, id) {
+  if (SYNC_UI[key] !== id) {
+    for (const r of syncGroupRows(SYNC_UI[key])) r.classList.remove(cls)
+    SYNC_UI[key] = id
+  }
+  for (const r of syncGroupRows(id)) r.classList.add(cls) // 같은 묶음이어도: 그 사이 다시 그린 줄에는 표시가 없다
+}
+/** 캐럿(또는 블록 선택)이 든 묶음 */
+function syncFocusId() {
+  if (S.mode !== 'edit' || !ui.blocks) return null
+  if (SYNC_UI.keep && syncGroupRows(SYNC_UI.keep).length) return SYNC_UI.keep
+  const sel = document.getSelection(), n = sel && sel.rangeCount ? sel.anchorNode : null
+  const el = n && (n.nodeType === 1 ? n : n.parentElement)
+  const row = el && ui.blocks.contains(el) ? el.closest('.blk[data-grp]') : null
+  if (row) return row.dataset.grp
+  const picked = BS.ids.length ? ui.blocks.querySelector('.blk[data-grp].bsel') : null
+  return picked ? picked.dataset.grp : null
+}
+function syncUiUpdate() { syncSetCls('grp-on', 'on', syncFocusId()) }
+/** 손잡이가 가리키는 줄(없으면 null)의 묶음에 옅은 테두리 */
+function syncHover(row) {
+  const g = row && S.mode === 'edit' ? row.closest('.blk[data-grp]') : null
+  syncSetCls('grp-hot', 'hot', g ? g.dataset.grp : null)
+}
+/** 다시 그린 줄에 지금 상태를 입힌다(decorateGroups 끝에서) */
+let syncUiFrame = 0
+function syncUiApply() {
+  if (!ui.blocks) return
+  SYNC_UI.on = syncFocusId()
+  for (const r of $$('.blk[data-grp]', ui.blocks)) {
+    r.classList.toggle('grp-hot', r.dataset.grp === SYNC_UI.hot)
+    r.classList.toggle('grp-on', r.dataset.grp === SYNC_UI.on)
+  }
+  // 다시 그리는 동안 캐럿이 잠깐 빠졌다가 같은 글 칸으로 돌아오면 선택 바뀜 이벤트가 오지 않는다: 그린 뒤 한 번 더 본다
+  cancelAnimationFrame(syncUiFrame)
+  syncUiFrame = requestAnimationFrame(syncUiUpdate)
+}
+/** blocks[i] 뒤에 들여쓰기 ind로 놓일 블록이 동기화 블록 안인가(그렇다면 화면에서는 한 단계 덜 들여 그린다) */
+function syncShiftAt(blocks, i, ind) {
+  for (let j = i; j >= 0 && ind > 0; j--) {
+    const ix = indentOf(blocks[j])
+    if (ix >= ind) continue
+    if (blocks[j].type === 'synced') return 1
+    if (blocks[j].type === 'column') return 0
+    ind = ix
+  }
+  return 0
 }
 function syncGoTo(x) {
   if (!x || !pageById(x.page.id)) return
   if (x.page.id !== S.pageId) go(x.page.id)
-  let row = rowEl(x.head.id)
-  if (row && !row.offsetParent) row = row.nextElementSibling // 보기 모드에서는 머리 줄이 숨어 있다
-  if (!row) return
-  row.scrollIntoView({ block: 'center' })
-  row.classList.add('grp-flash')
-  setTimeout(() => row.classList.remove('grp-flash'), 1400)
+  const rows = syncGroupRows(x.head.id).filter((r) => r.offsetParent) // 보기 모드에서는 머리 줄이 숨어 있다
+  if (!rows.length) return
+  rows[0].scrollIntoView({ block: 'center' })
+  for (const r of rows) {
+    r.classList.add('grp-flash')
+    setTimeout(() => r.classList.remove('grp-flash'), 1400)
+  }
 }
 function syncCopy(b) {
   copyText('offidia-sync:' + b.sync, '동기화 블록을 복사했습니다. 붙여 넣을 곳에서 Ctrl+V를 누르세요.')
@@ -4252,7 +4421,7 @@ function syncWrap() {
     for (let j = a; j < e; j++) setIndent(blocks[j], indentOf(blocks[j]) + 1)
     blocks.splice(a, 0, head)
   })
-  toast('동기화 블록으로 묶었습니다. “복사해서 동기화”로 다른 곳에 붙여 넣으세요.', 4000)
+  toast('동기화 블록으로 묶었습니다. 안을 누르면 나오는 “복사해서 동기화”로 다른 곳에 붙여 넣으세요.', 4000)
 }
 /** 머리 블록을 없애고 자식을 보통 블록으로 남긴다. */
 function syncDissolve(page, head) {
@@ -4276,15 +4445,15 @@ function syncMenuItems(one, heads) {
   if (one && one.type === 'synced') {
     const where = syncFind(S.doc, one.sync)
     return [
-      { label: '복사해서 동기화', icon: '🔄', hint: '붙여 넣은 곳과 함께 바뀝니다', action: () => syncCopy(one) },
-      !one.orig && { label: '원본으로 이동', icon: '↗', action: () => syncGoTo(where.find((x) => x.head.orig)) },
-      { label: '동기화 해제', icon: '⛓', hint: '이 자리만 보통 블록으로', action: () => syncUnsync(one.id) },
-      where.length > 1 && { label: '모든 사본 동기화 해제', icon: '⛓', hint: `${where.length}곳 모두 보통 블록으로`, action: () => syncUnsyncAll(one.sync) },
+      { label: '복사해서 동기화', icon: 'copy', hint: '붙여 넣은 곳과 함께 바뀝니다', action: () => syncCopy(one) },
+      !one.orig && { label: '원본으로 이동', icon: 'arrow-up-right', action: () => syncGoTo(where.find((x) => x.head.orig)) },
+      { label: '동기화 해제', icon: 'unlink', hint: '이 자리만 보통 블록으로', action: () => syncUnsync(one.id) },
+      where.length > 1 && { label: '모든 사본 동기화 해제', icon: 'unlink', hint: `${where.length}곳 모두 보통 블록으로`, action: () => syncUnsyncAll(one.sync) },
     ].filter(Boolean)
   }
   const idx = heads.map((id) => blockIndex(id))
   if (idx.some((i) => i < 0 || blocks[i].type === 'synced' || syncOwner(blocks, i))) return []
-  return [{ label: '동기화 블록으로 묶기', icon: '🔄', hint: '여러 곳에서 함께 바뀌는 묶음', action: syncWrap }]
+  return [{ label: '동기화 블록으로 묶기', icon: 'refresh-cw', hint: '여러 곳에서 함께 바뀌는 묶음', action: syncWrap }]
 }
 
 // ---- 페이지 조작 --------------------------------------------------------------
@@ -6723,6 +6892,134 @@ function selShowIcon(s) {
   if (name) s.style.setProperty('--sel-ic', svgIconUrl(name, '#8f8e8a'))
   else s.style.removeProperty('--sel-ic')
 }
+// ---- 날짜·시간 칸: 브라우저의 달력·시간 창 대신 앱의 창으로 펼친다 ---------------------------
+// <input type=date|time> 은 그대로 둔다: 값, 글자로 고치기(연·월·일·시·분 칸), input/change 이벤트, 자동화의 fill.
+// 바뀌는 것은 펼치는 창뿐이다. 브라우저 창(파란 칸, 굵은 테두리의 시간 목록)은 앱의 메뉴·팝오버와 모양이 달랐다.
+// 날짜는 달력(달 넘기기 · 오늘 · 지우기), 시간은 15분 간격 목록(오전/오후 표기, 지금 값에 ✓)을 메뉴 자리에 띄운다.
+// 메뉴 자리를 쓰므로 바깥을 누르면 닫히고, 그 안을 눌러도 아래의 팝오버(.dbpop)는 닫히지 않는다.
+// 칸을 누르거나 Alt+↓ · F4 를 누르면 열린다(브라우저의 달력 아이콘은 숨기고 같은 자리에 앱 아이콘을 그린다).
+let dtMenu = null // { inp, m, view: 보고 있는 달의 1일, at: 키보드로 가리킨 날 'YYYY-MM-DD' } 달력이 열려 있을 때
+let dtSkip = false // 열린 칸을 다시 눌렀다: 닫기만 한다
+const dtKind = (el) => (el instanceof HTMLInputElement && (el.type === 'date' || el.type === 'time') && !el.disabled && !el.readOnly && !el.classList.contains('native') ? el.type : null)
+const dtOpenFor = (inp) => !!(menu && ((dtMenu && dtMenu.m === menu && dtMenu.inp === inp) || (selMenu && selMenu.m === menu && selMenu.s === inp)))
+function dtInit() {
+  // 크롬 계열에서만: 다른 브라우저는 칸을 누르면 제 창을 열어 둘이 겹친다
+  if (!(window.CSS && CSS.supports && CSS.supports('selector(::-webkit-calendar-picker-indicator)'))) return
+  document.documentElement.classList.add('dt-app')
+  const root = document.documentElement.style
+  root.setProperty('--ic-calendar', svgIconUrl('calendar', '#8f8e8a'))
+  root.setProperty('--ic-clock', svgIconUrl('clock', '#8f8e8a'))
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !dtKind(e.target)) return
+    dtSkip = dtOpenFor(e.target) // 바깥 누름 처리(events.js)가 이미 닫는다
+  }, true)
+  document.addEventListener('click', (e) => {
+    const inp = e.target
+    if (!dtKind(inp)) return
+    if (dtSkip) { dtSkip = false; return }
+    if (!dtOpenFor(inp)) openDtPicker(inp)
+  }, true)
+  window.addEventListener('keydown', (e) => {
+    if (dtMenu && menu && dtMenu.m === menu) { calKeydown(e); return }
+    const inp = e.target
+    if (!dtKind(inp) || dtOpenFor(inp)) return
+    if (e.key === 'F4' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) { // 브라우저 창을 여는 키
+      e.preventDefault(); e.stopImmediatePropagation(); openDtPicker(inp)
+    }
+  }, true)
+  // 칸에서 글자로 고치면 펼친 창은 낡았다
+  document.addEventListener('input', (e) => { if (e.isTrusted && dtKind(e.target) && dtOpenFor(e.target)) closeMenu() }, true)
+}
+function openDtPicker(inp) {
+  if (dtKind(inp) === 'time') openTimeMenu(inp); else openCalendar(inp)
+}
+function dtSet(inp, v) {
+  if (!inp.isConnected || inp.value === v) return
+  inp.value = v
+  inp.dispatchEvent(new Event('input', { bubbles: true }))
+  inp.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+// ---- 시간: 15분 간격 목록(지금 값이 간격 밖이면 그 자리에 끼운다) ----
+function openTimeMenu(inp) {
+  const cur = /^\d{2}:\d{2}/.test(inp.value) ? inp.value.slice(0, 5) : ''
+  const times = []
+  for (let m = 0; m < 24 * 60; m += 15) times.push(pad2(Math.floor(m / 60)) + ':' + pad2(m % 60))
+  if (cur && !times.includes(cur)) { times.push(cur); times.sort() }
+  const items = times.map((t) => ({ label: timeLabel(t), checked: t === cur, action: () => dtSet(inp, t) }))
+  const m = openMenu(inp.getBoundingClientRect(), items, { keyboard: true, cls: 'menu-sel menu-time', minWidth: inp.offsetWidth,
+    onClose: () => { if (selMenu && selMenu.m === m) selMenu = null } })
+  selMenu = { s: inp, m } // 키보드(↑↓ · Enter · Esc)와 바깥에서 값이 바뀌면 닫기는 고르기 칸과 같이(ui-select.js)
+  // 지금 값(없으면 9시 가까이)을 가운데에
+  let at = m.items.findIndex((it) => it.checked)
+  if (at < 0) { const now = new Date(), q = pad2(now.getHours()) + ':' + pad2(Math.floor(now.getMinutes() / 15) * 15); at = Math.max(0, times.indexOf(q)) }
+  setActive(at)
+  const row = m.items[at] && m.items[at].row
+  if (row) m.el.scrollTop = row.offsetTop - (m.el.clientHeight - row.offsetHeight) / 2
+}
+
+// ---- 날짜: 달력 ----
+function openCalendar(inp) {
+  closeMenu()
+  const v = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? inp.value : ''
+  const base = v ? isoToDate(v) : new Date()
+  const el = h('div', { class: 'menu menu-cal', role: 'dialog', 'aria-label': '날짜 고르기', onmousedown: (e) => e.preventDefault() }) // 캐럿은 칸에 둔다
+  const m = { el, items: [], active: 0, keyboard: false, onClose: () => { if (dtMenu && dtMenu.m === m) dtMenu = null } }
+  menu = m
+  dtMenu = { inp, m, view: new Date(base.getFullYear(), base.getMonth(), 1), at: v || ymd(new Date()) }
+  calRender()
+  placePopup(el, inp.getBoundingClientRect())
+}
+const calOk = (inp, k) => !((inp.min && k < inp.min) || (inp.max && k > inp.max))
+function calRender() {
+  const st = dtMenu, inp = st.inp, view = st.view, today = ymd(new Date()), cur = inp.value
+  const nav = (n) => { st.view = new Date(view.getFullYear(), view.getMonth() + n, 1); calRender() }
+  const grid = h('div', { class: 'dc-grid' }, ['일', '월', '화', '수', '목', '금', '토'].map((w) => h('span', { class: 'dc-w' }, w)))
+  const first = plusDays(view, -view.getDay())
+  for (let i = 0; i < 42; i++) {
+    const d = plusDays(first, i), k = ymd(d)
+    grid.append(h('button', { type: 'button', tabindex: '-1', disabled: !calOk(inp, k), 'data-day': k,
+      class: 'dc-day' + (d.getMonth() !== view.getMonth() ? ' out' : '') + (k === today ? ' today' : '') + (k === cur ? ' on' : '') + (k === st.at ? ' kb' : ''),
+      onclick: () => calPick(k) }, String(d.getDate())))
+  }
+  const btn = (label, title, onclick, cls = '') => h('button', { type: 'button', tabindex: '-1', class: 'cal-b ' + cls, title, 'aria-label': title, onclick }, label)
+  st.m.el.replaceChildren(
+    h('div', { class: 'dc-head' },
+      btn(svgIcon('chevron-left'), '이전 달', () => nav(-1), 'x'),
+      h('span', null, `${view.getFullYear()}년 ${view.getMonth() + 1}월`),
+      btn(svgIcon('chevron-right'), '다음 달', () => nav(1), 'x')),
+    grid,
+    h('div', { class: 'cal-foot' },
+      calOk(inp, today) ? btn('오늘', '오늘로', () => calPick(today)) : h('span'),
+      !inp.required && cur ? btn('지우기', '날짜 지우기', () => { closeMenu(); dtSet(inp, '') }) : null))
+}
+function calPick(k) {
+  const inp = dtMenu && dtMenu.inp
+  if (!inp || !calOk(inp, k)) return
+  closeMenu()
+  dtSet(inp, k)
+}
+/** 달력이 열려 있을 때: ←→ 하루, ↑↓ 한 주, PageUp/Down 한 달, Home/End 주의 처음·끝, Enter 고르기, Esc 닫기 */
+function calKeydown(e) {
+  const st = dtMenu, step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation() }
+  const move = (d) => {
+    st.at = ymd(d)
+    if (d.getFullYear() !== st.view.getFullYear() || d.getMonth() !== st.view.getMonth()) st.view = new Date(d.getFullYear(), d.getMonth(), 1)
+    calRender()
+  }
+  const at = isoToDate(st.at)
+  if (step) { stop(); move(plusDays(at, step)) }
+  else if (e.key === 'PageUp' || e.key === 'PageDown') {
+    stop()
+    const n = e.key === 'PageUp' ? -1 : 1, d = new Date(at.getFullYear(), at.getMonth() + n, 1)
+    d.setDate(Math.min(at.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+    move(d)
+  } else if (e.key === 'Home' || e.key === 'End') { stop(); move(plusDays(at, e.key === 'Home' ? -at.getDay() : 6 - at.getDay())) }
+  else if (e.key === 'Enter' || e.key === ' ') { stop(); calPick(st.at) }
+  else if (e.key === 'Escape') { stop(); closeMenu() }
+  else if (e.key === 'Tab') closeMenu()
+}
 // ---- 슬래시 명령 -------------------------------------------------------------
 const SLASH_ITEMS = [
   { t: 'p', label: '텍스트', hint: '일반 문단', icon: 'T', kw: 'text paragraph 텍스트 문단 본문' },
@@ -7120,6 +7417,7 @@ function onScrollerMove(e) {
 function showGutter(row, at = null) {
   const b = blockById(row.dataset.id)
   if (!b) return hideGutter()
+  syncHover(row)
   const boxes = rowBoxes(row), sc = ui.scroller.getBoundingClientRect()
   if (boxes.length && at) {
     // 다단 자체의 손잡이: 첫 열의 블록들 아래 빈 곳에 마우스가 있을 때, 다단 왼쪽의 마우스 높이에 둔다.
@@ -7139,7 +7437,8 @@ function showGutter(row, at = null) {
   let mid = row.getBoundingClientRect().top + 14
   // 첫 줄 글자의 가운데에 맞춘다(제목은 글자가 크고 콜아웃은 안쪽 여백이 있다)
   const t = b.type !== 'code' && b.type !== 'image' && row.querySelector(':scope > .txt, :scope > .body > .txt')
-  if (t) { const cs = getComputedStyle(t); mid = t.getBoundingClientRect().top + parseFloat(cs.paddingTop) + (parseFloat(cs.lineHeight) || 24) / 2 }
+  if (b.type === 'synced') mid = row.getBoundingClientRect().top + row.offsetHeight / 2 // 동기화 블록 전체의 손잡이: 테두리 윗변에
+  else if (t) { const cs = getComputedStyle(t); mid = t.getBoundingClientRect().top + parseFloat(cs.paddingTop) + (parseFloat(cs.lineHeight) || 24) / 2 }
   const left = Math.max(sc.left + 2, row.getBoundingClientRect().left + (parseFloat(row.style.getPropertyValue('--indent')) || 0) * 26 - 48)
   ui.gutter.style.top = Math.round(mid - 12 - sc.top + ui.scroller.scrollTop) + 'px'
   ui.gutter.style.left = Math.round(left - sc.left + ui.scroller.scrollLeft) + 'px'
@@ -7147,6 +7446,7 @@ function showGutter(row, at = null) {
 }
 function hideGutter() {
   if (!ui.gutter || BD) return
+  syncHover(null)
   ui.gutter.hidden = true
   gutterId = null
 }
@@ -7206,6 +7506,7 @@ function paintBlockSel() {
   if (!ui.blocks) return
   const on = selCovered()
   for (const row of blockRows()) row.classList.toggle('bsel', on.has(row.dataset.id))
+  syncUiUpdate()
 }
 function focusSink() {
   if (!sink) {
@@ -7635,7 +7936,7 @@ function dragUpdate(st) {
   const d = Math.max(lo, Math.min(hi, 8, ia + step))
   // tail: 아래 블록이 없을 때 그 뒤에 놓을 블록(상자의 마지막 줄, 빈 열이면 열 자신)
   st.target = { before: B ? B.dataset.id : null, after: A ? A.dataset.id : null, indent: d, tail: B ? null : A ? A.dataset.id : tailOf }
-  const box = boxEl.getBoundingClientRect(), dv = d - base
+  const box = boxEl.getBoundingClientRect(), dv = d - base - (A ? syncShiftAt(curPage().blocks, blockIndex(A.dataset.id), d) : 0)
   const y = B ? B.getBoundingClientRect().top - 3 : A ? A.getBoundingClientRect().bottom + 1 : box.top
   Object.assign(st.line.style, { top: y + 'px', left: box.left + dv * 26 + 'px', width: Math.max(40, box.width - dv * 26) + 'px', height: '' })
   st.line.hidden = false
@@ -14549,13 +14850,21 @@ function openDatePop(dbId, rowId, propId, anchor) {
     if (!x) return null
     // 값: 'YYYY-MM-DD' | 'YYYY-MM-DDTHH:mm' | '시작/끝'(기간). 시간 포함은 시작과 끝에 함께 적용한다.
     const r = dateRange(propVal(x.row, x.p)) || { start: '', end: '' }
-    const v = r.start, hasTime = v.includes('T'), hasEnd = !!r.end, type = hasTime ? 'datetime-local' : 'date'
+    const v = r.start, hasTime = v.includes('T'), hasEnd = !!r.end
     const put = (s, e) => set(s ? s + (e ? '/' + e : '') : '')
     const now = new Date(), nowStr = () => dateStr(now, hasTime)
-    const inp = h('input', { type, class: 'dq', value: v, 'aria-label': '시작일' })
-    inp.addEventListener('change', () => put(inp.value, r.end && inp.value > r.end ? inp.value : r.end))
-    const endInp = hasEnd ? h('input', { type, class: 'dq dq2', value: r.end, min: v, 'aria-label': '종료일' }) : null
-    if (endInp) endInp.addEventListener('change', () => put(v, endInp.value))
+    // 날짜 칸 + (시간 포함이면) 시간 칸을 나란히(노션처럼). 어느 쪽이 바뀌든 합쳐서 'YYYY-MM-DD[THH:mm]'.
+    // 둘 다 앱의 달력·시간 목록으로 펼친다(ui-datetime.js) — datetime-local 은 브라우저 창 하나에 달력과 시간을 몰아 띄웠다.
+    const field = (val, cls, label, min, onSet) => {
+      const d = h('input', { type: 'date', class: 'dq' + (cls ? ' ' + cls : ''), value: val.slice(0, 10), min: min ? min.slice(0, 10) : null, 'aria-label': label })
+      const t = hasTime ? h('input', { type: 'time', class: 'dq-t', value: val.slice(11, 16) || '09:00', 'aria-label': label + ' 시간' }) : null
+      const fire = () => onSet(d.value ? d.value + (t ? 'T' + (t.value || '09:00') : '') : '')
+      d.addEventListener('change', fire)
+      if (t) t.addEventListener('change', fire)
+      return t ? h('div', { class: 'dq-pair' }, d, t) : d
+    }
+    const inp = field(v, '', '시작일', null, (s) => put(s, r.end && s > r.end ? s : r.end))
+    const endInp = hasEnd ? field(r.end, 'dq2', '종료일', v, (e) => put(v, e)) : null
     const ckEnd = h('input', { type: 'checkbox' })
     ckEnd.checked = hasEnd
     ckEnd.addEventListener('change', () => { // 끝의 기본값: 같은 날(시간이 있으면 1시간 뒤)
@@ -20834,6 +21143,7 @@ function bindEvents() {
   })
   ui.scroller.addEventListener('mousedown', onScrollerMouseDown)
   ui.scroller.addEventListener('mousemove', onScrollerMove)
+  document.addEventListener('selectionchange', syncUiUpdate) // 캐럿이 든 동기화 블록에 테두리와 막대
   ui.scroller.addEventListener('mouseleave', () => hideGutter())
   ui.tree.addEventListener('pointerdown', onTreePointerDown)
   bindSideEvents()
@@ -21251,6 +21561,7 @@ function boot() {
   bindEvents()
   moInit() // 움직임: 사본으로 사라지기, 누른 것 앞뒤 리스너
   selInit() // 고르기 칸을 앱 메뉴로 펼치기
+  dtInit() // 날짜·시간 칸을 앱 달력·시간 목록으로 펼치기
   S.pageId = pageFromHash() || S.doc.home
   expandAncestors(S.pageId)
   setHash(S.pageId, true)

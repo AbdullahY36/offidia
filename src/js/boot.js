@@ -18,6 +18,7 @@ function boot() {
   bindEvents()
   moInit() // 움직임: 사본으로 사라지기, 누른 것 앞뒤 리스너
   selInit() // 고르기 칸을 앱 메뉴로 펼치기
+  dtInit() // 날짜·시간 칸을 앱 달력·시간 목록으로 펼치기
   S.pageId = pageFromHash() || S.doc.home
   expandAncestors(S.pageId)
   setHash(S.pageId, true)

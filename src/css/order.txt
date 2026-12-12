@@ -44,5 +44,6 @@ mentions.css
 backlinks.css
 comments.css
 icons.css
+datetime.css
 motion.css
 responsive-print.css

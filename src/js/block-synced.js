@@ -154,25 +154,97 @@ function syncOwner(blocks, i) {
   }
   return null
 }
+// ---- 화면: 노션처럼 평소에는 보통 글과 같고, 마우스를 올리면 옅은 테두리, 캐럿이 안에 있으면(또는 블록을 고르면)
+// 진한 테두리와 왼쪽 위의 작은 막대(원본/사본 · 쓰인 곳 · 복사해서 동기화 · ⋯)가 나타난다.
+// 머리 블록 줄은 테두리의 윗변 자리만 차지하고(손잡이로 묶음 전체를 끌 수 있다), 막대는 그 위에 떠 있다.
+const SYNC_UI = { hot: null, on: null, keep: null } // 마우스가 올라간 묶음 · 캐럿이 든 묶음 · 막대의 메뉴가 열려 있는 묶음(머리 블록 id)
 function syncRender(el, b, edit) {
-  const where = syncFind(S.doc, b.sync), n = where.length
-  el.append(h('div', { class: 'body sync-bar' },
-    h('span', { class: 'sync-tag' }, ico(`🔄 동기화 블록 · ${b.orig ? '원본' : '사본'}${n > 1 ? ` · ${n}곳에서 함께 바뀜` : ''}`)),
-    h('button', { title: '복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다', onclick: () => syncCopy(b) }, '복사해서 동기화'),
-    !b.orig && h('button', { onclick: () => syncGoTo(where.find((x) => x.head.orig)) }, '원본으로 이동'),
-    n > 1 && h('button', { onclick: (e) => openMenu(e.currentTarget.getBoundingClientRect(), where.map((x) => ({ icon: pageIcon(x.page),
-      label: x.page.title || '제목 없음', hint: (x.head.orig ? '원본' : '사본') + (x.head === b ? ' · 지금 여기' : ''), action: () => syncGoTo(x) })), { keyboard: true }) }, '사용 위치'),
-    edit && h('button', { title: '이 자리만 보통 블록으로 바꿉니다', onclick: () => syncUnsync(b.id) }, '동기화 해제')))
+  const where = syncFind(S.doc, b.sync), n = where.length, orig = where.find((x) => x.head.orig)
+  el.append(h('div', { class: 'sync-bar', role: 'toolbar', 'aria-label': '동기화 블록', onmousedown: (e) => e.preventDefault() }, // 캐럿을 글에 둔 채로 누른다
+    h('button', { class: 'sync-tag', title: n > 1 ? '이 블록이 쓰인 곳' : '이 블록은 아직 이 자리에만 있습니다', onclick: (e) => syncWhereMenu(e.currentTarget, b) },
+      svgIcon('refresh-cw'), b.orig ? '원본 편집 중' : '사본 편집 중', n > 1 && h('span', { class: 'n' }, `· ${n}곳`), svgIcon('chevron-down', 'dd')),
+    !b.orig && orig && h('button', { title: (orig.page.title || '제목 없음') + ' 페이지의 원본으로', onclick: () => syncGoTo(orig) }, '원본으로 이동', svgIcon('arrow-up-right')),
+    h('span', { class: 'sep' }),
+    h('button', { title: '복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다', onclick: () => syncCopy(b) }, svgIcon('copy'), '복사해서 동기화'),
+    edit && h('button', { class: 'more', title: '더 보기', 'aria-label': '더 보기', onclick: (e) => syncMoreMenu(e.currentTarget, b) }, svgIcon('ellipsis'))))
+}
+/** 막대에서 여는 메뉴: 열려 있는 동안은 캐럿이 빠져도 막대를 띄워 둔다 */
+function syncBarMenu(anchor, b, items) {
+  SYNC_UI.keep = b.id
+  syncUiUpdate()
+  openMenu(anchor.getBoundingClientRect(), items, { keyboard: true, onClose: () => { SYNC_UI.keep = null; syncUiUpdate() } })
+}
+function syncWhereMenu(anchor, b) {
+  syncBarMenu(anchor, b, syncFind(S.doc, b.sync).map((x) => ({ icon: pageIcon(x.page), label: x.page.title || '제목 없음',
+    hint: (x.head.orig ? '원본' : '사본') + (x.head === b ? ' · 지금 여기' : ''), action: () => syncGoTo(x) })))
+}
+function syncMoreMenu(anchor, b) {
+  const n = syncFind(S.doc, b.sync).length
+  syncBarMenu(anchor, b, [
+    { label: '동기화 해제', icon: 'unlink', hint: '이 자리만 보통 블록으로', action: () => syncUnsync(b.id) },
+    n > 1 && { label: '모든 사본 동기화 해제', icon: 'unlink', hint: `${n}곳 모두 보통 블록으로`, action: () => syncUnsyncAll(b.sync) },
+  ].filter(Boolean))
+}
+/** 한 묶음(머리 블록 id)의 화면 줄들: 머리 줄과 그 안의 줄(다단은 다단 줄 하나) */
+const syncGroupRows = (id) => (id && ui.blocks ? $$(`.blk[data-grp="${CSS.escape(id)}"]`, ui.blocks) : [])
+function syncSetCls(cls, key, id) {
+  if (SYNC_UI[key] !== id) {
+    for (const r of syncGroupRows(SYNC_UI[key])) r.classList.remove(cls)
+    SYNC_UI[key] = id
+  }
+  for (const r of syncGroupRows(id)) r.classList.add(cls) // 같은 묶음이어도: 그 사이 다시 그린 줄에는 표시가 없다
+}
+/** 캐럿(또는 블록 선택)이 든 묶음 */
+function syncFocusId() {
+  if (S.mode !== 'edit' || !ui.blocks) return null
+  if (SYNC_UI.keep && syncGroupRows(SYNC_UI.keep).length) return SYNC_UI.keep
+  const sel = document.getSelection(), n = sel && sel.rangeCount ? sel.anchorNode : null
+  const el = n && (n.nodeType === 1 ? n : n.parentElement)
+  const row = el && ui.blocks.contains(el) ? el.closest('.blk[data-grp]') : null
+  if (row) return row.dataset.grp
+  const picked = BS.ids.length ? ui.blocks.querySelector('.blk[data-grp].bsel') : null
+  return picked ? picked.dataset.grp : null
+}
+function syncUiUpdate() { syncSetCls('grp-on', 'on', syncFocusId()) }
+/** 손잡이가 가리키는 줄(없으면 null)의 묶음에 옅은 테두리 */
+function syncHover(row) {
+  const g = row && S.mode === 'edit' ? row.closest('.blk[data-grp]') : null
+  syncSetCls('grp-hot', 'hot', g ? g.dataset.grp : null)
+}
+/** 다시 그린 줄에 지금 상태를 입힌다(decorateGroups 끝에서) */
+let syncUiFrame = 0
+function syncUiApply() {
+  if (!ui.blocks) return
+  SYNC_UI.on = syncFocusId()
+  for (const r of $$('.blk[data-grp]', ui.blocks)) {
+    r.classList.toggle('grp-hot', r.dataset.grp === SYNC_UI.hot)
+    r.classList.toggle('grp-on', r.dataset.grp === SYNC_UI.on)
+  }
+  // 다시 그리는 동안 캐럿이 잠깐 빠졌다가 같은 글 칸으로 돌아오면 선택 바뀜 이벤트가 오지 않는다: 그린 뒤 한 번 더 본다
+  cancelAnimationFrame(syncUiFrame)
+  syncUiFrame = requestAnimationFrame(syncUiUpdate)
+}
+/** blocks[i] 뒤에 들여쓰기 ind로 놓일 블록이 동기화 블록 안인가(그렇다면 화면에서는 한 단계 덜 들여 그린다) */
+function syncShiftAt(blocks, i, ind) {
+  for (let j = i; j >= 0 && ind > 0; j--) {
+    const ix = indentOf(blocks[j])
+    if (ix >= ind) continue
+    if (blocks[j].type === 'synced') return 1
+    if (blocks[j].type === 'column') return 0
+    ind = ix
+  }
+  return 0
 }
 function syncGoTo(x) {
   if (!x || !pageById(x.page.id)) return
   if (x.page.id !== S.pageId) go(x.page.id)
-  let row = rowEl(x.head.id)
-  if (row && !row.offsetParent) row = row.nextElementSibling // 보기 모드에서는 머리 줄이 숨어 있다
-  if (!row) return
-  row.scrollIntoView({ block: 'center' })
-  row.classList.add('grp-flash')
-  setTimeout(() => row.classList.remove('grp-flash'), 1400)
+  const rows = syncGroupRows(x.head.id).filter((r) => r.offsetParent) // 보기 모드에서는 머리 줄이 숨어 있다
+  if (!rows.length) return
+  rows[0].scrollIntoView({ block: 'center' })
+  for (const r of rows) {
+    r.classList.add('grp-flash')
+    setTimeout(() => r.classList.remove('grp-flash'), 1400)
+  }
 }
 function syncCopy(b) {
   copyText('offidia-sync:' + b.sync, '동기화 블록을 복사했습니다. 붙여 넣을 곳에서 Ctrl+V를 누르세요.')
@@ -195,7 +267,7 @@ function syncWrap() {
     for (let j = a; j < e; j++) setIndent(blocks[j], indentOf(blocks[j]) + 1)
     blocks.splice(a, 0, head)
   })
-  toast('동기화 블록으로 묶었습니다. “복사해서 동기화”로 다른 곳에 붙여 넣으세요.', 4000)
+  toast('동기화 블록으로 묶었습니다. 안을 누르면 나오는 “복사해서 동기화”로 다른 곳에 붙여 넣으세요.', 4000)
 }
 /** 머리 블록을 없애고 자식을 보통 블록으로 남긴다. */
 function syncDissolve(page, head) {
@@ -219,14 +291,14 @@ function syncMenuItems(one, heads) {
   if (one && one.type === 'synced') {
     const where = syncFind(S.doc, one.sync)
     return [
-      { label: '복사해서 동기화', icon: '🔄', hint: '붙여 넣은 곳과 함께 바뀝니다', action: () => syncCopy(one) },
-      !one.orig && { label: '원본으로 이동', icon: '↗', action: () => syncGoTo(where.find((x) => x.head.orig)) },
-      { label: '동기화 해제', icon: '⛓', hint: '이 자리만 보통 블록으로', action: () => syncUnsync(one.id) },
-      where.length > 1 && { label: '모든 사본 동기화 해제', icon: '⛓', hint: `${where.length}곳 모두 보통 블록으로`, action: () => syncUnsyncAll(one.sync) },
+      { label: '복사해서 동기화', icon: 'copy', hint: '붙여 넣은 곳과 함께 바뀝니다', action: () => syncCopy(one) },
+      !one.orig && { label: '원본으로 이동', icon: 'arrow-up-right', action: () => syncGoTo(where.find((x) => x.head.orig)) },
+      { label: '동기화 해제', icon: 'unlink', hint: '이 자리만 보통 블록으로', action: () => syncUnsync(one.id) },
+      where.length > 1 && { label: '모든 사본 동기화 해제', icon: 'unlink', hint: `${where.length}곳 모두 보통 블록으로`, action: () => syncUnsyncAll(one.sync) },
     ].filter(Boolean)
   }
   const idx = heads.map((id) => blockIndex(id))
   if (idx.some((i) => i < 0 || blocks[i].type === 'synced' || syncOwner(blocks, i))) return []
-  return [{ label: '동기화 블록으로 묶기', icon: '🔄', hint: '여러 곳에서 함께 바뀌는 묶음', action: syncWrap }]
+  return [{ label: '동기화 블록으로 묶기', icon: 'refresh-cw', hint: '여러 곳에서 함께 바뀌는 묶음', action: syncWrap }]
 }
 

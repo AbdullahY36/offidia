@@ -48,6 +48,7 @@ function onScrollerMove(e) {
 function showGutter(row, at = null) {
   const b = blockById(row.dataset.id)
   if (!b) return hideGutter()
+  syncHover(row)
   const boxes = rowBoxes(row), sc = ui.scroller.getBoundingClientRect()
   if (boxes.length && at) {
     // 다단 자체의 손잡이: 첫 열의 블록들 아래 빈 곳에 마우스가 있을 때, 다단 왼쪽의 마우스 높이에 둔다.
@@ -67,7 +68,8 @@ function showGutter(row, at = null) {
   let mid = row.getBoundingClientRect().top + 14
   // 첫 줄 글자의 가운데에 맞춘다(제목은 글자가 크고 콜아웃은 안쪽 여백이 있다)
   const t = b.type !== 'code' && b.type !== 'image' && row.querySelector(':scope > .txt, :scope > .body > .txt')
-  if (t) { const cs = getComputedStyle(t); mid = t.getBoundingClientRect().top + parseFloat(cs.paddingTop) + (parseFloat(cs.lineHeight) || 24) / 2 }
+  if (b.type === 'synced') mid = row.getBoundingClientRect().top + row.offsetHeight / 2 // 동기화 블록 전체의 손잡이: 테두리 윗변에
+  else if (t) { const cs = getComputedStyle(t); mid = t.getBoundingClientRect().top + parseFloat(cs.paddingTop) + (parseFloat(cs.lineHeight) || 24) / 2 }
   const left = Math.max(sc.left + 2, row.getBoundingClientRect().left + (parseFloat(row.style.getPropertyValue('--indent')) || 0) * 26 - 48)
   ui.gutter.style.top = Math.round(mid - 12 - sc.top + ui.scroller.scrollTop) + 'px'
   ui.gutter.style.left = Math.round(left - sc.left + ui.scroller.scrollLeft) + 'px'
@@ -75,6 +77,7 @@ function showGutter(row, at = null) {
 }
 function hideGutter() {
   if (!ui.gutter || BD) return
+  syncHover(null)
   ui.gutter.hidden = true
   gutterId = null
 }

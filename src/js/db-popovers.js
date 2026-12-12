@@ -252,13 +252,21 @@ function openDatePop(dbId, rowId, propId, anchor) {
     if (!x) return null
     // 값: 'YYYY-MM-DD' | 'YYYY-MM-DDTHH:mm' | '시작/끝'(기간). 시간 포함은 시작과 끝에 함께 적용한다.
     const r = dateRange(propVal(x.row, x.p)) || { start: '', end: '' }
-    const v = r.start, hasTime = v.includes('T'), hasEnd = !!r.end, type = hasTime ? 'datetime-local' : 'date'
+    const v = r.start, hasTime = v.includes('T'), hasEnd = !!r.end
     const put = (s, e) => set(s ? s + (e ? '/' + e : '') : '')
     const now = new Date(), nowStr = () => dateStr(now, hasTime)
-    const inp = h('input', { type, class: 'dq', value: v, 'aria-label': '시작일' })
-    inp.addEventListener('change', () => put(inp.value, r.end && inp.value > r.end ? inp.value : r.end))
-    const endInp = hasEnd ? h('input', { type, class: 'dq dq2', value: r.end, min: v, 'aria-label': '종료일' }) : null
-    if (endInp) endInp.addEventListener('change', () => put(v, endInp.value))
+    // 날짜 칸 + (시간 포함이면) 시간 칸을 나란히(노션처럼). 어느 쪽이 바뀌든 합쳐서 'YYYY-MM-DD[THH:mm]'.
+    // 둘 다 앱의 달력·시간 목록으로 펼친다(ui-datetime.js) — datetime-local 은 브라우저 창 하나에 달력과 시간을 몰아 띄웠다.
+    const field = (val, cls, label, min, onSet) => {
+      const d = h('input', { type: 'date', class: 'dq' + (cls ? ' ' + cls : ''), value: val.slice(0, 10), min: min ? min.slice(0, 10) : null, 'aria-label': label })
+      const t = hasTime ? h('input', { type: 'time', class: 'dq-t', value: val.slice(11, 16) || '09:00', 'aria-label': label + ' 시간' }) : null
+      const fire = () => onSet(d.value ? d.value + (t ? 'T' + (t.value || '09:00') : '') : '')
+      d.addEventListener('change', fire)
+      if (t) t.addEventListener('change', fire)
+      return t ? h('div', { class: 'dq-pair' }, d, t) : d
+    }
+    const inp = field(v, '', '시작일', null, (s) => put(s, r.end && s > r.end ? s : r.end))
+    const endInp = hasEnd ? field(r.end, 'dq2', '종료일', v, (e) => put(v, e)) : null
     const ckEnd = h('input', { type: 'checkbox' })
     ckEnd.checked = hasEnd
     ckEnd.addEventListener('change', () => { // 끝의 기본값: 같은 날(시간이 있으면 1시간 뒤)

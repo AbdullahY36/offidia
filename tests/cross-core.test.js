@@ -99,6 +99,8 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   ok(await ev(() => document.querySelector('.blk.blk-flash')?.dataset.id) === 'b3', 'block link hash jump')
   // theme + back/forward
   await page.keyboard.press('Control+Shift+L')
+  // 움직임을 켜면 테마는 화면 전환(startViewTransition)의 콜백에서 바뀐다(비동기) — 바뀔 때까지 잠깐 기다린다
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(25, 25, 25)', null, { timeout: 2000 }).catch(() => {})
   ok(await ev(() => getComputedStyle(document.body).backgroundColor) === 'rgb(25, 25, 25)', 'theme toggle')
   // round trip
   const rt = await ev(() => { const srt = (v) => (Array.isArray(v) ? v.map(srt) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter((k) => k !== 'updated').sort().map((k) => [k, srt(v[k])])) : v); const T = () => JSON.stringify(srt(offidia.doc().pages)); const a = T(); const html = offidia.serialize(); const m = html.indexOf(' id="offidia-doc"'), s = html.indexOf('>', m) + 1, e = html.indexOf('</scr' + 'ipt>', s); const ok1 = offidia.loadDoc(html.slice(s, e)); const b = T(); let k = 0; while (k < a.length && a[k] === b[k]) k++; return ok1 && a === b ? true : a.slice(Math.max(0, k - 150), k + 100) + ' ---- ' + b.slice(Math.max(0, k - 150), k + 100) })

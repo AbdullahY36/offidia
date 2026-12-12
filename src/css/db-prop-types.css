@@ -44,7 +44,11 @@ a.db-rel:hover{background:var(--press)}
 .dbpop .flink{flex:1;margin:0}
 .dbpop .bsets .frow select{flex:1;min-width:0}
 .dbpop .row.to{padding:0 0 4px}
-.dbpop .row.to .dq{margin:0}
+.dbpop .row.to .dq,.dbpop .row.to .dq-t{margin:0}
+.dbpop .dq-pair{display:flex;gap:6px;min-width:0}
+.dbpop .dq-pair .dq{flex:1;min-width:0}
+.dbpop .dq-t{flex:none;width:122px;margin-bottom:4px}
+.dbpop .row.to .dq-pair{flex:1}
 .dbpop input[type=checkbox]{accent-color:var(--accent)}
 @media (max-width:760px){.page.db-page{padding:40px 16px 30vh}.db-prop .k{width:110px}}
 @media print{.db-rh,.db-tools,.db-add-row,.db-th.add,.db-tab.add,.dadd{display:none!important}}

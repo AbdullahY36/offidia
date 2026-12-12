@@ -39,6 +39,7 @@ function paintBlockSel() {
   if (!ui.blocks) return
   const on = selCovered()
   for (const row of blockRows()) row.classList.toggle('bsel', on.has(row.dataset.id))
+  syncUiUpdate()
 }
 function focusSink() {
   if (!sink) {

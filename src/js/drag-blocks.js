@@ -123,7 +123,7 @@ function dragUpdate(st) {
   const d = Math.max(lo, Math.min(hi, 8, ia + step))
   // tail: 아래 블록이 없을 때 그 뒤에 놓을 블록(상자의 마지막 줄, 빈 열이면 열 자신)
   st.target = { before: B ? B.dataset.id : null, after: A ? A.dataset.id : null, indent: d, tail: B ? null : A ? A.dataset.id : tailOf }
-  const box = boxEl.getBoundingClientRect(), dv = d - base
+  const box = boxEl.getBoundingClientRect(), dv = d - base - (A ? syncShiftAt(curPage().blocks, blockIndex(A.dataset.id), d) : 0)
   const y = B ? B.getBoundingClientRect().top - 3 : A ? A.getBoundingClientRect().bottom + 1 : box.top
   Object.assign(st.line.style, { top: y + 'px', left: box.left + dv * 26 + 'px', width: Math.max(40, box.width - dv * 26) + 'px', height: '' })
   st.line.hidden = false

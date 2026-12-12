@@ -54,12 +54,16 @@ function renderBlocks() {
   hideGutter()
   moBlocksAfter(ui.blocks, mo) // 움직임: 남은 블록은 미끄러지고 새 블록은 떠오른다
 }
-/** blocks[i, end)를 box 안에 그린다. base: 이 상자의 맨 왼쪽에 해당하는 들여쓰기(다단의 열 안에서는 0이 아니다). */
+/** blocks[i, end)를 box 안에 그린다. base: 이 상자의 맨 왼쪽에 해당하는 들여쓰기(다단의 열 안에서는 0이 아니다).
+ *  동기화 블록의 내용은 머리 블록과 같은 깊이로 그린다(노션처럼 둘레의 글과 줄이 맞는다. 모델에서는 머리의 자식이다). */
 function renderRange(box, blocks, i, end, base, edit) {
   let hideBelow = -1 // 닫힌 토글의 들여쓰기. 그보다 깊은 블록은 숨긴다.
+  let syncAt = -1 // 열려 있는 동기화 머리 블록의 들여쓰기
   const counters = []
   while (i < end) {
-    const b = blocks[i], ind = indentOf(b), vis = Math.max(0, ind - base)
+    const b = blocks[i], ind = indentOf(b)
+    if (syncAt >= 0 && ind <= syncAt) { counters.length = Math.min(counters.length, Math.max(0, syncAt - base)); syncAt = -1 }
+    const vis = Math.max(0, ind - base - (syncAt >= 0 ? 1 : 0))
     if (hideBelow >= 0) { if (ind > hideBelow) { i++; continue } hideBelow = -1 }
     counters.length = vis + 1
     counters[vis] = b.type === 'number' ? (counters[vis] || 0) + 1 : 0
@@ -74,20 +78,29 @@ function renderRange(box, blocks, i, end, base, edit) {
     }
     if (isToggle(b) && !b.open) hideBelow = ind
     if (tplHidden(b, edit)) hideBelow = ind
+    if (b.type === 'synced') syncAt = ind
     i++
   }
 }
-/** 화면에서의 들여쓰기: 다단의 열 안에 있으면 그 열을 기준으로 센다. */
+/** 상자 안의 들여쓰기: 다단의 열 안에 있으면 그 열을 기준으로 센다(편집 규칙도 이 값을 쓴다). */
 function visIndentOf(b, blocks = curPage().blocks) {
-  let ind = indentOf(b)
+  return boxIndentOf(b, blocks, false)
+}
+/** 화면에 그리는 들여쓰기: visIndentOf에서 동기화 블록 안이면 한 단계 덜 들인다(renderRange와 같은 규칙). */
+function drawIndentOf(b, blocks = curPage().blocks) {
+  return boxIndentOf(b, blocks, true)
+}
+function boxIndentOf(b, blocks, draw) {
+  let ind = indentOf(b), shift = 0
   const all = ind
   for (let j = blocks.indexOf(b) - 1; j >= 0 && ind > 0; j--) {
     const x = blocks[j], ix = indentOf(x)
     if (ix >= ind) continue
-    if (x.type === 'column') return all - ix - 1
+    if (x.type === 'column') return all - ix - 1 - shift
+    if (draw && x.type === 'synced') shift++
     ind = ix
   }
-  return all
+  return all - shift
 }
 
 const roman = (n) => [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v } return s }, '')
@@ -99,7 +112,7 @@ function resolveSrc(src) {
 }
 
 function renderBlock(b, num, edit, vis) {
-  const ind = vis == null ? visIndentOf(b) : vis
+  const ind = vis == null ? drawIndentOf(b) : vis
   const el = h('div', { class: 'blk', dataset: { id: b.id, type: b.type }, style: `--indent:${ind}` })
   if (b.color) {
     const bg = b.color.endsWith('_bg'), name = bg ? b.color.slice(0, -3) : b.color

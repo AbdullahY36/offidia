@@ -13,7 +13,7 @@ function buildShell() {
   ui.sideTop = h('div', { class: 'side-top' }) // 즐겨찾기 · 최근
   ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, svgIcon('star'))
   ui.sidebar = h('aside', { class: 'sidebar' },
-    h('div', { class: 'ws' }, h('span', null, '📒'), ui.wsName),
+    h('div', { class: 'ws' }, logoSvg('ws-logo'), ui.wsName),
     h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), '검색', h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, 'Ctrl+P')),
     (ui.remindBtn = h('button', { class: 'side-btn remind-btn', hidden: true, onclick: (e) => openReminderList(e.currentTarget) })),
     ui.sideTop,

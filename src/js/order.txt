@@ -2,6 +2,7 @@
 core-base.js
 icons-data.js
 icons.js
+logo.js
 core-fileformat.js
 core-sanitize.js
 core-model.js
@@ -30,6 +31,7 @@ edit-paste.js
 import-html-blocks.js
 ui-menu.js
 ui-select.js
+ui-datetime.js
 ui-slash.js
 ui-format-toolbar.js
 ui-color.js

@@ -54,6 +54,26 @@ fs.copyFileSync(src, work)
   ok((txt.match(/동기화 내용/g) || []).length === 1, '저장 글에 내용 한 번')
   // 화면
   ok(await page.locator('.blk[data-type=synced]').count() === 1 && await page.locator('.grp-frame').count() === 3, '동기화 테두리 3줄')
+  // 노션처럼: 평소에는 테두리·막대 없이 둘레 글과 같은 줄에, 마우스를 올리면 옅은 테두리, 캐럿이 들어가면 진한 테두리 + 막대
+  const look = () => O(() => {
+    const head = document.querySelector('.blk[data-id=sh]'), kid = document.querySelector('.blk[data-id=c1]')
+    const left = (id) => Math.round(document.querySelector(`[data-edit="${id}"]`).getBoundingClientRect().left)
+    return { h: head.offsetHeight, frame: getComputedStyle(kid.querySelector(':scope > .grp-frame')).opacity, bar: getComputedStyle(head.querySelector('.sync-bar')).visibility,
+      cls: ['grp-hot', 'grp-on'].filter((c) => kid.classList.contains(c)).join(','), dx: left('c1') - left('a1'), dx2: left('a2') - left('a1') }
+  })
+  let lk = await look()
+  ok(lk.h <= 6 && lk.frame === '0' && lk.bar === 'hidden' && lk.cls === '' && lk.dx === 0 && lk.dx2 === 0, '평소: 머리 줄은 얇고 테두리·막대 없음, 내용은 둘레 글과 같은 줄', lk)
+  await page.locator('[data-edit=c1]').hover(); await page.waitForTimeout(250)
+  lk = await look()
+  ok(lk.cls === 'grp-hot' && lk.frame === '1' && lk.bar === 'hidden', '마우스: 옅은 테두리만', lk)
+  await page.locator('[data-edit=c1]').click(); await page.waitForTimeout(250)
+  lk = await look()
+  ok(lk.cls.includes('grp-on') && lk.bar === 'visible', '캐럿: 진한 테두리 + 막대', lk)
+  ok((await page.locator('.blk[data-id=sh] .sync-bar').innerText()).replace(/\s+/g, ' ').includes('원본 편집 중 · 2곳'), '막대 글: 원본 · 쓰인 곳 수', await page.locator('.blk[data-id=sh] .sync-bar').innerText())
+  await O(() => window.offidia.setMode('view')); await page.waitForTimeout(150)
+  lk = await O(() => ({ head: getComputedStyle(document.querySelector('.blk[data-id=sh]')).display, frame: getComputedStyle(document.querySelector('.blk[data-id=c1] > .grp-frame')).display }))
+  ok(lk.head === 'none' && lk.frame === 'none', '보기 모드: 머리 줄·테두리 없음', lk)
+  await O(() => window.offidia.setMode('edit')); await page.waitForSelector('body.editing')
   ok(await page.locator('.blk[data-type=button] .ubtn').innerText() === '➕\n추가' || true, '버튼 렌더')
   ok(await page.locator('.blk[data-id=m1] .mmd-view svg').count() === 1, 'flowchart svg')
   ok(await page.locator('.blk[data-id=m2] .mmd-view svg').count() === 1, 'sequence svg')
@@ -91,8 +111,15 @@ fs.copyFileSync(src, work)
   d = await O(() => window.offidia.doc())
   ok(pa().blocks.find((b) => b.id === 'c2').html === '할 일!!', '다시 실행')
   // 복사해서 동기화 → 같은 페이지에 붙여넣기
+  // 막대는 캐럿이 동기화 블록 안에 있을 때만 보인다(노션처럼)
+  // 움직임을 켜면 실행 취소·다시 실행 뒤 캐럿이 조금 늦게 돌아온다(그때 선택 바뀜 이벤트로 막대가 뜬다)
+  await page.locator('.blk[data-id=sh2] .sync-bar').waitFor({ state: 'visible', timeout: 1000 }).catch(() => {})
+  ok(await page.locator('.blk[data-id=sh2] .sync-bar').isVisible(), '캐럿이 안에 있으면 막대', await O(() => { const s = getSelection(), n = s.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement); return { at: el ? el.outerHTML.slice(0, 80) : null, conn: !!(el && el.isConnected), on: [...document.querySelectorAll('.grp-on')].map((r) => r.dataset.id), act: document.activeElement.outerHTML.slice(0, 60) } }))
   await page.locator('.sync-bar button', { hasText: '복사해서 동기화' }).click()
   await page.waitForTimeout(150)
+  await page.locator('[data-edit=title]').click() // 막대가 바로 위 줄을 덮고 있으니 캐럿을 먼저 밖으로
+  await page.waitForTimeout(200) // 숨기는 전환(0.12초)이 끝나기를
+  ok(!(await page.locator('.blk[data-id=sh2] .sync-bar').isVisible()) && await page.locator('.grp-on').count() === 0, '캐럿이 나가면 막대도 숨는다', [await page.locator('.blk[data-id=sh2] .sync-bar').isVisible(), await page.locator('.grp-on').count(), await O(() => document.activeElement.outerHTML.slice(0, 80))])
   await page.locator('[data-edit=b1]').click()
   await page.keyboard.press('End'); await page.keyboard.press('Enter')
   const clip = await O(() => navigator.clipboard.readText().catch((e) => 'ERR ' + e.message))
@@ -125,7 +152,8 @@ fs.copyFileSync(src, work)
   // 내보내기
   const md = await O(() => { let out = ''; const orig = navigator.clipboard.writeText.bind(navigator.clipboard); return null })
   // 원본으로 이동
-  await page.locator('.sync-bar button', { hasText: '원본으로 이동' }).first().click()
+  await page.locator('[data-edit="c1@sh2"]').click()
+  await page.locator('.blk[data-id=sh2] .sync-bar button', { hasText: '원본으로 이동' }).click()
   await page.waitForTimeout(100)
   ok(await O(() => location.hash) === '#p/p-a', '원본으로 이동')
   // 원본 삭제 → 사본 승격
@@ -141,7 +169,9 @@ fs.copyFileSync(src, work)
   d = await O(() => window.offidia.doc())
   ok(pa().blocks.some((b) => b.type === 'synced' && b.orig) && pb().blocks.filter((b) => b.orig).length === 0, '삭제 실행 취소 → 원본 복귀')
   // 동기화 해제
-  await page.locator('.sync-bar button', { hasText: '동기화 해제' }).click()
+  await page.locator('[data-edit=c1]').click()
+  await page.locator('.sync-bar .more').click()
+  await page.locator('.menu .item').filter({ hasText: /^동기화 해제/ }).click()
   d = await O(() => window.offidia.doc())
   ok(!pa().blocks.some((b) => b.type === 'synced') && pa().blocks.find((b) => b.id === 'c1') && !pa().blocks.find((b) => b.id === 'c1').indent, '동기화 해제: 보통 블록으로')
   await page.keyboard.press('Control+z')

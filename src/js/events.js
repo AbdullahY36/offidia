@@ -25,6 +25,7 @@ function bindEvents() {
   })
   ui.scroller.addEventListener('mousedown', onScrollerMouseDown)
   ui.scroller.addEventListener('mousemove', onScrollerMove)
+  document.addEventListener('selectionchange', syncUiUpdate) // 캐럿이 든 동기화 블록에 테두리와 막대
   ui.scroller.addEventListener('mouseleave', () => hideGutter())
   ui.tree.addEventListener('pointerdown', onTreePointerDown)
   bindSideEvents()

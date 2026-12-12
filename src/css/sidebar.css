@@ -2,6 +2,7 @@
 .sidebar{width:250px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font-size:14px}
 body.side-hidden .sidebar{display:none}
 .ws{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-weight:600}
+.ws .ws-logo{flex:none;width:20px;height:20px;color:var(--fg)}
 .ws .ws-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline:none;border-radius:4px;padding:2px 4px}
 .editing .ws .ws-name:hover{background:var(--hover)}
 .side-btn{display:flex;align-items:center;gap:8px;margin:0 6px;padding:5px 8px;border:0;background:none;border-radius:5px;cursor:pointer;color:var(--muted);text-align:left;width:calc(100% - 12px)}

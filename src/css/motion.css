@@ -23,7 +23,7 @@
 }}
 
 /* ---- 유리 표면 ---- */
-.menu,.dbpop,.texpop,.fmtbar,.menu-filter,.db-selbar,.ch-tip{background:var(--glass);-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx);box-shadow:var(--glass-shadow)}
+.menu,.dbpop,.texpop,.fmtbar,.menu-filter,.db-selbar,.ch-tip,.sync-bar{background:var(--glass);-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx);box-shadow:var(--glass-shadow)}
 .menu,.dbpop,.texpop{border-radius:12px}
 .menu .item{border-radius:7px;margin:0 6px}
 .menu-filter,.fmtbar,.db-selbar{border-radius:10px}

@@ -118,7 +118,7 @@ const ok = H.check
   await page.click('.page-icon')
   await page.click('.ep-x')
   p = await cur(); ok('아이콘 제거', p.icon === '')
-  ok('파비콘 기본으로', (await page.evaluate(() => document.querySelector('link[rel=icon]').getAttribute('href'))).includes('%F0%9F%93%92'))
+  ok('파비콘 기본으로(로고)', await page.evaluate(() => { const v = decodeURIComponent(document.querySelector('link[rel=icon]').getAttribute('href')); return v.startsWith('data:image/svg+xml,') && v.includes('viewBox="237.5 142 768 768"') && v.includes('prefers-color-scheme:dark') }))
   await page.keyboard.press('Control+z')
   // 콜아웃 아이콘
   await page.click('.c-icon')
