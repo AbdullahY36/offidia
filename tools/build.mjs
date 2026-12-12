@@ -32,6 +32,7 @@
 // - 이모지 그림: 이모지 아이콘은 src/js/twemoji-data.js(소스에 적힌 이모지의 Twemoji SVG를 압축한 것, 자동 생성)로 그린다.
 //   EMOJI_DATA 등에 새 이모지를 적으면 node tools/twemoji.mjs <svg 폴더> 로 다시 만든다. 빠진 것은 경고만 한다(글꼴로 그려진다).
 // - 다국어: 화면 글은 tt('한국어 원문', vars) 로 쓰고 번역은 src/js/i18n-<언어>.js 에 둔다(규칙은 src/js/i18n.js 머리 주석).
+//   시작 문서(src/doc.json)의 언어판은 src/js/demo-<언어>.js 다: 배포본 그대로인 문서를 열면 화면 언어로 옮겨 보인다.
 //   node tools/i18n.mjs 가 빠진 번역과 tt()로 감싸지 않은 한글 문자열을 보이고, --sync 로 사전 자리를 정리한다.
 // - 버전: src/js/core-base.js 의 APP_VERSION 은 '주.부.x' 틀이고, 빌드가 x 를 리비전 수(git rev-list --count HEAD)로 채운다.
 //   그래서 커밋하고 나면 같은 src 라도 결과물의 버전 줄이 달라진다(--check 가 알려 준다). 릴리즈는 node tools/release.mjs(Publish).
@@ -118,6 +119,11 @@ for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(
     const miss = Object.entries(r.langs).filter(([, L]) => L.missing.length).map(([lang, L]) => `${lang} ${L.missing.length}개`)
     if (miss.length) console.warn(`알림: 빠진 번역 ${miss.join(', ')} (원문이 그대로 보입니다) — node tools/i18n.mjs --sync 로 자리를 만들고 채우세요`)
     if (r.loose.length) console.warn(`알림: tt()로 감싸지 않은 한글 문자열 ${r.loose.length}개 — node tools/i18n.mjs 로 확인하세요(번역하지 않을 글이면 그 줄에 // i18n-ignore)`)
+    // 시작 문서(데모): doc.json 이 사전을 만든 뒤에 바뀌었으면 데모가 한국어로만 보인다
+    for (const [lang, L] of Object.entries((r.demo && r.demo.langs) || {})) {
+      const what = [L.stale && 'src/doc.json 이 바뀌어 지문이 맞지 않음(데모를 옮기지 않습니다)', L.missing.length && `빠진 번역 ${L.missing.length}개`, L.missingAssets.length && `옮기지 않은 글 에셋 ${L.missingAssets.join(', ')}`].filter(Boolean)
+      if (what.length) console.warn(`알림: 시작 문서 demo-${lang}.js — ${what.join(' · ')} — node tools/i18n.mjs --sync 로 맞추고 채우세요`)
+    }
   }
 }
 
