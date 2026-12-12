@@ -10,9 +10,17 @@ const cloudSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.
 async function cloudConnectFlow(link = null) {
   let id = link && CLOUD[link.p] ? link.p : null
   if (!(id && cloudReady(id) && cloudAuth(id))) {
-    id = await cloudDialog(id)
-    if (!id) return false
-    if (!cloudAuth(id) && !(await cloudLogin(id))) return false
+    // 앱 키 때문에 로그인이 막히면(클라이언트 유형 · ID · 보안 비밀) 연결 화면을 원인과 함께 다시 열어 고치게 한다
+    let keyErr = null
+    for (;;) {
+      id = await cloudDialog(keyErr ? keyErr.id : id, keyErr)
+      if (!id) return false
+      if (cloudAuth(id)) break
+      const r = await cloudLogin(id)
+      if (r === true) break
+      if (r && r.appKey) { keyErr = { id, msg: r.appKey }; continue }
+      return false
+    }
   }
   const relink = !!(link && link.p === id)
   const hd = relink ? cloudHandle(id, link) : await cloudChooseFile(id)
@@ -26,12 +34,12 @@ async function cloudConnectFlow(link = null) {
   return true
 }
 
-/** 저장할 곳(드롭다운) · 앱 키 · 계정. 고른 공급자 id 또는 null */
-function cloudDialog(preset) {
+/** 저장할 곳(드롭다운) · 앱 키 · 계정. 고른 공급자 id 또는 null. keyErr: { id, msg } 앱 키를 고쳐야 하는 이유(그 칸에 보이고 등록 정보를 펼친다) */
+function cloudDialog(preset, keyErr = null) {
   const last = lsGet(CLOUD_LAST, '')
   const sel = h('select', { class: 'cl-provider', 'aria-label': '저장할 곳' }, CLOUD_IDS.map((id) => h('option', { value: id }, CLOUD[id].name)))
   sel.value = CLOUD[preset] ? preset : CLOUD[last] ? last : CLOUD_IDS[0]
-  const panes = CLOUD_IDS.map(cloudPane)
+  const panes = CLOUD_IDS.map((id) => cloudPane(id, keyErr && keyErr.id === id ? keyErr.msg : ''))
   const show = () => { for (const p of panes) p.el.hidden = p.id !== sel.value }
   sel.addEventListener('change', show)
   show()
@@ -56,8 +64,8 @@ function cloudDialog(preset) {
       return id
     })
 }
-/** 공급자 한 곳의 칸: 계정 줄(로그아웃) · 앱 등록 정보(코드에 키가 없을 때) */
-function cloudPane(id) {
+/** 공급자 한 곳의 칸: 계정 줄(로그아웃) · 앱 등록 정보(코드에 키가 없을 때). keyErr: 앱 키 문제(보이고 등록 정보를 펼친다) */
+function cloudPane(id, keyErr = '') {
   const P = CLOUD[id], app = cloudApp(id), builtin = cloudBuiltin(id)
   const acct = h('span', { class: 'cl-acct' })
   const out = h('button', { type: 'button', class: 'cl-logout' }, '로그아웃')
@@ -71,17 +79,19 @@ function cloudPane(id) {
   const inputs = builtin ? [] : P.fields.map((f) => h('input', { type: f.secret ? 'password' : 'text', class: 'cl-key', value: app[f.key] || '', placeholder: f.hint || '',
     autocomplete: 'off', spellcheck: 'false', 'aria-label': `${P.name} ${f.label}`, dataset: { key: f.key }, 'data-lpignore': 'true', 'data-1p-ignore': 'true' }))
   const ready = cloudReady(id)
-  const setup = builtin ? null : h('details', { class: 'cl-app', open: !ready },
-    h('summary', null, '앱 등록 정보 ', h('span', { class: 'cl-need' + (ready ? ' on' : '') }, ready ? '입력됨' : '처음 한 번 필요')),
+  const setup = builtin ? null : h('details', { class: 'cl-app', open: !ready || !!keyErr },
+    h('summary', null, '앱 등록 정보 ', h('span', { class: 'cl-need' + (ready && !keyErr ? ' on' : '') }, keyErr ? '고쳐야 함' : ready ? '입력됨' : '처음 한 번 필요')),
     h('ol', { class: 'cl-steps' }, P.setup.map((s) => h('li', null, s))),
     h('a', { class: 'cl-link', href: P.consoleUrl, target: '_blank', rel: 'noopener noreferrer' }, P.consoleName + ' 열기 ', svgIcon('arrow-up-right')),
     P.fields.map((f, i) => h('label', { class: 'cl-field' }, h('span', null, f.label), inputs[i])))
   const el = h('section', { class: 'cl-prov', dataset: { provider: id } },
     h('div', { class: 'cl-head' }, h('b', null, P.name), acct, out),
     h('p', { class: 'x-note' }, P.blurb),
+    keyErr && h('p', { class: 'cl-err cl-keyerr', role: 'alert' }, keyErr),
+    builtin && keyErr && h('p', { class: 'x-note' }, '앱 키가 코드(CLOUD_BUILTIN)에 적혀 있어 여기서 바꿀 수 없습니다. 코드의 값을 고친 뒤 다시 빌드하세요.'),
     setup)
   paint()
-  return { id, el, value: () => Object.fromEntries(inputs.map((i) => [i.dataset.key, i.value.trim()])), first: () => inputs.find((i) => !i.value.trim()) || null }
+  return { id, el, value: () => Object.fromEntries(inputs.map((i) => [i.dataset.key, i.value.trim()])), first: () => inputs.find((i) => !i.value.trim()) || (keyErr ? inputs[0] || null : null) }
 }
 async function cloudLogout(id) {
   const a = cloudAuth(id)
@@ -91,10 +101,14 @@ async function cloudLogout(id) {
 }
 
 // ---- 로그인 ----
+/** true: 로그인됨 · false: 취소/실패(알림으로 알렸다) · { appKey: 이유 }: 앱 키를 고쳐야 한다 */
 async function cloudLogin(id) {
   const P = CLOUD[id], app = cloudApp(id)
   let t
-  try { t = P.login === 'device' ? await cloudDeviceLogin(id, app) : await cloudCodeLogin(id, app) } catch (e) { toast(cloudErrMsg(e), 5000); return false }
+  try { t = P.login === 'device' ? await cloudDeviceLogin(id, app) : await cloudCodeLogin(id, app) } catch (e) {
+    if (e && e.name === 'AppKeyError') { if (toastEl && !toastEl.hidden) moHide(toastEl); return { appKey: cloudErrMsg(e) } } // “준비하는 중…”을 걷고 연결 화면에서 알린다
+    toast(cloudErrMsg(e), 5000); return false
+  }
   if (!t) return false
   cloudSetAuth(id, t)
   try { const name = await P.account(); if (name) cloudSetAuth(id, { ...cloudAuth(id), account: name }) } catch { /* 이름은 없어도 된다 */ }
@@ -131,7 +145,7 @@ async function cloudDeviceLogin(id, app) {
   const P = CLOUD[id]
   toast(`${P.name} 로그인을 준비하는 중…`)
   const st = await P.deviceStart(app)
-  let result = null, stop = false, close = null
+  let result = null, fail = null, stop = false, close = null
   const wait = h('p', { class: 'cl-wait', role: 'status' }, '허용을 기다리는 중…')
   const body = h('div', { class: 'x-form cl-login' },
     h('ol', { class: 'cl-steps' },
@@ -152,6 +166,7 @@ async function cloudDeviceLogin(id, app) {
         if (r.slower) gap += 5000
       } catch (e) {
         if (e && e.name === 'NetworkError') continue
+        if (e && e.name === 'AppKeyError') { fail = e; if (close) close(false); return } // 연결 화면에서 고치게 한다
         wait.textContent = cloudErrMsg(e); wait.classList.add('err'); return
       }
     }
@@ -159,6 +174,7 @@ async function cloudDeviceLogin(id, app) {
   })()
   const v = await done
   stop = true
+  if (fail) throw fail
   return v === true ? result : null
 }
 

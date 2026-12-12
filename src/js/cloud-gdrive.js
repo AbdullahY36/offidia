@@ -15,6 +15,18 @@ function gdMeta(m) {
   m = isObj(m) ? m : {}
   return { id: str(m.id), name: str(m.name), rev: str(m.headRevisionId) || (m.version != null ? 'v' + m.version : ''), size: +m.size || 0, modified: Date.parse(m.modifiedTime) || 0 }
 }
+/** 기기 코드 1단계(/device/code)의 오류. 앱 키를 고쳐야 하는 것은 AppKeyError(연결 화면에서 원인과 함께 다시 묻는다) */
+function gdStartError(res, j) {
+  const err = str(j.error), desc = str(j.error_description)
+  if (err === 'invalid_client' && /client type/i.test(desc))
+    return cloudError('AppKeyError', '이 클라이언트는 유형이 “TV 및 입력 제한 기기”가 아니어서 쓸 수 없습니다(웹 애플리케이션 · 데스크톱 앱 유형은 안 됩니다). 아래 3번처럼 이 유형으로 클라이언트를 새로 만들고, 새 ID와 보안 비밀을 넣으세요.')
+  if (err === 'invalid_client')
+    return cloudError('AppKeyError', 'Google에서 이 클라이언트 ID를 찾지 못했습니다. 콘솔에서 복사한 값 전체(….apps.googleusercontent.com)를 그대로 넣었는지 확인하세요.')
+  if (err === 'invalid_scope' || err === 'unauthorized_client')
+    return cloudError('AppKeyError', `이 클라이언트로는 Drive 권한(drive.file)을 받을 수 없습니다(${desc || err}). 클라이언트 유형이 “TV 및 입력 제한 기기”인지, 프로젝트에서 Google Drive API를 사용 설정했는지 확인하세요.`)
+  if (res.status >= 500 || !res.status) return cloudError('NetworkError', 'Google이 잠시 응답하지 않습니다. 잠시 뒤 다시 시도하세요')
+  return new Error('Google 로그인을 시작하지 못했습니다' + (desc || err ? ` (${desc || err})` : ` (HTTP ${res.status})`))
+}
 function gdErr(res) {
   const j = res.json(), e = j && isObj(j.error) ? j.error : {}
   return { reason: str(Array.isArray(e.errors) && e.errors[0] && e.errors[0].reason) || str(e.status), msg: str(e.message) || str(j && j.error_description) }
@@ -55,7 +67,7 @@ CLOUD.gdrive = {
   login: 'device',
   where: 'Google Drive에서 offidia가 만든 파일',
   blurb: 'offidia가 만든 파일에만 접근합니다. 화면에 나오는 코드를 google.com/device에 넣으면 됩니다.',
-  consoleUrl: 'https://console.cloud.google.com/apis/credentials',
+  consoleUrl: 'https://console.cloud.google.com/auth/clients',
   consoleName: 'Google Cloud 콘솔',
   fields: [
     { key: 'clientId', label: '클라이언트 ID', hint: '….apps.googleusercontent.com' },
@@ -63,8 +75,9 @@ CLOUD.gdrive = {
   ],
   setup: [
     '프로젝트를 만들고 “Google Drive API”를 사용 설정합니다.',
-    'OAuth 동의 화면을 “외부”로 만들고, 쓸 계정을 테스트 사용자로 넣거나 프로덕션으로 게시합니다(테스트 상태면 7일마다 다시 로그인).',
-    '사용자 인증 정보 › OAuth 클라이언트 ID › 유형 “TV 및 입력 제한 기기”로 만들고, 클라이언트 ID와 보안 비밀을 아래에 붙여넣습니다.',
+    'OAuth 동의 화면(Google 인증 플랫폼)을 “외부”로 만들고, 쓸 계정을 테스트 사용자로 넣거나 프로덕션으로 게시합니다(테스트 상태면 7일마다 다시 로그인).',
+    '클라이언트 › 클라이언트 만들기에서 애플리케이션 유형을 꼭 “TV 및 입력 제한 기기(TVs and Limited Input devices)”로 고릅니다. 웹 애플리케이션 · 데스크톱 앱 유형은 쓸 수 없습니다.',
+    '만든 클라이언트의 ID와 보안 비밀을 아래에 붙여넣습니다.',
   ],
   fatal401: () => false,
   errText: (res) => gdErr(res).msg,
@@ -72,7 +85,7 @@ CLOUD.gdrive = {
   async deviceStart(app) {
     const res = await cloudFetch(GD_OAUTH + '/device/code', { method: 'POST', body: new URLSearchParams({ client_id: app.clientId, scope: GD_SCOPE }) })
     const j = res.json() || {}
-    if (!res.ok || !j.device_code) throw new Error('Google 로그인을 시작하지 못했습니다' + (j.error_description || j.error ? ` (${j.error_description || j.error})` : ` (HTTP ${res.status})`))
+    if (!res.ok || !j.device_code) throw gdStartError(res, j)
     return { device: str(j.device_code), code: str(j.user_code), url: str(j.verification_url) || str(j.verification_uri) || 'https://www.google.com/device',
       interval: Math.max(1, +j.interval || 5), until: Date.now() + (+j.expires_in || 1800) * 1000 }
   },
@@ -88,6 +101,8 @@ CLOUD.gdrive = {
     if (err === 'slow_down') return { wait: true, slower: true }
     if (err === 'access_denied') throw new Error('Google에서 허용하지 않았습니다')
     if (err === 'expired_token') throw new Error('코드가 만료되었습니다. 닫고 다시 시도하세요')
+    // 1단계에서 클라이언트 ID는 확인됐으니, 여기서 클라이언트를 거절하면 보안 비밀이 그 ID의 것이 아니다
+    if (err === 'invalid_client') throw cloudError('AppKeyError', '클라이언트 보안 비밀이 이 클라이언트 ID와 맞지 않습니다. 콘솔에서 같은 클라이언트의 보안 비밀을 다시 복사해 넣으세요.')
     if (res.status >= 500) throw cloudError('NetworkError', 'Google이 잠시 응답하지 않습니다')
     throw new Error('Google 로그인 실패' + (j.error_description || err ? ` (${j.error_description || err})` : ` (HTTP ${res.status})`))
   },

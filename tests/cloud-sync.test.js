@@ -7,6 +7,7 @@ const H = require('./lib/harness'), { ok, eq } = H
 const crypto = require('crypto')
 const APP_KEY = 'dbx-app-key-test'
 const GID = 'test-client.apps.googleusercontent.com', GSECRET = 'GOCSPX-test-secret'
+const GID_WEB = 'web-client.apps.googleusercontent.com' // 있는 클라이언트지만 유형이 "웹 애플리케이션"
 const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (400|401|404|409|428)/
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, dropbox-api-arg, x-upload-content-type',
   'access-control-allow-methods': 'GET, POST, PATCH, PUT, OPTIONS', 'access-control-expose-headers': 'dropbox-api-result, location' }
@@ -100,6 +101,8 @@ function fakeGoogle() {
     G.log.push(entry)
     if (url.host === 'oauth2.googleapis.com') {
       const p = new URLSearchParams(entry.body)
+      // 실제 Google 응답과 같은 문구: 유형이 틀린 클라이언트는 "Invalid client type.", 없는 ID는 "not found"
+      if (p.get('client_id') === GID_WEB && url.pathname === '/device/code') return send(route, 401, { error: 'invalid_client', error_description: 'Invalid client type.' })
       if (p.get('client_id') !== GID) return send(route, 401, { error: 'invalid_client', error_description: 'The OAuth client was not found.' })
       if (url.pathname === '/device/code') {
         if (p.get('scope') !== 'https://www.googleapis.com/auth/drive.file') return send(route, 400, { error: 'invalid_scope' })
@@ -365,8 +368,30 @@ function fakeGoogle() {
   await gp.click('.menu .item:has-text("클라우드에 연결")')
   await gp.waitForSelector('.modal.cl-modal')
   await gp.selectOption('.cl-provider', 'gdrive')
-  await gp.fill('.cl-prov[data-provider="gdrive"] .cl-key[data-key="clientId"]', GID)
-  await gp.fill('.cl-prov[data-provider="gdrive"] .cl-key[data-key="clientSecret"]', GSECRET)
+  const gKey = (k) => '.cl-prov[data-provider="gdrive"] .cl-key[data-key="' + k + '"]'
+  // 앱 키가 틀리면 연결 화면을 원인과 함께 다시 연다 — 1) 유형이 웹 애플리케이션인 클라이언트
+  await gp.fill(gKey('clientId'), GID_WEB)
+  await gp.fill(gKey('clientSecret'), GSECRET)
+  await gp.click('.modal .acts button.primary')
+  await gp.waitForSelector('.modal.cl-modal .cl-keyerr')
+  const kerr1 = await gp.evaluate(() => { const pane = document.querySelector('.cl-prov[data-provider="gdrive"]'); return { sel: document.querySelector('.cl-provider').value, shown: !pane.hidden, text: pane.querySelector('.cl-keyerr').textContent, open: pane.querySelector('details.cl-app').open, need: pane.querySelector('.cl-need').textContent, id: pane.querySelector('.cl-key[data-key="clientId"]').value, focus: document.activeElement && document.activeElement.dataset.key } })
+  ok(kerr1.sel === 'gdrive' && kerr1.shown && kerr1.open && kerr1.need === '고쳐야 함' && kerr1.id === GID_WEB && kerr1.focus === 'clientId', 'google wrong client type: dialog reopens on Google with the app details open', kerr1)
+  ok(/TV 및 입력 제한 기기/.test(kerr1.text) && /새로 만들/.test(kerr1.text) && !/Invalid client type/.test(kerr1.text), 'google wrong client type: says which type to create, not the raw error', kerr1.text)
+  ok(!(await gls('offidia:cloud-auth:gdrive')), 'google wrong client type: not logged in')
+  await gp.waitForTimeout(300); await gp.screenshot({ path: H.tmp('shot-cloud-google-type.png') })
+  // 2) 없는 클라이언트 ID
+  await gp.fill(gKey('clientId'), 'nope.apps.googleusercontent.com')
+  await gp.click('.modal .acts button.primary')
+  ok(await until(async () => /찾지 못했습니다/.test(await gp.evaluate(() => (document.querySelector('.modal .cl-keyerr') || {}).textContent || ''))), 'google unknown client id: says the id was not found')
+  // 3) ID는 맞는데 보안 비밀이 다른 클라이언트의 것: 코드 창이 뜬 뒤 대기 단계에서 거절된다
+  await gp.fill(gKey('clientId'), GID)
+  await gp.fill(gKey('clientSecret'), 'GOCSPX-wrong')
+  await gp.click('.modal .acts button.primary')
+  await gp.waitForSelector('.modal .cl-usercode')
+  ok(await until(async () => /보안 비밀/.test(await gp.evaluate(() => (document.querySelector('.modal.cl-modal .cl-keyerr') || {}).textContent || '')), 8000), 'google wrong secret: code window closes and the dialog asks for the secret again')
+  eq('google wrong secret: no code window left behind', await gp.evaluate(() => document.querySelectorAll('.modal').length), 1)
+  // 4) 맞는 값이면 그대로 이어서 로그인
+  await gp.fill(gKey('clientSecret'), GSECRET)
   await gp.click('.modal .acts button.primary')
   await gp.waitForSelector('.modal .cl-usercode')
   eq('google: device code shown with the verification link', [await gp.textContent('.cl-usercode'), await gp.getAttribute('.modal .cl-open', 'href')], ['ABCD-EFGH', 'https://www.google.com/device'])
