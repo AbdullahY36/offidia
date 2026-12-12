@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MARK, DOC_OPEN, DOC_CLOSE, assemble } from './assemble.mjs'
+import { MARK, DOC_OPEN, DOC_CLOSE, VERSION_RE, assemble } from './assemble.mjs'
 import * as map from './split-map.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,8 +30,11 @@ const warnings = []
 const notes = []
 function fail(msg) { console.error('실패: ' + msg); process.exit(2) }
 
-const html = fs.readFileSync(opt.input, 'utf8')
-if (html.includes('\r')) fail('입력에 CR(\\r)이 들어 있습니다. LF 파일만 다룹니다.')
+const input = fs.readFileSync(opt.input, 'utf8')
+if (input.includes('\r')) fail('입력에 CR(\\r)이 들어 있습니다. LF 파일만 다룹니다.')
+// 앱 버전: 빌드가 넣은 '주.부.리비전'을 소스의 틀 '주.부.x'로 되돌린다. 왕복 확인 때는 그 버전을 다시 넣는다(tools/assemble.mjs)
+const stampedVersion = (() => { const m = VERSION_RE.exec(input); return m && /^\d+\.\d+\.\d+$/.test(m[1]) ? m[1] : null })()
+const html = stampedVersion ? input.replace(VERSION_RE, () => `\nconst APP_VERSION = '${stampedVersion.replace(/\.\d+$/, '.x')}'`) : input
 for (const m of Object.values(MARK)) if (html.includes(m.trim())) fail(`입력에 자리 표시 ${m.trim()} 가 이미 들어 있습니다.`)
 
 // ---- 뼈대에서 세 덩어리(문서, CSS, JS)를 떼어 낸다 ----
@@ -134,8 +137,8 @@ writeDir(path.join(opt.out, 'css'), '.css', cssParts)
 writeDir(path.join(opt.out, 'js'), '.js', jsParts)
 
 // ---- 확인: 다시 이어 붙이면 입력과 같아야 한다 ----
-const back = assemble(opt.out).html
-if (back !== html) fail('다시 이어 붙인 결과가 입력과 다릅니다(분할기 오류). src를 쓰지 마세요.')
+const back = assemble(opt.out, undefined, { version: stampedVersion }).html
+if (back !== input) fail('다시 이어 붙인 결과가 입력과 다릅니다(분할기 오류). src를 쓰지 마세요.')
 
 const count = (s) => s.split('\n').length - 1
 console.log(`분할: ${path.relative(process.cwd(), opt.input) || opt.input} → ${path.relative(process.cwd(), opt.out) || opt.out}`)
@@ -143,5 +146,5 @@ console.log(`  index.html ${count(shell)}줄, doc.json ${count(doc)}줄, css ${c
 for (const [kind, parts] of [['css', cssParts], ['js', jsParts]]) for (const p of parts) console.log(`  ${String(p.lines).padStart(5)}  ${kind}/${p.name}`)
 for (const n of notes) console.log('알림: ' + n)
 for (const w of warnings) console.warn('경고: ' + w)
-console.log(`왕복 확인: 동일 (${Buffer.byteLength(html)}바이트)` + (warnings.length ? `, 경고 ${warnings.length}건` : ''))
+console.log(`왕복 확인: 동일 (${Buffer.byteLength(input)}바이트${stampedVersion ? `, 버전 ${stampedVersion} → 틀로 되돌림` : ''})` + (warnings.length ? `, 경고 ${warnings.length}건` : ''))
 if (opt.strict && warnings.length) process.exit(1)
