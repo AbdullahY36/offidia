@@ -15,7 +15,18 @@ function addRow(dbId, viewId, { preset = {}, soft = null, edit = false, open = f
   if (!dbp) return null
   const row = newRowPage(dbId)
   templateForNewRow(dbp, row, tpl)
-  for (const f of view ? filterAndConds(view) : []) { // "또는"으로 묶인 조건은 채우지 않는다
+  fillRowFromFilters(dbp, view, row)
+  Object.assign(row.props, preset)
+  if (soft) for (const [k, v] of Object.entries(soft)) if (row.props[k] == null) row.props[k] = v
+  if (DBUI.query.get(dbId)) { DBUI.query.delete(dbId) }
+  dbCommit(() => { insertRowPage(dbId, row); autoOnAdd(dbId, row) })
+  // 표는 새 행의 제목 칸을, 칸이 없는 보기(보드·갤러리·목록)는 새 행 페이지를 연다
+  if (open || (edit && !startCellEdit(dbId, row.id, 'title'))) openRow(row.id, { dbId, viewId, focusTitle: true })
+  return row
+}
+/** 보기의 단순 필터(같음·포함·체크됨)를 행의 값으로 채운다: 새로 들어온 행이 그 보기에 바로 보이게. "또는"으로 묶인 조건은 채우지 않는다. */
+function fillRowFromFilters(dbp, view, row) {
+  for (const f of view ? filterAndConds(view) : []) {
     const p = propById(dbp, f.prop)
     if (!p || !f.value && !NO_VALUE_OPS.has(f.op)) continue
     if (f.op === 'is' && (p.type === 'select' || p.type === 'status')) { const ov = str(f.value).startsWith('g:') ? boardColValue(p, f.value) : f.value; if (ov) row.props[p.id] = ov }
@@ -24,13 +35,6 @@ function addRow(dbId, viewId, { preset = {}, soft = null, edit = false, open = f
     else if (f.op === 'is' && p.type === 'date') row.props[p.id] = f.value === 'today' ? ymd(new Date()) : f.value
     else if ((f.op === 'is' || f.op === 'contains') && (p.type === 'text' || p.type === 'url' || p.type === 'email' || p.type === 'phone')) row.props[p.id] = String(f.value)
   }
-  Object.assign(row.props, preset)
-  if (soft) for (const [k, v] of Object.entries(soft)) if (row.props[k] == null) row.props[k] = v
-  if (DBUI.query.get(dbId)) { DBUI.query.delete(dbId) }
-  dbCommit(() => { insertRowPage(dbId, row); autoOnAdd(dbId, row) })
-  // 표는 새 행의 제목 칸을, 칸이 없는 보기(보드·갤러리·목록)는 새 행 페이지를 연다
-  if (open || (edit && !startCellEdit(dbId, row.id, 'title'))) openRow(row.id, { dbId, viewId, focusTitle: true })
-  return row
 }
 /** 보기 막대에서 만드는 새 행의 맥락 기본값: 캘린더·타임라인은 오늘 날짜(그래야 그 보기에 바로 보인다). */
 function barPreset(dbId, viewId) {

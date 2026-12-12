@@ -189,8 +189,7 @@ function blocksToPage(ids) {
       const i = blocks.indexOf(b), ind = indentOf(b)
       const kids = blocks.splice(i + 1, subtreeEnd(blocks, i) - i - 1)
       for (const k of kids) setIndent(k, indentOf(k) - ind - 1)
-      const title = (b.type === 'code' ? (b.text || '').split('\n')[0] : htmlToText(b.html || '')).replace(/\s+/g, ' ').trim()
-      const np = newPage(title, page.id)
+      const np = newPage(blockTitleText(b), page.id)
       if (kids.length) np.blocks = kids
       addLinkedPage(np)
       convertBlock(b, 'page')
@@ -201,5 +200,7 @@ function blocksToPage(ids) {
   selectBlocks(heads.map((b) => b.id).filter((id) => rowEl(id)), { scroll: false }) // 캐럿이 있던 블록이 사라지므로 바뀐 블록을 고른다
   toast(heads.length > 1 ? tt('블록 {n}개를 페이지로 바꿨습니다', { n: heads.length }) : tt('블록을 페이지로 바꿨습니다'))
 }
+/** 블록이 페이지(또는 DB 행)가 될 때의 제목: 글 블록은 그 글, 코드는 첫 줄 */
+const blockTitleText = (b) => (b.type === 'code' ? (b.text || '').split('\n')[0] : htmlToText(b.html || '')).replace(/\s+/g, ' ').trim()
 const pageTurnItem = (getIds) => ({ label: tt('페이지', null, 'turn'), icon: '📄', action: () => blocksToPage(getIds()) })
 
