@@ -39,9 +39,6 @@ no server, no install, no account.
 
 ## Feature tour
 
-Every clip below was recorded by driving offidia with [agent-browser](https://github.com/vercel-labs/agent-browser):
-the clicks, drags, keystrokes and file uploads are real input sent to the app.
-
 ### Write in blocks
 
 Type `/` for the block menu (English names work: `/h2`, `/todo`, `/code`), or use Markdown at the start of
