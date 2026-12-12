@@ -3,6 +3,7 @@
   "version": 1,
   "docId": "offidia-demo",
   "title": "offidia 데모",
+  "icon": "📒",
   "home": "p-start",
   "modified": "2026-12-12T00:00:00.000Z",
   "emojis": [{"name":"offidia","src":"asset:emoji-offidia"}],

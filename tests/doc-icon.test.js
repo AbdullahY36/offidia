@@ -1,0 +1,100 @@
+// 문서 아이콘(doc.icon): 사이드바의 작업 공간 이름 앞. 기본 📒, 페이지 아이콘과 같은 고르기 창(이모지 · 이미지), 제거(""), 실행 취소, 탭 아이콘, 저장
+const H = require('./lib/harness'), { ok } = H
+const path = require('path'), fs = require('fs')
+
+;(async () => {
+  const { browser, page, errs } = await H.open({ kind: 'empty' })
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const doc = () => ev(() => window.offidia.doc())
+  const fav = () => ev(() => document.querySelector('link[rel=icon]').getAttribute('href'))
+  const isLogo = (v) => decodeURIComponent(v).includes('viewBox="263.5 168 716 716"')
+  const wsIcon = () => ev(() => { const b = document.querySelector('.ws .ws-icon'); return b && { hidden: b.hidden, disabled: b.disabled, empty: b.classList.contains('empty'), img: (b.querySelector('img') || {}).className || '', src: (b.querySelector('img') || {}).src || '', alt: (b.querySelector('img') || {}).alt || '', opacity: getComputedStyle(b).opacity } })
+  const newPage = async () => { await page.click('.side-foot .side-btn:has-text("새 페이지")'); await page.waitForFunction(() => !document.querySelector('.page-icon')) }
+
+  // ---- 처음: 기본 📒, 사이드바에 앱 로고 없음 ----
+  ok((await doc()).icon === '📒', '시작 문서의 문서 아이콘은 기본 📒', (await doc()).icon)
+  ok(await ev(() => !document.querySelector('.ws svg.logo, .ws .ws-logo')), '사이드바에 앱 로고는 없다')
+  let w = await wsIcon()
+  ok(!w.hidden && w.disabled && !w.empty && w.alt === '📒', '보기 모드: 📒가 보이고 눌리지 않는다', w)
+  await page.click('.ws .ws-icon', { force: true })
+  ok(await page.locator('.menu.epick').count() === 0, '보기 모드에서는 고르기 창이 열리지 않는다')
+  // 필드가 없거나 문자열이 아니면 기본, ""은 아이콘 없음 그대로
+  ok(await ev(() => { const x = window.offidia.doc(); delete x.icon; window.offidia.loadDoc(x); return window.offidia.doc().icon === '📒' }), '아이콘 필드가 없는 문서 → 📒')
+  ok(await ev(() => { const x = window.offidia.doc(); x.icon = 42; window.offidia.loadDoc(x); return window.offidia.doc().icon === '📒' }), '문자열이 아닌 아이콘 → 📒')
+
+  // ---- 편집 모드: 제거 → "" ----
+  await ev(() => window.offidia.setMode('edit')); await page.waitForSelector('body.editing')
+  await newPage()
+  ok(await fav() === (await wsIcon()).src, '아이콘 없는 페이지 → 문서 아이콘(📒)이 탭 아이콘')
+  await page.click('.ws .ws-icon')
+  await page.waitForSelector('.menu.epick')
+  await page.click('.menu.epick .ep-x')
+  let d = await doc()
+  ok(d.icon === '', '제거 → doc.icon은 ""', d.icon)
+  ok(isLogo(await fav()), '페이지 아이콘도 문서 아이콘도 없으면 탭 아이콘은 앱 로고')
+  ok((await ev(() => window.offidia.docText())).includes('"icon": ""'), '제거한 상태도 저장된다')
+  ok(await ev(() => { window.offidia.loadDoc(window.offidia.doc()); return window.offidia.doc().icon === '' }), '다시 불러와도 📒로 돌아가지 않는다')
+  await page.mouse.move(900, 600)
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ws .ws-icon')).opacity === '0') // 보이던 아이콘이 사라지는 전환(.15s)
+  w = await wsIcon()
+  ok(!w.hidden && w.empty && !w.disabled && w.opacity === '0', '편집 모드 + 아이콘 없음 → 숨은 자리표시', w)
+  await page.hover('.ws .ws-name')
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.ws .ws-icon')).opacity === '1')
+  ok(true, '줄에 마우스를 올리면 자리표시가 보인다')
+
+  // ---- 이모지 고르기 ----
+  await page.click('.ws .ws-icon')
+  await page.waitForSelector('.menu.epick')
+  ok(await page.locator('.menu.epick .ep-x').count() === 0, '아이콘이 없을 때는 제거 단추가 없다')
+  await page.fill('.ep-search input', '로켓'); await page.keyboard.press('Enter')
+  d = await doc()
+  ok(d.icon === '🚀', '이모지 검색 + Enter → doc.icon', d.icon)
+  w = await wsIcon()
+  ok(!w.empty && w.alt === '🚀' && /\bemo\b/.test(w.img), '사이드바에 문서 아이콘(이모지 그림)', w)
+  ok(await ev(() => JSON.parse(localStorage.getItem('offidia:emoji-recent') || '[]')[0] === '🚀'), '최근 사용 이모지에 남는다')
+  ok(await fav() === w.src, '아이콘 없는 페이지의 탭 아이콘도 바뀐다')
+  await page.click('.tnode .tt:text-is("시작하기")')
+  await page.waitForSelector('.page-icon')
+  ok(await fav() !== w.src && !isLogo(await fav()), '아이콘 있는 페이지 → 페이지 아이콘이 탭 아이콘')
+
+  // ---- 실행 취소 · 다시 실행 ----
+  await ev(() => document.activeElement && document.activeElement.blur())
+  await page.keyboard.press('Control+z')
+  d = await doc(); w = await wsIcon()
+  ok(d.icon === '' && w.empty, '실행 취소 → 고르기 전(아이콘 없음)', { icon: d.icon, w })
+  await page.keyboard.press('Control+z') // 다시 불러오기(loadDoc) 확인 되돌리기
+  await page.keyboard.press('Control+z')
+  d = await doc(); w = await wsIcon()
+  ok(d.icon === '📒' && w.alt === '📒', '더 되돌리면 제거 전(📒)', { icon: d.icon, w })
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+Shift+z')
+  d = await doc()
+  ok(d.icon === '🚀', '다시 실행 → 🚀', d.icon)
+
+  // ---- 이미지 올리기 ----
+  const png = await ev(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#2a7'; g.fillRect(0, 0, 400, 300); return c.toDataURL('image/png').split(',')[1] })
+  const pic = path.join(H.dir, 'doc-icon.png'); fs.writeFileSync(pic, Buffer.from(png, 'base64'))
+  await page.click('.ws .ws-icon')
+  await page.waitForSelector('.menu.epick')
+  ok(await page.locator('.menu.epick .ep-x').count() === 1, '아이콘이 있으면 제거 단추')
+  await page.click('.ep-tab:has-text("이미지 올리기")')
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.ep-up button:has-text("이미지 올리기")')])
+  await fc.setFiles(pic)
+  await page.waitForSelector('.ws .ws-icon img.icon-img')
+  d = await doc()
+  const key = String(d.icon).slice(6)
+  ok(/^asset:/.test(d.icon) && !!d.assets[key], '이미지 아이콘 → 파일에 담긴 자산', d.icon)
+  const saved = JSON.parse((await ev(() => window.offidia.docText())).replace(/\\u003c/g, '<'))
+  ok(saved.icon === d.icon && !!saved.assets && !!saved.assets[key], '저장되는 문서 글에 아이콘과 그 자산이 남는다')
+  ok((await ev(() => window.offidia.serialize())).includes(`"icon": ${JSON.stringify(d.icon)}`), 'HTML로 직렬화해도 남는다')
+  await ev((t) => window.offidia.loadDoc(JSON.parse(t)), JSON.stringify(saved))
+  ok((await doc()).icon === d.icon && (await page.locator('.ws .ws-icon img.icon-img').count()) === 1, '불러온 문서의 이미지 아이콘을 그린다')
+
+  // ---- 보기 모드 + 아이콘 없음 → 자리 비움 ----
+  await ev(() => { const x = window.offidia.doc(); x.icon = ''; window.offidia.loadDoc(x) })
+  await ev(() => window.offidia.setMode('view')); await page.waitForSelector('body:not(.editing)')
+  w = await wsIcon()
+  ok(w.hidden, '보기 모드 + 아이콘 없음 → 자리 비움', w)
+
+  ok(!errs.length, '콘솔 오류 없음', errs.slice(0, 5))
+  await browser.close()
+})()
