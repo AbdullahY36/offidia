@@ -9,6 +9,8 @@
 Your notes, the viewer and the editor travel together. Open the file in a browser and start writing:
 no server, no install, no account.
 
+**[Try Offidia in your browser](https://cr545l.github.io/offidia/)**
+
 [![Latest release](https://img.shields.io/github/v/release/cr545l/offidia?label=release&color=2383e2)](https://github.com/cr545l/offidia/releases/latest)
 ![One file](https://img.shields.io/badge/app-one%20HTML%20file-555)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea44f)
