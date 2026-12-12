@@ -86,17 +86,18 @@ const VAULT = {
     })
     return window.offidia.importFiles(files)
   }, VAULT)
-  eq('folder: counts', r1 && [r1.pages, r1.images, r1.files, r1.obsidian], [8, 1, 2, true])
+  eq('folder: counts (the chosen folder is a page too)', r1 && [r1.pages, r1.images, r1.files, r1.obsidian], [9, 1, 2, true])
   const sk = (r1 && r1.skipped) || []
   ok(sk.length === 3 && sk.some((s) => /Board\.canvas — 옵시디언 캔버스는/.test(s)) && sk.some((s) => /Drawing\.excalidraw\.md — Excalidraw/.test(s)) &&
     sk.some((s) => /^첨부 1개는 .*unused\.bin$/.test(s)), 'folder: canvas · Excalidraw · unused attachment are reported, .obsidian/.trash silently skipped', sk)
   const d1 = await doc()
   const fresh = d1.pages.slice(n0)
   const P = (t) => fresh.find((p) => p.title === t)
-  const home = P('Home'), beta = P('Beta'), proj = P('Projects'), alpha = P('Alpha'), sub = P('Sub'), gamma = P('Gamma'), notes = P('Notes'), noteC = P('Note C')
-  ok(home && beta && proj && alpha && sub && gamma && notes && noteC && !P('Old') && !P('Vault') && !P('Drawing') && !P('Welcome'), 'folder: titles are file names (no wrapper folder, no trash)', fresh.map((p) => p.title))
-  eq('folder: tree (folder note is the folder page)', [home.parent, beta.parent, proj.parent, alpha.parent, sub.parent, gamma.parent, noteC.parent],
-    [null, null, null, proj.id, proj.id, sub.id, notes.id])
+  const vault = P('Vault'), home = P('Home'), beta = P('Beta'), proj = P('Projects'), alpha = P('Alpha'), sub = P('Sub'), gamma = P('Gamma'), notes = P('Notes'), noteC = P('Note C')
+  ok(vault && home && beta && proj && alpha && sub && gamma && notes && noteC && !P('Old') && !P('Drawing') && !P('Welcome'), 'folder: titles are file names (no trash)', fresh.map((p) => p.title))
+  eq('folder: the chosen folder is the top page; tree below it as on disk (folder note is the folder page)', [vault.parent, home.parent, beta.parent, proj.parent, alpha.parent, sub.parent, gamma.parent, noteC.parent],
+    [null, vault.id, vault.id, vault.id, proj.id, proj.id, sub.id, notes.id])
+  eq('folder: the top page lists what is in the folder', vault.blocks.filter((b) => b.type === 'page').length, 4)
   const B = home.blocks
   const txt = (b) => (b && b.html) || ''
   eq('title: a first heading that differs from the file name stays as a heading', [B[0].type, B[0].html], ['h1', 'Welcome'])
@@ -148,7 +149,7 @@ const VAULT = {
     const blob = await window.offidia.zip(Object.entries(vault).map(([name, data]) => ({ name, data: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)) })))
     return window.offidia.importFiles([new File([blob], 'Vault.zip')])
   }, VAULT)
-  eq('zip: same counts', r2 && [r2.pages, r2.images, r2.files, r2.obsidian, r2.skipped.length], [8, 1, 2, true, 3])
+  eq('zip: same counts (the folder wrapping a zip is skipped)', r2 && [r2.pages, r2.images, r2.files, r2.obsidian, r2.skipped.length], [8, 1, 2, true, 3])
   await page.keyboard.press('Control+z'); await page.waitForTimeout(250)
 
   // ---- 3) 폴더 끌어다 놓기: webkitGetAsEntry로 받은 디렉터리 항목(가짜) ----
@@ -182,9 +183,10 @@ const VAULT = {
     const d = window.offidia.doc()
     return { handled, added: d.pages.length - before, opened, files: Object.keys(d.assets).filter((k) => k.startsWith('file-')).length }
   }, VAULT)
-  ok(r3.handled === true && r3.added === 8 && !r3.opened.includes('.obsidian') && !r3.opened.includes('.trash') && r3.files === 2, 'drop folder: imports the vault without opening dot folders', r3)
+  ok(r3.handled === true && r3.added === 9 && !r3.opened.includes('.obsidian') && !r3.opened.includes('.trash') && r3.files === 2, 'drop folder: imports the vault without opening dot folders', r3)
   const d3 = await doc()
-  const h3 = d3.pages.slice(-8).find((p) => p.title === 'Home')
+  const h3 = d3.pages.slice(-9).find((p) => p.title === 'Home'), v3 = d3.pages.slice(-9).find((p) => p.title === 'Vault')
+  ok(v3 && v3.parent === null && h3 && h3.parent === v3.id, 'drop folder: the dropped folder is the top page', [v3, h3 && h3.parent])
   ok(h3 && !h3.blocks.some((b) => /\^abc|hidden/.test(b.html || '')) && h3.blocks[0].html === 'Welcome', 'drop folder: read as a vault (.obsidian seen while walking)', h3 && h3.blocks.slice(0, 3))
 
   // ---- 4) 볼트가 아닌 Markdown: %% · ^ 는 글 그대로, 위키링크 · 콜아웃은 읽는다 ----

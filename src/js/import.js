@@ -110,10 +110,19 @@ function importReadHtml(nd, text) {
  *  .obsidian/ 폴더가 있으면 옵시디언 볼트로 읽는다(o.obsidian): 폴더 노트, 이름으로 찾는 링크 · 첨부, 쓰지 않은 첨부는 한 줄로 알림 */
 async function importReadTree(entries, o, prog, R) {
   const files = new Map(), lower = new Map()
+  const picked = new Set() // 고르거나 끌어다 놓은 폴더(맨 위 이름): 껍데기로 건너뛰지 않고 그 폴더가 맨 위 페이지가 된다
+  let vaultRoot = null // .obsidian/이 든 폴더(볼트 맨 위 — 볼트 기준 경로 · 베이스의 file.path가 여기서 시작한다)
   for (const en of entries) {
     const name = en.name.replace(/\\/g, '/').split('/').filter((s) => s && s !== '.' && s !== '..').join('/').normalize('NFC')
     const segs = name.split('/'), base = segs[segs.length - 1] || ''
-    if (segs.some((x) => x === '.obsidian')) { o.obsidian = true; if (/(^|\/)\.obsidian\/types\.json$/.test(name)) o.obsTypes = en } // 속성 유형(베이스의 열)
+    if (en.dir && segs.length > 1) picked.add(segs[0])
+    const vi = segs.indexOf('.obsidian')
+    if (vi >= 0) {
+      o.obsidian = true
+      const vr = segs.slice(0, vi).join('/')
+      if (vaultRoot == null || vr.length < vaultRoot.length) vaultRoot = vr
+      if (vi === segs.length - 2 && base === 'types.json') o.obsTypes = en // 속성 유형(베이스의 열)
+    }
     // 숨김 폴더 · 파일(.obsidian · .trash · .git · .DS_Store …), 맥 zip의 __MACOSX
     if (!name || /(^|\/)__MACOSX\//.test(name) || segs.some((x) => x.startsWith('.')) || /^thumbs\.db$/i.test(base)) continue
     if (!files.has(name)) { files.set(name, en); lower.set(name.toLowerCase(), name) }
@@ -157,7 +166,7 @@ async function importReadTree(entries, o, prog, R) {
     let deeper = false
     for (const k of nodes.keys()) { const rest = k.slice(prefix.length), s = rest.indexOf('/'); tops.add(s < 0 ? rest : rest.slice(0, s)); if (s >= 0) deeper = true }
     const only = tops.size === 1 ? [...tops][0] : null
-    if (only == null || !deeper || nodes.has(prefix + only)) break
+    if (only == null || !deeper || nodes.has(prefix + only) || picked.has(prefix + only)) break
     prefix += only + '/'
   }
   for (const k of [...nodes.keys()]) {
@@ -165,7 +174,8 @@ async function importReadTree(entries, o, prog, R) {
       if (!nodes.has(d)) nodes.set(d, { key: d, kind: 'folder', title: titleOf(d), dir: dirOf(d), blocks: [], order: [] })
     }
   }
-  const root = prefix.replace(/\/$/, '')
+  // 기준 폴더: 볼트 맨 위, 그다음 고른 폴더(하나일 때), 아니면 건너뛴 껍데기 안
+  const root = vaultRoot != null ? vaultRoot : picked.size === 1 && !prefix ? [...picked][0] : prefix.replace(/\/$/, '')
   o.live = { nodes, linkNode: (nd, href) => linkNode(nd, href) } // 가져오는 중 미리 보기가 읽는다
   // 같은 이름이 여럿이면 기준 폴더와 앞쪽 폴더가 가장 많이 겹치는 것, 그다음 경로가 짧은 것(옵시디언이 고르는 것과 같다)
   const nearest = (list, dir, pathOf) => {
@@ -215,7 +225,7 @@ async function importReadTree(entries, o, prog, R) {
       if (nd.kind === 'base') { const y = obsYaml(text); nd.spec = y == null && !text.replace(/#.*$/gm, '').trim() ? {} : y } // 빈 베이스: 모든 노트의 표
       else if (nd.kind === 'md') importReadMd(nd, text, o, nodes.get(dirOf(nd.key)))
       else if (nd.kind === 'html') {
-        if (nd.key === prefix + 'index' && nodes.size > 1 && !/class="[^"]*page-body/.test(text) && /<a\s[^>]*href="[^"]+\.html"/i.test(text)) { nodes.delete(nd.key); R.skipped.push(tt('{path} — 목차 파일', { path: nd.path })); continue }
+        if (nd.key === (root ? root + '/' : '') + 'index' && nodes.size > 1 && !/class="[^"]*page-body/.test(text) && /<a\s[^>]*href="[^"]+\.html"/i.test(text)) { nodes.delete(nd.key); R.skipped.push(tt('{path} — 목차 파일', { path: nd.path })); continue }
         importReadHtml(nd, text)
       } else nd.csv = text
       if (nd.kind === 'csv') { nd.kind = 'db'; nd.blocks = []; const head = parseCsv(nd.csv)[0] || []; nd.heads = new Set(head.map((x) => x.trim())) }
@@ -499,7 +509,7 @@ async function importFiles(files, opt = {}) {
     for (const [i, f] of files.entries()) {
       importHalt(o)
       const rel = f.relPath || f.webkitRelativePath || ''
-      if (rel.includes('/')) { entries.push({ name: rel, size: f.size, bytes: async () => new Uint8Array(await f.arrayBuffer()) }); continue }
+      if (rel.includes('/')) { entries.push({ name: rel, size: f.size, dir: true, bytes: async () => new Uint8Array(await f.arrayBuffer()) }); continue } // dir: 고른 폴더 안의 파일
       await prog.set(tt('{name} 여는 중…', { name: f.name }), 0.15 * i / files.length)
       const ext = extOf(f.name)
       try {

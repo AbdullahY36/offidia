@@ -104,7 +104,7 @@ const OTHER = { format: 'offidia/notes', version: 1, docId: 'other-doc-1', title
   await page.waitForSelector('.imp-pill.done', { timeout: 20000 })
   const r1 = await page.evaluate(() => window.__res)
   const d1 = await doc()
-  ok(r1 && r1.pages === 6 && r1.databases === 1 && r1.rows === 2 && r1.images === 2, 'files (folded): imported', r1)
+  ok(r1 && r1.pages === 7 && r1.databases === 1 && r1.rows === 2 && r1.images === 2, 'files (folded): imported', r1)
   eq('files (folded): stayed on the page and kept the edit', [await page.evaluate(() => location.hash.slice(3)), d1.pages.find((p) => p.id === homeId).title], [homeId, title0 + ' Z'])
   await page.evaluate(() => document.activeElement && document.activeElement.blur())
   await page.keyboard.press('Control+z'); await page.waitForTimeout(250)
@@ -146,7 +146,7 @@ const OTHER = { format: 'offidia/notes', version: 1, docId: 'other-doc-1', title
   await page.click('.modal .acts button:has-text("확인")')
   await page.waitForFunction(() => window.__res !== undefined)
   const d5 = await doc(), at5 = await page.evaluate(() => location.hash.slice(3))
-  ok(d5.pages.find((p) => p.id === at5 && p.title === 'A'), 'unfolded: goes to the first imported page as before', at5)
+  ok(d5.pages.find((p) => p.id === at5 && p.title === 'V'), 'unfolded: goes to the imported folder page', at5)
 
   ok(!T.errs.length, 'no console errors', T.errs.slice(0, 5))
   await T.browser.close(); process.exit(H.fails() ? 1 : 0)

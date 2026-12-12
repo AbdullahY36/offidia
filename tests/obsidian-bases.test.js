@@ -92,7 +92,7 @@ const VAULT = {
     })
     return window.offidia.importFiles(files)
   }, VAULT)
-  eq('import: counts (two databases, five rows; rows are not pages)', r && [r.databases, r.rows, r.pages, r.obsidian], [2, 5, 8, true])
+  eq('import: counts (two databases, five rows; rows are not pages)', r && [r.databases, r.rows, r.pages, r.obsidian], [2, 5, 9, true])
   const sk = (r && r.skipped) || []
   ok(sk.some((s) => /Bad\.base — 옵시디언 베이스를 옮기지 못했습니다: 필터 식을 읽지 못했습니다/.test(s)), 'skipped: unreadable base', sk)
   ok(sk.some((s) => /베이스 “Recent”는 파일 시각처럼/.test(s)) && !sk.some((s) => /베이스 “(Tasks|Active|Archive|Work|People)”/.test(s)), 'skipped: time-only base reported, fully translated bases are not', sk)
@@ -101,8 +101,8 @@ const VAULT = {
   const tasks = P('Tasks')[0], people = P('People')[0]
   eq('databases: one per group of bases, titled after the main base (the folders they emptied are gone)', [P('Tasks').length, !!(tasks && tasks.db), P('People').length, !!(people && people.db), P('Archive').length],
     [1, true, 1, true, 1])
-  const bases = P('Bases')[0], home = P('Home')[0]
-  eq('placement: the main base file becomes the database page', [tasks.parent, people.parent], [null, bases.id])
+  const bases = P('Bases')[0], home = P('Home')[0], bv = P('BV')[0]
+  eq('placement: the main base file becomes the database page (paths stay vault-relative under the chosen folder page)', [bv.parent, tasks.parent, people.parent], [null, bv.id, bases.id])
   const rows = fresh.filter((p) => p.parent === tasks.id), prow = fresh.filter((p) => p.parent === people.id)
   eq('rows: the notes the bases pick move in (body kept)', [rows.map((p) => p.title).sort(), prow.map((p) => p.title).sort(), P('Ann')[0].blocks[0].html], [['Fix bug', 'Old task', 'Write report'], ['Ann', 'Bob'], 'Ann body'])
 
@@ -146,7 +146,7 @@ const VAULT = {
   eq('home keeps its own text in order', home.blocks.filter((b) => b.type === 'p' && !b.html.includes('data-page')).slice(0, 2).map((b) => b.html), ['Top', 'Backlinks:'])
   const rec = P('Recent')[0]
   ok(rec && rec.blocks.length === 1 && /파일 시각처럼/.test(rec.blocks[0].html), 'time-only base: notes are not moved, explained on its page', rec && rec.blocks)
-  ok(P('Ideas')[0].parent === null && !P('Ideas')[0].props, 'notes no base picks stay where they were')
+  ok(P('Ideas')[0].parent === bv.id && !P('Ideas')[0].props, 'notes no base picks stay where they were')
 
   // 화면
   await page.evaluate((id) => { location.hash = '#p/' + id }, P('Active')[0].id)
