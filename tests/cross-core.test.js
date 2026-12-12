@@ -87,7 +87,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   // more menu has both
   await page.click('.tb-btn[title="더 보기"]'); await page.waitForTimeout(80)
   const mm = await ev(() => [...document.querySelectorAll('.menu .item .lb')].map((e) => e.firstChild.textContent))
-  ok(mm.includes('댓글 보기') && mm.includes('테마') && mm.includes('단축키') && mm.some((l) => l.includes('즐겨찾기')), 'more menu has both sets', mm)
+  ok(mm.includes('댓글 보기') && !mm.includes('테마') && mm.some((l) => l.includes('즐겨찾기')), 'more menu contains page actions', mm)
   await page.keyboard.press('Escape')
   // duplicate page: no comments, no fav
   await page.click('.tree .tnode[data-id="pA"]', { button: 'right' }); await page.click('.menu .item:has-text("복제")'); await page.waitForTimeout(100)

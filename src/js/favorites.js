@@ -120,8 +120,7 @@ function onSideContext(e) {
   if (!id || !pageById(id)) return
   e.preventDefault()
   const at = { getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) }
-  if (S.mode === 'edit') openPageMenu(id, at)
-  else openMenu(at.getBoundingClientRect(), pageMenuExtra(id, at), { keyboard: true })
+  openPageMenu(id, at)
 }
 function bindSideEvents() {
   ui.sideTop.addEventListener('pointerdown', onFavPointerDown)

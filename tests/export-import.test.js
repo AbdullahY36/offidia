@@ -132,7 +132,7 @@ const DOC = {
 
   // ---------- 노션 Markdown & CSV zip (UI로: ⋯ → 가져오기 → 파일 선택) ----------
   await load({ format: 'offidia/notes', version: 1, title: '빈', home: 'z', pages: [{ id: 'z', title: '빈 페이지', parent: null, blocks: [{ id: 'zb', type: 'p', html: '' }] }] })
-  await page.click('button[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("가져오기")')
   await page.waitForSelector('.modal .x-form')
   await page.screenshot({ path: path.join(DIR, 'shot-import.png') })
@@ -283,7 +283,7 @@ const DOC = {
 
   // ---------- 내보내기 대화상자 (UI) + 다운로드 ----------
   await load()
-  await page.click('button[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("내보내기")')
   await page.waitForSelector('.modal .x-form')
   await page.selectOption('.modal .x-row:nth-child(1) select', 'md')
@@ -295,7 +295,7 @@ const DOC = {
   let dz = {}
   try { const z = readZip(fs.readFileSync(path.join(DIR, 'dl.zip'))); dz = { bad: z.bad, n: z.names.length } } catch (e) { dz = { err: e.message } }
   ok(dz.bad === null && dz.n === 8, '대화상자: 받은 zip 검증', dz)
-  await page.click('button[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("내보내기")')
   ok(await page.evaluate(() => document.querySelector('.modal .x-row:nth-child(2) select').value) === 'subtree', '대화상자: 마지막 선택 기억')
   await page.selectOption('.modal .x-row:nth-child(1) select', 'html')
@@ -303,12 +303,14 @@ const DOC = {
   ;[dl] = await Promise.all([page.waitForEvent('download'), page.click('.modal .acts button.primary')])
   ok(dl.suggestedFilename() === '루트 페이지 1.html', '대화상자: HTML 한 파일 다운로드', dl.suggestedFilename())
   const menuText = await page.evaluate(() => { document.querySelector('button[title="더 보기"]').click(); const t = document.querySelector('.menu').textContent; document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return t })
-  ok(/Markdown으로 복사/.test(menuText) && /문서 JSON 복사/.test(menuText) && /사본 다운로드/.test(menuText), '기존 메뉴 항목 유지', menuText)
-  ok(await page.evaluate(() => !!document.querySelector('.side-foot .side-btn:nth-child(2)') && document.querySelector('.side-foot .side-btn:nth-child(2)').textContent.includes('가져오기')), '사이드바 가져오기 버튼')
+  await page.click('.ws-name')
+  const docMenuText = await page.textContent('.doc-menu')
+  ok(/Markdown으로 복사/.test(menuText) && /문서 JSON 복사/.test(docMenuText) && /사본 다운로드/.test(docMenuText), '페이지와 문서 메뉴에서 각각 복사 가능', { menuText, docMenuText })
+  await page.keyboard.press('Escape')
 
   // ---------- PDF (인쇄) ----------
   await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++ } })
-  await page.click('button[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("내보내기")')
   await page.selectOption('.modal .x-row:nth-child(1) select', 'pdf')
   ok(await page.evaluate(() => document.querySelectorAll('.modal .x-row')[3].hidden), '대화상자: PDF에서는 CSV 옵션 숨김')

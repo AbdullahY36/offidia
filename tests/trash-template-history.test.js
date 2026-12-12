@@ -47,7 +47,6 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     ok(await ev((d) => offidia.loadDoc(JSON.stringify(d)), DOC), 'loadDoc')
     await ev(() => offidia.setMode('edit')); await w()
     await goto('pA')
-    ok(await page.$$eval('.side-foot .side-btn', (els) => els.map((e) => e.textContent)).then((t) => t.some((x) => x.includes('휴지통')) && t.some((x) => x.includes('템플릿'))), 'sidebar has 템플릿/휴지통')
 
     // ---------- 휴지통: 사이드바 메뉴로 삭제 ----------
     if (!(await page.$('.tree .tnode[data-id="pC"]'))) { await page.click('.tree .tnode[data-id="pA"] .tw'); await w() }
@@ -112,7 +111,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     await ev((id) => offidia.trash.restore(id), eD.id); await w(200)
     d = await doc(); ok(d.pages.find((p) => p.id === 'pD').parent === null, 'orphan restore goes to top level')
     // trash panel UI
-    await page.click('.side-foot .side-btn:has-text("휴지통")'); await w(200)
+    await page.click('.ws-name'); await page.click('.doc-menu .item:has-text("휴지통…")'); await w(200)
     ok(await ev(() => document.querySelectorAll('.modal.xp .xp-row').length === 1 && document.querySelector('.modal.xp .xp-row').textContent.includes('Charlie') && document.querySelector('.modal.xp .xp-row').textContent.includes('원래 위치: Alpha')), 'trash panel lists entry with origin', await ev(() => document.querySelector('.modal.xp').textContent))
     await shot('s-trash')
     await page.fill('.modal.xp input[type=search]', 'nomatch'); await w(100)
@@ -177,7 +176,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     d = await doc(); ok(new Set(d.pages.map((p) => p.id)).size === d.pages.length && new Set(d.pages.flatMap((p) => p.blocks.map((b) => b.id))).size === d.pages.flatMap((p) => p.blocks).length, 'all ids unique after 2nd instantiate')
     await ev((id) => offidia.trash.add(id), again); await w(100)
     // builtin + UI panel
-    await page.click('.side-foot .side-btn:has-text("템플릿")'); await w(200)
+    await page.click('.ws-name'); await page.click('.doc-menu .item:has-text("페이지 템플릿…")'); await w(200)
     ok(await ev(() => { const t = document.querySelector('.modal.xp').textContent; return ['회의록', '할 일 목록', '일기', '프로젝트 계획', '읽기 목록'].every((x) => t.includes(x)) && !!document.querySelector('.modal.xp .xp-name') }), 'template panel: mine + builtins')
     await shot('s-templates')
     await page.click('.modal.xp .xp-row[data-tpl="builtin:project"] .xb.primary'); await w(400)
@@ -187,14 +186,14 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     ok(pj && pj.title === '프로젝트 계획' && d.pages.some((p) => p.parent === curId && p.db) && d.pages.some((p) => p.parent === curId && p.title === '회의 메모'), 'builtin project template creates db + subpage', pj && pj.title)
     ok(await ev(() => !!document.querySelector('.page .db')), 'project page renders db')
     // blank page hint
-    await page.click('.side-foot .side-btn:has-text("새 페이지")'); await w(300)
+    await page.click('.side-new'); await page.click('.side-new-menu .item:has-text("새 페이지")'); await w(300)
     ok(!!(await page.$('.page .tpl-hint')), 'blank page shows template hint')
     await shot('s-hint')
     await page.click('.tpl-hint .tpl-chips button:has-text("회의록")'); await w(300)
     d = await doc(); const h2 = await hash(); const cur2 = d.pages.find((p) => p.id === location_hash(h2))
     ok(cur2 && cur2.title === '회의록' && cur2.blocks.length > 5 && !(await page.$('.page .tpl-hint')), 'hint chip fills page', cur2 && cur2.blocks.length)
     // hint disappears on typing
-    await page.click('.side-foot .side-btn:has-text("새 페이지")'); await w(300)
+    await page.click('.side-new'); await page.click('.side-new-menu .item:has-text("새 페이지")'); await w(300)
     await page.keyboard.press('Enter'); await page.keyboard.type('hello'); await w(200)
     ok(!(await page.$('.page .tpl-hint')), 'hint goes away when typing')
     // slash /템플릿
@@ -206,7 +205,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     ok(cur3 && cur3.blocks[0].html === 'hello' && cur3.blocks.some((b) => b.type === 'todo') && cur3.blocks.some((b) => b.html === '오늘'), 'slash inserts template blocks', cur3 && cur3.blocks.map((b) => b.type + ':' + (b.html || '')).slice(0, 5))
     // rename / edit / delete
     ok(await ev((id) => offidia.templates.rename(id, 'Alpha tpl'), tplId), 'rename template')
-    await page.click('.side-foot .side-btn:has-text("템플릿")'); await w(200)
+    await page.click('.ws-name'); await page.click('.doc-menu .item:has-text("페이지 템플릿…")'); await w(200)
     ok(await ev(() => document.querySelector('.modal.xp .xp-name').value === 'Alpha tpl'), 'renamed shown')
     await page.click(`.modal.xp .xp-row[data-tpl="${tplId}"] .xb:has-text("편집")`); await w(400)
     ok(!!(await page.$('.page .x-banner.tpl')), 'template edit banner')
@@ -286,9 +285,11 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w06', title: 'T'
     // ⋯ menu items
     await page.click('.topbar .tb-btn[title="더 보기"]'); await w(200)
     const mt = await ev(() => document.querySelector('.menu').textContent)
-    ok(['버전 기록', '지금 버전 저장', '페이지 템플릿으로 저장', '페이지 템플릿…', '휴지통…'].every((x) => mt.includes(x)), 'more menu items', mt)
-    ok(mt.indexOf('버전 기록') > mt.indexOf('Markdown으로 복사') && mt.indexOf('버전 기록') < mt.indexOf('문서 JSON') && mt.indexOf('휴지통…') > mt.indexOf('가져오기') && mt.indexOf('휴지통…') < mt.indexOf('테마'), 'more menu order')
+    ok(['버전 기록', '지금 버전 저장', '페이지 템플릿으로 저장'].every((x) => mt.includes(x)), 'page menu items', mt)
     await shot('s-more')
+    await page.click('.ws-name')
+    const dt = await page.textContent('.doc-menu')
+    ok(dt.includes('페이지 템플릿…') && dt.includes('휴지통…'), 'document menu items', dt)
     await page.keyboard.press('Escape')
     // locked page delete asks
     await ev(() => { const d = offidia.doc(); d.pages.find((p) => p.id === 'pB').locked = true; offidia.loadDoc(d) }); await w(200)

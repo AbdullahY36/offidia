@@ -217,9 +217,11 @@ function renderReminderUi() {
   } else ui.remindBanner.textContent = ''
   ui.remindBanner.hidden = !n
   const upcoming = RM.all.filter((r) => r.at > now).length
-  ui.remindBtn.hidden = !RM.all.length
-  ui.remindBtn.title = n ? tt('기한이 된 알림 {n}개', { n }) : tt('예정된 알림 {n}개', { n: upcoming })
-  ui.remindBtn.replaceChildren(sideIcon('🔔'), tt('알림'), n ? h('span', { class: 'remind-count' }, String(n)) : h('span', { class: 'remind-next' }, upcoming ? String(upcoming) : ''))
+  const detail = n ? tt('기한이 된 알림 {n}개', { n }) : upcoming ? tt('예정된 알림 {n}개', { n: upcoming }) : ''
+  ui.remindBtn.title = tt('수신함')
+  ui.remindBtn.setAttribute('aria-label', detail ? `${tt('수신함')} · ${detail}` : tt('수신함'))
+  ui.remindBadge.hidden = !n
+  ui.remindBadge.textContent = n ? String(n) : ''
   markReminderTree()
 }
 /** 사이드바 트리에서 기한이 된 알림이 있는 페이지(보이지 않으면 가장 가까운 조상)에 점을 찍는다. */
@@ -244,6 +246,7 @@ function ackReminders(keys) {
 }
 function gotoReminder(r) {
   if (!pageById(r.pageId)) return
+  if (sideNarrow()) setSideHidden(true)
   if (r.pageId !== S.pageId) go(r.pageId)
   jumpToBlock(r.blockId)
 }
@@ -252,10 +255,11 @@ function openReminderList(anchor) {
   const item = (r) => { const p = pageById(r.pageId); return { label: `${dateLabel(r.iso)} · ` + ((p && p.title) || tt('제목 없음')), icon: r.at <= now ? '🔔' : '🕒', hint: (r.text || '') + ' (' + tt('알림: {when}', { when: remindText(r.iso, r.rm) }) + ')', action: () => gotoReminder(r) } }
   const due = RM.due, next = RM.all.filter((r) => r.at > now).slice(0, 20)
   openMenu(anchor.getBoundingClientRect(), [
+    { section: tt('수신함') },
     ...(due.length ? [{ section: tt('기한이 된 알림') }, ...due.map(item), { label: tt('모두 확인으로 표시'), icon: '✓', action: () => ackReminders(due.map((r) => r.key)) }] : []),
     ...(next.length ? [{ section: tt('예정된 알림') }, ...next.map(item)] : []),
-    ...(!due.length && !next.length ? [{ section: tt('알림 없음') }] : []),
-  ], { keyboard: true })
+    ...(!due.length && !next.length ? [{ label: tt('알림 없음'), off: true }] : []),
+  ], { keyboard: true, cls: 'inbox-menu' })
 }
 /** 부팅 때 한 번: 이모지 짧은 이름을 사전에 더하고, 알림 확인을 시작한다. */
 function initInputExtras() {

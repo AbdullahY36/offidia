@@ -78,7 +78,7 @@ const H = require('./lib/harness'), { ok } = H
   await page.keyboard.press('Escape'); await sleep(60)
 
   // ---- 대화상자 안의 고르기 칸: 목록이 대화상자 위에, Esc는 목록만 ----
-  await page.click('.topbar .tb-btn[title="더 보기"]'); await page.click('.menu .item:has-text("내보내기")')
+  await page.click('.ws-name'); await page.click('.menu .item:has-text("내보내기")')
   await page.waitForSelector('.modal-back select')
   const ms = '.modal-back select'
   await page.click(ms)

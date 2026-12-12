@@ -25,7 +25,7 @@ async function enterEdit() {
   }
   if (!hasFsa) {
     setMode('edit')
-    toast(tt('이 브라우저는 파일에 직접 쓸 수 없습니다. ⋯ 메뉴 › 클라우드에 연결로 실시간 저장하거나, 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.'), 6000)
+    toast(tt('이 브라우저는 파일에 직접 쓸 수 없습니다. 문서 메뉴에서 클라우드에 연결하거나, 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.'), 6000)
     return
   }
   const re = await rememberedHandle()

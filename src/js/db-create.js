@@ -30,6 +30,12 @@ function bindDbExtras() {
   ui.page.addEventListener('input', () => { const x = ui.page.querySelector('.db-tpl-hint'); if (x && ui.blocks && ui.blocks.textContent.trim()) x.remove() })
 }
 
+function addRootDatabase() {
+  const pages = createDbPages(null, 'table', tt('새 데이터베이스'))
+  commit(() => S.doc.pages.push(...pages), { render: false })
+  go(pages[0].id, { focusTitle: 'select' })
+}
+
 // ---- 슬래시 메뉴에서 만들기 ----------------------------------------------------------------
 /** kind: table|board|list|gallery|calendar (인라인) · page (전체 페이지 DB + 링크 블록) · csv (CSV에서 인라인 표) */
 function createDbFromSlash(kind, b, el, empty) {

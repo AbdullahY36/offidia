@@ -201,15 +201,6 @@ function toastAction(msg, label, fn, ms = 7000) {
 }
 
 // 연결 줄에서 부르는 것들 -----------------------------------------------------------
-/** 사이드바 하단(＋ 새 페이지 · ⤒ 가져오기 뒤): 템플릿 · 휴지통 */
-function sideExtras() {
-  ui.trashCount = h('span', { class: 'cnt' })
-  ui.tplEditCount = h('span', { class: 'cnt' }) // 꺼내 둔 템플릿 편집용 페이지 수(트리에는 안 보이므로 여기서 알린다)
-  return [
-    h('button', { class: 'side-btn', title: tt('페이지 템플릿으로 새 페이지 만들기 · 템플릿 관리'), onclick: () => openTemplates() }, sideIcon('🧩'), tt('템플릿'), ui.tplEditCount),
-    h('button', { class: 'side-btn', title: tt('삭제한 페이지 보기 · 복원'), onclick: openTrash }, sideIcon('🗑'), tt('휴지통'), ui.trashCount),
-  ]
-}
 /** ⋯ 메뉴 "페이지" 묶음 */
 function moreMenuPageX() {
   const p = curPage(), edit = S.mode === 'edit', ok = isLivePage(p)
@@ -219,11 +210,12 @@ function moreMenuPageX() {
     ok && edit && { label: tt('페이지 템플릿으로 저장'), icon: '🧩', hint: tt('하위 페이지 포함'), action: () => saveAsTemplate(p.id) },
   ].filter(Boolean)
 }
-/** ⋯ 메뉴 "문서" 묶음 */
+/** 사이드바 문서 메뉴 */
 function moreMenuDocX() {
   const n = trashOf().length
+  const editing = S.mode === 'edit' ? tplEditRoots().length : 0
   return [
-    S.mode === 'edit' && { label: tt('페이지 템플릿…'), icon: '🧩', hint: tt('템플릿으로 새 페이지 · 관리'), action: () => openTemplates() },
+    S.mode === 'edit' && { label: tt('페이지 템플릿…'), icon: '🧩', hint: editing ? tt('편집 중 {n}', { n: editing }) : tt('템플릿으로 새 페이지 · 관리'), action: () => openTemplates() },
     { label: tt('휴지통…'), icon: '🗑', hint: n ? tt('{n}개', { n }) : tt('비어 있음'), action: openTrash },
   ].filter(Boolean)
 }
@@ -241,15 +233,12 @@ function trashMoreMenu(anchor) {
     edit && { label: tt('영구 삭제'), icon: '🗑', danger: true, action: async () => { if (await confirmPurge([entry])) purgeTrash([entry.id]) } },
     { label: tt('휴지통…'), icon: '🗑', action: openTrash },
     { label: tt('페이지 검색'), icon: '🔍', hint: 'Ctrl+P', action: openSearch },
-    { section: tt('설정') },
-    ...moreMenuExtra(anchor),
+    hiddenDocumentMenuItem(anchor),
   ].filter(Boolean), { keyboard: true })
   return true
 }
 /** renderPage 머리: 휴지통의 페이지면 읽기 전용으로 그리고 true. 템플릿을 고치는 중인 페이지면 안내 띠를 붙인다. */
 function pageHeadExtras(p) {
-  if (ui.trashCount) ui.trashCount.textContent = trashOf().length ? String(trashOf().length) : ''
-  if (ui.tplEditCount) { const n = tplEditRoots().length; ui.tplEditCount.textContent = n ? tt('편집 중 {n}', { n }) : '' }
   histOnOpen(p)
   if (!pageById(p.id)) { renderTrashView(p); return true }
   if (p.tplEdit) ui.page.append(tplEditBanner(p))

@@ -93,7 +93,7 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'Workspace', home: 'h'
     await page.keyboard.press('Escape'); await w(150)
 
     // ⋯ 메뉴
-    await page.click('.topbar button[title="More"]'); await w(300)
+    await page.click('.ws-name'); await w(300)
     text = await ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
     ok(/Language/.test(text) && !hangulLines(text).length, 'en: more menu has no Hangul', hangulLines(text).slice(0, 12))
     await page.keyboard.press('Escape'); await w(150)

@@ -191,7 +191,7 @@ function fakeGoogle() {
   const docStr = () => page.evaluate(() => JSON.stringify(window.offidia.doc()))
   const addText = (t) => page.evaluate((x) => { const d = window.offidia.doc(); const p = d.pages.find((q) => q.id === d.home); p.blocks.unshift({ id: 'm-' + Math.random().toString(36).slice(2, 8), type: 'p', html: x }); return window.offidia.loadDoc(d) }, t)
   const toastText = () => page.evaluate(() => (document.querySelector('.toast:not([hidden])') || {}).textContent || '')
-  const openMore = async () => { await page.click('.topbar .tb-btn[title="더 보기"]'); await page.waitForSelector('.menu') }
+  const openMore = async () => { await page.click('.ws-name'); await page.waitForSelector('.menu') }
   const primary = () => page.click('.modal .acts button.primary')
   const fast = () => ev('Object.assign(CLOUD_PACE, { write: 120, max: 500, again: 120, retry: 300, poll: 250 })')
   await fast()
@@ -466,7 +466,7 @@ function fakeGoogle() {
   const seedDoc = await gp.evaluate(() => { const d = window.offidia.doc(); d.docId = 'drive-doc-1'; d.title = 'Drive 문서'; d.pages.find((p) => p.id === d.home).blocks.unshift({ id: 'seed-1', type: 'p', html: 'MARK-DRIVE-SEED' }); return d })
   const gf = G.put('Drive 문서.html', withDoc(H.targetHtml({ empty: true }), seedDoc))
 
-  await gp.click('.topbar .tb-btn[title="더 보기"]'); await gp.waitForSelector('.menu')
+  await gp.click('.ws-name'); await gp.waitForSelector('.menu')
   await gp.click('.menu .item:has-text("클라우드에 연결")')
   await gp.waitForSelector('.modal.cl-modal')
   await gp.selectOption('.cl-provider', 'gdrive')

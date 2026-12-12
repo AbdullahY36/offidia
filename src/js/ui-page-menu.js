@@ -10,6 +10,11 @@ function openLangMenu(id, anchor) {
   } })), { keyboard: true })
 }
 function openPageMenu(id, anchor) {
+  if (!pageById(id)) return
+  if (S.mode !== 'edit') {
+    openMenu(anchor.getBoundingClientRect(), pageMenuExtra(id, anchor), { keyboard: true })
+    return
+  }
   openMenu(anchor.getBoundingClientRect(), [
     { label: tt('하위 페이지 추가'), icon: '＋', action: () => addPage(id) },
     { label: tt('복제'), icon: '⧉', action: () => duplicatePage(id) },

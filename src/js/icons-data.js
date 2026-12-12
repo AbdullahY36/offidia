@@ -12,6 +12,7 @@
 // AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 // PERFORMANCE OF THIS SOFTWARE.
 const ICONS = {
+  'inbox': '<path d="M4 4h16l2 8v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6l2-8Z"/><path d="M2 13h6l2 3h4l2-3h6"/>',
   'a-large-small': '<path d="m15 16l2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16m-6.303-2h5.606M2 16l4.039-9.69a.5.5 0 0 1 .923 0L11 16m-7.696-3h6.392"/>',
   'arrow-down': '<path d="M12 5v14m7-7l-7 7l-7-7"/>',
   'arrow-down-left': '<path d="M17 7L7 17m10 0H7V7"/>',

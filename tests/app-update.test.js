@@ -38,7 +38,7 @@ async function setup({ kind = 'full', auto = true, picker = false } = {}) {
 }
 const badge = (page) => page.evaluate(() => { const b = document.querySelector('.topbar .upd-badge'); return b && { hidden: b.hidden, text: b.textContent, title: b.title } })
 const modalText = (page) => page.locator('.modal').innerText()
-const openMore = async (page) => { await page.click('.topbar .tb-btn[title="더 보기"]'); await page.waitForSelector('.menu') }
+const openMore = async (page) => { await page.click('.ws-name'); await page.waitForSelector('.menu') }
 
 ;(async () => {
   ok(CUR && /^\d+\.\d+\.\d+/.test(CUR), '빌드에 APP_VERSION 줄이 있다', CUR)

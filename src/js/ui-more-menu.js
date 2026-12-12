@@ -115,20 +115,37 @@ function openMoreMenu(anchor) {
     { label: tt('댓글 보기'), icon: '💬', hint: cmCountHint(), action: () => cmOpenPanel(anchor) },
     { label: tt('이 페이지를 Markdown으로 복사'), icon: 'M', action: () => copyText(pageToMarkdown(curPage()), tt('Markdown을 복사했습니다')) },
     ...moreMenuPageX(),
+    hiddenDocumentMenuItem(anchor),
+  ].filter(Boolean), { keyboard: true })
+  decorateMoreMenu(anchor)
+}
+
+function hiddenDocumentMenuItem(anchor) {
+  if (document.body.classList.contains('side-hidden')) {
+    return { label: tt('문서 설정'), icon: 'settings', action: () => openDocumentMenu(anchor) }
+  }
+}
+function openDocumentMenu(anchor) {
+  const rect = (anchor === ui.wsName ? anchor.closest('.ws') : anchor).getBoundingClientRect()
+  const opened = openMenu(rect, [
     { section: tt('문서') },
+    { label: tt('이름 바꾸기'), icon: '✎', action: beginDocRename },
+    S.mode === 'edit' && { label: tt('아이콘 바꾸기'), icon: 'smile', action: () => pickDocIcon(anchor === ui.wsName ? ui.wsIcon : anchor) },
+    { section: tt('설정') },
+    ...moreMenuExtra(anchor),
+    mermaidCdnItem(),
+    { section: tt('문서 작업') },
     { label: tt('문서 JSON 복사'), icon: '{ }', action: () => copyText(docText(S.doc), tt('문서 JSON을 복사했습니다')) },
     { label: tt('사본 다운로드'), icon: '⬇', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy },
-    { label: tt('내보내기…'), icon: '⤓', hint: 'Markdown · HTML · PDF', action: openExportDialog },
-    { label: tt('가져오기…'), icon: '⤒', hint: tt('Markdown · 노션(zip · API) · Word · Evernote · offidia 문서'), action: openImportDialog },
+    { label: tt('내보내기…'), icon: 'upload', hint: 'Markdown · HTML · PDF', action: openExportDialog },
+    { label: tt('가져오기…'), icon: 'download', hint: tt('Markdown · 노션(zip · API) · Word · Evernote · offidia 문서'), action: openImportDialog },
     ...moreMenuDocX(),
-    mermaidCdnItem(),
     F.handle && !F.handle.cloud ? { label: tt('파일 연결 끊기'), icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast(tt('파일 연결을 끊었습니다')) } }
       : !F.handle && hasFsa && { label: tt('이 HTML 파일에 연결…'), icon: '🔗', hint: tt('실시간 저장'), action: async () => { if (await connectFlow()) setMode('edit') } },
     cloudMenuItem(), // 클라우드에 연결… / 클라우드 연결 끊기
     cloudAutoMenuItem(), // 열 때 클라우드에 바로 연결(이어 둔 파일이 있을 때)
-    { section: tt('설정') },
-    ...moreMenuExtra(anchor),
-  ].filter(Boolean), { keyboard: true })
-  decorateMoreMenu(anchor)
+  ].filter(Boolean), { keyboard: true, cls: 'doc-menu', minWidth: ui.sidebar.offsetWidth - 16,
+    onClose: () => anchor.setAttribute('aria-expanded', 'false') })
+  if (opened) anchor.setAttribute('aria-expanded', 'true')
 }
 

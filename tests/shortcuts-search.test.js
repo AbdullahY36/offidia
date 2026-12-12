@@ -199,7 +199,7 @@ const errs = []
   await page.keyboard.press('Control+Shift+Slash')
   ok(await ev(() => document.querySelectorAll('.modal .keys .kr').length) > 20, 'shortcut help opens')
   await page.keyboard.press('Escape')
-  await page.click('.topbar .tb-btn[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("단축키")')
   ok(await ev(() => !!document.querySelector('.modal .keys')), 'help from menu')
   await page.keyboard.press('Escape')

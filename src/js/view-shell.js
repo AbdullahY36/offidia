@@ -8,19 +8,27 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == n
 const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch { /* 용량 초과 등 */ } }
 
 function buildShell() {
-  ui.wsName = h('div', { class: 'ws-name', spellcheck: 'false', title: tt('작업 공간 이름') })
+  ui.wsName = h('div', { class: 'ws-name', spellcheck: 'false', role: 'button', tabindex: '0', 'aria-haspopup': 'menu', 'aria-expanded': 'false' })
   ui.wsIcon = h('button', { class: 'ws-icon', type: 'button', onclick: (e) => pickDocIcon(e.currentTarget) })
   ui.tree = h('div', { class: 'tree' })
   ui.sideTop = h('div', { class: 'side-top' }) // 즐겨찾기 · 최근
   ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, svgIcon('star'))
+  ui.remindBadge = h('span', { class: 'remind-count', hidden: true, 'aria-hidden': 'true' })
+  ui.remindBtn = h('button', { class: 'tb-btn remind-btn', type: 'button', title: tt('수신함'), 'aria-haspopup': 'menu',
+    onclick: (e) => openReminderList(e.currentTarget) }, svgIcon('inbox'), ui.remindBadge)
   ui.sidebar = h('aside', { class: 'sidebar' },
-    h('div', { class: 'ws' }, ui.wsIcon, ui.wsName),
+    h('div', { class: 'side-header' }, ui.remindBtn,
+      h('button', { class: 'tb-btn side-new', type: 'button', title: tt('신규'), 'aria-haspopup': 'menu',
+        onclick: (e) => openSideNewMenu(e.currentTarget) }, svgIcon('square-pen'))),
     h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), tt('검색'), h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, 'Ctrl+P')),
-    (ui.remindBtn = h('button', { class: 'side-btn remind-btn', hidden: true, onclick: (e) => openReminderList(e.currentTarget) })),
     ui.sideTop,
     h('div', { class: 'side-label' }, tt('페이지')),
     ui.tree,
-    h('div', { class: 'side-foot edit-only' }, h('button', { class: 'side-btn', onclick: () => addPage(null) }, sideIcon('＋'), tt('새 페이지'))))
+    h('div', { class: 'ws' }, ui.wsIcon,
+      h('div', { class: 'ws-title', onclick: () => { if (!ui.wsName.isContentEditable) openDocumentMenu(ui.wsName) } }, ui.wsName, svgIcon('chevron-down', 'ws-caret')),
+      h('div', { class: 'ws-actions' },
+        h('button', { class: 'tb-btn', type: 'button', title: tt('휴지통'), onclick: openTrash }, svgIcon('trash-2')),
+        h('button', { class: 'tb-btn', type: 'button', title: tt('가져오기'), onclick: openImportDialog }, svgIcon('download')))))
   ui.crumbs = h('nav', { class: 'crumbs' })
   ui.status = h('div', { class: 'status edit-only', onclick: onStatusClick })
   ui.modeBtn = h('button', { class: 'mode-btn', onclick: () => (S.mode === 'edit' ? exitEdit() : enterEdit()) })
@@ -33,7 +41,7 @@ function buildShell() {
   ui.scroller = h('div', { class: 'scroller' }, ui.page, ui.gutter)
   ui.main = h('main', { class: 'main' },
     h('div', { class: 'topbar' },
-      h('button', { class: 'tb-btn', title: tt('사이드바 (Ctrl+\\)'), onclick: toggleSidebar }, svgIcon('panel-left')),
+      h('button', { class: 'tb-btn side-toggle', title: tt('사이드바 (Ctrl+\\)'), onclick: toggleSidebar }, svgIcon('panel-left')),
       ui.crumbs,
       (ui.updBadge = h('button', { class: 'upd-badge', type: 'button', hidden: true, onclick: () => openUpdateDialog() })), // 새 버전 알림(app-update.js)
       ui.status,
@@ -47,11 +55,53 @@ function buildShell() {
   if (lsGet('offidia:side-hidden', false)) document.body.classList.add('side-hidden')
   sideNarrowInit()
   sideRzInit()
-  $('.side-foot', ui.sidebar).append(h('button', { class: 'side-btn', onclick: openImportDialog }, sideIcon('⤒'), tt('가져오기')))
-  $('.side-foot', ui.sidebar).append(...sideExtras()) // 🧩 템플릿 · 🗑 휴지통
 
   ui.wsName.addEventListener('input', () => { beginRun('ws'); S.doc.title = ui.wsName.textContent.replace(/\n/g, ' '); noteInput('ws'); updateDocTitle() })
-  ui.wsName.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ui.wsName.blur() } })
+  ui.wsName.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.defaultPrevented) return
+    if (ui.wsName.isContentEditable) {
+      if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); ui.wsName.blur() }
+    } else if ((e.key === 'Enter' || e.key === ' ') && ui.wsName.getAttribute('aria-expanded') !== 'true') {
+      e.preventDefault(); openDocumentMenu(ui.wsName)
+    }
+  })
+  ui.wsName.addEventListener('blur', () => { if (ui.wsName.isContentEditable) endDocRename() })
+}
+function openSideNewMenu(anchor) {
+  const create = async (action) => {
+    if (S.mode !== 'edit') await enterEdit()
+    if (S.mode !== 'edit') return
+    if (sideNarrow()) setSideHidden(true)
+    action()
+  }
+  openMenu(anchor.getBoundingClientRect(), [
+    { label: tt('새 페이지'), icon: 'file-text', action: () => create(() => addPage(null)) },
+    { label: tt('새 채팅'), icon: 'message-square', action: () => { if (sideNarrow()) setSideHidden(true); aiChatOpen(); aiStartChat() } },
+    { label: tt('새 데이터베이스'), icon: 'table', action: () => create(addRootDatabase) },
+  ], { keyboard: true, cls: 'side-new-menu' })
+}
+async function beginDocRename() {
+  if (S.mode !== 'edit') await enterEdit()
+  if (S.mode !== 'edit') return
+  setSideHidden(false)
+  const name = ui.wsName
+  name.textContent = S.doc.title
+  name.contentEditable = 'plaintext-only'
+  name.removeAttribute('role')
+  name.removeAttribute('aria-haspopup')
+  name.removeAttribute('aria-expanded')
+  name.focus()
+  const selection = getSelection()
+  selection.selectAllChildren(name)
+}
+function endDocRename() {
+  const name = ui.wsName
+  if (name.isContentEditable) endRun()
+  name.contentEditable = 'false'
+  name.setAttribute('role', 'button')
+  name.setAttribute('aria-haspopup', 'menu')
+  if (!name.hasAttribute('aria-expanded')) name.setAttribute('aria-expanded', 'false')
+  name.textContent = S.doc.title || tt('제목 없음')
 }
 /** 사이드바 단추의 아이콘: 글리프마다 너비가 달라도 글자가 한 줄로 맞게 자리를 고정한다 */
 const sideIcon = (ch) => h('span', { class: 'si' }, uiIcon(ch))
@@ -60,6 +110,7 @@ const sideNarrow = () => innerWidth <= 760
 function toggleSidebar() { setSideHidden(!document.body.classList.contains('side-hidden')) }
 function setSideHidden(hidden) {
   if (document.body.classList.contains('side-hidden') === hidden) return
+  if (hidden && ui.wsName.getAttribute('aria-expanded') === 'true') closeMenu()
   if (!hidden && sideReopenW) { setSideW(sideReopenW); sideReopenW = 0 }
   moSide(() => document.body.classList.toggle('side-hidden', hidden)) // 움직임: 사이드바가 미끄러지고 본문은 따라 넓어진다
   if (!sideNarrow()) lsSet('offidia:side-hidden', hidden || null)
@@ -105,7 +156,7 @@ function sideNarrowInit() {
   if (sideNarrow()) document.body.classList.add('side-hidden')
   const shut = () => { if (sideNarrow()) moSide(() => document.body.classList.add('side-hidden')) }
   ui.main.addEventListener('pointerdown', (e) => {
-    if (!sideNarrow() || document.body.classList.contains('side-hidden')) return
+    if (!sideNarrow() || document.body.classList.contains('side-hidden') || e.target.closest('.side-toggle')) return
     e.preventDefault(); e.stopPropagation(); shut()
   }, true)
   ui.sidebar.addEventListener('click', (e) => { if (e.target.closest('.tnode') && !e.target.closest('.tw, .ta')) shut() })
@@ -138,8 +189,8 @@ function renderAll() {
   syncPeek() // 행을 옆 창·가운데 창으로 열어 둔 상태 맞추기
   if (!curPage()) S.pageId = S.doc.home
   document.body.classList.toggle('editing', S.mode === 'edit')
-  ui.wsName.textContent = S.doc.title
-  ui.wsName.contentEditable = S.mode === 'edit' ? 'plaintext-only' : 'false'
+  if (S.mode !== 'edit' || !ui.wsName.isContentEditable) endDocRename()
+  else ui.wsName.textContent = S.doc.title
   renderWsIcon()
   ui.modeBtn.textContent = S.mode === 'edit' ? tt('완료') : tt('✏️ 편집')
   ui.modeBtn.title = S.mode === 'edit' ? tt('보기 모드로 (편집 내용은 이미 저장 중)') : tt('편집 모드 — 이 파일에 실시간 저장')

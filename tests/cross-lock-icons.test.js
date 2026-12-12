@@ -50,7 +50,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   await page.click('.tb-btn[title="더 보기"]'); await page.waitForTimeout(100)
   const rows = await ev(() => [...document.querySelector('.menu').children].map((e) => (e.classList.contains('sec') ? '#' : '') + (e.querySelector('.lb') ? e.querySelector('.lb').firstChild.textContent : e.textContent.slice(0, 12))))
   const ix = (l) => rows.findIndex((r) => r.startsWith(l))
-  ok(ix('#스타일') === 0 && ix('페이지 잠금') < ix('#페이지') && ix('#페이지') < ix('댓글 보기') && ix('댓글 보기') < ix('#문서') && ix('#문서') < ix('사본 다운로드') && ix('사본 다운로드') < ix('#설정') && ix('#설정') < ix('테마') && ix('테마') < ix('단축키') && ix('단축키') < rows.length - 1, 'more menu order', rows)
+  ok(ix('#스타일') === 0 && ix('페이지 잠금') < ix('#페이지') && ix('#페이지') < ix('댓글 보기') && ix('#문서') === -1 && ix('#설정') === -1, 'page menu order', rows)
   await page.keyboard.press('Escape')
   console.log('errors:', JSON.stringify(errs)); console.log(H.fails() || errs.length ? 'FAILS ' + H.fails() : 'ALL OK')
   await br.close(); process.exit(0)

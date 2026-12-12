@@ -2,6 +2,11 @@
 const H = require('./lib/harness'), { ok, eq } = H
 ;(async () => {
   const { page, errs } = await H.open({ kind: 'empty' })
+  const togglePosition = (p) => p.locator('.side-toggle').evaluate((button) => {
+    const { x, y } = button.getBoundingClientRect()
+    return `${x},${y}`
+  })
+  const expandedTogglePosition = await togglePosition(page)
   const st = () => page.evaluate(() => {
     const sb = document.querySelector('.sidebar'), rz = document.querySelector('.sidebar > .side-rz')
     const r = rz && rz.getBoundingClientRect()
@@ -48,6 +53,7 @@ const H = require('./lib/harness'), { ok, eq } = H
   ok(s.hidden && !s.resizing, 'releasing on the far left leaves it collapsed', s)
   eq('collapsed state is remembered', s.lsHidden, 'true')
   eq('collapsing keeps the width from before the drag', s.lsW, '300')
+  eq('sidebar toggle stays in place on desktop', await togglePosition(page), expandedTogglePosition)
   await page.click('.topbar .tb-btn'); await page.waitForTimeout(80)
   s = await st()
   ok(!s.hidden && s.w === 300, 'toolbar button reopens at the width from before the drag', s)
@@ -73,6 +79,7 @@ const H = require('./lib/harness'), { ok, eq } = H
   // 좁은 창: 본문을 덮는 사이드바도 끌 수 있고, 창보다 넓어지지 않는다
   const N = await H.open({ kind: 'empty', viewport: { width: 600, height: 800 } })
   ok(await N.page.evaluate(() => document.body.classList.contains('side-hidden')), 'narrow: starts collapsed')
+  const narrowTogglePosition = await togglePosition(N.page)
   await N.page.click('.topbar .tb-btn')
   await N.page.waitForFunction(() => !document.querySelector('.sidebar').getAnimations().length) // 움직임을 켜고 돌릴 때: 다 들어온 뒤에 잡는다
   const nx = await N.page.evaluate(() => { const r = document.querySelector('.side-rz').getBoundingClientRect(); return r.left + r.width / 2 })
@@ -80,6 +87,12 @@ const H = require('./lib/harness'), { ok, eq } = H
   const nw = await N.page.evaluate(() => Math.round(document.querySelector('.sidebar').getBoundingClientRect().width))
   ok(nw <= 600 - 48 && nw >= 400, 'narrow: width is capped below the window width', nw)
   ok(await N.page.evaluate(() => !document.body.classList.contains('side-hidden')), 'narrow: dragging the handle does not close the overlay')
+  eq('sidebar toggle stays in place on narrow windows', await togglePosition(N.page), narrowTogglePosition)
+  await N.page.click('.side-toggle')
+  ok(await N.page.evaluate(() => document.body.classList.contains('side-hidden')), 'narrow: toolbar button closes the overlay')
+  await N.page.click('.topbar button[title="더 보기"]')
+  await N.page.getByRole('menuitem', { name: '문서 설정' }).click()
+  ok(await N.page.locator('.doc-menu').isVisible(), 'narrow: document settings are reachable while collapsed')
   ok(!N.errs.length, 'narrow: no console errors', N.errs.slice(0, 5))
   await H.closeAll(); process.exit(H.fails() ? 1 : 0)
 })()

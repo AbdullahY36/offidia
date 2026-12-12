@@ -77,7 +77,7 @@ const DOC = {
   await sleep(450)
 
   // --- 대화상자: 어두워지는 바탕 + 92%에서 떠오름, 닫으면 가라앉으며 사라짐
-  await page.click('button[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("가져오기")')
   await page.waitForSelector('.modal')
   const d = await ev(() => ({ back: document.querySelector('.modal-back').getAnimations().map((a) => a.animationName), pane: document.querySelector('.modal').getAnimations().map((a) => a.animationName), bg: getComputedStyle(document.querySelector('.modal-back')).backgroundColor }))
@@ -259,8 +259,12 @@ const DOC = {
   await page.click('.page-tools button:has-text("댓글 추가")'); await sleep(20)
   ok(await ev(() => { const c = document.querySelector('.cm-page > .cm-compose'); return !!c && c.getAnimations().length > 0 && document.querySelector('.page > .blocks').getAnimations().length > 0 }), '댓글 추가: 칸이 떠오르고 본문이 내려간다')
   await sleep(400)
-  await page.click('.blk[data-id="h1"] .txt'); await sleep(40)
-  ok(await ev(() => !document.querySelector('.cm-page') && document.querySelectorAll('.mo-ghost').length === 1 && document.querySelector('.page > .blocks').getAnimations().length > 0), '댓글 칸 닫기: 사본으로 사라지고 본문이 올라온다')
+  await page.click('.blk[data-id="h1"] .txt')
+  const closingComment = await page.waitForFunction(() => !document.querySelector('.cm-page') && document.querySelectorAll('.mo-ghost').length === 1 && document.querySelector('.page > .blocks').getAnimations().length > 0,
+    null, { timeout: 300 }).then(() => true, () => false)
+  ok(closingComment, '댓글 칸 닫기: 사본으로 사라지고 본문이 올라온다', closingComment ? undefined : await ev(() => ({
+    open: !!document.querySelector('.cm-page'), ghosts: document.querySelectorAll('.mo-ghost').length, animations: document.querySelector('.page > .blocks').getAnimations().length,
+  })))
   await sleep(600)
   await page.hover('.page-title'); await sleep(250)
   await page.click('.page-tools .bl-tool'); await sleep(20)

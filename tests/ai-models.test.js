@@ -48,7 +48,7 @@ const OR_KEY = 'sk-or-v1-test-openrouter-wxyz'
 
   // ---- 2. 설정: 저장된 키가 있으면 열 때 목록을 받아 고르기 목록에 도구 여부를 붙인다 ----
   await page.evaluate(([a, b]) => localStorage.setItem('offidia:ai-providers', JSON.stringify({ active: 'openai', openai: { key: a }, openrouter: { key: b, model: 'acme/no-tools' } })), [OPENAI_KEY, OR_KEY])
-  await page.click('.topbar .tb-btn[title="더 보기"]'); await page.waitForSelector('.menu')
+  await page.click('.ws-name'); await page.waitForSelector('.menu')
   await page.click('.menu .item:has-text("AI 프로바이더")'); await page.waitForSelector('.modal.ai-modal')
   const sec = (id) => `.ai-prov[data-provider="${id}"]`
   const opts = (id) => page.evaluate((s) => [...document.querySelectorAll(s + ' datalist option')].map((o) => [o.value, o.label]), sec(id))

@@ -403,7 +403,7 @@ function openExportDialog() {
     csvRow.hidden = format.value === 'pdf'
     csv.checked = !!csvOn[format.value]
     note.textContent = format.value === 'md' ? tt('한 페이지는 .md 파일 하나로, 여러 페이지나 이미지·CSV가 있으면 폴더 구조를 담은 zip으로 받습니다. 페이지 사이의 링크는 상대 경로가 됩니다.')
-      : format.value === 'html' ? tt('편집기 없이 내용과 스타일만 담은 HTML입니다(이미지는 파일 안에 내장). 여러 페이지는 zip으로 받습니다. 편집기까지 담긴 사본은 ⋯ 메뉴의 “사본 다운로드”를 쓰세요.')
+      : format.value === 'html' ? tt('편집기 없이 내용과 스타일만 담은 HTML입니다(이미지는 파일 안에 내장). 여러 페이지는 zip으로 받습니다. 편집기까지 담긴 사본은 문서 메뉴의 “사본 다운로드”를 쓰세요.')
         : tt('브라우저의 인쇄 창이 열립니다. 대상에서 “PDF로 저장”을 고르세요. 하위 페이지는 새 쪽에서 이어 붙이고, 접힌 토글은 펼쳐서 찍습니다.')
   }
   format.addEventListener('change', sync)

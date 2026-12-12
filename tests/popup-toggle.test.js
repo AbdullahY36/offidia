@@ -44,6 +44,7 @@ const DOC = {
   }
 
   await twice('위 막대 더 보기', 'button[title="더 보기"]')
+  await twice('사이드바 문서 메뉴', '.ws-name')
   await twice('사이드바 페이지 메뉴', '.tnode[data-id="a"] button[title="페이지 메뉴"]', () => page.hover('.tnode[data-id="a"]'))
   await twice('블록 손잡이(pointerup에서 연다)', '.gutter .g-handle', () => page.hover('.blk[data-id="p1"]'))
   await twice('페이지 아이콘 고르기', '.page-icon')

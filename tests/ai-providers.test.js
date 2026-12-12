@@ -32,7 +32,7 @@ const LS = 'offidia:ai-providers'
     return json(route, 404, { error: { message: 'not found' } })
   })
 
-  const openMore = async () => { await page.click('.topbar .tb-btn[title="더 보기"]'); await page.waitForSelector('.menu') }
+  const openMore = async () => { await page.click('.ws-name'); await page.waitForSelector('.menu') }
   const openDialog = async () => {
     await openMore()
     await page.click('.menu .item:has-text("AI 프로바이더")')
@@ -166,7 +166,7 @@ const LS = 'offidia:ai-providers'
 
   // 어두운 화면: 대화상자 모양
   const D = await H.open({ name: 'dark.html', colorScheme: 'dark' })
-  await D.page.click('.topbar .tb-btn[title="더 보기"]'); await D.page.waitForSelector('.menu')
+  await D.page.click('.ws-name'); await D.page.waitForSelector('.menu')
   await D.page.click('.menu .item:has-text("AI 프로바이더")'); await D.page.waitForSelector('.modal.ai-modal')
   const look = await D.page.evaluate(() => ({ input: getComputedStyle(document.querySelector('.ai-key')).backgroundColor, color: getComputedStyle(document.querySelector('.ai-key')).color }))
   const lum = (c) => (c.match(/\d+/g) || []).slice(0, 3).reduce((a, b) => a + +b, 0)

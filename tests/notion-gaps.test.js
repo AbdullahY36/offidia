@@ -232,7 +232,7 @@ const ENEX = `<?xml version="1.0" encoding="UTF-8"?>
 
   // ---------- Word · Evernote 가져오기 ----------
   await load({ format: 'offidia/notes', version: 1, title: '빈', home: 'z', pages: [{ id: 'z', title: '빈 페이지', parent: null, blocks: [{ id: 'zb', type: 'p', html: '' }] }] })
-  await page.click('button[title="더 보기"]')
+  await page.click('.ws-name')
   await page.click('.menu .item:has-text("가져오기")')
   await page.waitForSelector('.modal .x-form')
   ok((await page.textContent('.modal .x-form')).includes('Word (.docx)'), '가져오기 안내에 Word · Evernote')
