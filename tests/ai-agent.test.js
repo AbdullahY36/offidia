@@ -184,7 +184,9 @@ const KEY = 'sk-test-openai-1234567890abcd'
   queue = [{ text: '읽기만 합니다.' }]
   await send('이 페이지를 지워 줘')
   await idle()
-  eq('read-only: only read tools offered', last().tools.map((t) => t.function.name), ['list_pages', 'search_pages', 'read_page'])
+  const roTools = last().tools.map((t) => t.function.name)
+  ok(['list_pages', 'search_pages', 'read_page'].every((n) => roTools.includes(n)) && !roTools.some((n) => /^(create|insert|update|replace|delete|move|add|restore|duplicate|set|use|manage)_/.test(n)), 'read-only: only read tools offered', roTools)
+  eq('read-only: offered tools are the non-write ones', roTools, await ev('AI_TOOLS.filter((t) => !t.write).map((t) => t.name)'))
   ok(/read-only/.test(last().messages[0].content), 'read-only: system prompt says so')
 
   // ---- 7. 잠긴 페이지: 묻지 않고 실패를 돌려준다 · 검색 · 목록 ----

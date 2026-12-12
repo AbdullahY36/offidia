@@ -167,19 +167,20 @@ const KEY = 'sk-test-openai-1234567890abcd'
   eq('rollback: properties untouched', JSON.stringify((await pageOf(db.id)).db.props), before9)
   ok(await page.evaluate((r) => window.offidia.status().rev >= r, rev9), 'rollback: app still consistent')
 
-  // ---- 10. 페이지 옮기기 ----
+  // ---- 10. 페이지 옮기기: 다른 페이지 아래 · 데이터베이스 안(행이 된다) · 맨 위 ----
   const r10 = await run([
     [['move_page', { page_id: 'p-start', parent_id: 'p-demo' }]],
     [['move_page', { page_id: 'p-demo', parent_id: 'p-start' }]],
-    [['move_page', { page_id: 'p-demo', parent_id: db.id }]],
   ])
   ok(r10[0].ok === false && /inside itself/.test(r10[0].error), 'move: cannot move into its own sub-page', r10[0])
   ok(r10[1].ok && (await pageOf('p-demo')).parent === 'p-start', 'move: page moved under another page', r10[1])
-  ok(r10[2].ok === false && /database/.test(r10[2].error), 'move: not into a database', r10[2])
   const kids = (await pages()).filter((p) => p.parent === 'p-start').map((p) => p.id)
   ok(kids[kids.length - 1] === 'p-demo', 'move: placed last among the new siblings', kids)
-  const r10b = await run([[['move_page', { page_id: 'p-demo', parent_id: 'root' }]]])
-  ok(r10b[0].ok && (await pageOf('p-demo')).parent === null, 'move: back to the top level')
+  const r10b = await run([[['move_page', { page_id: 'p-demo', parent_id: db.id }]]])
+  const asRow = await pageOf('p-demo')
+  ok(r10b[0].ok && r10b[0].kind === 'row' && asRow.parent === db.id && asRow.props && asRow.props[P4('번호').id] === 4, 'move: into a database it becomes a row (with the next ID number)', { r: r10b[0], props: asRow.props })
+  const r10c = await run([[['move_page', { page_id: 'p-demo', parent_id: 'root', position: 'first' }]]])
+  ok(r10c[0].ok && (await pageOf('p-demo')).parent === null && (await pages()).filter((p) => !p.parent)[0].id === 'p-demo', 'move: back to the top level, first', r10c[0])
 
   await page.screenshot({ path: H.tmp('shot-agent-db.png') })
   ok(!errs.length, 'no console errors', errs.slice(0, 5))
