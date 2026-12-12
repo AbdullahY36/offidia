@@ -1,6 +1,5 @@
 # src 조각과 빌드 도구는 LF로 고정한다(빌드 결과가 바이트 단위로 같아야 한다).
 /src/** text eol=lf
 /tools/** text eol=lf
-# 빌드 결과와 테스트도 LF로 둔다(빌드 검사는 CR을 거부한다).
-/offidia.html text eol=lf
+# 테스트도 LF로 둔다.
 /tests/**/*.js text eol=lf

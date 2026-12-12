@@ -87,7 +87,8 @@ const D = [
   ok(bl[wi - 1].type === 'synced' && bl[wi].indent === 1, '블록 메뉴: 동기화 블록으로 묶기')
   // 복제(Ctrl+D)로 사본 → 같은 묶음
   await page.locator(`[data-edit="${outId}"]`).click()
-  ok(await page.locator(`.blk[data-id="${bl[wi - 1].id}"] .sync-bar`).isVisible(), '묶은 블록 안 캐럿 → 막대')
+  // 막대는 selectionchange(비동기)에서 켜지므로 클릭 직후가 아니라 뜰 때까지 기다린다
+  ok(await page.locator(`.blk[data-id="${bl[wi - 1].id}"] .sync-bar`).waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false), '묶은 블록 안 캐럿 → 막대')
   await page.locator(`.blk[data-id="${bl[wi - 1].id}"]`).hover()
   await page.locator('.g-handle').click()
   await page.locator('.menu .item', { hasText: '복제' }).click()
