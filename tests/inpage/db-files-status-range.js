@@ -44,7 +44,7 @@
     ok('delete file', pg('r1').props[fId].map((f) => f.name), ['dot.png', '메모.txt', 'pic.jpg', 'spec.pdf'])
     E('closePop()')
     const chips = $$('.db-file', cell('T', 'r1', fId))
-    ok('cell chips', chips.map((c) => (c.classList.contains('img') ? 'img' : c.textContent)), ['img', '📎 메모.txt', 'img', '📎 spec.pdf'])
+    ok('cell chips', chips.map((c) => (c.classList.contains('img') ? 'img' : (c.querySelector('svg') ? c.querySelector('svg').dataset.icon + ':' : '') + c.textContent.trim())), ['img', 'paperclip:메모.txt', 'img', 'paperclip:spec.pdf'])
     ok('thumb src', $('img', chips[0]).src.startsWith('data:image/png'), true)
     // 열기·내려받기 (보기 모드)
     let opened = []; const wo = window.open; window.open = (u) => { opened.push(String(u).slice(0, 5)); return null }

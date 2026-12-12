@@ -129,7 +129,7 @@ function openDateChipPop(chip) {
       h('div', { class: 'dc-head' }, popBtn('‹', () => nav(-1), 'x'), h('span', null, `${view.getFullYear()}년 ${view.getMonth() + 1}월`), popBtn('›', () => nav(1), 'x')),
       grid,
       h('label', { class: 'row' }, ck, ' 시간 포함', ti),
-      h('label', { class: 'row' }, h('span', { class: 'lb' }, '🔔 알림'),
+      h('label', { class: 'row' }, h('span', { class: 'lb' }, ico('🔔 알림')),
         popSel([['', '없음'], ...(time ? REMIND_TIME : REMIND_DAY)], rm || '', (v) => apply(iso, v || null))),
       rm && canNotify ? popBtn('브라우저 알림도 받기…', () => { Promise.resolve(Notification.requestPermission()).then(() => { rebuildPop(); checkReminders() }, () => {}) }, 'wide') : null,
       h('div', { class: 'acts' },
@@ -199,7 +199,7 @@ function renderReminderUi() {
   const due = RM.due, n = due.length, now = Date.now()
   if (n) {
     const r = due[0], p = pageById(r.pageId)
-    ui.remindBanner.replaceChildren(...[h('span', null, '🔔'),
+    ui.remindBanner.replaceChildren(...[h('span', null, svgIcon('bell')),
       h('span', { class: 'grow' }, h('b', null, dateLabel(r.iso)), ` · ${(p && p.title) || '제목 없음'}` + (r.text ? ` — ${r.text}` : '') + (n > 1 ? ` (외 ${n - 1}개)` : '')),
       h('button', { onclick: () => gotoReminder(r) }, '열기'),
       n > 1 && h('button', { onclick: (e) => openReminderList(e.currentTarget) }, '모두 보기'),

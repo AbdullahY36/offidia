@@ -157,7 +157,7 @@ function syncOwner(blocks, i) {
 function syncRender(el, b, edit) {
   const where = syncFind(S.doc, b.sync), n = where.length
   el.append(h('div', { class: 'body sync-bar' },
-    h('span', { class: 'sync-tag' }, `🔄 동기화 블록 · ${b.orig ? '원본' : '사본'}${n > 1 ? ` · ${n}곳에서 함께 바뀜` : ''}`),
+    h('span', { class: 'sync-tag' }, ico(`🔄 동기화 블록 · ${b.orig ? '원본' : '사본'}${n > 1 ? ` · ${n}곳에서 함께 바뀜` : ''}`)),
     h('button', { title: '복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다', onclick: () => syncCopy(b) }, '복사해서 동기화'),
     !b.orig && h('button', { onclick: () => syncGoTo(where.find((x) => x.head.orig)) }, '원본으로 이동'),
     n > 1 && h('button', { onclick: (e) => openMenu(e.currentTarget.getBoundingClientRect(), where.map((x) => ({ icon: pageIcon(x.page),

@@ -1,7 +1,7 @@
 // ---- 차트 보기 ------------------------------------------------------------------------
 // 외부 라이브러리 없이 SVG로 그린다. 색: 묶음/조각은 "자동"일 때 옵션 색(알약과 같은 색)을, 옵션 색이 없으면
 // 차트 팔레트(--ch-1…8, 색각 이상 구분 검증된 순서)를 순서대로 쓴다. 8개를 넘는 계열은 "기타"로 접는다(색을 돌려 쓰지 않는다).
-const CHART_KINDS = { bar: { label: '세로 막대', icon: '▮' }, hbar: { label: '가로 막대', icon: '▬' }, line: { label: '선', icon: '⟋' }, donut: { label: '도넛', icon: '◔' } }
+const CHART_KINDS = { bar: { label: '세로 막대', icon: 'chart-column' }, hbar: { label: '가로 막대', icon: 'chart-bar' }, line: { label: '선', icon: 'chart-line' }, donut: { label: '도넛', icon: 'chart-pie' } }
 const CHART_AGGS = { sum: '합계', avg: '평균', min: '최소', max: '최대' }
 const CHART_UNITS = { day: '일', week: '주', month: '월', year: '년' }
 const CHART_SORTS = { default: '기본 순서', value_desc: '값 내림차순', value_asc: '값 오름차순', name_asc: '이름 오름차순', name_desc: '이름 내림차순' }
@@ -377,7 +377,7 @@ function chartView(dbp, view, rows, edit) {
   const c = chartCfg(dbp, view), d = chartData(dbp, rows, c)
   body.append(h('div', { class: 'ch-head' },
     h('span', { class: 'ch-title' }, `${d.xName}별 ${d.yLabel}`, d.gName ? h('span', { class: 'faint' }, ` · 묶음: ${d.gName}`) : null),
-    edit && h('button', { class: 'ch-set', type: 'button', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, '⚙ 차트 설정')))
+    edit && h('button', { class: 'ch-set', type: 'button', onclick: (e) => openViewSettings(dbp.id, view.id, e.currentTarget) }, ico('⚙ 차트 설정'))))
   if (!d.cats.length) { body.append(h('div', { class: 'db-empty' }, rows.length ? '표시할 값이 없습니다. ⋯ 보기 설정에서 축을 확인하세요.' : '행이 없습니다')); return body }
   const plot = h('div', { class: 'ch-plot k-' + c.kind })
   const H = CHART_HEIGHTS[c.height][1]
@@ -398,7 +398,7 @@ function chartSettings(box, dbp, view, dbId, viewId) {
   const set = (patch) => popCommit(() => { const d = dbPageOf(dbId), v = viewOf(dbId, viewId); if (v) v.chart = { ...chartCfg(d, v), ...patch } })
   const xp = propById(dbp, c.x)
   box.append(h('div', { class: 'sec' }, '차트 종류'),
-    h('div', { class: 'layouts' }, Object.entries(CHART_KINDS).map(([k, x]) => h('button', { class: 'lay' + (k === c.kind ? ' on' : ''), type: 'button', dataset: { kind: k }, onmousedown: (e) => e.preventDefault(), onclick: () => set({ kind: k }) }, h('span', null, x.icon), x.label))),
+    h('div', { class: 'layouts' }, Object.entries(CHART_KINDS).map(([k, x]) => h('button', { class: 'lay' + (k === c.kind ? ' on' : ''), type: 'button', dataset: { kind: k }, onmousedown: (e) => e.preventDefault(), onclick: () => set({ kind: k }) }, h('span', null, svgIcon(x.icon)), x.label))),
     h('div', { class: 'sec' }, '데이터'),
     setRow(c.kind === 'donut' ? '조각 기준' : 'X축', popSel(propPairs(props.filter((p) => p.type !== 'button')), c.x, (x) => set({ x }))))
   if (opKind(xp) === 'date') box.append(setRow('날짜 단위', popSel(Object.entries(CHART_UNITS), c.xUnit, (xUnit) => set({ xUnit }))))

@@ -4,7 +4,7 @@
 //  - 양식:     view.form = { title, desc, fields: [{ prop, label?, desc?, required? }] }
 //  - 타임라인: view.date(시작 날짜 속성) · view.group(그룹, 선택) · view.timeline = { end, unit, cols: [속성 id], table }
 //  보기 상태(양식의 구성/작성 모드와 입력 중인 값, 타임라인 스크롤 위치)는 문서에 넣지 않는다.
-Object.assign(VIEW_TYPES, { chart: { label: '차트', icon: '◔' }, form: { label: '양식', icon: '✎' }, timeline: { label: '타임라인', icon: '▤' } })
+Object.assign(VIEW_TYPES, { chart: { label: '차트', icon: 'chart-column' }, form: { label: '양식', icon: 'clipboard-list' }, timeline: { label: '타임라인', icon: 'chart-gantt' } })
 /** 슬래시 메뉴로 새 DB를 만들 때 보기 종류별로 같이 만드는 속성 */
 const DB_SEED_PROPS = {
   chart: () => [{ id: uid('c'), name: '상태', type: 'status', options: statusDefault() }],
@@ -134,5 +134,5 @@ function setToggle(label, on, onchange) {
   ck.addEventListener('change', () => onchange(ck.checked))
   return h('label', { class: 'row xtog' }, ck, label)
 }
-const propPairs = (props) => props.map((p) => [p.id, `${(DB_TYPES[p.type] || {}).icon || '·'}  ${p.name}`])
+const propPairs = (props) => props.map((p) => [p.id, p.name, (DB_TYPES[p.type] || {}).icon])
 

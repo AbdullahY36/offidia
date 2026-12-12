@@ -11,6 +11,7 @@ function toggleExpand(id) {
   renderTree()
 }
 function renderTree() {
+  const mo = moTreeBefore() // 움직임: 줄들의 이전 자리
   ui.tree.textContent = ''
   const dbIds = new Set(S.doc.pages.filter((p) => p.db).map((p) => p.id))
   const cur = curPage(), curDb = cur && dbIds.has(cur.parent) ? cur.parent : null
@@ -27,18 +28,19 @@ function renderTree() {
       const has = kids.has(p.id), open = S.expanded.has(p.id)
       ui.tree.append(h('div', { class: 'tnode' + (p.id === S.pageId || p.id === curDb ? ' on' : ''), style: `--d:${depth}`, dataset: { id: p.id },
         onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
-        h('span', { class: 'tw', onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id) } }, has ? (open ? '▼' : '▶') : ''),
+        h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id) } }, has ? svgIcon('chevron-right') : ''),
         h('span', { class: 'ti' }, pageIcon(p)),
         h('span', { class: 'tt' }, p.title || '제목 없음'),
         h('span', { class: 'ta' },
-          h('button', { title: '하위 페이지 추가', onclick: (e) => { e.stopPropagation(); addPage(p.id) } }, '＋'),
-          h('button', { title: '페이지 메뉴', onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, '⋯'))))
+          h('button', { title: '하위 페이지 추가', onclick: (e) => { e.stopPropagation(); addPage(p.id) } }, svgIcon('plus')),
+          h('button', { title: '페이지 메뉴', onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
       if (has && open) walk(p.id, depth + 1)
     }
   }
   walk('', 0)
   renderSideTop()
   markReminderTree()
+  moTreeAfter(mo)
 }
 const pageIcon = (p) => iconNode(p.icon || (p.db ? '🗂️' : '📄'))
 function renderCrumbs() {

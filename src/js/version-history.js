@@ -204,7 +204,7 @@ function openHistory(pageId = S.pageId) {
     listEl.textContent = ''
     listEl.append(
       h('button', { class: 'xb primary', style: 'width:100%;margin-bottom:8px', disabled: !edit(), title: edit() ? 'Ctrl+Alt+S' : '편집 모드에서만 할 수 있습니다',
-        onclick: () => { const s = saveVersionNow(p.id); if (s) sel = s.id; paint() } }, '📌 지금 버전 저장'),
+        onclick: () => { const s = saveVersionNow(p.id); if (s) sel = s.id; paint() } }, ico('📌 지금 버전 저장')),
       item(null, '현재', '지금 페이지의 모습'),
       ...mine.map((s) => item(s.id, fmtWhen(s.at), `${HIST_KINDS[s.kind] || HIST_KINDS.auto} · 블록 ${s.blocks.length}개`)))
     if (!mine.length) listEl.append(h('div', { class: 'xp-empty' }, '저장된 버전이 없습니다. 편집을 이어가면 10분마다, 그리고 페이지를 떠날 때 자동으로 쌓입니다.'))

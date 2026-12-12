@@ -68,7 +68,7 @@ const errs = []
   // --- favorites
   await page.click('.fav-btn')
   ok((await doc()).pages.find((p) => p.id === 'p-start').fav === 1, 'fav set on start')
-  ok(await ev(() => document.querySelector('.fav-btn').textContent) === '★', 'star filled')
+  ok(await ev(() => document.querySelector('.fav-btn').classList.contains('on') && !!document.querySelector('.fav-btn svg')), 'star filled')
   await ev(() => location.hash = '#p/p-demo'); await page.waitForTimeout(100)
   await page.click('.topbar .tb-btn[title="더 보기"]')
   await page.click('.menu .item:has-text("즐겨찾기에 추가")')

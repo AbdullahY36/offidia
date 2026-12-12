@@ -11,7 +11,7 @@ function listView(dbp, view, rows, edit) {
   }
   const grouped = groupedBody(dbp, view, rows, edit, body, mkRow, { drag: true })
   if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
-  if (edit && !groupHasAdd(body, grouped)) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, '+ 새로 만들기'))
+  if (edit && !groupHasAdd(body, grouped)) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico('+ 새로 만들기')))
   return body
 }
 function firstImage(row) {
@@ -33,7 +33,7 @@ function galleryView(dbp, view, rows, edit) {
     return c
   }
   const grouped = groupedBody(dbp, view, rows, edit, body, mkRow, { drag: true, itemsClass: 'db-gallery' })
-  if (edit) { if (!groupHasAdd(body, grouped)) body.append(h('div', { class: 'db-gcard add', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, '+ 새로 만들기')) }
+  if (edit) { if (!groupHasAdd(body, grouped)) body.append(h('div', { class: 'db-gcard add', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico('+ 새로 만들기'))) }
   else if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
   return body
 }

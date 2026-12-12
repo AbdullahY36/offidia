@@ -57,7 +57,7 @@ const doc = {
   ok(await rowCount() === 5, 'flat filter n>0 → 5 rows: ' + await rowCount())
   // 필터 UI
   await page.click('.db-filter')
-  await page.click('.dbpop .pb:has-text("+ 필터 그룹 추가")')
+  await page.click('.dbpop .pb:has-text("필터 그룹 추가")')
   let v = await view('v1')
   ok(v.filters.length === 2 && v.filters[1].group === 'or' && v.filters[1].items.length === 1, 'group added ' + JSON.stringify(v.filters))
   // 그룹 안 조건: 속성=메모, 값 apple
@@ -67,7 +67,7 @@ const doc = {
   await g.locator('.fcond .fv').fill('apple'); await g.locator('.fcond .fv').press('Enter')
   await page.waitForTimeout(50)
   ok(await rowCount() === 2, 'n>0 AND (memo is apple) → 2: ' + await rowCount())
-  await page.locator('.dbpop .fgrp').first().locator('.pb:has-text("+ 필터 추가")').click()
+  await page.locator('.dbpop .fgrp').first().locator('.pb:has-text("필터 추가")').click()
   const g2 = page.locator('.dbpop .fgrp').first().locator('.fnode').nth(1)
   await g2.locator('.fcond select').first().selectOption('c-st')
   await g2.locator('.fcond select').nth(2).selectOption('s3')
@@ -84,10 +84,10 @@ const doc = {
   ok(await rowCount() === 5, 'n>0 OR (apple OR 완료) → 5: ' + await rowCount())
   await page.screenshot({ path: H.tmp('f1.png') })
   // 중첩 3단: 그룹 안에 그룹 추가
-  await page.locator('.dbpop .fgrp').first().locator('.pb:has-text("+ 필터 그룹 추가")').click()
+  await page.locator('.dbpop .fgrp').first().locator('.pb:has-text("필터 그룹 추가")').click()
   v = await view('v1')
   ok(v.filters[1].items.length === 3 && v.filters[1].items[2].items, 'nested depth 3')
-  ok(await page.locator('.dbpop .fgrp .fgrp .pb:has-text("+ 필터 그룹 추가")').count() === 0, 'no deeper group button')
+  ok(await page.locator('.dbpop .fgrp .fgrp .pb:has-text("필터 그룹 추가")').count() === 0, 'no deeper group button')
   ok(await rowCount() === 5, 'incomplete cond ignored: ' + await rowCount())
   // 풀기
   await page.locator('.dbpop .fgrp .fgrp').locator('xpath=..').locator(':scope > .pb:has-text("풀기")').click()

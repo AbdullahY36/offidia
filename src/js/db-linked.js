@@ -79,7 +79,7 @@ function tagDbRoot(root, opts, view) {
 }
 function linkedTitle(dbp) {
   return h('a', { class: 'db-title db-linked-title', href: '#p/' + dbp.id, title: '원본 데이터베이스로 이동 — 이 블록은 링크된 보기입니다(행과 속성은 원본과 같고, 필터·정렬·보기는 따로)' },
-    h('span', { class: 'lk' }, '↗'), dbp.title || '제목 없음')
+    h('span', { class: 'lk' }, svgIcon('arrow-up-right')), dbp.title || '제목 없음')
 }
 /** 슬래시 "링크된 데이터베이스 보기": 기존 DB를 골라 이 자리에 자체 보기 묶음으로 보여 준다. */
 function linkedFromSlash(b, el, empty) {

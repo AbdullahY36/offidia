@@ -107,7 +107,7 @@ function buttonRender(el, b, edit) {
   const body = h('div', { class: 'body' },
     h('button', { class: 'ubtn', title: (b.actions || []).map((a, i) => `${i + 1}. ${BTN_ACTIONS[a.type].label}`).join('\n') || null, onclick: () => runButton(b.id) },
       b.icon ? h('span', null, b.icon) : null, h('span', null, b.label || '새 버튼')))
-  if (edit) body.append(h('button', { class: 'ubtn-cfg', title: '버튼 설정', onclick: () => openButtonConfig(b.id) }, '⚙'))
+  if (edit) body.append(h('button', { class: 'ubtn-cfg', title: '버튼 설정', onclick: () => openButtonConfig(b.id) }, svgIcon('settings')))
   if (edit && b.editing != null) body.append(h('span', { class: 'ubtn-tpl' }, `${b.editing + 1}단계의 템플릿 편집 중 — 아래 블록들이 버튼을 누를 때 삽입됩니다`,
     h('button', { onclick: () => commit(() => tplFinish(curPage(), b)) }, '완료')))
   el.append(body)
@@ -242,9 +242,9 @@ function openButtonConfig(id) {
       h('div', { class: 'hd' }, h('span', { class: 'no' }, String(i + 1)),
         sel(a.type, types, (v) => { draft.actions[i] = BTN_ACTIONS[v].make(); paint() }),
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'mini', title: '위로', onclick: () => move(-1) }, '↑'),
-        h('button', { class: 'mini', title: '아래로', onclick: () => move(1) }, '↓'),
-        h('button', { class: 'mini', title: '단계 삭제', onclick: () => { draft.actions.splice(i, 1); paint() } }, '✕')),
+        h('button', { class: 'mini', title: '위로', onclick: () => move(-1) }, svgIcon('arrow-up')),
+        h('button', { class: 'mini', title: '아래로', onclick: () => move(1) }, svgIcon('arrow-down')),
+        h('button', { class: 'mini', title: '단계 삭제', onclick: () => { draft.actions.splice(i, 1); paint() } }, svgIcon('x'))),
       args)
   }
   const paint = () => {

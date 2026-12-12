@@ -32,24 +32,24 @@ function renderSideTop() {
     if (f[key]) delete f[key]; else f[key] = true
     lsSet(SIDE_FOLD_KEY, Object.keys(f).length ? f : null)
     renderSideTop()
-  } }, text, h('span', { class: 'fold' }, fold[key] ? '▶' : '▼'))
+  } }, text, h('span', { class: 'fold' + (fold[key] ? ' shut' : '') }, svgIcon('chevron-down')))
   const cur = curPage()
   const node = (p, depth, top) => {
     const kids = p.db ? [] : childPages(p.id) // 데이터베이스의 행은 데이터베이스 안에서 보인다
     const has = top !== null && kids.length > 0, open = has && favOpen.has(p.id)
     out.push(h('div', { class: 'tnode' + (p.id === S.pageId ? ' on' : ''), style: `--d:${depth}`, dataset: top ? { id: p.id, fav: '1' } : { id: p.id },
       onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
-      h('span', { class: 'tw', onclick: (e) => {
+      h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => {
         if (!has) return
         e.stopPropagation()
         if (favOpen.has(p.id)) favOpen.delete(p.id); else favOpen.add(p.id)
         lsSet(favOpenKey(), favOpen.size ? [...favOpen] : null)
         renderSideTop()
-      } }, has ? (open ? '▼' : '▶') : ''),
+      } }, has ? svgIcon('chevron-right') : ''),
       h('span', { class: 'ti' }, pageIcon(p)),
       h('span', { class: 'tt' }, p.title || '제목 없음'),
       h('span', { class: 'ta' },
-        h('button', { title: '페이지 메뉴', onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, '⋯'))))
+        h('button', { title: '페이지 메뉴', onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
     if (open && depth < 12) for (const k of kids) node(k, depth + 1, false)
   }
   const favs = favPages()
@@ -68,7 +68,6 @@ function renderSideTop() {
   ui.sideTop.scrollTop = top
   if (ui.favBtn) {
     const on = isFav(cur)
-    ui.favBtn.textContent = on ? '★' : '☆'
     ui.favBtn.classList.toggle('on', on)
     ui.favBtn.title = on ? '즐겨찾기에서 제거' : '즐겨찾기에 추가'
   }

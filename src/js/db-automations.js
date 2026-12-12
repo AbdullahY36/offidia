@@ -91,7 +91,7 @@ function autoRun(dbp, row, match) {
 function autoBarButton(dbp, edit) {
   if (!edit || dbLocked(dbp.id)) return null
   const n = autoList(dbp).filter((a) => !a.off).length
-  return h('button', { class: 'db-auto' + (n ? ' on' : ''), title: '자동화', onclick: (e) => openAutomations(dbp.id, e.currentTarget) }, '⚡' + (n ? ' ' + n : ''))
+  return h('button', { class: 'db-auto' + (n ? ' on' : ''), title: '자동화', onclick: (e) => openAutomations(dbp.id, e.currentTarget) }, svgIcon('zap'), n ? ' ' + n : null)
 }
 const autoPropName = (dbp, id) => { const p = propById(dbp, id); return p ? p.name : '(없는 속성)' }
 function autoValueText(dbp, x) {
@@ -122,7 +122,7 @@ function openAutomations(dbId, anchor) {
     const dbp = dbPageOf(dbId)
     if (!dbp) return null
     const list = autoList(dbp)
-    const box = h('div', { class: 'auto-pop' }, h('div', { class: 'sec' }, '⚡ 자동화'))
+    const box = h('div', { class: 'auto-pop' }, h('div', { class: 'sec' }, ico('⚡ 자동화')))
     if (!list.length) box.append(h('div', { class: 'auto-empty' }, '행이 추가되거나 속성이 바뀌면 다른 속성 값을 자동으로 바꿉니다.'))
     for (const a of list) {
       const ck = h('input', { type: 'checkbox', title: a.off ? '꺼짐' : '켜짐' })
@@ -170,7 +170,7 @@ function openAutoEdit(dbId, autoId, anchor) {
     if (t.type === 'edit') {
       const tp = propById(dbp, t.prop)
       box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '속성'),
-        popSel(trigProps.map((p) => [p.id, `${DB_TYPES[p.type].icon} ${p.name}`]), t.prop, (v) => up((x) => { x.trigger = { type: 'edit', prop: v } }))))
+        popSel(trigProps.map((p) => [p.id, p.name, DB_TYPES[p.type].icon]), t.prop, (v) => up((x) => { x.trigger = { type: 'edit', prop: v } }))))
       if (tp && (tp.type === 'select' || tp.type === 'status' || tp.type === 'checkbox')) {
         const pairs = tp.type === 'checkbox' ? [['', '아무 값'], ['1', '체크됨'], ['0', '체크 해제됨']] : [['', '아무 값'], ...(tp.options || []).map((o) => [o.id, o.name || '(이름 없음)'])]
         const cur = t.to === undefined ? '' : tp.type === 'checkbox' ? (t.to ? '1' : '0') : t.to
@@ -185,7 +185,7 @@ function openAutoEdit(dbId, autoId, anchor) {
       const p = propById(dbp, x.prop)
       const setAct = (fn) => up((y) => { const act = y.actions[i]; if (act) fn(act, y) })
       box.append(h('div', { class: 'row auto-act' },
-        popSel(actProps.map((q) => [q.id, `${DB_TYPES[q.type].icon} ${q.name}`]), x.prop, (v) => up((y) => { y.actions[i] = autoDefaultAction(propById(dbPageOf(dbId), v)) })),
+        popSel(actProps.map((q) => [q.id, q.name, DB_TYPES[q.type].icon]), x.prop, (v) => up((y) => { y.actions[i] = autoDefaultAction(propById(dbPageOf(dbId), v)) })),
         h('span', { class: 'auto-eq' }, '='),
         p ? autoValueInput(p, x, setAct) : null,
         popBtn('✕', () => up((y) => { if (y.actions.length > 1) y.actions.splice(i, 1) }), 'icon')))

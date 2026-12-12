@@ -9,7 +9,7 @@ const { ok, mkDoc, boot } = require('./lib/db-env')
   const D0 = '2026-12-01/2026-12-03 2026-12-04/2026-12-05 2026-12-07 2026-12-08/2026-12-09 2026-12-10'
   // 켜기 (UI)
   await page.click('.db-more'); await page.waitForTimeout(80)
-  ok(await page.locator('.dbpop .hier-dep').textContent() === '⇢ 종속성: 꺼짐', 'settings row shows off')
+  ok(await page.locator('.dbpop .hier-dep').textContent() === '종속성: 꺼짐', 'settings row shows off')
   await page.click('.dbpop .hier-dep'); await page.waitForTimeout(80)
   await page.click('.dbpop .hier-on'); await page.waitForTimeout(200)
   let db = await T.db()

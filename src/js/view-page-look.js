@@ -129,10 +129,10 @@ function applyPageLook(p, edit) {
   const tools = ui.page.querySelector('.page-tools')
   if (tools) {
     if (S.mode === 'edit' && !edit) tools.style.visibility = 'hidden' // 잠김
-    else if (!p.cover) tools.append(h('button', { onclick: () => commit(() => { p.cover = randomCover() }) }, '🖼 커버 추가'))
+    else if (!p.cover) tools.append(h('button', { onclick: () => commit(() => { p.cover = randomCover() }) }, ico('🖼 커버 추가')))
   }
   ui.lockBadge.hidden = !p.locked
-  ui.lockBadge.textContent = p.db ? '🔒 데이터베이스 잠김' : '🔒 잠김'
+  ui.lockBadge.replaceChildren(...withIcon('lock', p.db ? '데이터베이스 잠김' : '잠김'))
 }
 
 // 커버

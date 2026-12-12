@@ -63,6 +63,8 @@ const { open, check, fails } = require('./lib/blocks-env')
       await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down()
       await page.mouse.move(g.x + 20, g.y + 20, { steps: 3 }); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up()
       await page.waitForTimeout(60)
+      // 움직임을 켜고 돌리면(OFFIDIA_MOTION=full) 놓은 뒤 블록이 새 자리로 미끄러진다. 다음 자리를 재기 전에 끝나기를 기다린다.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))))
     }
     let ab = await (await page.$('.blk[data-id="a"]')).boundingBox()
     await dragTo('.blk[data-id="c"]', ab.x + ab.width - 10, ab.y + ab.height / 2)

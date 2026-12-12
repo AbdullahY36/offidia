@@ -27,7 +27,7 @@ function customEmojiGrid(list, pick, { add = false } = {}) {
   const edit = S.mode === 'edit'
   const grid = h('div', { class: 'emoji-grid ep-custom' }, list.map((e) => h('button', { title: `:${e.name}:`, dataset: { emoji: e.name }, onclick: () => pick(e.src),
     oncontextmenu: edit ? (ev) => { ev.preventDefault(); customEmojiMenu(e.name, ev.currentTarget.getBoundingClientRect()) } : null }, iconNode(e.src))))
-  if (add && edit) grid.append(h('button', { class: 'ep-add', title: '사용자 이모지 추가 (그림을 올리고 이름 붙이기)', onclick: (ev) => addCustomEmoji(ev.currentTarget.getBoundingClientRect()) }, '+'))
+  if (add && edit) grid.append(h('button', { class: 'ep-add', title: '사용자 이모지 추가 (그림을 올리고 이름 붙이기)', onclick: (ev) => addCustomEmoji(ev.currentTarget.getBoundingClientRect()) }, svgIcon('plus')))
   return grid
 }
 function addCustomEmoji(rect) {

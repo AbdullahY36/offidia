@@ -163,7 +163,7 @@ function showConflict() {
   const msg = c.kind === 'invalid'
     ? `${name}의 문서 블록을 읽을 수 없습니다. 다른 프로그램이 고치는 중이거나 JSON이 깨졌습니다. 파일이 바로잡히면 자동으로 다시 불러오며, 그동안 저장은 멈춥니다.`
     : `${name}이(가) 다른 곳에서 바뀌었는데, 여기에도 아직 저장되지 않은 변경이 있습니다.`
-  ui.banner.replaceChildren(...[h('span', null, '⚠️'), h('span', { class: 'grow' }, msg),
+  ui.banner.replaceChildren(...[h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' }, msg),
     c.kind === 'both' && h('button', { onclick: () => resolveConflict('disk') }, '파일 내용 불러오기'),
     h('button', { class: 'primary', onclick: () => resolveConflict('mine') }, '내 버전으로 덮어쓰기')].filter(Boolean))
   ui.banner.hidden = false

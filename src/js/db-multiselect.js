@@ -153,7 +153,7 @@ function openBulkValue(propId, rect) {
       for (const o of p.options || []) {
         const n = rows.filter((r) => has(r, o.id)).length
         list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => apply((row, q) => put(row, q, o.id, multi && n === rows.length), multi) },
-          pill(o, p.type === 'status'), n === rows.length ? h('span', { class: 'ck' }, '✓') : n ? h('span', { class: 'ck faint' }, '–') : null))
+          pill(o, p.type === 'status'), n === rows.length ? h('span', { class: 'ck' }, svgIcon('check')) : n ? h('span', { class: 'ck faint' }, '–') : null))
       }
       box.append(list, textInput('새 옵션 이름을 입력하고 Enter', (name) => { if (name.trim()) apply((row, q) => put(row, q, optionByName(q, name, true).id, false), multi) }))
     } else if (p.type === 'checkbox') {

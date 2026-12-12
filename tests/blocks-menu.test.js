@@ -159,7 +159,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   await page.waitForTimeout(50)
   ok(await page.locator('.cm-pop .cm-text').count() === 1, 'badge opens thread')
   // 해결
-  await page.locator('.cm-pop >> text=✓ 해결').click()
+  await page.locator('.cm-pop button:has-text("해결")').click()
   await page.waitForTimeout(100)
   A = await pg('pA')
   ok(!!A.comments[0].resolved && await page.locator('.cm-badge').count() === 0 && await page.locator('.cm-pop').count() === 0, 'resolved hides badge and closes pop')
@@ -237,7 +237,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   await page.locator('.cm-panel .cm-tab').nth(1).click()
   await page.waitForTimeout(50)
   ok((await page.locator('.cm-panel .cm-where').innerText()).includes('last one'), 'resolved thread listed with location')
-  await page.locator('.cm-panel >> text=↺ 다시 열기').click()
+  await page.locator('.cm-panel button:has-text("다시 열기")').click()
   await page.waitForTimeout(100)
   A = await pg('pA')
   ok(!A.comments.find((t) => t.block === 'b7').resolved && await page.locator('.blk[data-id="b7"] .cm-badge').count() === 1, 'reopen from panel')
@@ -253,7 +253,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-doc', title: 'T'
   // 인라인 해결 → 밑줄 숨김
   await page.locator('.blk[data-id="b1"] span[data-comment]').first().click()
   await page.waitForTimeout(80)
-  await page.locator('.cm-pop >> text=✓ 해결').click()
+  await page.locator('.cm-pop button:has-text("해결")').click()
   await page.waitForTimeout(100)
   A = await pg('pA')
   ok(/data-resolved/.test(A.blocks[0].html), 'inline resolve marks data-resolved', A.blocks[0].html)

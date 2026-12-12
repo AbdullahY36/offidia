@@ -175,7 +175,7 @@ function renderTrashView(p) {
   const entry = trashEntryOf(p.id), edit = S.mode === 'edit'
   const root = entry.pages[0]
   ui.page.classList.remove('db-page')
-  ui.page.append(h('div', { class: 'x-banner' }, h('span', null, '🗑'),
+  ui.page.append(h('div', { class: 'x-banner' }, h('span', null, svgIcon('trash-2')),
     h('span', { class: 'grow' }, `이 페이지는 휴지통에 있습니다 (삭제: ${fmtWhen(entry.at)}).` + (root !== p ? ` 상위 페이지 “${titleOf(root)}”와 함께 삭제되었습니다.` : '') + (edit ? '' : ' 편집 모드에서 복원하거나 영구 삭제할 수 있습니다.')),
     edit && h('button', { class: 'primary', onclick: () => restoreTrash([entry.id]) }, root !== p ? '함께 복원' : '복원'),
     edit && h('button', { class: 'danger', onclick: async () => { if (await confirmPurge([entry])) purgeTrash([entry.id]) } }, '영구 삭제'),
@@ -184,7 +184,7 @@ function renderTrashView(p) {
   ui.page.append(h('h1', { class: 'page-title', 'data-ph': '제목 없음' }, p.title))
   if (p.db) {
     const rows = entry.pages.filter((q) => q.parent === p.id && !q.tpl)
-    ui.page.append(h('div', { class: 'db-missing' }, `🗂️ 데이터베이스 — 행 ${rows.length}개가 함께 휴지통에 있습니다. 복원하면 다시 보기로 보입니다.`),
+    ui.page.append(h('div', { class: 'db-missing' }, ...withIcon('database', `데이터베이스 — 행 ${rows.length}개가 함께 휴지통에 있습니다. 복원하면 다시 보기로 보입니다.`)),
       h('div', { class: 'blocks' }, rows.map((r) => h('div', { class: 'blk', dataset: { type: 'page' } },
         h('div', { class: 'body' }, h('a', { class: 'plink', href: '#p/' + r.id }, h('span', null, pageIcon(r)), h('span', null, titleOf(r))))))))
   } else ui.page.append(roBlocks(p.blocks))

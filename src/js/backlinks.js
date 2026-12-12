@@ -21,7 +21,7 @@ function renderBacklinks(p) {
       if (BL_OPEN.has(p.id)) BL_OPEN.delete(p.id); else BL_OPEN.add(p.id)
       const nb = renderBacklinks(p)
       if (nb) box.replaceWith(nb)
-    } }, h('span', { class: 'bl-ic' }, '↙'), `백링크 ${list.length}개`, fixed ? null : h('span', { class: 'bl-tw' }, open ? '▾' : '▸')))
+    } }, h('span', { class: 'bl-ic' }, svgIcon('arrow-down-left')), `백링크 ${list.length}개`, fixed ? null : h('span', { class: 'bl-tw' }, svgIcon(open ? 'chevron-down' : 'chevron-right'))))
   if (open) {
     box.append(h('div', { class: 'bl-list' }, list.map((q) => h('a', { class: 'bl', href: '#p/' + q.id },
       h('span', { class: 'bl-i' }, pageIcon(q)), h('span', { class: 'bl-t' }, q.title || '제목 없음'),

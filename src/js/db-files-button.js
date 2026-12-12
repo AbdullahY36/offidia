@@ -34,9 +34,9 @@ const firstFileImage = (row, p) => { const f = fileList(row, p).find(isImageFile
 function fileChip(f) {
   const href = fileHref(f), img = isImageFile(f) && href
   const el = h('span', { class: 'db-file' + (img ? ' img' : ''), role: 'button', title: f.name, onclick: (e) => { if (S.mode !== 'edit') { e.stopPropagation(); openFile(f) } } },
-    img ? h('img', { src: href, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : ['📎 ', f.name])
+    img ? h('img', { src: href, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : [svgIcon('paperclip'), ' ', f.name])
   // 불러올 수 없는 이미지(끊긴 링크)는 이름표로
-  if (img) el.firstChild.addEventListener('error', () => { el.classList.remove('img'); el.replaceChildren('🖼 ', f.name) })
+  if (img) el.firstChild.addEventListener('error', () => { el.classList.remove('img'); el.replaceChildren(svgIcon('image'), ' ', f.name) })
   return el
 }
 function showImage(src, name) {

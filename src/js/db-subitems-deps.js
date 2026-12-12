@@ -157,7 +157,7 @@ function subSeq(dbp, view, rows, ghostOk, o = {}) {
 }
 /** subSeq의 한 항목을 그린다: 행(mk로 만든 요소에 들여쓰기·▸ 토글을 끼운다) 또는 "+ 새 하위 항목" 줄 */
 function subEl(dbp, view, s, mk, edit) {
-  if (s.add) return h('div', { class: 'db-sub-add', style: `--sd:${s.depth}`, dataset: { sub: s.add }, onclick: () => subAddChild(dbp.id, view.id, s.add) }, '+ 새 하위 항목')
+  if (s.add) return h('div', { class: 'db-sub-add', style: `--sd:${s.depth}`, dataset: { sub: s.add }, onclick: () => subAddChild(dbp.id, view.id, s.add) }, ico('+ 새 하위 항목'))
   const el = mk(s.r)
   if (view.type === 'list') { const m = hierMarks(s.r), lt = m && el.querySelector('.lt'); if (lt) lt.append(m) }
   if (s.plain) return el
@@ -165,7 +165,7 @@ function subEl(dbp, view, s, mk, edit) {
   if (s.ghost) { el.classList.add('sub-ghost'); if (!el.title) el.title = '조건에 맞지 않지만, 맞는 하위 항목이 있어 보여 줍니다' }
   const tg = s.kids || (edit && s.canAdd)
     ? h('button', { class: 'db-sub-tg' + (s.kids ? '' : ' none'), type: 'button', title: s.open ? '하위 항목 접기' : s.kids ? `하위 항목 ${s.kids}개 펼치기` : '하위 항목 추가', 'aria-expanded': String(!!s.open),
-      onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); e.preventDefault(); subToggle(dbp.id, view.id, s.r.id) } }, s.open ? '▾' : '▸')
+      onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); e.preventDefault(); subToggle(dbp.id, view.id, s.r.id) } }, svgIcon(s.open ? 'chevron-down' : 'chevron-right'))
     : h('span', { class: 'db-sub-tg' })
   const host = view.type === 'list' ? el : el.querySelector('.db-td.title, .tl-c.title')
   if (host) host.prepend(h('span', { class: 'db-sub-ind', style: `width:${s.depth * SUB_INDENT}px` }), tg)
@@ -303,7 +303,7 @@ function hierMarks(row) {
   const dbp = row && row.parent ? dbPageOf(row.parent) : null
   if (!dbp || !isObj(dbp.db.deps)) return null
   const bl = depBlockers(dbp, row)
-  return bl.length ? h('span', { class: 'db-blocked', title: '차단됨 — 끝나지 않은 선행 항목: ' + bl.map((r) => r.title || '제목 없음').join(', ') }, '⛔') : null
+  return bl.length ? h('span', { class: 'db-blocked', title: '차단됨 — 끝나지 않은 선행 항목: ' + bl.map((r) => r.title || '제목 없음').join(', ') }, svgIcon('ban')) : null
 }
 /** 보드·갤러리 카드의 하위 항목 배지: "↳ 완료/전체"와 진행 막대(완료를 읽을 속성이 없으면 개수만) */
 function hierBadge(dbp, r, el) {
@@ -318,15 +318,15 @@ function hierRowPanel(box, row, dbp, edit) {
   if (row.tpl || (!isObj(dbp.db.subitems) && !isObj(dbp.db.deps))) return
   const pm = pageMap(), t = subTree(dbp)
   const chip = (r, mark) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: '이 행 열기', onclick: (e) => relChipClick(e, r.id) }, mark || '', r.icon ? iconNode(r.icon) : '📄', ' ', r.title || '제목 없음')
-  const line = (cls, icon, name, kids) => h('div', { class: 'db-prop db-hier ' + cls }, h('div', { class: 'k' }, h('span', { class: 'pi' }, icon), h('span', { class: 'pn' }, name)), h('div', { class: 'v' }, [kids].flat(3)))
+  const line = (cls, icon, name, kids) => h('div', { class: 'db-prop db-hier ' + cls }, h('div', { class: 'k' }, h('span', { class: 'pi' }, uiIcon(icon)), h('span', { class: 'pn' }, name)), h('div', { class: 'v' }, [kids].flat(3)))
   if (t) {
     const ups = subAncestors(dbp, row.id).reverse().map((id) => pm.get(id)).filter(Boolean)
     if (ups.length) box.append(line('up', '↰', '상위 경로', ups.flatMap((r, i) => [i ? h('span', { class: 'faint' }, '›') : null, chip(r)])))
     const ks = t.kids.get(row.id) || [], dp = doneProp(dbp), done = dp ? ks.filter((k) => valDone(k, dp)).length : 0
     if (ks.length || edit) box.append(line('kids', '↳', '하위 항목 진행', [
       ks.length ? h('span', { class: 'faint sum' }, dp ? `${done}/${ks.length} 완료 (${Math.round((done / ks.length) * 100)}%)` : `${ks.length}개`) : null,
-      ks.map((k) => chip(k, dp ? h('span', { class: 'dn' }, valDone(k, dp) ? '✓ ' : '○ ') : null)),
-      edit ? h('button', { class: 'db-sub-new', type: 'button', onclick: (e) => subAddFromPage(dbp.id, row.id, e.currentTarget) }, '+ 하위 항목 추가') : null]))
+      ks.map((k) => chip(k, dp ? h('span', { class: 'dn' }, svgIcon(valDone(k, dp) ? 'circle-check' : 'circle')) : null)),
+      edit ? h('button', { class: 'db-sub-new', type: 'button', onclick: (e) => subAddFromPage(dbp.id, row.id, e.currentTarget) }, ico('+ 하위 항목 추가')) : null]))
   }
   const bl = depBlockers(dbp, row)
   if (bl.length) box.append(line('blocked', '⛔', '차단됨', [h('span', { class: 'faint' }, '끝나지 않은 선행 항목'), bl.map((r) => chip(r))]))
@@ -392,13 +392,13 @@ function hierSettingsRows(box, dbId, viewId, at) {
   const anchor = { getBoundingClientRect: () => at }, sub = subCfg(dbp), dep = depCfg(dbp)
   const lab = (pairs, k) => (pairs.find(([x]) => x === k) || ['', ''])[1]
   box.append(popBtn(`↳ 하위 항목: ${sub ? lab(SUB_MODES, subMode(dbp, view)) : '꺼짐'}`, () => openSubPop(dbId, viewId, anchor), 'hier-sub'),
-    popBtn(`⇢ 종속성: ${dep ? lab(DEP_SHIFTS, dep.shift) : '꺼짐'}`, () => openDepPop(dbId, viewId, anchor), 'hier-dep'))
+    popBtn(withIcon('route', `종속성: ${dep ? lab(DEP_SHIFTS, dep.shift) : '꺼짐'}`), () => openDepPop(dbId, viewId, anchor), 'hier-dep'))
 }
 function hierOffUI(box, dbId, kind, hint, label, pickLabel) {
   const cands = hierCandidates(dbPageOf(dbId), kind)
   let pick = ''
   box.append(h('div', { class: 'faint pad hint' }, hint))
-  if (cands.length) box.append(setRow(pickLabel, popSel([['', '새 속성 쌍 만들기'], ...cands.map((p) => [p.id, `⇄  ${p.name}`])], '', (v) => { pick = v })))
+  if (cands.length) box.append(setRow(pickLabel, popSel([['', '새 속성 쌍 만들기'], ...cands.map((p) => [p.id, p.name, 'arrow-left-right'])], '', (v) => { pick = v })))
   box.append(popBtn(label, () => { if (dbLockGuard(dbId)) return; popCommit(() => hierEnable(dbPageOf(dbId), kind, pick)) }, 'wide hier-on'))
 }
 function hierOffBtns(dbId, kind) {

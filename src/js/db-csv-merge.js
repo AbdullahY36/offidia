@@ -45,8 +45,8 @@ async function mergeCsv(dbId, text) {
     const pl = plan(), keys = keyChoices()
     const rows = head.map((name, ci) => {
       const sample = body.map((r) => str(r[ci]).trim()).find(Boolean) || ''
-      const sel = popSel([['', '— 무시 —'], ['+', '＋ 새 속성으로 만들기'], ...targets.map((p) => [p.id, `${(DB_TYPES[p.type] || {}).icon || ''}  ${p.name}`])], st.map[ci], (v) => { st.map[ci] = v; paint() })
-      return h('div', { class: 'mrow' }, h('div', { class: 'col' }, h('b', null, name.trim() || `열 ${ci + 1}`), sample ? h('small', null, sample) : null), h('span', { class: 'ar' }, '→'), sel)
+      const sel = popSel([['', '— 무시 —'], ['+', '새 속성으로 만들기', 'plus'], ...targets.map((p) => [p.id, p.name, (DB_TYPES[p.type] || {}).icon])], st.map[ci], (v) => { st.map[ci] = v; paint() })
+      return h('div', { class: 'mrow' }, h('div', { class: 'col' }, h('b', null, name.trim() || `열 ${ci + 1}`), sample ? h('small', null, sample) : null), h('span', { class: 'ar' }, svgIcon('arrow-right')), sel)
     })
     const radio = (val, label) => {
       const r = h('input', { type: 'radio', name: 'csvm-mode' })

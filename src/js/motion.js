@@ -6,13 +6,16 @@
 // · 메뉴 항목이 차례로 떠오른다(처음 열 때만. 걸러 다시 채우면 바로 보인다 — ui-menu.js fillMenu).
 // · 페이지를 옮기면 페이지가 살짝 아래에서 떠오르고, 사이드바의 지금 페이지 표시가 이전 줄에서 미끄러져 온다.
 // · 데이터베이스 보기 탭: 밑줄이 이전 탭에서 새 탭으로 간다. 할 일 · 체크박스 칸: 상자가 튀어 오른다.
-//   토글: 펼치면 안의 블록이 차례로 내려앉으며 나타나고, 표시(▶)가 돈다.
+//   토글: 표시(▶)가 돈다.
+// · 자리 옮김(FLIP): 블록 · 데이터베이스 행과 카드 · 사이드바 줄을 다시 그리면, 남은 것은 이전 자리에서 미끄러져 오고
+//   새로 생긴 것은 차례로 떠오른다(블록 추가 · 삭제 · 끌어 옮기기 · 토글 펼침 · 정렬 · 필터 · 보드 카드 옮기기 · 트리 펼침).
+// · 사이드바를 열고 닫으면 사이드바가 미끄러지고 본문은 남은 너비를 따라 이어서 움직인다(moSide). 옆 창 · 사진 확대도 닫힐 때 사본으로 사라진다.
 // · 편집 단추의 이름이 바뀌면 글자 하나씩 흐림에서 나온다. 테마를 바꾸면 누른 자리에서 원으로 번진다.
 // 다시 그리는 앱이라 움직임은 "그린 뒤 이전 자리에서 새 자리로"(FLIP) 건다: 그리기 앞뒤의 renderAll 훅과
 // document의 capture/bubble 리스너(대상의 처리기가 다시 그린 뒤 bubble에서 새 요소를 찾는다)로.
-const MO = { page: null, mode: null, peek: false, tree: null, sheet: null, sheetKey: '', scrolls: new WeakMap(), x: -1, y: -1, at: 0, tab: null, tick: null, fold: null }
+const MO = { peekShut: false, side: null, drawn: new WeakMap(), page: null, mode: null, peek: false, tree: null, sheet: null, sheetKey: '', scrolls: new WeakMap(), x: -1, y: -1, at: 0, tab: null, tick: null, fold: null }
 const MO_GONE = [ // body에서 빠질 때 사본으로 사라지는 것들
-  '.menu', '.dbpop', '.texpop', '.menu-filter', '.fmtbar', '.modal-back',
+  '.menu', '.dbpop', '.texpop', '.menu-filter', '.fmtbar', '.modal-back', '.lightbox', '.db-lightbox', '.fm-full', '.hint-tip',
 ]
 const moOn = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)
 /** 감쇠 스프링(ω, ζ)을 CSS linear() 이징과 그 시간(ms)으로. liquid-glass의 springEasing과 같은 식. */
@@ -79,7 +82,8 @@ function moSheet() {
   } catch { MO.sheet = null }
   return MO.sheet
 }
-function moGhost(el) {
+/** el의 사본을 그려 짧게 사라지게 한다. rect를 주면(흐름 안에 있던 요소) 그 자리에 고정해 그린다. */
+function moGhost(el, rect = null) {
   const sheet = moSheet()
   if (!sheet) return
   const host = document.createElement('div')
@@ -92,6 +96,7 @@ function moGhost(el) {
   const c = el.cloneNode(true)
   c.classList.remove('mo-in')
   c.classList.add('mo-out')
+  if (rect) Object.assign(c.style, { position: 'fixed', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px', margin: '0', zIndex: '45', maxWidth: 'none' })
   root.append(c)
   document.body.append(host)
   // 스크롤 위치: 빠진 요소와 사본을 같은 순서로 걸어 맞춘다
@@ -102,7 +107,7 @@ function moGhost(el) {
   let done = false
   const end = () => { if (!done) { done = true; host.remove() } }
   c.addEventListener('animationend', (e) => { if (e.target === c) end() })
-  setTimeout(end, 400)
+  setTimeout(end, rect ? 520 : 400)
 }
 
 // ---- 팝업이 펼쳐지는 기준점: 연 단추(또는 글자 커서) 쪽 ---------------------------------------
@@ -164,7 +169,9 @@ function moAfterRender() {
     })
   }
   // 페이지: 창(행 미리보기)을 막 열거나 닫은 때는 창이 스스로 움직이므로 건너뛴다
-  if (MO.peek !== !!(PEEK && PEEK.split)) return
+  const shut = MO.peekShut
+  MO.peekShut = false
+  if (shut || MO.peek !== !!(PEEK && PEEK.split)) return
   // 흐림(filter)은 넣지 않는다: 페이지만큼 큰 면의 흐림 애니메이션은 합성기에 무겁다(작은 글자 · 알림에만 쓴다)
   moAnim(ui.page, [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 380, easing: MO_EASE_OUT })
   if (ui.cover && ui.cover.isConnected && !ui.cover.hidden) moAnim(ui.cover, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: MO_EASE_OUT })
@@ -203,6 +210,8 @@ function moClickAfter() {
     if (on) {
       const r = on.getBoundingClientRect(), dx = tab.rect.left - r.left, k = Math.max(0.1, (tab.rect.width - 12) / Math.max(1, r.width - 12))
       if (Math.abs(dx) > 1) moAnim(on, [{ transform: `translateX(${dx}px) scaleX(${k})` }, { transform: 'none' }], { duration: 380, easing: MO_DRAWER, pseudoElement: '::after' })
+      const body = db.querySelector(':scope > .db-body') || db.querySelector('.db-body')
+      if (body && !body.querySelector(MO_ROWS)) moAnim(body, [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: MO_EASE_OUT })
     }
   }
   if (tick) {
@@ -232,13 +241,114 @@ function moUnfold(id, wasOpen) {
   if (nowOpen === wasOpen) return
   const marker = blk.querySelector(':scope > .marker')
   if (marker) moAnim(marker, [{ transform: `rotate(${nowOpen ? 0 : 90}deg)` }, { transform: `rotate(${nowOpen ? 90 : 0}deg)` }], { duration: 260, easing: MO_EASE_OUT })
-  if (!nowOpen) return
-  // 안의 블록: 모델에서 이 토글의 하위 범위를 찾아 그 줄들을 차례로
-  const p = curPage(), blocks = p ? p.blocks : [], i = blocks.findIndex((b) => b.id === id)
-  if (i < 0) return
-  const ids = blocks.slice(i + 1, subtreeEnd(blocks, i)).map((b) => b.id)
-  ids.slice(0, 24).forEach((bid, k) => {
-    const row = document.querySelector(`.blk[data-id="${CSS.escape(bid)}"]`)
-    if (row) moAnim(row, [{ opacity: 0, translate: '0 -6px' }, { opacity: 1, translate: '0 0' }], { duration: 300, delay: Math.min(k, 10) * 24, easing: MO_EASE_OUT, fill: 'backwards' })
-  })
+  // 안의 블록이 떠오르고 아래 블록이 내려가는 것은 자리 옮김(renderBlocks의 moFlipTo)이 한다
+}
+
+// ---- 자리 옮김(FLIP) --------------------------------------------------------------------------
+// 그리기 전에 항목들의 자리를 재 두고(moFlipFrom), 다시 그린 뒤(moFlipTo) 같은 열쇠의 항목은 이전 자리에서 지금 자리로
+// 미끄러지게, 새 항목은 차례로 떠오르게 한다. 자리는 뿌리(스크롤되는 상자) 안의 내용 기준이라 스크롤과 무관하다.
+const MO_ROWS = '.db-tr[data-row], .db-li[data-row], .db-fcard[data-row], .db-card[data-row], .db-gcard[data-row]'
+const MO_ITEMS = '.blk[data-id], ' + MO_ROWS
+const MO_FLIP_MAX = 600 // 이보다 많으면 재지 않는다(큰 문서에서 그리기가 느려지지 않게)
+/** 블록은 id, 데이터베이스 항목은 (데이터베이스 · 보기 · 행). 보기가 바뀌면 열쇠가 달라져 새 항목으로 떠오른다. */
+function moItemKey(el) {
+  if (el.classList.contains('blk')) return 'b:' + el.dataset.id
+  const db = el.closest('.db'), tab = db && db.querySelector('.db-tab.on')
+  return 'r:' + (db ? moDbKey(db) : '') + ':' + (tab ? tab.dataset.view : '') + ':' + el.dataset.row
+}
+const moRel = (el, root, rr) => { const r = el.getBoundingClientRect(); return { x: r.left - rr.left + root.scrollLeft, y: r.top - rr.top + root.scrollTop, r } }
+function moFlipFrom(roots, sel, keyOf) {
+  if (!moOn()) return null
+  const m = new Map()
+  for (const root of roots) {
+    if (!root || !root.isConnected) continue
+    const els = root.querySelectorAll(sel)
+    if (els.length > MO_FLIP_MAX) return null
+    const rr = root.getBoundingClientRect()
+    for (const el of els) { const k = keyOf(el); if (!m.has(k)) { const p = moRel(el, root, rr); if (p.r.width || p.r.height) m.set(k, p) } }
+  }
+  return m.size ? m : null
+}
+function moFlipTo(from, roots, sel, keyOf) {
+  if (!from || !moOn()) return
+  const moved = new Map(), fresh = new Set(), vh = innerHeight
+  for (const root of roots) {
+    if (!root || !root.isConnected) continue
+    const els = root.querySelectorAll(sel)
+    if (els.length > MO_FLIP_MAX) return
+    const rr = root.getBoundingClientRect(), seen = new Set()
+    for (const el of els) {
+      const k = keyOf(el)
+      if (seen.has(k)) continue
+      seen.add(k)
+      const p = moRel(el, root, rr)
+      if (!p.r.width && !p.r.height) continue
+      const was = from.get(k)
+      if (!was) { if (p.r.bottom > -40 && p.r.top < vh + 40) fresh.add(el); continue }
+      const dx = was.x - p.x, dy = was.y - p.y
+      if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) continue
+      if (Math.abs(dy) > vh * 1.5) continue // 멀리서 오는 것은 그냥 둔다
+      if (Math.max(p.r.top, p.r.top + dy) > vh + 40 || Math.min(p.r.bottom, p.r.bottom + dy) < -40) continue // 화면 밖에서 화면 밖으로
+      moved.set(el, [dx, dy])
+    }
+  }
+  // 조상과 같이 움직이거나 조상과 함께 새로 생긴 것은 조상에게 맡긴다
+  const under = (el, test) => { for (let a = el.parentElement; a; a = a.parentElement) if (test(a)) return true; return false }
+  for (const [el, [dx, dy]] of Array.from(moved)) if (under(el, (a) => fresh.has(a) || (moved.has(a) && Math.abs(moved.get(a)[0] - dx) < 2 && Math.abs(moved.get(a)[1] - dy) < 2))) moved.delete(el)
+  for (const el of Array.from(fresh)) if (under(el, (a) => fresh.has(a) || moved.has(a))) fresh.delete(el)
+  if (fresh.size > 40) fresh.clear() // 한꺼번에 많이 바뀌면(큰 되돌리기 등) 띄우지 않는다
+  for (const [el, [dx, dy]] of moved) moAnim(el, [{ translate: `${Math.round(dx)}px ${Math.round(dy)}px` }, { translate: '0 0' }], { duration: 300, easing: MO_EASE_OUT })
+  let k = 0
+  for (const el of fresh) moAnim(el, [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 260, delay: Math.min(k++, 10) * 22, easing: MO_EASE_OUT, fill: 'backwards' })
+}
+/** renderPage 앞뒤(블록 상자는 그때마다 새로 만들어지므로 페이지 단위로 잰다)와 renderBlocks 앞뒤(블록만 다시 그릴 때).
+ *  같은 페이지를 다시 그릴 때만 — 페이지를 옮기면 페이지 들어오기가 따로 있다. 상자마다 마지막으로 그린 페이지를 기억한다. */
+function moPageBefore(box) { return box && box.firstChild ? moFlipFrom([box], MO_ITEMS, moItemKey) : null }
+function moPageAfter(box, from) {
+  const p = curPage(), id = p ? p.id : '', was = MO.drawn.get(box)
+  MO.drawn.set(box, id)
+  if (was === id) moFlipTo(from, [box], MO_ITEMS, moItemKey)
+}
+const moBlocksBefore = moPageBefore, moBlocksAfter = moPageAfter
+/** refreshDb 앞뒤: 데이터베이스 하나만 다시 그릴 때(보기 바꾸기 · 정렬 · 필터 · 그룹 · 하위 항목 펼침) */
+const moDbEls = (dbId) => Array.from(document.querySelectorAll(`.db[data-db="${CSS.escape(dbId)}"]`))
+function moDbBefore(dbId) { return moOn() ? moFlipFrom(moDbEls(dbId), MO_ROWS, moItemKey) : null }
+function moDbAfter(dbId, from) { if (from) moFlipTo(from, moDbEls(dbId), MO_ROWS, moItemKey) }
+/** renderTree 앞뒤: 펼치고 접으면 아래 줄이 미끄러지고 새 줄이 떠오른다 */
+const moTreeKey = (el) => el.dataset.id
+function moTreeBefore() { return ui.tree && ui.tree.firstChild ? moFlipFrom([ui.tree], '.tnode[data-id]', moTreeKey) : null }
+function moTreeAfter(from) { if (from) moFlipTo(from, [ui.tree], '.tnode[data-id]', moTreeKey) }
+
+// ---- 사이드바 열고 닫기 ---------------------------------------------------------------------------
+// 사이드바 자체의 왼쪽 여백(margin-left)을 0 ↔ -너비로 움직인다. 본문은 남은 너비를 따라 매 프레임 다시 놓이므로,
+// 가운데 정렬된 글(사이드바 너비의 절반만 움직인다) · 전체 너비 글 · 위 막대 · 커버가 저마다 제 속도로 이어서 움직인다.
+// (본문 전체를 사이드바 너비만큼 옮기면 가운데 정렬일 때 첫 프레임에 절반만큼 튄다.)
+// 닫는 동안은 mo-side-leaving으로 숨김(display:none)을 미뤄 그려 둔다. 좁은 창에서 본문을 덮는 사이드바도 같은 식으로 빠진다.
+function moSide(apply) {
+  if (!moOn() || !ui.sidebar) return apply()
+  const sb = ui.sidebar, wasHidden = document.body.classList.contains('side-hidden')
+  const from = MO.side ? getComputedStyle(sb).marginLeft : null // 움직이는 중에 다시 누르면 지금 자리에서
+  if (MO.side) { MO.side.cancel(); MO.side = null }
+  sb.classList.remove('mo-side-leaving')
+  const w = wasHidden ? 0 : sb.getBoundingClientRect().width
+  apply()
+  const nowHidden = document.body.classList.contains('side-hidden')
+  if (nowHidden === wasHidden) return
+  const opts = { duration: 340, easing: MO_DRAWER }
+  let a
+  if (nowHidden) {
+    if (!w) return
+    sb.classList.add('mo-side-leaving')
+    a = moAnim(sb, [{ marginLeft: from || '0px' }, { marginLeft: -w + 'px' }], opts)
+  } else {
+    a = moAnim(sb, [{ marginLeft: from || -sb.getBoundingClientRect().width + 'px' }, { marginLeft: '0px' }], opts)
+  }
+  if (!a) { sb.classList.remove('mo-side-leaving'); return }
+  MO.side = a
+  a.onfinish = () => { if (MO.side === a) MO.side = null; sb.classList.remove('mo-side-leaving') }
+}
+/** 옆 창 · 가운데 창을 닫을 때: 그 자리에 사본을 두고 사라지게 한다(db-peek.js dropPeek) */
+function moPeekOut(el) {
+  MO.peekShut = true // 뒤 페이지는 이미 보이던 것 — 다음 그리기에서 '페이지 들어오기'를 하지 않는다
+  if (moOn() && el && el.isConnected) { const r = el.getBoundingClientRect(); if (r.width) moGhost(el, r) }
 }

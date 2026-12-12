@@ -12,3 +12,7 @@
 .fmtbar button:hover,.fmtbar button.on{background:var(--hover)}
 .fmtbar input{border:0;outline:none;background:transparent;width:240px;padding:0 8px;height:28px;font:inherit;font-size:14px}
 .fmtbar .sep{width:1px;align-self:stretch;margin:4px 2px;background:var(--line)}
+/* 안내 말풍선(ui-dialog.js hoverTip): 노션처럼 어두운 바탕에 흰 글자, 가운데 정렬 */
+.hint-tip{position:fixed;z-index:120;max-width:320px;padding:6px 10px;border-radius:6px;background:rgba(15,15,15,.92);color:rgba(255,255,255,.86);font-size:12px;line-height:1.5;text-align:center;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.hint-tip b{color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){.hint-tip{background:#3a3a3a;box-shadow:0 0 0 .5px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.4)}}

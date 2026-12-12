@@ -43,7 +43,7 @@ const SLASH_ADV = new Set(['button', 'synced', 'template'])
 let slash = null // { el, id, start, miss }
 function openSlash(el, id, start, fromPlus = false) {
   const ctx = { el, id, start, miss: 0 }
-  openMenu(caretRect() || el.getBoundingClientRect(), slashItems('', ctx), { keyboard: true, onClose: () => {
+  openMenu(caretRect() || el.getBoundingClientRect(), slashItems('', ctx), { keyboard: true, cls: 'menu-slash', onClose: () => {
     if (slash === ctx) slash = null
     // ＋로 연 메뉴를 고르지 않고 닫으면 임시로 넣은 "/"를 지운다
     if (fromPlus && document.contains(el) && el.textContent === '/') {

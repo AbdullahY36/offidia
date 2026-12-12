@@ -8,13 +8,13 @@
 //  - 인라인 DB = 블록 { type: 'database', db: DB 페이지 id }. 그 DB 페이지의 parent는 블록이 있는 페이지.
 //  보기 상태(지금 보기, 검색어, 캘린더 달)는 문서에 넣지 않는다(바꿔도 파일이 바뀌지 않게).
 const DB_TYPES = {
-  title: { label: '제목', icon: 'Aa' }, text: { label: '텍스트', icon: '≡' }, number: { label: '숫자', icon: '#' },
-  select: { label: '선택', icon: '◉' }, multi_select: { label: '다중 선택', icon: '☰' }, status: { label: '상태', icon: '◔' },
-  date: { label: '날짜', icon: '📅' }, checkbox: { label: '체크박스', icon: '☑' }, url: { label: 'URL', icon: '🔗' },
-  email: { label: '이메일', icon: '@' }, phone: { label: '전화번호', icon: '☏' },
-  created_time: { label: '생성 일시', icon: '🕒' }, last_edited_time: { label: '최종 편집 일시', icon: '🕓' },
-  formula: { label: '수식', icon: 'Σ' }, relation: { label: '관계형', icon: '⇄' }, rollup: { label: '롤업', icon: '⌕' },
-  files: { label: '파일과 미디어', icon: '📎' }, button: { label: '버튼', icon: '▸' }, unique_id: { label: 'ID', icon: '№' },
+  title: { label: '제목', icon: 'type' }, text: { label: '텍스트', icon: 'text' }, number: { label: '숫자', icon: 'hash' },
+  select: { label: '선택', icon: 'circle-chevron-down' }, multi_select: { label: '다중 선택', icon: 'list' }, status: { label: '상태', icon: 'circle-dot-dashed' },
+  date: { label: '날짜', icon: 'calendar' }, checkbox: { label: '체크박스', icon: 'square-check' }, url: { label: 'URL', icon: 'link' },
+  email: { label: '이메일', icon: 'at-sign' }, phone: { label: '전화번호', icon: 'phone' },
+  created_time: { label: '생성 일시', icon: 'clock' }, last_edited_time: { label: '최종 편집 일시', icon: 'clock-arrow-up' },
+  formula: { label: '수식', icon: 'sigma' }, relation: { label: '관계형', icon: 'arrow-up-right' }, rollup: { label: '롤업', icon: 'search' },
+  files: { label: '파일과 미디어', icon: 'paperclip' }, button: { label: '버튼', icon: 'mouse-pointer-click' }, unique_id: { label: 'ID', icon: 'fingerprint' },
 }
 const OPTION_TYPES = new Set(['select', 'multi_select', 'status'])
 // 칸에서 직접 고칠 수 없는 유형. 수식·롤업·버튼은 저장된 값이 없고(계산), ID는 행을 만들 때 매긴다.
@@ -26,8 +26,10 @@ const ROLLUP_CALCS = { show: '원본 표시', show_unique: '고유한 값 표시
   sum: '합계', avg: '평균', median: '중앙값', min: '최소', max: '최대', range: '범위',
   checked: '체크됨', unchecked: '체크 안 됨', percent_checked: '체크됨 비율', percent_unchecked: '체크 안 됨 비율',
   earliest: '가장 이른 날짜', latest: '가장 늦은 날짜', date_range: '날짜 범위(일)' }
-const VIEW_TYPES = { table: { label: '표', icon: '▦' }, board: { label: '보드', icon: '▥' }, list: { label: '목록', icon: '☰' },
-  gallery: { label: '갤러리', icon: '▣' }, calendar: { label: '캘린더', icon: '🗓' } }
+/** 속성 종류 아이콘(SVG) */
+const typeIcon = (t) => svgIcon((DB_TYPES[t] || {}).icon || 'text')
+const VIEW_TYPES = { table: { label: '표', icon: 'table' }, board: { label: '보드', icon: 'square-kanban' }, list: { label: '목록', icon: 'list' },
+  gallery: { label: '갤러리', icon: 'layout-grid' }, calendar: { label: '캘린더', icon: 'calendar-days' } }
 const NUM_FORMATS = { number: '숫자', comma: '쉼표 숫자', percent: '퍼센트', won: '원 (₩)', dollar: '달러 ($)' }
 const OPT_COLORS = ['default', ...COLOR_NAMES]
 const optColorLabel = (c) => (c === 'default' ? '기본' : COLOR_LABEL[c] || c)

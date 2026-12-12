@@ -38,7 +38,7 @@
     ok('pair synced', [pg('p1').props[pair.id], pg('p2').props[pair.id]], [['r1'], ['r1']])
     // 검색 + 새 행 만들기
     setInp($('.dbpop .oq'), '감마'); await sleep(30)
-    ok('search → create item', $$('.dbpop .olist.rel .oi').map((x) => x.textContent), ['＋ 새 행 만들기 감마'])
+    ok('search → create item', $$('.dbpop .olist.rel .oi').map((x) => x.textContent), ['새 행 만들기 감마'])
     click($('.dbpop .olist.rel .oi')); await sleep(30)
     const gamma = D().pages.find((p) => p.title === '감마')
     ok('created row linked', !!gamma && gamma.parent === 'P' && pg('r1').props[relId].includes(gamma.id) && gamma.props[pair.id][0] === 'r1', true)
@@ -47,7 +47,7 @@
     ok('reverse chips', $$('a.db-rel', cell('P', 'p1', pair.id)).map((a) => a.textContent.trim()), ['📄 하나'])
     // 반대쪽에서 끊기
     click(cell('P', 'p2', pair.id)); await sleep(30)
-    click($$('.dbpop .cur .x').find((x) => x.textContent === '×')); await sleep(30)
+    click($$('.dbpop .cur .x').find((x) => x.title === '연결 끊기')); await sleep(30)
     ok('unlink from pair side', pg('r1').props[relId], ['p1', gamma.id])
     E('closePop()')
     // 행 삭제 = 휴지통: 관계 값은 그대로 두고 보이는 연결에서만 뺀다(복원하면 되살아난다) + 실행 취소

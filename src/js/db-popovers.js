@@ -9,10 +9,10 @@ function renderRowProps(row, dbp, edit) {
     bindValueCell(v, dbp.id, row.id, p.id)
     box.append(h('div', { class: 'db-prop' },
       h('div', { class: 'k', title: edit ? '눌러서 속성 편집' : p.name, onclick: edit ? (e) => openPropMenu(dbp.id, p.id, e.currentTarget, null) : null },
-        h('span', { class: 'pi' }, DB_TYPES[p.type].icon), h('span', { class: 'pn' }, p.name)), v))
+        h('span', { class: 'pi' }, typeIcon(p.type)), h('span', { class: 'pn' }, p.name)), v))
   }
   hierRowPanel(box, row, dbp, edit)
-  if (edit) box.append(h('div', { class: 'db-prop-add', onclick: (e) => addProp(dbp.id, e.currentTarget, null) }, '+ 속성 추가'))
+  if (edit) box.append(h('div', { class: 'db-prop-add', onclick: (e) => addProp(dbp.id, e.currentTarget, null) }, ico('+ 속성 추가')))
   return box
 }
 
@@ -68,10 +68,19 @@ function focusPop() {
   if (f.type === 'text') { const n = f.value.length; f.setSelectionRange(n, n) }
 }
 function closePop() { if (!pop) return; const p = pop; pop = null; p.el.remove(); if (p.onClose) p.onClose() }
-const popBtn = (label, onclick, cls = '') => h('button', { class: 'pb ' + cls, type: 'button', onmousedown: (e) => e.preventDefault(), onclick }, label)
+/** 단추: '🗑 삭제'처럼 기호로 시작하는 글은 고정 폭 아이콘 칸 + 글로 그린다(ico) */
+const popBtn = (label, onclick, cls = '') => h('button', { class: 'pb ' + cls, type: 'button', onmousedown: (e) => e.preventDefault(), onclick }, ico(label))
+/** 고르기 칸: pairs = [[값, 글, 아이콘?]] — 아이콘(이름이나 기호)은 펼친 목록과 닫힌 칸 왼쪽에 SVG로 보인다(ui-select.js) */
 const popSel = (pairs, value, onchange) => {
-  const s = h('select', null, pairs.map(([v, l]) => { const o = h('option', { value: v }, l); if (v === value) o.selected = true; return o }))
-  s.addEventListener('change', () => onchange(s.value))
+  const s = h('select', null, pairs.map(([v, l, ic]) => {
+    const o = h('option', { value: v }, l)
+    const name = iconName(ic)
+    if (name) o.dataset.ic = name
+    if (v === value) o.selected = true
+    return o
+  }))
+  selShowIcon(s)
+  s.addEventListener('change', () => { selShowIcon(s); onchange(s.value) })
   return s
 }
 /** commit 뒤 팝오버를 다시 그린다 */
@@ -169,15 +178,15 @@ function openOptionPop(dbId, rowId, propId, anchor) {
     const v = propVal(row, p), cur = multi ? (Array.isArray(v) ? v : []) : v ? [v] : []
     const input = h('input', { type: 'text', class: 'oq', placeholder: '옵션 검색 또는 만들기', value: q })
     const curBox = h('div', { class: 'cur' }, cur.map((id) => optOf(p, id)).filter(Boolean).map((o) =>
-      h('span', { class: pillCls(o, p.type === 'status'), dataset: { c: o.color } }, o.name || ' ', h('b', { class: 'x', title: '빼기', onmousedown: (e) => e.preventDefault(), onclick: () => pick({ o }) }, '×'))))
+      h('span', { class: pillCls(o, p.type === 'status'), dataset: { c: o.color } }, o.name || ' ', h('b', { class: 'x', title: '빼기', onmousedown: (e) => e.preventDefault(), onclick: () => pick({ o }) }, svgIcon('x')))))
     const ql = q.trim().toLowerCase()
     items = p.options.filter((o) => !ql || o.name.toLowerCase().includes(ql)).map((o) => ({ o }))
     if (p.type === 'status') { const gi = (o) => Object.keys(STATUS_GROUPS).indexOf(statusGroup(o)); items.sort((a, b) => gi(a.o) - gi(b.o)) } // 할 일 → 진행 중 → 완료 순
     if (q.trim() && !p.options.some((o) => o.name === q.trim())) items.push({ create: q.trim() })
     if (active >= items.length) active = Math.max(0, items.length - 1)
     const list = h('div', { class: 'olist' }, items.map((it, i) => h('div', { class: 'oi' + (i === active ? ' active' : ''), onmousedown: (e) => e.preventDefault(), onclick: () => pick(it), onmousemove: () => { if (active !== i) { active = i; for (const [k, el] of Array.from(list.children).entries()) el.classList.toggle('active', k === i) } } },
-      it.o ? [h('span', { class: pillCls(it.o, p.type === 'status'), dataset: { c: it.o.color } }, it.o.name || ' '), p.type === 'status' ? h('span', { class: 'faint og' }, STATUS_GROUPS[statusGroup(it.o)]) : null, cur.includes(it.o.id) ? h('span', { class: 'ck' }, '✓') : null,
-        h('button', { class: 'oe', title: '옵션 편집', onmousedown: (e) => e.preventDefault(), onclick: (e) => { e.stopPropagation(); openOptionEdit(dbId, propId, it.o.id, e.currentTarget) } }, '⋯')]
+      it.o ? [h('span', { class: pillCls(it.o, p.type === 'status'), dataset: { c: it.o.color } }, it.o.name || ' '), p.type === 'status' ? h('span', { class: 'faint og' }, STATUS_GROUPS[statusGroup(it.o)]) : null, cur.includes(it.o.id) ? h('span', { class: 'ck' }, svgIcon('check')) : null,
+        h('button', { class: 'oe', title: '옵션 편집', onmousedown: (e) => e.preventDefault(), onclick: (e) => { e.stopPropagation(); openOptionEdit(dbId, propId, it.o.id, e.currentTarget) } }, svgIcon('ellipsis'))]
         : [h('span', { class: 'faint' }, '만들기 '), h('span', { class: 'pill', dataset: { c: nextOptColor(p) } }, it.create)])))
     if (!items.length) list.append(h('div', { class: 'faint pad' }, '옵션을 입력해 만드세요'))
     input.addEventListener('input', () => { q = input.value; active = 0; rebuildPop() })
@@ -265,7 +274,7 @@ function openDatePop(dbId, rowId, propId, anchor) {
     return h('div', { class: 'dpop' },
       h('div', { class: 'cur-date' }, v ? fmtDateRange(propVal(x.row, x.p)) : h('span', { class: 'faint' }, '날짜 없음')),
       inp,
-      endInp && h('div', { class: 'row to' }, h('span', { class: 'faint' }, '→'), endInp),
+      endInp && h('div', { class: 'row to' }, h('span', { class: 'faint' }, svgIcon('arrow-right')), endInp),
       h('label', { class: 'row' }, ckEnd, ' 종료일'),
       h('label', { class: 'row' }, ck, ' 시간 포함'),
       h('div', { class: 'row' },
@@ -287,7 +296,7 @@ function openPropMenu(dbId, propId, anchor, viewId) {
     box.append(name)
     if (p.type !== 'title') {
       box.append(h('label', { class: 'row' }, h('span', { class: 'lb' }, '유형'),
-        popSel(Object.entries(DB_TYPES).filter(([t]) => t !== 'title').map(([t, d]) => [t, `${d.icon}  ${d.label}`]), p.type,
+        popSel(Object.entries(DB_TYPES).filter(([t]) => t !== 'title').map(([t, d]) => [t, d.label, d.icon]), p.type,
           (t) => popCommit(() => { const d = dbPageOf(dbId), x = P(); if (x) { if (x.name === DB_TYPES[x.type].label) x.name = DB_TYPES[t].label; convertProp(d, x, t); viewsAfterConvert(d, x) } }))))
     }
     for (const el of propExtraUI(dbId, propId)) box.append(el)
@@ -367,7 +376,7 @@ function propExtraUI(dbId, propId) {
     else {
       const parts = rollupParts(dbp, p)
       out.push(line('관계형', popSel([...(parts ? [] : [['', '— 고르세요 —']]), ...rels.map((x) => [x.id, x.name])], parts ? p.rel : '', (v) => popCommit(() => { const x = P(); if (x && v) { x.rel = v; x.target = 'title'; fixViewsOf(D()) } }))))
-      if (parts) out.push(line('속성', popSel(parts.t.db.props.filter((x) => x.type !== 'button').map((x) => [x.id, `${DB_TYPES[x.type].icon}  ${x.name}`]), parts.tp.id, (v) => popCommit(() => { const x = P(); if (x) { x.target = v; fixViewsOf(D()) } }))))
+      if (parts) out.push(line('속성', popSel(parts.t.db.props.filter((x) => x.type !== 'button').map((x) => [x.id, x.name, DB_TYPES[x.type].icon]), parts.tp.id, (v) => popCommit(() => { const x = P(); if (x) { x.target = v; fixViewsOf(D()) } }))))
       out.push(line('계산', popSel(Object.entries(ROLLUP_CALCS), ROLLUP_CALCS[p.calc] ? p.calc : 'show', (v) => popCommit(() => { const x = P(); if (x) { x.calc = v; fixViewsOf(D()) } }))))
     }
   }
@@ -393,7 +402,7 @@ function propExtraUI(dbId, propId) {
       const box = h('div', { class: 'bsets' }, h('div', { class: 'sec' }, '누르면 이 행의 값을 바꿉니다'))
       a.sets.forEach((s, i) => {
         const t = propById(dbp, s.prop)
-        const ps = popSel([...(t && BTN_SETTABLE.has(t.type) ? [] : [['', '— 속성 —']]), ...settable.map((x) => [x.id, `${DB_TYPES[x.type].icon}  ${x.name}`])], t ? s.prop : '',
+        const ps = popSel([...(t && BTN_SETTABLE.has(t.type) ? [] : [['', '— 속성 —']]), ...settable.map((x) => [x.id, x.name, DB_TYPES[x.type].icon])], t ? s.prop : '',
           (pid) => A((act) => { const nt = propById(D(), pid); if (nt && act.sets[i]) act.sets[i] = { prop: pid, value: defVal(nt) } }))
         const setV = (v) => A((act) => { if (act.sets[i]) act.sets[i].value = v })
         let vc = null
@@ -441,7 +450,7 @@ function formulaEditor(dbId, propId) {
   if (pop) pop.onClose = save // 바깥을 눌러 닫을 때도 쓰던 식을 반영
   check()
   const chips = dbp.db.props.filter((x) => x.id !== propId && x.type !== 'button').map((x) => h('button', { class: 'fx-chip', type: 'button', title: '식에 넣기', onmousedown: (e) => e.preventDefault(),
-    onclick: () => ins(`prop("${x.name.replace(/(["\\])/g, '\\$1')}")`) }, h('span', { class: 'pi' }, DB_TYPES[x.type].icon), x.name))
+    onclick: () => ins(`prop("${x.name.replace(/(["\\])/g, '\\$1')}")`) }, h('span', { class: 'pi' }, typeIcon(x.type)), x.name))
   const fns = FX_HELP.map(([sig, desc]) => h('button', { class: 'fx-fn', type: 'button', title: '식에 넣기', onmousedown: (e) => e.preventDefault(),
     onclick: () => { const name = sig.slice(0, sig.indexOf('(')); ins(name + '()', sig.endsWith('()') ? 0 : 1) } }, h('code', null, sig), h('span', { class: 'faint' }, desc)))
   return h('div', { class: 'fx-ed' }, h('div', { class: 'sec' }, '수식'), ta, msg,
@@ -476,16 +485,16 @@ function openRelationPop(dbId, rowId, propId, anchor) {
     const label = (r) => [h('span', { class: 'li-ic' }, iconNode(r.icon || '📄')), h('span', { class: 'rt' }, r.title || '제목 없음')]
     const input = h('input', { type: 'text', class: 'oq', placeholder: `“${t.title || '제목 없음'}”에서 행 검색`, value: q })
     const curBox = h('div', { class: 'cur' }, relRows(x.row, x.p).map((r) => h('span', { class: 'db-rel' }, iconNode(r.icon || '📄'), ' ', r.title || '제목 없음',
-      h('b', { class: 'x', title: '이 행 열기', onmousedown: (e) => e.preventDefault(), onclick: (e) => relChipClick(e, r.id) }, '↗'),
-      h('b', { class: 'x', title: '연결 끊기', onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, '×'))))
+      h('b', { class: 'x', title: '이 행 열기', onmousedown: (e) => e.preventDefault(), onclick: (e) => relChipClick(e, r.id) }, svgIcon('arrow-up-right')),
+      h('b', { class: 'x', title: '연결 끊기', onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, svgIcon('x')))))
     const list = h('div', { class: 'olist rel' })
     let hits = []
     const paint = () => { // 입력칸은 그대로 두고 목록만 다시 그린다(한글 조합이 끊기지 않게)
       const ql = q.trim().toLowerCase()
       hits = rows.filter((r) => !ql || (r.title || '').toLowerCase().includes(ql))
-      list.replaceChildren(...hits.slice(0, 100).map((r) => h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, label(r), cur.includes(r.id) ? h('span', { class: 'ck' }, '✓') : null)))
+      list.replaceChildren(...hits.slice(0, 100).map((r) => h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, label(r), cur.includes(r.id) ? h('span', { class: 'ck' }, svgIcon('check')) : null)))
       if (hits.length > 100) list.append(h('div', { class: 'faint pad' }, `… ${hits.length - 100}개 더 — 검색해서 좁히세요`))
-      if (q.trim()) list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => create(q.trim()) }, h('span', { class: 'faint' }, '＋ 새 행 만들기 '), h('span', { class: 'rt' }, q.trim())))
+      if (q.trim()) list.append(h('div', { class: 'oi', onmousedown: (e) => e.preventDefault(), onclick: () => create(q.trim()) }, h('span', { class: 'faint' }, ico('＋ 새 행 만들기 ')), h('span', { class: 'rt' }, q.trim())))
       else if (!hits.length) list.append(h('div', { class: 'faint pad' }, '행이 없습니다. 이름을 입력해 새 행을 만드세요.'))
     }
     paint()
@@ -510,7 +519,7 @@ function openFilesPop(dbId, rowId, propId, anchor) {
       const href = fileHref(f), nm = h('input', { type: 'text', value: f.name, 'aria-label': '파일 이름' })
       bindTextCommit(nm, () => { const y = ctx(); return y ? (fileList(y.row, y.p)[i] || {}).name || '' : '' }, (v) => { const y = ctx(); if (!y || !v.trim()) return; const l = fileList(y.row, y.p); if (l[i]) { l[i].name = v.trim(); setPropVal(y.row, y.p, l) } })
       box.append(h('div', { class: 'row fitem' },
-        isImageFile(f) && href ? h('img', { class: 'fthumb', src: href, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'fthumb' }, '📎'),
+        isImageFile(f) && href ? h('img', { class: 'fthumb', src: href, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'fthumb' }, svgIcon('paperclip')),
         nm, h('span', { class: 'faint fsz', title: f.src.startsWith('asset:') ? '이 파일에 담겨 있습니다' : f.src }, f.src.startsWith('asset:') ? (f.size != null ? fmtSize(f.size) : '담김') : '링크'),
         popBtn('열기', () => openFile(f)), popBtn('⤓', () => downloadFile(f), 'x'), popBtn('×', () => edit((l) => l.filter((_, k) => k !== i)), 'x')))
     })
@@ -643,7 +652,7 @@ function openSortPop(dbId, viewId, anchor) {
     if (!view.sorts.length) box.append(h('div', { class: 'faint pad' }, '정렬이 없습니다. 직접 정한 순서대로 보입니다.'))
     view.sorts.forEach((s, i) => {
       box.append(h('div', { class: 'row' },
-        popSel(dbp.db.props.filter((x) => x.type !== 'button' || x.id === s.prop).map((x) => [x.id, `${DB_TYPES[x.type].icon}  ${x.name}`]), s.prop, (pid) => popCommit(() => { viewOf(dbId, viewId).sorts[i].prop = pid })),
+        popSel(dbp.db.props.filter((x) => x.type !== 'button' || x.id === s.prop).map((x) => [x.id, x.name, DB_TYPES[x.type].icon]), s.prop, (pid) => popCommit(() => { viewOf(dbId, viewId).sorts[i].prop = pid })),
         popSel([['asc', '오름차순'], ['desc', '내림차순']], s.desc ? 'desc' : 'asc', (d) => popCommit(() => { viewOf(dbId, viewId).sorts[i].desc = d === 'desc' })),
         popBtn('×', () => popCommit(() => { viewOf(dbId, viewId).sorts.splice(i, 1) }), 'x')))
     })
@@ -665,10 +674,10 @@ function openViewSettings(dbId, viewId, anchor) {
       bindTextCommit(name, () => (viewOf(dbId, viewId) || {}).name, (val) => { const v = viewOf(dbId, viewId); if (v) v.name = val.trim() || VIEW_TYPES[v.type].label })
       box.append(name, h('div', { class: 'sec' }, '레이아웃'),
         h('div', { class: 'layouts' }, Object.entries(VIEW_TYPES).map(([t, d]) => h('button', { class: 'lay' + (t === view.type ? ' on' : ''), type: 'button', onmousedown: (e) => e.preventDefault(),
-          onclick: () => popCommit(() => { const v = viewOf(dbId, viewId); if (v.name === VIEW_TYPES[v.type].label) v.name = d.label; v.type = t; ensureViewDeps(dbPageOf(dbId).db, v) }) }, h('span', null, d.icon), d.label))))
+          onclick: () => popCommit(() => { const v = viewOf(dbId, viewId); if (v.name === VIEW_TYPES[v.type].label) v.name = d.label; v.type = t; ensureViewDeps(dbPageOf(dbId).db, v) }) }, h('span', null, uiIcon(d.icon)), d.label))))
       if (GROUP_VIEWS.has(view.type)) {
         const gp = propById(dbp, view.group), sp = propById(dbp, view.subGroup)
-        box.append(popBtn(`▤ 그룹화: ${gp ? gp.name + (sp ? ' › ' + sp.name : '') : '없음'}`, () => openGroupPop(dbId, viewId, { getBoundingClientRect: () => at })))
+        box.append(popBtn(withIcon('rows-3', `그룹화: ${gp ? gp.name + (sp ? ' › ' + sp.name : '') : '없음'}`), () => openGroupPop(dbId, viewId, { getBoundingClientRect: () => at })))
       }
       if (view.type === 'gallery') {
         const fs = dbp.db.props.filter((p) => p.type === 'files')
@@ -690,7 +699,7 @@ function openViewSettings(dbId, viewId, anchor) {
           const ck = h('input', { type: 'checkbox' })
           ck.checked = !view.hidden.includes(p.id)
           ck.addEventListener('change', () => popCommit(() => { const v = viewOf(dbId, viewId); v.hidden = v.hidden.filter((x) => x !== p.id); if (!ck.checked) v.hidden.push(p.id) }))
-          box.append(propOrderRow(h('label', { class: 'row ptog' }, ck, h('span', { class: 'pi' }, DB_TYPES[p.type].icon), p.name), dbId, viewId, p.id))
+          box.append(propOrderRow(h('label', { class: 'row ptog' }, ck, h('span', { class: 'pi' }, typeIcon(p.type)), p.name), dbId, viewId, p.id))
         }
       }
       viewSettingsExtra(box, dbId, viewId)

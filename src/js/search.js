@@ -42,7 +42,7 @@ function openSearch() {
       sel([['all', '제목 + 내용'], ['title', '제목만'], ['page', '지금 페이지 안']], st.scope, (v) => { st.scope = v }, '범위'),
       st.scope === 'page' ? null : h('button', { type: 'button', class: under ? 'on' : null, title: '특정 페이지 아래에서만 찾기',
         onclick: () => { if (under) st.under = null; else { st.picking = true; st.saved = input.value; input.value = '' } renderBar(); render(); input.focus() } },
-      under ? [pageIcon(under), ` ${under.title || '제목 없음'} 아래 ✕`] : '모든 위치 ▾'),
+      under ? [pageIcon(under), ` ${under.title || '제목 없음'} 아래`, svgIcon('x', 'dd')] : ['모든 위치', svgIcon('chevron-down', 'dd')]),
       st.scope === 'page' ? null : sel([['', '모든 종류'], ['page', '페이지'], ['db', '데이터베이스'], ['row', '데이터베이스 행']], st.kind, (v) => { st.kind = v }, '종류'),
       st.scope === 'page' ? null : sel([['', '모든 날짜'], ['today', '오늘'], ['7', '지난 7일'], ['30', '지난 30일'], ['custom', '직접 지정…']], st.range, (v) => { st.range = v }, '날짜'),
       st.scope !== 'page' && st.range ? sel([['updated', '수정일 기준'], ['created', '생성일 기준']], st.field, (v) => { st.field = v }, '날짜 기준') : null,

@@ -337,7 +337,7 @@ function renderMedia(el, b, edit, text) {
   else if (t === 'embed') renderEmbed(fig, b, edit)
   else renderMediaFile(fig, b, edit)
   if (edit) fig.append(h('div', { class: 'md-tools' },
-    h('button', { type: 'button', onclick: () => openMediaDialog(b.id) }, t === 'bookmark' ? '✎ 편집' : isLinkMedia(t) ? '✎ 주소' : '✎ 바꾸기')))
+    h('button', { type: 'button', onclick: () => openMediaDialog(b.id) }, ico(t === 'bookmark' ? '✎ 편집' : isLinkMedia(t) ? '✎ 주소' : '✎ 바꾸기'))))
   if (edit || b.caption) fig.append(text(b.caption, b.id + ':caption', '캡션', 'figcaption'))
   el.append(fig)
 }
@@ -369,7 +369,7 @@ function mediaLinkCard(url, icon, title, note) {
   return h('a', { class: 'md-file', href: url, target: '_blank', rel: 'noopener noreferrer', draggable: 'false' },
     h('span', { class: 'ic' }, icon),
     h('span', { class: 'nm' }, h('b', null, title), h('small', null, note || url)),
-    h('span', { class: 'dl' }, '↗ 열기'))
+    h('span', { class: 'dl' }, ico('↗ 열기')))
 }
 function resizeHandle(id, frame) {
   return h('div', { class: 'md-resize', title: '끌어서 높이 조절', onmousedown: (e) => startMediaResize(e, id, frame) })
@@ -409,7 +409,7 @@ function renderEmbed(fig, b, edit) {
     const img = info.thumb ? h('img', { src: info.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null
     if (img) img.addEventListener('error', () => img.remove())
     frame.append(h('a', { class: 'md-poster', href: b.url, target: '_blank', rel: 'noopener noreferrer', draggable: 'false', title: 'YouTube에서 열기' },
-      img, h('span', { class: 'play' }, '▶'), h('span', { class: 'note' }, 'YouTube는 로컬 파일에서 페이지 안 재생을 막습니다 — 누르면 새 탭에서 열립니다')))
+      img, h('span', { class: 'play' }, svgIcon('play', 'tri')), h('span', { class: 'note' }, 'YouTube는 로컬 파일에서 페이지 안 재생을 막습니다 — 누르면 새 탭에서 열립니다')))
   } else frame.append(keepNode(`${b.id}|embed|${info.src}`, () => h('iframe', { src: info.src, title: info.label + ' 임베드', sandbox: EMBED_SANDBOX, allow: EMBED_ALLOW,
     allowfullscreen: true, loading: 'lazy', referrerpolicy: 'strict-origin-when-cross-origin' })))
   if (edit) frame.append(resizeHandle(b.id, frame))
@@ -422,7 +422,7 @@ function mediaFileCard(b, name) {
   const a = h('a', { class: 'md-file', draggable: 'false', title: asset ? '다운로드' : '열기' },
     h('span', { class: 'ic' }, fileIcon(name, b.type)),
     h('span', { class: 'nm' }, h('b', null, name), sub ? h('small', null, sub) : null),
-    h('span', { class: 'dl' }, asset ? '⬇ 다운로드' : '↗ 열기'))
+    h('span', { class: 'dl' }, ico(asset ? '⬇ 다운로드' : '↗ 열기')))
   if (asset) {
     // 내려받기 전용: 형식을 octet-stream으로 못박아 브라우저가 내용을 페이지로 열지 않게 한다
     a.setAttribute('download', name)
@@ -460,7 +460,7 @@ function renderMediaFile(fig, b, edit) {
     fig.append(frame, mediaFileCard(b, name))
   } else fig.append(mediaFileCard(b, name))
   if (edit && !asset) fig.append(h('div', { class: 'img-remote md-note' },
-    h('span', null, remote ? '🔗 외부 링크 파일 — 이 파일에 담기지 않았습니다' : `📁 링크로 둔 파일 — 이 HTML 파일과 같은 폴더의 ‘${name}’을(를) 불러옵니다`),
+    h('span', null, ico(remote ? '🔗 외부 링크 파일 — 이 파일에 담기지 않았습니다' : `📁 링크로 둔 파일 — 이 HTML 파일과 같은 폴더의 ‘${name}’을(를) 불러옵니다`)),
     remote ? h('button', { onclick: () => embedRemoteMedia(b.id) }, '파일에 담기') : null,
     h('button', { onclick: () => pickMediaFile(t, (f) => setMediaFile(b.id, f)) }, '파일에서 고르기')))
 }

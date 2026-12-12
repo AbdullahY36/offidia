@@ -54,7 +54,13 @@ function updateFmt() {
     document.body.append(fmtEl)
   }
   // mousedown은 막아 선택을 지키고, 동작은 click에서 한다(메뉴를 여는 버튼이 문서의 mousedown에 바로 닫히지 않게)
-  const cmd = (label, title, style, on, run) => h('button', { title, style, class: on ? 'on' : null, onmousedown: (e) => e.preventDefault(), onclick: (e) => run(e.currentTarget) }, label)
+  // 글 단추(B · I · U · S)는 글자로, 기호는 아이콘으로, 끝의 ' ▾'는 펼침 화살표 아이콘으로
+  const face = (label) => {
+    const dd = / ▾$/.test(label), l = dd ? label.slice(0, -2) : label
+    const body = iconName(l) && !/^[A-Z]$/.test(l) ? svgIcon(iconName(l)) : ico(l)
+    return dd ? [body, svgIcon('chevron-down', 'dd')] : body
+  }
+  const cmd = (label, title, style, on, run) => h('button', { title, style, class: on ? 'on' : null, onmousedown: (e) => e.preventDefault(), onclick: (e) => run(e.currentTarget) }, face(label))
   const exec = (c) => () => { document.execCommand(c); updateFmt() }
   const b = blockById(el.dataset.edit.split(':')[0])
   const turnable = !!b && !el.dataset.edit.includes(':') && isRich(b.type)

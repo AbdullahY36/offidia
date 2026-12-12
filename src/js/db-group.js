@@ -186,7 +186,7 @@ function groupHead(dbp, view, p, g, sub, foldKey, edit, folded, gkey, skey) {
   return h('div', { class: 'db-gh' + (sub ? ' sub' : '') },
     h('button', { class: 'tg', type: 'button', title: folded ? '펴기' : '접기', 'aria-expanded': String(!folded), onclick: () => toggleGroupFold(dbp.id, view.id, sub, foldKey) }, folded ? '▸' : '▾'),
     groupLabel(p, g), h('span', { class: 'cnt' }, groupCalcText(dbp, view, g.rows)),
-    edit && h('button', { class: 'ga', type: 'button', title: '이 그룹에 새로 만들기', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, '+'))
+    edit && h('button', { class: 'ga', type: 'button', title: '이 그룹에 새로 만들기', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, svgIcon('plus')))
 }
 /** 표·목록·갤러리 본문을 채운다. 그룹이 없으면 행을 그대로, 있으면 그룹(과 하위 그룹) 머리글 아래에.
  *  mk(row) → 행 요소. o.foot(rows) → 그룹 끝에 붙일 요소(표의 계산 줄). o.drag: 행 요소를 끌어 다른 그룹으로. o.itemsClass: 행 묶음의 class(갤러리 격자). */
@@ -206,7 +206,7 @@ function groupedBody(dbp, view, rows, edit, body, mk, o = {}) {
     }
     el.classList.add('leaf')
     el.append(items, (rs.length && o.foot && o.foot(rs)) || '')
-    if (edit) el.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, '+ 새로 만들기'))
+    if (edit) el.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, gkey, skey), edit: true }) }, ico('+ 새로 만들기')))
   }
   for (const g of buildGroups(gp, view.groupCfg || {}, rows)) {
     const folded = groupFolded(dbp, view, false, g.key)
@@ -270,7 +270,7 @@ function openGroupPop(dbId, viewId, anchor) {
     const V = () => viewOf(dbId, viewId)
     const box = h('div', { class: 'gpop' })
     if (!GROUP_VIEWS.has(view.type)) { box.append(h('div', { class: 'faint pad' }, '이 보기에서는 그룹화를 쓸 수 없습니다.')); return box }
-    const propPairs = dbp.db.props.map((x) => [x.id, `${DB_TYPES[x.type].icon}  ${x.name}`])
+    const propPairs = dbp.db.props.map((x) => [x.id, x.name, DB_TYPES[x.type].icon])
     const rows = viewRows(dbp, view, '')
     const line = (label, ctl) => h('label', { class: 'row' }, h('span', { class: 'lb' }, label), ctl)
     const part = (sub) => {

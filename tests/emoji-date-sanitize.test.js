@@ -57,7 +57,7 @@ const DOC = { format: 'offidia/notes', version: 1, docId: 'test-w03b-2', title: 
   r = await ev(() => document.querySelector('.menu').textContent)
   ok(r.includes('오늘') && r.includes('내일') && r.includes('어제') && r.includes('페이지 링크'), '@ menu has pages + dates', r)
   await page.keyboard.type('오늘'); await w(120)
-  r = await ev(() => document.querySelector('.menu .item.active').textContent); ok(r.startsWith('📅오늘'), '@오늘 date first', r)
+  r = await ev(() => { const a = document.querySelector('.menu .item.active'); return (a.querySelector('.ic svg') ? a.querySelector('.ic svg').dataset.icon + ':' : '') + a.querySelector('.lb').textContent }); ok(r.startsWith('calendar:오늘'), '@오늘 date first', r)
   await page.keyboard.press('Enter'); await w(150)
   b = await blk('b1'); ok(b.html.startsWith(`<time data-date="${today}">`) && b.html.endsWith('</time> '), '@오늘 → chip', b.html)
   ok(await ev(() => { const t = document.querySelector('.blk[data-id=b1] time'); return t.textContent === '오늘' && t.contentEditable === 'false' }), 'chip shows 오늘')

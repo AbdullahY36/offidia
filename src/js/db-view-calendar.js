@@ -27,7 +27,7 @@ function calendarView(dbp, view, rows, edit) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = ymd(d)
     const cell = h('div', { class: 'day' + (d.getMonth() !== M ? ' out' : '') + (k === today ? ' today' : ''), dataset: { date: k } },
       h('div', { class: 'dh' }, h('span', { class: 'dn' }, String(d.getDate())),
-        edit && h('button', { class: 'dadd', title: '이 날짜에 새로 만들기', onclick: () => addRow(dbp.id, view.id, { preset: { [dp.id]: k }, edit: true }) }, '+')))
+        edit && h('button', { class: 'dadd', title: '이 날짜에 새로 만들기', onclick: () => addRow(dbp.id, view.id, { preset: { [dp.id]: k }, edit: true }) }, svgIcon('plus'))))
     for (const r of byDay.get(k) || []) {
       const dv = propVal(r, dp), d0 = datePart(dv), d1 = dateEndPart(dv), span = d0 !== d1
       // 기간 일정은 이어진 띠로: 첫날·주의 첫 칸에만 제목을 쓰고, 사이 칸은 좌우를 붙인다

@@ -1,7 +1,8 @@
 // ---- 단순 표 ---------------------------------------------------------------------
-// 모델: { type:'table', rows:[[칸 html, …], …], hrow?:true(머리글 행), hcol?:true(머리글 열), bg?:[[색 이름|'', …], …] }
+// 모델: { type:'table', rows:[[칸 html, …], …], hrow?:true(머리글 행), hcol?:true(머리글 열), bg?:[[색 이름|'', …], …],
+//        colW?:[열 너비 px|null, …](칸 경계를 끌어 정한 너비. null은 저절로) }
 // bg는 rows와 같은 모양이고 색 이름은 블록 색과 같다('red'는 글자 색, 'red_bg'는 배경 색). 칸의 편집 키는 "블록id:c:행:열".
-const TBL_MAX_COLS = 60, TBL_MAX_ROWS = 1000
+const TBL_MAX_COLS = 60, TBL_MAX_ROWS = 1000, TBL_MIN_W = 60, TBL_MAX_W = 1200
 const tblKey = (id, r, c) => `${id}:c:${r}:${c}`
 function tblBg(b) { return b.bg || (b.bg = b.rows.map((r) => r.map(() => ''))) }
 function tblInsertRow(b, at, copy = -1) {
@@ -14,11 +15,12 @@ function tblInsertCol(b, at, copy = -1) {
   if (b.rows[0].length >= TBL_MAX_COLS) return
   for (const r of b.rows) r.splice(at, 0, copy >= 0 ? r[copy] : '')
   if (b.bg) for (const r of b.bg) r.splice(at, 0, copy >= 0 ? r[copy] : '')
+  if (b.colW) b.colW.splice(at, 0, copy >= 0 ? b.colW[copy] : null)
 }
 function tblDeleteRow(b, r) { if (b.rows.length < 2) return; b.rows.splice(r, 1); if (b.bg) b.bg.splice(r, 1) }
-function tblDeleteCol(b, c) { if (b.rows[0].length < 2) return; for (const r of [...b.rows, ...(b.bg || [])]) r.splice(c, 1) }
+function tblDeleteCol(b, c) { if (b.rows[0].length < 2) return; for (const r of [...b.rows, ...(b.bg || []), ...(b.colW ? [b.colW] : [])]) r.splice(c, 1) }
 function tblMoveRow(b, from, to) { for (const a of [b.rows, ...(b.bg ? [b.bg] : [])]) a.splice(to, 0, a.splice(from, 1)[0]) }
-function tblMoveCol(b, from, to) { for (const r of [...b.rows, ...(b.bg || [])]) r.splice(to, 0, r.splice(from, 1)[0]) }
+function tblMoveCol(b, from, to) { for (const r of [...b.rows, ...(b.bg || []), ...(b.colW ? [b.colW] : [])]) r.splice(to, 0, r.splice(from, 1)[0]) }
 /** 표를 고친다(실행 취소 한 번). focus: 고친 뒤 캐럿을 둘 [행, 열]. */
 function tblEdit(id, fn, focus = null) {
   const b = blockById(id)
@@ -26,6 +28,7 @@ function tblEdit(id, fn, focus = null) {
   commit(() => {
     fn(b)
     if (b.bg && !b.bg.some((r) => r.some(Boolean))) delete b.bg
+    if (b.colW && !b.colW.some(Boolean)) delete b.colW
   }, { focus: focus ? [tblKey(id, focus[0], focus[1]), 'end'] : null })
 }
 function openTblMenu(id, kind, r, c, rect) {
@@ -66,12 +69,12 @@ function tblOptionItems(id) {
     { label: '머리글 열' + (b.hcol ? '  ✓' : ''), icon: '▏', hint: '첫 열을 머리글로', action: flip('hcol') },
   ]
 }
-/** 편집 모드의 표 도구: 행·열 손잡이(누르면 메뉴, 끌면 순서 이동), 오른쪽·아래의 ＋ 막대, 칸 오른쪽 클릭 메뉴. */
+/** 편집 모드의 표 도구: 행·열 손잡이(누르면 메뉴, 끌면 순서 이동), 오른쪽 · 아래 · 모서리의 ＋ 막대(tblAddDown), 칸 오른쪽 클릭 메뉴. */
 let tblDragging = false
 function tblControls(b, wrap, table) {
   const id = b.id
-  const rh = h('div', { class: 'tbl-h tbl-rh', title: '클릭: 행 메뉴\n끌기: 행 옮기기', hidden: true }, '⋮⋮')
-  const ch = h('div', { class: 'tbl-h tbl-ch', title: '클릭: 열 메뉴\n끌기: 열 옮기기', hidden: true }, '⋯')
+  const rh = h('div', { class: 'tbl-h tbl-rh', title: '클릭: 행 메뉴\n끌기: 행 옮기기', hidden: true }, svgIcon('grip-vertical'))
+  const ch = h('div', { class: 'tbl-h tbl-ch', title: '클릭: 열 메뉴\n끌기: 열 옮기기', hidden: true }, svgIcon('grip-horizontal'))
   let cur = [0, 0] // 손잡이가 가리키는 [행, 열]
   const place = (td) => {
     const w = wrap.getBoundingClientRect(), q = td.getBoundingClientRect(), t = table.getBoundingClientRect()
@@ -92,9 +95,151 @@ function tblControls(b, wrap, table) {
   })
   rh.addEventListener('pointerdown', (e) => tblHandleDown(e, id, 'row', cur, table, rh))
   ch.addEventListener('pointerdown', (e) => tblHandleDown(e, id, 'col', cur, table, ch))
-  wrap.append(rh, ch,
-    h('button', { class: 'tbl-add tbl-add-col', title: '열 추가', tabindex: '-1', onclick: () => tblEdit(id, (t) => tblInsertCol(t, t.rows[0].length), [0, b.rows[0].length]) }, '+'),
-    h('button', { class: 'tbl-add tbl-add-row', title: '행 추가', tabindex: '-1', onclick: () => tblEdit(id, (t) => tblInsertRow(t, t.rows.length), [b.rows.length, 0]) }, '+'))
+  // 열 너비(노션처럼): 칸의 오른쪽 경계에 마우스를 대면 세로 선이 뜨고, 끌면 그 열의 너비가 바뀐다
+  const rz = h('div', { class: 'tbl-rz', hidden: true })
+  let rzCol = -1
+  const rzAt = (x) => {
+    const cell = table.rows[0] && table.rows[0].cells[x]
+    if (!cell) { rz.hidden = true; rzCol = -1; return }
+    const w = wrap.getBoundingClientRect(), q = cell.getBoundingClientRect(), t = table.getBoundingClientRect()
+    rzCol = x
+    Object.assign(rz.style, { left: q.right - w.left - 4 + 'px', top: t.top - w.top + 'px', height: t.height + 'px' })
+    rz.hidden = false
+  }
+  table.addEventListener('mousemove', (e) => {
+    if (tblDragging) return
+    const cells = table.rows[0] ? Array.from(table.rows[0].cells) : []
+    const x = cells.findIndex((c) => Math.abs(e.clientX - c.getBoundingClientRect().right) <= 4)
+    if (x >= 0) rzAt(x); else if (!rz.matches(':hover')) rz.hidden = true
+  })
+  wrap.addEventListener('mouseleave', () => { if (!tblDragging) rz.hidden = true })
+  rz.addEventListener('pointerdown', (e) => tblResizeDown(e, id, rzCol, table, () => rzAt(rzCol)))
+  wrap.append(rh, ch, rz, tblAddBar(id, table, 'col'), tblAddBar(id, table, 'row'), tblAddBar(id, table, 'both'))
+}
+/** 열 경계 끌기: 끄는 동안은 그 열의 칸들만 넓히고 좁히고, 놓으면 colW에 적는다(실행 취소 한 번). Esc는 취소. */
+function tblResizeDown(e, id, x, table, follow) {
+  if (e.button !== 0 || x < 0) return
+  e.preventDefault()
+  hideTip()
+  const cells = Array.from(table.rows, (r) => r.cells[x]).filter(Boolean)
+  if (!cells.length) return
+  const orig = cells.map((c) => c.getAttribute('style'))
+  const w0 = Math.round(cells[0].getBoundingClientRect().width), x0 = e.clientX
+  let w = w0
+  tblDragging = true
+  document.body.classList.add('tbl-resizing', 'tbl-resizing-col')
+  const move = (ev) => {
+    w = Math.round(Math.max(TBL_MIN_W, Math.min(TBL_MAX_W, w0 + ev.clientX - x0)))
+    for (const c of cells) Object.assign(c.style, { width: w + 'px', minWidth: w + 'px', maxWidth: w + 'px' })
+    follow()
+  }
+  const done = (ok) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', cancel)
+    window.removeEventListener('keydown', esc, true)
+    tblDragging = false
+    document.body.classList.remove('tbl-resizing', 'tbl-resizing-col')
+    if (ok && Math.abs(w - w0) >= 2) { tblEdit(id, (t) => { const cw = t.colW || (t.colW = t.rows[0].map(() => null)); cw[x] = w }); return }
+    cells.forEach((c, i) => { if (orig[i] == null) c.removeAttribute('style'); else c.setAttribute('style', orig[i]) })
+    follow()
+  }
+  const up = () => done(true)
+  const cancel = () => done(false)
+  const esc = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(false) } }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', cancel)
+  window.addEventListener('keydown', esc, true)
+}
+// ---- ＋ 막대(노션처럼): 누르면 하나 더하고, 끌면 끈 만큼 열 · 행을 더하거나 끝의 빈 열 · 행을 지운다 ------------------
+// 끄는 동안은 화면의 표만 늘리고 줄여 보여 주고(빈 칸을 붙이고, 지울 것은 숨긴다), 놓을 때 모델을 한 번에 고친다(실행 취소 한 번).
+// 지우는 것은 맨 끝에서부터 내용이 없는 열 · 행만 — 내용이 있는 곳에서 멈춘다. 첫 열 · 첫 행은 남긴다.
+const TBL_ADD = {
+  col: { label: '열 추가', tip: '새로운 열을 추가하려면 <b>클릭</b>하세요<br>열을 추가하거나 제거하려면 <b>드래그</b>하세요.' },
+  row: { label: '행 추가', tip: '새로운 행을 추가하려면 <b>클릭</b>하세요<br>행을 추가하거나 제거하려면 <b>드래그</b>하세요.' },
+  both: { label: '행과 열 추가', tip: '행과 열을 하나씩 추가하려면 <b>클릭</b>하세요<br>행과 열을 추가하거나 제거하려면 <b>드래그</b>하세요.' },
+}
+function tblAddBar(id, table, kind) {
+  const bar = h('div', { class: 'tbl-add tbl-add-' + kind, role: 'button', 'aria-label': TBL_ADD[kind].label }, svgIcon('plus'))
+  hoverTip(bar, TBL_ADD[kind].tip)
+  bar.addEventListener('pointerdown', (e) => tblAddDown(e, id, kind, table, bar))
+  return bar
+}
+const tblEmpty = (html) => !html || !htmlToText(html).trim()
+function tblAddDown(e, id, kind, table, bar) {
+  const b = blockById(id)
+  if (e.button !== 0 || !b) return
+  e.preventDefault()
+  hideTip()
+  const nR = b.rows.length, nC = b.rows[0].length
+  let minC = nC, minR = nR
+  while (minC > 1 && b.rows.every((r) => tblEmpty(r[minC - 1]))) minC--
+  while (minR > 1 && b.rows[minR - 1].every(tblEmpty)) minR--
+  const rows = () => Array.from(table.tBodies[0].rows)
+  const last = rows()[nR - 1], stepY = Math.max(24, last ? last.getBoundingClientRect().height : 37)
+  const lastCell = rows()[0] && rows()[0].cells[nC - 1], stepX = Math.max(60, lastCell ? lastCell.getBoundingClientRect().width : 120)
+  const x0 = e.clientX, y0 = e.clientY
+  let started = false, tc = nC, tr = nR
+  // 미리 보는 칸도 진짜 칸과 같은 꼴(글 상자 · 머리글 · 열 너비)로 — 빈 td는 높이가 없어 새 행이 보이지 않는다
+  const newCell = (y, x) => {
+    const w = b.colW && b.colW[x]
+    return h((b.hrow && y === 0) || (b.hcol && x === 0) ? 'th' : 'td', { class: 'tbl-new', style: w ? `width:${w}px;min-width:${w}px;max-width:${w}px` : null }, h('div', { class: 'txt' }))
+  }
+  const preview = () => {
+    for (const x of table.querySelectorAll('.tbl-new')) x.remove()
+    rows().forEach((row, y) => {
+      row.hidden = y >= tr
+      Array.from(row.cells).forEach((cell, x) => { cell.hidden = x >= tc })
+      for (let x = nC; x < tc; x++) row.append(newCell(y, x))
+    })
+    for (let y = nR; y < tr; y++) table.tBodies[0].append(h('tr', { class: 'tbl-new' }, Array.from({ length: tc }, (_, x) => newCell(y, x))))
+    const sc = table.closest('.tbl-scroll')
+    if (sc && tc > nC) sc.scrollLeft = sc.scrollWidth // 늘어난 열이 보이게
+  }
+  const move = (ev) => {
+    const dx = ev.clientX - x0, dy = ev.clientY - y0
+    if (!started) {
+      if (Math.hypot(dx, dy) < 4) return
+      started = tblDragging = true
+      bar.classList.add('drag')
+      document.body.classList.add('tbl-resizing', 'tbl-resizing-' + kind)
+    }
+    const c = kind === 'row' ? nC : Math.max(minC, Math.min(TBL_MAX_COLS, nC + Math.round(dx / stepX)))
+    const r = kind === 'col' ? nR : Math.max(minR, Math.min(TBL_MAX_ROWS, nR + Math.round(dy / stepY)))
+    if (c !== tc || r !== tr) { tc = c; tr = r; preview() }
+  }
+  const done = (ok) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', cancel)
+    window.removeEventListener('keydown', esc, true)
+    if (!started) { // 누르기: 하나 더한다
+      if (!ok) return
+      if (kind === 'col') tblEdit(id, (t) => tblInsertCol(t, nC), [0, nC])
+      else if (kind === 'row') tblEdit(id, (t) => tblInsertRow(t, nR), [nR, 0])
+      else tblEdit(id, (t) => { tblInsertCol(t, nC); tblInsertRow(t, nR) }, [nR, 0])
+      return
+    }
+    tblDragging = false
+    bar.classList.remove('drag')
+    document.body.classList.remove('tbl-resizing', 'tbl-resizing-' + kind)
+    tc = ok ? tc : nC; tr = ok ? tr : nR
+    if (tc === nC && tr === nR) { tr = nR; tc = nC; preview(); return }
+    tblEdit(id, (t) => {
+      while (t.rows[0].length < tc) tblInsertCol(t, t.rows[0].length)
+      while (t.rows[0].length > tc) tblDeleteCol(t, t.rows[0].length - 1)
+      while (t.rows.length < tr) tblInsertRow(t, t.rows.length)
+      while (t.rows.length > tr) tblDeleteRow(t, t.rows.length - 1)
+    })
+  }
+  const up = () => done(true)
+  const cancel = () => done(false)
+  const esc = (ev) => { if (ev.key === 'Escape' && started) { ev.preventDefault(); ev.stopPropagation(); done(false) } }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', cancel)
+  window.addEventListener('keydown', esc, true)
 }
 function tblHandleDown(e, id, kind, [r, c], table, handle) {
   if (e.button !== 0) return
@@ -186,7 +331,7 @@ function tblKeydown(e, el, b, key) {
   }
 }
 defineBlock('table', {
-  fields: ['rows', 'hrow', 'hcol', 'bg'],
+  fields: ['rows', 'hrow', 'hcol', 'bg', 'colW'],
   init(b) { b.rows = [['', ''], ['', ''], ['', '']] },
   normalize(b, out) {
     const src = (Array.isArray(b.rows) ? b.rows : []).filter(Array.isArray).slice(0, TBL_MAX_ROWS)
@@ -197,9 +342,12 @@ defineBlock('table', {
     if (bg && bg.some((r) => r.some(Boolean))) out.bg = bg; else delete out.bg
     if (b.hrow) out.hrow = true; else delete out.hrow
     if (b.hcol) out.hcol = true; else delete out.hcol
+    const cw = Array.isArray(b.colW) ? out.rows[0].map((_, x) => { const v = Math.round(Number(b.colW[x])); return v >= TBL_MIN_W ? Math.min(TBL_MAX_W, v) : null }) : null
+    if (cw && cw.some(Boolean)) out.colW = cw; else delete out.colW
   },
   render(b, el, { edit, text }) {
-    const paint = (y, x) => { const col = b.bg && b.bg[y] && b.bg[y][x]; return col ? (col.endsWith('_bg') ? `background:var(--b-${col.slice(0, -3)})` : `color:var(--t-${col})`) : null }
+    const width = (x) => { const w = b.colW && b.colW[x]; return w ? `width:${w}px;min-width:${w}px;max-width:${w}px` : '' }
+    const paint = (y, x) => { const col = b.bg && b.bg[y] && b.bg[y][x]; return [col ? (col.endsWith('_bg') ? `background:var(--b-${col.slice(0, -3)})` : `color:var(--t-${col})`) : '', width(x)].filter(Boolean).join(';') || null }
     const table = h('table', { class: 'tbl' }, h('tbody', null, b.rows.map((row, y) => h('tr', null, row.map((html, x) =>
       h((b.hrow && y === 0) || (b.hcol && x === 0) ? 'th' : 'td', { style: paint(y, x), dataset: { r: y, c: x } }, text(html, tblKey(b.id, y, x), '')))))))
     const wrap = h('div', { class: 'tbl-wrap', 'data-norubber': '' }, h('div', { class: 'tbl-scroll' }, table))

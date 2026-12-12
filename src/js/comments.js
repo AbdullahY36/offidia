@@ -137,7 +137,7 @@ function cmDo(pageId, tid, fn) {
 // 화면
 const CM = { pop: null, editing: null, tab: 'open' } // pop: 열린 스레드 팝오버의 상태, editing: 고치는 중인 댓글 "스레드/댓글"
 const cmPopOpen = () => !!pop && pop.cls.includes('cm-pop')
-const cmBtn = (label, onclick, title, cls = '') => h('button', { class: 'cm-btn ' + cls, type: 'button', title, onmousedown: (e) => e.preventDefault(), onclick }, label)
+const cmBtn = (label, onclick, title, cls = '') => h('button', { class: 'cm-btn ' + cls, type: 'button', title, onmousedown: (e) => e.preventDefault(), onclick }, ico(label))
 /** 댓글 입력 칸: Enter로 보내고 Shift+Enter로 줄을 바꾼다. 칸 안의 입력·실행 취소는 문서 편집기로 새지 않게 한다. */
 function cmInput(value, ph, onEnter, onEsc) {
   const ta = h('textarea', { class: 'cm-input', rows: '1', placeholder: ph, spellcheck: 'false' })
@@ -155,10 +155,10 @@ function cmInput(value, ph, onEnter, onEsc) {
   })
   return ta
 }
-function cmComposer(ph, onSubmit) {
+function cmComposer(ph, onSubmit, icon = '') {
   const send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; onSubmit(v) }
   const ta = cmInput('', ph, send, () => { if (cmPopOpen() && pop.el.contains(ta)) closePop(); else ta.blur() })
-  return h('div', { class: 'cm-compose' }, ta, h('div', { class: 'cm-row' }, cmBtn('보내기', send, 'Enter', 'primary')))
+  return h('div', { class: 'cm-compose' + (icon ? ' has-ic' : '') }, icon ? h('span', { class: 'cm-ic' }, svgIcon(icon)) : null, ta, h('div', { class: 'cm-row' }, cmBtn('보내기', send, 'Enter', 'primary')))
 }
 /** 편집 상태처럼 모델이 안 바뀌는 화면 변화 뒤: 팝오버와 페이지 토론을 다시 그린다. */
 function cmRefresh() {
@@ -202,7 +202,7 @@ function cmThreadEl(pageId, t, edit, { quote = true } = {}) {
   const box = h('div', { class: 'cm-thread' + (t.resolved ? ' resolved' : ''), dataset: { thread: t.id } })
   if (quote && t.inline && t.quote) box.append(h('div', { class: 'cm-quote' }, t.quote))
   t.items.forEach((c, i) => box.append(cmItemEl(pageId, t, c, edit, i === 0)))
-  if (t.resolved) box.append(h('div', { class: 'cm-foot' }, '✓ 해결됨' + (typeof t.resolved === 'string' && cmTime(t.resolved) ? ' · ' + cmTime(t.resolved) : '')))
+  if (t.resolved) box.append(h('div', { class: 'cm-foot' }, ico('✓ 해결됨' + (typeof t.resolved === 'string' && cmTime(t.resolved) ? ' · ' + cmTime(t.resolved) : ''))))
   else if (edit) box.append(cmComposer('답글 달기…', (text) => cmDo(pageId, t.id, (p, th) => th.items.push({ id: uid('ci'), text, created: nowIso() }))))
   return box
 }
@@ -214,7 +214,7 @@ function cmRenderPageDiscussion(p, edit) {
   // contenteditable=false: 빈 곳에서 끌어도 블록 사각형 선택이 시작되지 않는다(NO_RUBBER)
   const box = h('div', { class: 'cm-page', contenteditable: 'false' })
   for (const t of list) box.append(cmThreadEl(p.id, t, edit))
-  if (edit) box.append(cmComposer('💬 댓글 추가…', (text) => cmDo(p.id, null, (page) => cmAdd(page, {}, text))))
+  if (edit) box.append(cmComposer('댓글 추가…', (text) => cmDo(p.id, null, (page) => cmAdd(page, {}, text)), 'message-square'))
   return box
 }
 // 블록 오른쪽 말풍선: 열린 블록 댓글의 개수
@@ -225,7 +225,7 @@ function cmDecorateRow(el, b) {
   for (const t of p.comments) if (!t.inline && t.block === b.id && !t.resolved) n += t.items.length
   if (!n) return
   el.append(h('button', { class: 'cm-badge', type: 'button', tabindex: '-1', contenteditable: 'false', title: `댓글 ${n}개`,
-    onmousedown: (e) => e.preventDefault(), onclick: (e) => { e.stopPropagation(); cmOpenForBlock(b.id, e.currentTarget) } }, '💬', h('span', null, String(n))))
+    onmousedown: (e) => e.preventDefault(), onclick: (e) => { e.stopPropagation(); cmOpenForBlock(b.id, e.currentTarget) } }, svgIcon('message-square'), h('span', null, String(n))))
 }
 // 스레드 팝오버. 상태 st: { kind: 'block'|'inline', block, tid, start?, end?, quote? } — tid가 없으면 새 댓글을 쓰는 중.
 function cmOpenThreadPop(anchor, st, focus) {

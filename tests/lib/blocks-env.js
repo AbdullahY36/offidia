@@ -15,6 +15,8 @@ async function open({ dark = false } = {}) {
     if (!ok) throw new Error('loadDoc failed')
     await page.evaluate(() => { location.hash = '#p/p1' })
     await page.waitForTimeout(80)
+    // 움직임을 켜고 돌리면(OFFIDIA_MOTION=full) 다시 그린 블록이 떠오르는 중일 수 있다. 자리를 재기 전에 끝나기를 기다린다.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))))
   }
   return { browser, page, errors, doc, blocks, load }
 }

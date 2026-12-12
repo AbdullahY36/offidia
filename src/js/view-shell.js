@@ -11,7 +11,7 @@ function buildShell() {
   ui.wsName = h('div', { class: 'ws-name', spellcheck: 'false', title: '작업 공간 이름' })
   ui.tree = h('div', { class: 'tree' })
   ui.sideTop = h('div', { class: 'side-top' }) // 즐겨찾기 · 최근
-  ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, '☆')
+  ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, svgIcon('star'))
   ui.sidebar = h('aside', { class: 'sidebar' },
     h('div', { class: 'ws' }, h('span', null, '📒'), ui.wsName),
     h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), '검색', h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, 'Ctrl+P')),
@@ -26,15 +26,15 @@ function buildShell() {
   ui.banner = h('div', { class: 'banner', hidden: true })
   ui.page = h('article', { class: 'page' })
   ui.gutter = h('div', { class: 'gutter', hidden: true },
-    h('button', { class: 'g-add', tabindex: '-1', title: '클릭: 아래에 블록 추가\nAlt+클릭: 위에 추가', onmousedown: (e) => e.preventDefault(), onclick: onGutterAdd }, '+'),
-    h('div', { class: 'g-handle', title: '끌어서 옮기기\n클릭해서 메뉴 열기', onpointerdown: onHandleDown }, '⋮⋮'))
+    h('button', { class: 'g-add', tabindex: '-1', title: '클릭: 아래에 블록 추가\nAlt+클릭: 위에 추가', onmousedown: (e) => e.preventDefault(), onclick: onGutterAdd }, svgIcon('plus')),
+    h('div', { class: 'g-handle', title: '끌어서 옮기기\n클릭해서 메뉴 열기', onpointerdown: onHandleDown }, svgIcon('grip-vertical')))
   ui.scroller = h('div', { class: 'scroller' }, ui.page, ui.gutter)
   ui.main = h('main', { class: 'main' },
     h('div', { class: 'topbar' },
-      h('button', { class: 'tb-btn', title: '사이드바 (Ctrl+\\)', onclick: toggleSidebar }, '☰'),
+      h('button', { class: 'tb-btn', title: '사이드바 (Ctrl+\\)', onclick: toggleSidebar }, svgIcon('panel-left')),
       ui.crumbs, ui.status,
       ui.favBtn,
-      h('button', { class: 'tb-btn', title: '더 보기', onclick: (e) => openMoreMenu(e.currentTarget) }, '⋯'),
+      h('button', { class: 'tb-btn', title: '더 보기', onclick: (e) => openMoreMenu(e.currentTarget) }, svgIcon('ellipsis')),
       ui.modeBtn),
     ui.banner, ui.scroller)
   $('#app').append(ui.sidebar, ui.main)
@@ -48,16 +48,17 @@ function buildShell() {
   ui.wsName.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ui.wsName.blur() } })
 }
 /** 사이드바 단추의 아이콘: 글리프마다 너비가 달라도 글자가 한 줄로 맞게 자리를 고정한다 */
-const sideIcon = (ch) => h('span', { class: 'si' }, ch)
+const sideIcon = (ch) => h('span', { class: 'si' }, uiIcon(ch))
 /** 좁은 창(760px 이하)에서는 사이드바가 본문을 덮는다: 처음에는 접어 두고, 본문을 누르거나 페이지를 고르면 닫는다. */
 const sideNarrow = () => innerWidth <= 760
 function toggleSidebar() {
-  const hidden = document.body.classList.toggle('side-hidden')
+  let hidden = false
+  moSide(() => { hidden = document.body.classList.toggle('side-hidden') }) // 움직임: 사이드바가 미끄러지고 본문은 따라 넓어진다
   if (!sideNarrow()) lsSet('offidia:side-hidden', hidden || null)
 }
 function sideNarrowInit() {
   if (sideNarrow()) document.body.classList.add('side-hidden')
-  const shut = () => { if (sideNarrow()) document.body.classList.add('side-hidden') }
+  const shut = () => { if (sideNarrow()) moSide(() => document.body.classList.add('side-hidden')) }
   ui.main.addEventListener('pointerdown', (e) => {
     if (!sideNarrow() || document.body.classList.contains('side-hidden')) return
     e.preventDefault(); e.stopPropagation(); shut()

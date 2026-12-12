@@ -1,6 +1,7 @@
 // 움직임(liquid-glass를 따른 재질과 모션): 다른 조작 테스트는 움직임 줄이기로 돌므로, 여기서 켠 채로 확인한다.
 // 유리 재질 · 팝업 등장(기준점, 항목 차례) · 닫힌 사본으로 사라지기 · 대화상자 · 알림 · 페이지 이동 · 사이드바 표시 이동 ·
-// 보기 탭 밑줄 · 토글 펼치기 · 할 일 체크 · 단추 이름 글자 · 테마 원형 전환, 그리고 움직임 줄이기에서는 건너뛰는지.
+// 보기 탭 밑줄 · 토글 펼치기 · 자리 옮김(블록 · 행 · 트리) · 사이드바 열고 닫기 · 옆 창 닫기 · 할 일 체크 · 단추 이름 글자 ·
+// 테마 원형 전환, 그리고 움직임 줄이기에서는 건너뛰는지.
 const H = require('./lib/harness'), { chromium, ok, eq } = H
 H.prep({ 'motion.html': 'full' })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -93,7 +94,68 @@ const DOC = {
   await sleep(20)
   const tg = await ev(() => ({ open: document.querySelector('.blk[data-id="tg"]').classList.contains('open'), kids: ['tg1', 'tg2'].map((id) => { const r = document.querySelector(`.blk[data-id="${id}"]`); return r ? r.getAnimations().length : -1 }), marker: document.querySelector('.blk[data-id="tg"] > .marker').getAnimations().length }))
   ok(tg.open && tg.kids.every((n) => n > 0) && tg.marker > 0, '토글: 펼치면 안의 블록이 나타나고 표시가 돈다', tg)
+  ok(await ev(() => document.querySelector('.blk[data-id="td"]').getAnimations().length > 0), '토글: 아래 블록은 미끄러져 내려간다')
   await sleep(450)
+
+  // --- 자리 옮김: 블록을 더하면 새 블록은 떠오르고 아래 블록은 미끄러진다(안의 행은 블록과 함께 움직인다)
+  const KNOWN = ['tg', 'tg1', 'tg2', 'td', 'dbb']
+  const fadesIn = (el) => el.getAnimations().some((a) => a.effect && a.effect.getKeyframes().some((k) => String(k.opacity) === '0'))
+  const slides = (el) => el.getAnimations().some((a) => a.effect && a.effect.getKeyframes().some((k) => /px/.test(k.translate || '')))
+  await page.click('.blk[data-id="td"] .txt'); await page.keyboard.press('End'); await page.keyboard.press('Enter')
+  await sleep(20)
+  const fl = await ev(([known, fi, sl]) => {
+    const fadesIn = eval(fi), slides = eval(sl)
+    const nb = Array.from(document.querySelectorAll('.blk[data-id]')).find((b) => !known.includes(b.dataset.id))
+    const db = document.querySelector('.blk[data-id="dbb"]'), row = db.querySelector('.db-li, .db-tr')
+    return { fresh: !!nb && fadesIn(nb), below: slides(db), rowAlone: !!row && row.getAnimations().length > 0, above: document.querySelector('.blk[data-id="tg"]').getAnimations().length }
+  }, [KNOWN, fadesIn.toString(), slides.toString()])
+  ok(fl.fresh && fl.below && !fl.rowAlone && fl.above === 0, '블록 추가: 새 블록은 떠오르고 아래 블록만 미끄러진다', fl)
+  await sleep(450)
+  // 보기를 바꾸면 새 보기의 행이 떠오른다
+  await page.click('.db .db-tab:has-text("표")')
+  await sleep(20)
+  ok(await ev(() => { const r = document.querySelector('.db-tr[data-row="r1"]'); return !!r && r.getAnimations().length > 0 }), '보기 바꾸기: 새 보기의 행이 떠오른다')
+  await sleep(450)
+
+  // --- 사이드바 트리: 펼치거나 접으면 아래 줄이 미끄러진다
+  const tw0 = await ev(() => document.querySelector('.tree .tnode[data-id="a"] .tw').classList.contains('open'))
+  await page.click('.tree .tnode[data-id="a"] .tw')
+  await sleep(20)
+  const tr = await ev(() => ({ tw: document.querySelector('.tree .tnode[data-id="a"] .tw').classList.contains('open'), b: document.querySelector('.tree .tnode[data-id="b"]').getAnimations().length, kid: (() => { const k = document.querySelector('.tree .tnode[data-id="db1"]'); return k ? k.getAnimations().length : -1 })() }))
+  ok(tr.tw !== tw0 && tr.b > 0 && (!tr.tw || tr.kid > 0), '사이드바 트리: 펼치고 접으면 줄이 미끄러지고 새 줄이 떠오른다', { tw0, ...tr })
+  await sleep(450)
+
+  // --- 사이드바 닫고 열기: 사이드바가 미끄러지고, 본문은 남은 너비를 따라 이어서 움직인다
+  // (가운데 정렬 본문은 사이드바 너비의 절반만 움직인다 — 첫 프레임에 튀면 안 된다)
+  const titleX = () => ev(() => Math.round(document.querySelector('.scroller .page .page-title').getBoundingClientRect().left))
+  const sideNow = () => ev(() => new Promise((r) => requestAnimationFrame(() => { const sb = document.querySelector('.sidebar'); r({ hidden: document.body.classList.contains('side-hidden'), drawn: getComputedStyle(sb).display !== 'none', anims: sb.getAnimations().length, x: Math.round(document.querySelector('.scroller .page .page-title').getBoundingClientRect().left) }) })))
+  const L0 = await titleX()
+  await page.click('.tb-btn[title^="사이드바"]')
+  const sh = await sideNow()
+  await sleep(500)
+  const L1 = await titleX()
+  ok(sh.hidden && sh.drawn && sh.anims > 0, '사이드바 닫기: 숨긴 상태로 바뀌고, 다 나갈 때까지 그려 둔 채 미끄러진다', sh)
+  ok(Math.abs(L1 - L0) > 20 && Math.abs(sh.x - L0) < Math.abs(L1 - L0) * 0.5, '사이드바 닫기: 가운데 정렬 본문이 튀지 않고 이어서 움직인다', { L0, first: sh.x, L1 })
+  ok(await ev(() => { const sb = document.querySelector('.sidebar'); return getComputedStyle(sb).display === 'none' && !sb.classList.contains('mo-side-leaving') }), '사이드바 닫기: 다 나가면 숨긴다')
+  eq('사이드바: 사본을 만들지 않는다', await ghosts(ev), 0)
+  await page.click('.tb-btn[title^="사이드바"]')
+  const so = await sideNow()
+  await sleep(500)
+  const L2 = await titleX()
+  ok(!so.hidden && so.anims > 0, '사이드바 열기: 사이드바가 미끄러져 들어온다', so)
+  ok(Math.abs(L2 - L0) <= 1 && Math.abs(so.x - L1) < Math.abs(L2 - L1) * 0.5, '사이드바 열기: 본문이 튀지 않고 제자리로 돌아온다', { L1, first: so.x, L2 })
+
+  // --- 옆 창: 닫으면 그 자리에서 사본이 사라진다
+  await page.hover('.db-tr[data-row="r1"] .db-td.title')
+  await page.click('.db-tr[data-row="r1"] .db-open')
+  await sleep(450)
+  ok(await page.$('.peek.side'), '옆 창 열림')
+  await page.click('.peek-bar button[title^="닫기"]')
+  await sleep(20)
+  ok(!(await page.$('.peek')) && await ghosts(ev) === 1, '옆 창 닫기: 사본으로 사라진다')
+  ok(await ev(() => document.querySelector('.scroller .page').getAnimations().length === 0), '옆 창 닫기: 뒤 페이지는 다시 떠오르지 않는다')
+  await sleep(450)
+  eq('옆 창 사본은 끝나면 걷힌다', await ghosts(ev), 0)
 
   // --- 할 일: 상자가 튀어 오른다
   await page.click('.blk[data-id="td"] .marker input')
@@ -113,8 +175,9 @@ const DOC = {
   await sleep(60)
   ok(await ev(() => document.documentElement.classList.contains('mo-turn')), '테마: 원으로 번지는 전환 중')
   await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(25, 25, 25)', null, { timeout: 3000 })
-  await sleep(700)
-  ok(await ev(() => !document.documentElement.classList.contains('mo-turn')), '테마: 전환이 끝나면 표시를 지운다')
+  // 전환은 0.6초. 여럿을 함께 돌려 느릴 때도 있으니 고정 시간 대신 끝나기를 기다린다(끝나지 않으면 3초 뒤 실패)
+  await page.waitForFunction(() => !document.documentElement.classList.contains('mo-turn'), null, { timeout: 3000 }).catch(() => {})
+  ok(await ev(() => !document.documentElement.classList.contains('mo-turn')), '테마: 전환이 끝나면 표시를 지운다', await ev(() => document.getAnimations().map((a) => (a.effect && a.effect.pseudoElement) || a.animationName || 'waapi:' + (a.effect && a.effect.target && a.effect.target.className))))
   const t = await ev(() => { const el = document.querySelector('.toast'); return { shown: !el.hidden, anims: el.getAnimations().map((a) => a.animationName), bg: getComputedStyle(el).backgroundColor } })
   ok(t.shown && /rgba\(37, 37, 37, 0\.9\)/.test(t.bg), '알림: 어두운 테마의 유리', t)
   await page.waitForFunction(() => document.querySelector('.toast').classList.contains('mo-leaving'), null, { timeout: 3000 })
@@ -138,6 +201,14 @@ const DOC = {
   eq('움직임 줄이기: 사본 없이 바로 닫힘', await ghosts(ev), 0)
   await page.click('.tree .tnode[data-id="b"]')
   ok(await ev(() => document.querySelector('.scroller .page').getAnimations().length === 0 && !document.getAnimations().some((a) => a.effect && a.effect.pseudoElement)), '움직임 줄이기: 페이지 이동은 그대로')
+  await page.click('.tree .tnode[data-id="a"]')
+  await sleep(100)
+  await page.click('.blk[data-id="td"] .txt'); await page.keyboard.press('End'); await page.keyboard.press('Enter')
+  await page.click('.tree .tnode[data-id="a"] .tw')
+  await page.click('.tb-btn[title^="사이드바"]')
+  const rd = await ev(() => ({ blocks: document.querySelectorAll('.blk[data-id]').length, hidden: document.body.classList.contains('side-hidden'), waapi: document.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).map((a) => a.effect && a.effect.target && a.effect.target.className), ghost: !!document.querySelector('.mo-ghost') }))
+  ok(rd.blocks === 4 && rd.hidden && rd.waapi.length === 0 && !rd.ghost, '움직임 줄이기: 블록 추가 · 트리 · 사이드바는 바로 바뀐다', rd)
+  await page.click('.tb-btn[title^="사이드바"]')
   await page.keyboard.press('Control+Shift+L')
   ok(await ev(() => !document.documentElement.classList.contains('mo-turn') && getComputedStyle(document.body).backgroundColor === 'rgb(25, 25, 25)'), '움직임 줄이기: 테마는 곧바로')
   await page.click('.mode-btn')

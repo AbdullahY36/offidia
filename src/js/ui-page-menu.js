@@ -59,7 +59,7 @@ function openRenamePop(id, anchor) {
     return h('div', { class: 'rn' },
       h('button', { class: 'pb', type: 'button', title: '아이콘 바꾸기', onclick: (e) => openEmojiPicker(e.currentTarget, setIcon) }, pageIcon(p)),
       input,
-      p.icon ? h('button', { class: 'pb', type: 'button', title: '아이콘 제거', onclick: () => setIcon('') }, '✕') : null)
+      p.icon ? h('button', { class: 'pb', type: 'button', title: '아이콘 제거', onclick: () => setIcon('') }, svgIcon('x')) : null)
   }, { focus: '.rn-name', onClose: () => {
     const p = pageById(id)
     const title = draft == null ? null : draft.replace(/\n/g, ' ')

@@ -147,7 +147,7 @@ function openPanel(title, cls = '') {
   const P = { body, close: () => { back.remove(); document.removeEventListener('keydown', onKey, true) } }
   const back = h('div', { class: 'modal-back', onmousedown: (e) => { if (e.target === back) P.close() } },
     h('div', { class: 'modal xp' + (cls ? ' ' + cls : ''), role: 'dialog', 'aria-modal': 'true' },
-      h('div', { class: 'xp-head' }, h('h2', null, title), h('button', { class: 'xp-x', title: '닫기 (Esc)', onclick: () => P.close() }, '✕')), body))
+      h('div', { class: 'xp-head' }, h('h2', null, ico(title)), h('button', { class: 'xp-x', title: '닫기 (Esc)', onclick: () => P.close() }, svgIcon('x'))), body))
   const onKey = (e) => { // 위에 확인 창이 떠 있으면 그쪽이 먼저
     if (e.key !== 'Escape' || $$('.modal-back').pop() !== back) return
     e.preventDefault(); e.stopPropagation(); P.close()
@@ -162,7 +162,7 @@ function roBlocks(blocks, mark) {
   const dbRow = (b, ind) => {
     const d = dbPageOf(b.db) || trashedPage(b.db)
     return h('div', { class: 'blk', dataset: { id: b.id, type: 'database' }, style: `--indent:${ind}` },
-      h('div', { class: 'body' }, h('div', { class: 'db-missing' }, '🗂️ 데이터베이스' + (d ? ' — ' + titleOf(d) : ''))))
+      h('div', { class: 'body' }, h('div', { class: 'db-missing' }, ...withIcon('database', '데이터베이스' + (d ? ' — ' + titleOf(d) : '')))))
   }
   try {
     // 편집기와 같은 방식으로 그린다(다단의 열 · 토글 제목 · 표 · 수식 …). 토글은 모두 펼치고 데이터베이스는 자리만 남긴다.

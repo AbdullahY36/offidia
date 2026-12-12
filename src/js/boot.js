@@ -17,6 +17,7 @@ function boot() {
   buildShell()
   bindEvents()
   moInit() // 움직임: 사본으로 사라지기, 누른 것 앞뒤 리스너
+  selInit() // 고르기 칸을 앱 메뉴로 펼치기
   S.pageId = pageFromHash() || S.doc.home
   expandAncestors(S.pageId)
   setHash(S.pageId, true)
@@ -25,7 +26,7 @@ function boot() {
   changeHooks.push(onDocChanged)
   initInputExtras()
   if (broken) {
-    ui.banner.replaceChildren(h('span', null, '⚠️'), h('span', { class: 'grow' },
+    ui.banner.replaceChildren(h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' },
       `이 파일의 문서 블록(#${DOC_BLOCK_ID})을 읽을 수 없어 시작 문서를 보여 줍니다. 텍스트 편집기로 JSON을 확인하세요. 이 상태에서는 파일에 연결해도 덮어쓰지 않습니다.`))
     ui.banner.hidden = false
     return

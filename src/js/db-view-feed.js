@@ -4,7 +4,7 @@
 // 보기 필드(선택): view.feed = { body: false } — 본문을 숨긴다. 없으면 본문을 보인다.
 // 본문은 renderRange로 그린 뒤 편집 표시(data-id·contenteditable)를 걷어 내고 inert로 막는다:
 // 편집기·거터·블록 선택은 data-id가 있는 줄만 다루므로 피드 안의 줄은 지금 페이지의 블록으로 잡히지 않는다.
-Object.assign(VIEW_TYPES, { feed: { label: '피드', icon: '☷' } })
+Object.assign(VIEW_TYPES, { feed: { label: '피드', icon: 'newspaper' } })
 const FEED_MAX_BLOCKS = 60
 function feedView(dbp, view, rows, edit) {
   const body = h('div', { class: 'db-body db-feed' })
@@ -23,7 +23,7 @@ function feedView(dbp, view, rows, edit) {
   }
   groupedBody(dbp, view, rows, edit, body, mk, {})
   if (!rows.length) body.append(h('div', { class: 'db-empty' }, '행이 없습니다'))
-  if (edit) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, '+ 새로 만들기'))
+  if (edit) body.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { edit: true }) }, ico('+ 새로 만들기')))
   return body
 }
 /** 행 본문의 읽기 전용 그림(내용이 없으면 null). 안쪽 데이터베이스는 이름만 보인다(피드 안에 보기를 다시 그리지 않는다). */

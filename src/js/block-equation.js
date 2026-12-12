@@ -102,7 +102,7 @@ function editEquation(id) {
   const before = b.tex || ''
   const show = (tex) => {
     body.classList.toggle('empty', !tex.trim())
-    if (tex.trim()) body.innerHTML = texToMathML(tex, true); else body.textContent = '∑ TeX 수식 추가'
+    if (tex.trim()) body.innerHTML = texToMathML(tex, true); else body.replaceChildren(...withIcon('sigma', 'TeX 수식 추가'))
   }
   selectBlocks([id], { keepFocus: true, scroll: false })
   openTexPop(body, before, { block: true, onInput: show, onDone: (tex, byKey) => {
@@ -121,7 +121,7 @@ defineBlock('equation', {
   normalize(b, out) { out.tex = str(b.tex).trim() },
   render(b, el, { edit }) {
     const body = h('div', { class: 'body eq' + (b.tex ? '' : ' empty'), 'data-norubber': '', title: edit ? '클릭해서 수식 편집' : null, onclick: edit ? () => editEquation(b.id) : null })
-    if (b.tex) body.innerHTML = texToMathML(b.tex, true); else body.textContent = edit ? '∑ TeX 수식 추가' : ''
+    if (b.tex) body.innerHTML = texToMathML(b.tex, true); else if (edit) body.replaceChildren(...withIcon('sigma', 'TeX 수식 추가'))
     el.append(body)
   },
   plain: (b) => b.tex || '',

@@ -1,5 +1,10 @@
 // ---- 페이지 ----------------------------------------------------------------
 function renderPage() {
+  const mo = moPageBefore(ui.page) // 움직임: 블록 · 행의 이전 자리
+  renderPageBody()
+  moPageAfter(ui.page, mo) // 같은 페이지면 남은 것은 미끄러지고 새것은 떠오른다
+}
+function renderPageBody() {
   const p = curPage(), edit = S.mode === 'edit' && !pageLocked(p)
   mediaStash(ui.page)
   ui.page.textContent = ''
@@ -8,8 +13,8 @@ function renderPage() {
   const pickIcon = (anchor) => openEmojiPicker(anchor, (em) => commit(() => { p.icon = em }), { onRemove: p.icon ? () => commit(() => { p.icon = '' }) : null })
   if (p.icon) ui.page.append(h('div', { class: 'page-icon', title: edit ? '아이콘 바꾸기' : null, onclick: edit ? (e) => pickIcon(e.currentTarget) : null }, iconNode(p.icon)))
   ui.page.append(h('div', { class: 'page-tools edit-only' },
-    p.icon ? h('button', { onclick: () => commit(() => { p.icon = '' }) }, '아이콘 제거')
-      : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, '☺ 아이콘 추가')))
+    p.icon ? h('button', { onclick: () => commit(() => { p.icon = '' }) }, withIcon('x', '아이콘 제거'))
+      : h('button', { onclick: (e) => pickIcon(e.currentTarget) }, withIcon('smile-plus', '아이콘 추가'))))
   applyPageLook(p, edit)
   const title = h('h1', { class: 'page-title', 'data-edit': 'title', 'data-ph': '제목 없음', spellcheck: 'false' })
   title.textContent = p.title
@@ -39,6 +44,7 @@ function renderPage() {
 
 function renderBlocks() {
   const p = curPage(), edit = S.mode === 'edit' && !pageLocked(p)
+  const mo = moBlocksBefore(ui.blocks) // 움직임: 그리기 전 자리
   mediaStash(ui.blocks)
   ui.blocks.textContent = ''
   if (edit && !p.blocks.length) p.blocks.push(newBlock('p'))
@@ -46,6 +52,7 @@ function renderBlocks() {
   decorateGroups()
   paintBlockSel()
   hideGutter()
+  moBlocksAfter(ui.blocks, mo) // 움직임: 남은 블록은 미끄러지고 새 블록은 떠오른다
 }
 /** blocks[i, end)를 box 안에 그린다. base: 이 상자의 맨 왼쪽에 해당하는 들여쓰기(다단의 열 안에서는 0이 아니다). */
 function renderRange(box, blocks, i, end, base, edit) {
@@ -122,7 +129,7 @@ function renderBlock(b, num, edit, vis) {
       break
     }
     case 'toggle':
-      el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, '▶'), text(b.html, b.id, PH.toggle))
+      el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, svgIcon('play', 'tri')), text(b.html, b.id, PH.toggle))
       if (b.open) el.classList.add('open')
       break
     case 'callout':
@@ -148,7 +155,7 @@ function renderBlock(b, num, edit, vis) {
       const src = resolveSrc(b.src)
       if (!src) {
         if (edit) el.append(h('div', { class: 'body add-hint', style: 'background:var(--callout);border-radius:6px;padding:14px;cursor:pointer',
-          onclick: () => pickImages((files) => files[0] && setImage(b.id, files[0])) }, '🖼 이미지 추가 — 클릭해서 파일을 고르세요'))
+          onclick: () => pickImages((files) => files[0] && setImage(b.id, files[0])) }, ico('🖼 이미지 추가 — 클릭해서 파일을 고르세요')))
         break
       }
       const img = h('img', { src, alt: htmlToText(b.caption), loading: 'lazy', referrerpolicy: 'no-referrer' })
@@ -183,7 +190,7 @@ function renderBlock(b, num, edit, vis) {
       if (def && def.render) { def.render(b, el, { edit, text }); break }
       if (isToggle(b)) { // 토글 제목
         el.dataset.toggle = ''
-        el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, '▶'))
+        el.append(h('div', { class: 'marker', title: '펼치기/접기', onclick: () => toggleOpen(b.id) }, svgIcon('play', 'tri')))
         if (b.open) el.classList.add('open')
       }
       el.append(text(b.html, b.id, PH[b.type] || ''))

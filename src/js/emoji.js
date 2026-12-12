@@ -311,7 +311,7 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
       const mine = customEmojis() // 최근 사용 다음, 분류 앞. 편집 모드에서는 비어 있어도 + 단추로 추가할 수 있게 보인다
       if (mine.length || S.mode === 'edit') scroll.append(h('div', { class: 'ep-sec', dataset: { cat: 'custom' } }, '사용자 이모지'), customEmojiGrid(mine, pick, { add: true }))
       for (const [key, , label] of EMOJI_CATS) scroll.append(h('div', { class: 'ep-sec', dataset: { cat: key } }, label), grid(EMOJI_DATA.filter((e) => e[2] === key)))
-      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, '🕒'), mine.length && h('button', { title: '사용자 이모지', onclick: () => jump('custom') }, '★'),
+      cats.replaceChildren(...[recent.length && h('button', { title: '최근 사용', onclick: () => jump('recent') }, svgIcon('clock')), mine.length && h('button', { title: '사용자 이모지', onclick: () => jump('custom') }, svgIcon('star')),
         ...EMOJI_CATS.map(([key, em, label]) => h('button', { title: label, onclick: () => jump(key) }, em))].filter(Boolean))
     }
     input.addEventListener('input', paint)
@@ -327,7 +327,7 @@ function openEmojiPicker(anchor, onPick, { onRemove = null, image = true } = {})
       h('div', { class: 'ep-search' }, input, h('button', { class: 'ep-rand', title: '무작위', onclick: () => {
         const pool = EMOJI_DATA.filter((e) => e[2] !== 'flags' && e[2] !== 'symbols')
         pick(pool[Math.floor(Math.random() * pool.length)][0])
-      } }, '🎲')), cats, scroll)
+      } }, svgIcon('dices'))), cats, scroll)
   }
   const uploadTab = () => h('div', { class: 'ep-up' },
     h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { if (f[0]) onPick(await iconToAsset(f[0])) }) } }, '이미지 올리기'),

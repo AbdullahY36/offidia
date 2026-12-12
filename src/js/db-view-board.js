@@ -13,7 +13,7 @@ function boardView(dbp, view, rows, edit) {
   const colEl = (c, rs, lane) => {
     const col = h('div', { class: 'db-col', dataset: lane ? { col: c.key, sub: lane.key } : { col: c.key } }, !lane && colHead(c))
     for (const r of rs) col.append(card(dbp, view, r, shown, edit, 'db-card'))
-    if (edit) col.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, c.key, lane ? lane.key : undefined), edit: true }) }, '+ 새로 만들기'))
+    if (edit) col.append(h('div', { class: 'db-add-row', onclick: () => addRow(dbp.id, view.id, { preset: groupPreset(dbp, view, c.key, lane ? lane.key : undefined), edit: true }) }, ico('+ 새로 만들기')))
     return col
   }
   if (!sp) { for (const c of cols) body.append(colEl(c, c.rows, null)); return body }

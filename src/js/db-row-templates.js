@@ -95,7 +95,7 @@ function newTemplate(dbId, viewId) {
 }
 /** 템플릿 페이지 맨 위의 안내 */
 function templateBanner(p, dbp) {
-  return h('div', { class: 'db-tpl-banner' }, '🧩 ', h('a', { href: '#p/' + dbp.id }, dbp.title || '제목 없음'),
+  return h('div', { class: 'db-tpl-banner' }, svgIcon('layout-template'), ' ', h('a', { href: '#p/' + dbp.id }, dbp.title || '제목 없음'),
     ' 데이터베이스의 템플릿입니다. 이 템플릿으로 만든 행은 여기의 속성 값과 본문을 복제해 시작합니다. 제목은 템플릿 이름입니다.')
 }
 /** 빈 행 페이지의 본문 자리: 템플릿 고르기 */

@@ -54,7 +54,7 @@ function checkDraft() {
   if (!d || typeof d.body !== 'string') return
   const doc = parseDocText(d.body)
   if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return }
-  ui.banner.replaceChildren(h('span', null, '💾'),
+  ui.banner.replaceChildren(h('span', null, svgIcon('save')),
     h('span', { class: 'grow' }, `저장되지 않은 변경이 이 브라우저에 남아 있습니다 (${new Date(d.at).toLocaleString()}).`),
     h('button', { onclick: () => { clearDraft(); hideBanner() } }, '버리기'),
     h('button', { class: 'primary', onclick: () => {

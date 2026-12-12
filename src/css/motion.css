@@ -43,6 +43,8 @@
 :where(button){transition:background-color .15s var(--ease-out),color .15s var(--ease-out),border-color .15s var(--ease-out),box-shadow .15s var(--ease-out),opacity .15s var(--ease-out),scale .15s var(--ease-out)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
+/* 사이드바를 닫는 동안은 숨기지 않고 그려 둔다(motion.js moSide가 왼쪽으로 밀어낸 뒤 걷는다) */
+body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 /* ---- 사이드바: 지금 페이지 표시는 따로 그린 판(::before)이라 이전 줄에서 미끄러져 올 수 있다 ---- */
 .tnode.on{background:transparent;position:relative;isolation:isolate}
 .tnode.on::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--press);pointer-events:none}
@@ -66,6 +68,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @keyframes mo-pop-out{to{opacity:0;scale:.98}}
 @keyframes mo-sink{to{opacity:0;scale:.97}}
 @keyframes mo-toast-out{to{opacity:0;scale:1.03;filter:blur(10px)}}
+@keyframes mo-slide-out{to{opacity:0;translate:24px 0}}
 .mo-out{pointer-events:none}
 
 @media (prefers-reduced-motion:no-preference){
@@ -83,6 +86,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .mo-out.modal-back{animation:mo-out .15s var(--ease-out) forwards}
   .mo-out.modal-back .modal{animation:mo-sink .15s var(--ease-out) forwards}
   .toast.mo-leaving{animation:mo-toast-out .15s var(--ease-out) forwards}
+  .mo-out:is(.lightbox,.db-lightbox,.fm-full){animation:mo-out .15s var(--ease-out) forwards}
+  .hint-tip{transform-origin:50% 0;animation:mo-pop-sm .3s var(--spring-pop) backwards,mo-fade .12s var(--ease-out) backwards}
+  .mo-out.hint-tip{animation:mo-out .1s ease-out forwards}
+  .mo-out.peek.side{animation:mo-slide-out .2s var(--ease-out) forwards}
+  .mo-out.peek.center{animation:mo-out .15s var(--ease-out) forwards}
+  .mo-out.peek.center .peek-box{animation:mo-sink .15s var(--ease-out) forwards}
+  /* 블록 손잡이: 숨었다 나타날 때만(블록 사이를 옮겨 다닐 때는 그대로) */
+  .gutter:not([hidden]){animation:mo-fade .14s var(--ease-out)}
+  /* 마우스를 올린 줄 · 항목의 바탕이 부드럽게 바뀐다 */
+  :where(.tnode,.tnode .tw,.tnode .ta button,.menu .item,.db-tab,.gutter .g-add,.gutter .g-handle,.db-tr,.db-li,.db-card,.db-gcard,.peek-bar button){transition:background-color .12s var(--ease-out),color .12s var(--ease-out),box-shadow .12s var(--ease-out)}
 }
 /* 메뉴 항목이 차례로: 앞의 열두 개까지(그 뒤는 열두 번째와 함께) */
 .menu.mo-in>:nth-child(2){--mo-i:1}.menu.mo-in>:nth-child(3){--mo-i:2}.menu.mo-in>:nth-child(4){--mo-i:3}.menu.mo-in>:nth-child(5){--mo-i:4}

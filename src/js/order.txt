@@ -1,5 +1,7 @@
 # 이어 붙이는 순서(위에서 아래로). 한 줄에 파일 하나. 새 파일은 들어갈 자리에 한 줄 더한다.
 core-base.js
+icons-data.js
+icons.js
 core-fileformat.js
 core-sanitize.js
 core-model.js
@@ -27,6 +29,7 @@ edit-keys.js
 edit-paste.js
 import-html-blocks.js
 ui-menu.js
+ui-select.js
 ui-slash.js
 ui-format-toolbar.js
 ui-color.js

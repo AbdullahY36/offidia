@@ -9,7 +9,9 @@ function imageExtras(el, fig, img, b, edit) {
   if (b.width) frame.style.width = b.width + 'px'
   img.replaceWith(frame)
   frame.append(img)
-  const btn = (label, title, onclick, on) => h('button', { type: 'button', tabindex: '-1', title, class: on ? 'on' : null, html: label, onmousedown: (e) => e.preventDefault(), onclick })
+  // 정렬 단추는 SVG 글(alignIcon), 나머지는 기호 → 아이콘
+  const btn = (label, title, onclick, on) => h('button', { type: 'button', tabindex: '-1', title, class: on ? 'on' : null, html: label.startsWith('<') ? label : null,
+    onmousedown: (e) => e.preventDefault(), onclick }, label.startsWith('<') ? null : ico(label))
   const cur = b.align || 'left'
   frame.append(h('div', { class: 'img-tools' },
     edit && IMG_ALIGN.map(([a, label, x]) => btn(alignIcon(x), label + ' 정렬', () => setImageAlign(b.id, a), cur === a)),
@@ -134,7 +136,7 @@ function openLightbox(id) {
     stage.scrollLeft += r1.left + fx * r1.width - px
     stage.scrollTop += r1.top + fy * r1.height - py
   }
-  const btn = (label, title, onclick) => h('button', { type: 'button', title, onclick: (e) => { e.stopPropagation(); onclick() } }, label)
+  const btn = (label, title, onclick) => h('button', { type: 'button', title, onclick: (e) => { e.stopPropagation(); onclick() } }, ico(label))
   const cap = htmlToText(b.caption).trim()
   const el = h('div', { class: 'lightbox', tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': '이미지 전체 화면 보기', 'data-transient': '' },
     stage,

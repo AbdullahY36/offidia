@@ -117,7 +117,7 @@ function timelineView(dbp, view, rows, edit) {
   }
   grid.append(h('i', { class: 'now', title: '오늘', style: `left:${X(today + 0.5)}px` }))
   const sideHead = c.table ? h('div', { class: 'tl-side tl-sh', style: `width:${sideW}px` }, h('div', { class: 'tl-c', style: `width:${TL_TITLE_W}px` }, propById(dbp, 'title').name),
-    cols.map((p) => h('div', { class: 'tl-c', style: `width:${TL_COL_W}px`, title: p.name }, h('span', { class: 'pi' }, (DB_TYPES[p.type] || {}).icon || '·'), ' ', p.name))) : null
+    cols.map((p) => h('div', { class: 'tl-c', style: `width:${TL_COL_W}px`, title: p.name }, h('span', { class: 'pi' }, typeIcon(p.type)), ' ', p.name))) : null
   inner.append(h('div', { class: 'tl-hrow' }, sideHead, scale), grid)
 
   const ctx = { dbId, viewId, lo, ppd, sc }
@@ -154,13 +154,13 @@ function timelineView(dbp, view, rows, edit) {
     return h('div', { class: 'tl-row', dataset: { row: r.id } }, side, track)
   }
   const addEl = (preset) => {
-    const ghost = h('div', { class: 'tl-ghost', hidden: true }, '+')
+    const ghost = h('div', { class: 'tl-ghost', hidden: true }, svgIcon('plus'))
     const track = h('div', { class: 'tl-track add', style: `width:${W}px`, title: '눌러서 이 날짜에 새로 만들기' }, ghost)
     const add = (n) => addRow(dbId, viewId, { preset: { ...preset, [dp.id]: dayStr(n) }, edit: true })
     track.addEventListener('pointermove', (e) => { const n = dayAt(track, e.clientX); ghost.hidden = false; ghost.style.left = X(n) + 'px'; ghost.style.width = Math.max(18, ppd) + 'px'; ghost.title = tlFmt(n) })
     track.addEventListener('pointerleave', () => { ghost.hidden = true })
     track.addEventListener('click', (e) => add(dayAt(track, e.clientX)))
-    return h('div', { class: 'tl-row addrow' }, c.table ? h('div', { class: 'tl-side', style: `width:${sideW}px` }, h('div', { class: 'tl-c tl-new', style: `width:${sideW}px`, onclick: () => add(today) }, '+ 새로 만들기')) : null, track)
+    return h('div', { class: 'tl-row addrow' }, c.table ? h('div', { class: 'tl-side', style: `width:${sideW}px` }, h('div', { class: 'tl-c tl-new', style: `width:${sideW}px`, onclick: () => add(today) }, ico('+ 새로 만들기'))) : null, track)
   }
   if (gp) {
     const itemOf = new Map(items.map((it) => [it.r, it]))
@@ -271,7 +271,7 @@ function timelineSettings(box, dbp, view, dbId, viewId) {
   const others = props.filter((p) => p.type !== 'title')
   if (c.table && others.length) {
     box.append(h('div', { class: 'sec' }, '표에 표시할 속성'))
-    for (const p of others) box.append(setToggle([h('span', { class: 'pi' }, (DB_TYPES[p.type] || {}).icon || '·'), p.name], c.cols.includes(p.id), (on) => setT({ cols: on ? [...c.cols, p.id] : c.cols.filter((x) => x !== p.id) })))
+    for (const p of others) box.append(setToggle([h('span', { class: 'pi' }, typeIcon(p.type)), p.name], c.cols.includes(p.id), (on) => setT({ cols: on ? [...c.cols, p.id] : c.cols.filter((x) => x !== p.id) })))
   }
 }
 function formSettings(box, dbp, view, dbId) {

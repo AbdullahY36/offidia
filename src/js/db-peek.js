@@ -32,6 +32,7 @@ function dropPeek() {
   PEEK = null
   if (!p || !p.split) return 0
   const top = p.hostSc.scrollTop
+  moPeekOut(p.el) // 움직임: 창이 그 자리에서 사라진다
   p.split.replaceWith(ui.scroller)
   return top
 }
@@ -142,7 +143,8 @@ function peekMove(d) {
 }
 function renderPeekBar() {
   const rows = peekRows(), i = rows.findIndex((r) => r.id === PEEK.rowId)
-  const btn = (label, title, onclick, off) => h('button', { type: 'button', title, disabled: !!off, onmousedown: (e) => e.preventDefault(), onclick }, label)
+  const btn = (label, title, onclick, off) => h('button', { type: 'button', title, disabled: !!off, onmousedown: (e) => e.preventDefault(), onclick },
+    typeof label === 'string' && [...label].length === 1 && iconName(label) ? svgIcon(iconName(label)) : ico(label))
   PEEK.bar.replaceChildren(
     btn('»', '닫기 (Esc)', closePeek),
     btn('⤢ 전체 페이지로 열기', '전체 페이지로 열기', () => { const id = PEEK.rowId; dropPeek(); go(id) }),
@@ -151,7 +153,7 @@ function renderPeekBar() {
     btn('↓', '다음 행 (Ctrl+Shift+J)', () => peekMove(1), i < 0 || i >= rows.length - 1),
     h('span', { class: 'pos' }, i >= 0 ? `${i + 1} / ${rows.length}` : ''),
     h('span', { class: 'grow' }),
-    btn(PEEK.mode === 'side' ? '▣ 가운데 창' : '◧ 옆 창', '창 모양 바꾸기', () => { PEEK.mode = PEEK.mode === 'side' ? 'center' : 'side'; PEEK.el.className = 'peek ' + PEEK.mode; renderPeekBar() }))
+    btn(PEEK.mode === 'side' ? withIcon('square', '가운데 창') : withIcon('panel-right', '옆 창'), '창 모양 바꾸기', () => { PEEK.mode = PEEK.mode === 'side' ? 'center' : 'side'; PEEK.el.className = 'peek ' + PEEK.mode; renderPeekBar() }))
 }
 // 창에서 제목을 입력하는 동안(타이핑 런은 화면을 다시 그리지 않는다) 뒤 화면의 보기에 제목이 바로 따라오게 한다.
 // 다른 변경은 commit → renderAll이 뒤 화면까지 다시 그린다.

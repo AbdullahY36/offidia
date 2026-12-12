@@ -27,6 +27,8 @@
 //   글을 썼다면 그 안의 문서는 src/doc.json 과 다르다. 이때 빌드는 덮어쓰지 않고 멈춘다.
 //   문서를 살리려면 --keep-doc, 버리고 배포본으로 되돌리려면 --reset-doc. (커밋할 배포본은 --check 를 통과해야 한다.)
 // - 단일 offidia.html 로 들어온 변경(다른 브랜치의 머지 결과 등)은 node tools/split.mjs offidia.html 로 src에 다시 펼친다.
+// - 아이콘: 화면 아이콘은 src/js/icons-data.js(Lucide 중 쓰는 것만, 자동 생성)의 SVG 다. 새 아이콘 이름을 쓰면
+//   node tools/icons.mjs <icons.json> 으로 다시 만든다. 쓰는데 묶음에 없는 이름이 있으면 빌드가 멈춘다.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -34,6 +36,7 @@ import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { MARK, assemble, extractDoc } from './assemble.mjs'
+import { missingIcons } from './icons.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -82,6 +85,9 @@ for (const p of built.js) {
   })
 }
 for (const [name, where] of decl) if (where.length > 1) errors.push(`최상위 선언이 겹칩니다: ${name} (${where.join(', ')})`)
+
+// 아이콘: 소스가 부르는 이름이 icons-data.js 에 다 있어야 한다(없으면 빈 아이콘이 된다). 더하려면 node tools/icons.mjs <icons.json>
+for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(`icons-data.js 에 없는 아이콘: ${name} (${where.join(', ')}) — node tools/icons.mjs 로 다시 만드세요`)
 
 // 문법: 뼈대의 껍데기까지 합친 스크립트 전체를 node --check 로 본다. 오류 줄은 조각 파일의 줄로 바꿔 알려 준다.
 {

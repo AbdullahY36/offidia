@@ -43,5 +43,6 @@ code-syntax.css
 mentions.css
 backlinks.css
 comments.css
+icons.css
 motion.css
 responsive-print.css
