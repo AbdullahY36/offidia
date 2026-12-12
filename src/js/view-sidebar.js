@@ -42,7 +42,7 @@ function renderTree() {
   markReminderTree()
   moTreeAfter(mo)
 }
-const pageIcon = (p) => iconNode(p.icon || (p.db ? '🗂️' : '📄'))
+const pageIcon = (p) => iconNode(p.icon || defaultPageIcon(p))
 function renderCrumbs() {
   const p = curPage()
   ui.crumbs.textContent = ''

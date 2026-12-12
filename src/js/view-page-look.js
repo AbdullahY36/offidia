@@ -62,12 +62,14 @@ function iconNode(icon) {
 /** 글자만 쓸 수 있는 곳(Markdown, 복사한 텍스트)용: 이미지 · 선 아이콘이면 fallback */
 const iconText = (icon, fallback = '') => (isIconImg(icon) || isPageIcon(icon) ? fallback : icon || fallback)
 function setMentionIcon(a, p) {
-  const img = p && isIconImg(p.icon) ? safeSrc(resolveSrc(p.icon)) : ''
-  const line = p && isPageIcon(p.icon)
-  a.dataset.icon = !p ? '⚠️' : img || line ? '' : iconText(p.icon, p.db ? '🗂️' : '📄')
+  let icon = p ? p.icon || defaultPageIcon(p) : '' // 아이콘을 고르지 않았으면 기본 선 아이콘
+  const img = p && isIconImg(icon) ? safeSrc(resolveSrc(icon)) : ''
+  if (p && isIconImg(icon) && !img) icon = defaultPageIcon(p) // 그릴 수 없는 이미지 주소
+  const line = p && isPageIcon(icon)
+  a.dataset.icon = !p ? '⚠️' : img || line ? '' : icon
   a.classList.toggle('img-icon', !!img)
   a.classList.remove('emo-icon')
-  if (mentionPageIcon(a, line ? p.icon : '')) return
+  if (mentionPageIcon(a, line ? icon : '')) return
   if (img) a.style.setProperty('--mi', `url("${img.replace(/["\\\s]/g, (c) => encodeURIComponent(c))}")`)
   else if (!mentionEmoji(a, a.dataset.icon)) a.style.removeProperty('--mi')
 }

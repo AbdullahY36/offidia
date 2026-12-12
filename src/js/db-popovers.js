@@ -493,9 +493,9 @@ function openRelationPop(dbId, rowId, propId, anchor) {
     const t = dbPageOf(x.p.db)
     if (!t) return h('div', { class: 'faint pad' }, tt('연결할 데이터베이스가 없습니다. 속성 이름을 눌러 대상 데이터베이스를 고르세요.'))
     const cur = relIds(x.row, x.p), rows = dbRows(t)
-    const label = (r) => [h('span', { class: 'li-ic' }, iconNode(r.icon || '📄')), h('span', { class: 'rt' }, r.title || tt('제목 없음'))]
+    const label = (r) => [h('span', { class: 'li-ic' }, pageIcon(r)), h('span', { class: 'rt' }, r.title || tt('제목 없음'))]
     const input = h('input', { type: 'text', class: 'oq', placeholder: tt('“{db}”에서 행 검색', { db: t.title || tt('제목 없음') }), value: q })
-    const curBox = h('div', { class: 'cur' }, relRows(x.row, x.p).map((r) => h('span', { class: 'db-rel' }, iconNode(r.icon || '📄'), ' ', r.title || tt('제목 없음'),
+    const curBox = h('div', { class: 'cur' }, relRows(x.row, x.p).map((r) => h('span', { class: 'db-rel' }, pageIcon(r), ' ', r.title || tt('제목 없음'),
       h('b', { class: 'x', title: tt('이 행 열기'), onmousedown: (e) => e.preventDefault(), onclick: (e) => relChipClick(e, r.id) }, svgIcon('arrow-up-right')),
       h('b', { class: 'x', title: tt('연결 끊기'), onmousedown: (e) => e.preventDefault(), onclick: () => toggle(r.id) }, svgIcon('x')))))
     const list = h('div', { class: 'olist rel' })

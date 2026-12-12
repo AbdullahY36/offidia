@@ -28,7 +28,7 @@ body.side-resizing iframe{pointer-events:none}
 .tnode.on{background:var(--press);color:var(--fg);font-weight:500}
 .tnode .tw{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:4px;font-size:10px;color:var(--faint)}
 .tnode .tw:hover{background:var(--press)}
-.tnode .ti{width:20px;flex:none;text-align:center}
+.tnode .ti{width:20px;flex:none;text-align:center;margin-right:6px}
 .tnode .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tnode .ta{display:none;gap:2px}
 .editing .tnode:hover .ta{display:flex}

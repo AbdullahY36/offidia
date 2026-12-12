@@ -119,7 +119,7 @@ function renderDbChips(dbp, view, edit) {
 function renderValue(row, p) {
   const v = propVal(row, p)
   switch (effType(p)) {
-    case 'relation': return h('span', { class: 'pills' }, relRows(row, p).map((r) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: tt('이 행 열기'), onclick: (e) => relChipClick(e, r.id) }, r.icon ? iconNode(r.icon) : '📄', ' ', r.title || tt('제목 없음'))))
+    case 'relation': return h('span', { class: 'pills' }, relRows(row, p).map((r) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: tt('이 행 열기'), onclick: (e) => relChipClick(e, r.id) }, pageIcon(r), ' ', r.title || tt('제목 없음'))))
     case 'files': return v.length ? h('span', { class: 'db-files' }, v.map((f) => fileChip(f))) : ''
     case 'button': return h('button', { class: 'db-btn', type: 'button', title: buttonHint(p, dbPageOf(row.parent)), onclick: (e) => { e.stopPropagation(); runDbButton(row.parent, row.id, p.id) } }, str(p.label) || p.name)
     case 'unique_id': return h('span', { class: 'faint' }, valText(row, p))

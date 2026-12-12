@@ -46,6 +46,13 @@ function pageIconOf(v) {
   return { name: pageIconName(m[1]), color: COLOR_NAMES.includes(m[2]) ? m[2] : '' }
 }
 const pageIconValue = (name, color = '') => 'icon:' + name + (COLOR_NAMES.includes(color) ? ':' + color : '')
+/** 아이콘을 고르지 않은 페이지에 그리는 선 아이콘 값(그리기만 하고 저장하지 않는다).
+ *  데이터베이스는 첫 보기 종류의 아이콘(보기 탭과 같은 모양), 나머지 페이지 · 행 · 템플릿은 문서 모양 */
+function defaultPageIcon(p) {
+  if (!p || !p.db) return 'icon:file-text'
+  const v = Array.isArray(p.db.views) ? p.db.views[0] : null
+  return 'icon:' + ((v && VIEW_TYPES[v.type]) || VIEW_TYPES.table).icon
+}
 
 /** 묶음을 푼다(한 번만). 다 풀리거나 못 풀면 끝나는 약속 */
 function loadPageIcons() {

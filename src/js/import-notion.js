@@ -1126,7 +1126,7 @@ function notionPickDialog(C, me, opt) {
   for (const b of boxes) b.addEventListener('change', paint)
   paint()
   const list = h('div', { class: 'ni-list' }, C.roots.map((r, i) => h('label', { class: 'ni-item' }, boxes[i],
-    h('span', { class: 'ni-ic' }, r.icon ? iconNode(r.icon) : r.kind === 'db' ? '🗃️' : '📄'),
+    h('span', { class: 'ni-ic' }, iconNode(r.icon || (r.kind === 'db' ? 'icon:table' : defaultPageIcon()))),
     h('span', { class: 'ni-name' }, r.title || tt('제목 없음')),
     h('span', { class: 'ni-kind' }, r.kind === 'db' ? tt('데이터베이스') : tt('페이지', null, 'kind')))))
   const where = h('select', null, h('option', { value: '' }, tt('최상위 페이지로')), cur && !cur.db ? h('option', { value: cur.id }, tt('“{title}”의 하위 페이지로', { title: cur.title || tt('제목 없음') })) : null)

@@ -33,7 +33,8 @@
     E('closePop()')
     // 행 고르기
     click(cell('T', 'r1', relId)); await sleep(30)
-    ok('rel pop rows', $$('.dbpop .olist.rel .oi').map(textOf), ['📄알파', '📄베타'])
+    ok('rel pop rows', $$('.dbpop .olist.rel .oi').map(textOf), ['알파', '베타'])
+    ok('rel pop rows: no icon → line doc icon', $$('.dbpop .olist.rel .oi').map((x) => !!x.querySelector('.li-ic svg.pgi')), [true, true])
     click($$('.dbpop .olist.rel .oi')[0]); await sleep(30)
     click($$('.dbpop .olist.rel .oi')[1]); await sleep(30)
     ok('rel value', pg('r1').props[relId], ['p1', 'p2'])
@@ -46,7 +47,7 @@
     ok('created row linked', !!gamma && gamma.parent === 'P' && pg('r1').props[relId].includes(gamma.id) && gamma.props[pair.id][0] === 'r1', true)
     E('closePop()')
     ok('chips', $$('a.db-rel', cell('T', 'r1', relId)).map((a) => a.getAttribute('href')), ['#p/p1', '#p/p2', '#p/' + gamma.id])
-    ok('reverse chips', $$('a.db-rel', cell('P', 'p1', pair.id)).map((a) => a.textContent.trim()), ['📄 하나'])
+    ok('reverse chips', $$('a.db-rel', cell('P', 'p1', pair.id)).map((a) => [a.textContent.trim(), !!a.querySelector('svg.pgi')]), [['하나', true]])
     // 반대쪽에서 끊기
     click(cell('P', 'p2', pair.id)); await sleep(30)
     click($$('.dbpop .cur .x').find((x) => x.title === '연결 끊기')); await sleep(30)

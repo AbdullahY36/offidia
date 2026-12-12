@@ -42,7 +42,7 @@ function openTemplateMenu(dbId, viewId, anchor) {
     const list = dbTemplates(dbp)
     for (const t of list) {
       box.append(h('div', { class: 'row' },
-        popBtn([h('span', null, iconNode(t.icon || '📄')), h('span', { class: 'tn' }, t.title || tt('제목 없는 템플릿')), dbp.db.defaultTemplate === t.id ? h('span', { class: 'pill' }, tt('기본')) : null],
+        popBtn([h('span', null, iconNode(t.icon || defaultPageIcon())), h('span', { class: 'tn' }, t.title || tt('제목 없는 템플릿')), dbp.db.defaultTemplate === t.id ? h('span', { class: 'pill' }, tt('기본')) : null],
           () => { closePop(); addRow(dbId, viewId, { tpl: t.id, open: true, soft: barPreset(dbId, viewId) }) }, 'grow'),
         popBtn('⋯', (e) => templateActions(dbId, viewId, t.id, e.currentTarget.getBoundingClientRect(), rect), 'x')))
     }
@@ -107,6 +107,6 @@ function appendTemplateHint(p, dbp, edit) {
   if (!list.length) return
   ui.page.append(h('div', { class: 'db-tpl-hint' }, h('div', { class: 'faint' }, tt('빈 페이지입니다. 그대로 입력하거나 템플릿을 고르세요.')),
     list.map((t) => h('button', { type: 'button', onclick: () => commit(() => { const r = pageById(p.id), x = pageById(t.id); if (r && x) applyTemplate(r, x) }) },
-      h('span', null, iconNode(t.icon || '📄')), t.title || tt('제목 없는 템플릿')))))
+      h('span', null, iconNode(t.icon || defaultPageIcon())), t.title || tt('제목 없는 템플릿')))))
 }
 

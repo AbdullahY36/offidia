@@ -317,7 +317,7 @@ function hierBadge(dbp, r, el) {
 function hierRowPanel(box, row, dbp, edit) {
   if (row.tpl || (!isObj(dbp.db.subitems) && !isObj(dbp.db.deps))) return
   const pm = pageMap(), t = subTree(dbp)
-  const chip = (r, mark) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: tt('이 행 열기'), onclick: (e) => relChipClick(e, r.id) }, mark || '', r.icon ? iconNode(r.icon) : '📄', ' ', r.title || tt('제목 없음'))
+  const chip = (r, mark) => h('a', { class: 'db-rel', href: '#p/' + r.id, title: tt('이 행 열기'), onclick: (e) => relChipClick(e, r.id) }, mark || '', pageIcon(r), ' ', r.title || tt('제목 없음'))
   const line = (cls, icon, name, kids) => h('div', { class: 'db-prop db-hier ' + cls }, h('div', { class: 'k' }, h('span', { class: 'pi' }, uiIcon(icon)), h('span', { class: 'pn' }, name)), h('div', { class: 'v' }, [kids].flat(3)))
   if (t) {
     const ups = subAncestors(dbp, row.id).reverse().map((id) => pm.get(id)).filter(Boolean)

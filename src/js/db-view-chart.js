@@ -202,7 +202,7 @@ function openRowsPop(anchor, title, rowIds) {
   openPop(anchor, () => {
     const rows = rowIds.map((id) => pageById(id)).filter(Boolean)
     const box = h('div', { class: 'rpop' }, h('div', { class: 'sec' }, tt('{title} · {n}개', { title, n: rows.length })))
-    for (const r of rows.slice(0, 200)) { const b = popBtn([h('span', { class: 'pi' }, iconNode(r.icon || '📄')), ' ', r.title || h('span', { class: 'faint' }, tt('제목 없음'))], () => { closePop(); openRow(r.id, src) }, 'wide rowlink'); b.dataset.row = r.id; box.append(b) }
+    for (const r of rows.slice(0, 200)) { const b = popBtn([h('span', { class: 'pi' }, pageIcon(r)), ' ', r.title || h('span', { class: 'faint' }, tt('제목 없음'))], () => { closePop(); openRow(r.id, src) }, 'wide rowlink'); b.dataset.row = r.id; box.append(b) }
     if (rows.length > 200) box.append(h('div', { class: 'faint pad' }, tt('외 {n}개', { n: rows.length - 200 })))
     if (!rows.length) box.append(h('div', { class: 'faint pad' }, tt('행이 없습니다')))
     return box

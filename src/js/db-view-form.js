@@ -58,7 +58,7 @@ function formWidget(p, vals, { disabled = false, onEnter = null } = {}) {
         const cur = Array.isArray(vals[id]) ? vals[id] : []
         put(cur.includes(r.id) ? cur.filter((x) => x !== r.id) : [...cur, r.id])
         paintAll()
-      } }, h('span', { class: 'fm-mk sq' }), h('span', { class: 'db-rel' }, iconNode(r.icon || '📄'), ' ', r.title || tt('제목 없음'))))
+      } }, h('span', { class: 'fm-mk sq' }), h('span', { class: 'db-rel' }, pageIcon(r), ' ', r.title || tt('제목 없음'))))
     }
     if (!rows.length) box.append(h('span', { class: 'faint' }, t ? tt('연결할 행이 없습니다.') : tt('연결할 데이터베이스가 없습니다. 속성에서 대상을 고르세요.')))
     paintAll()

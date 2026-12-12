@@ -298,7 +298,7 @@ function openTemplates({ mode = 'new', pageId = null, blockId = null } = {}) {
       name.addEventListener('change', () => { if (!renameTemplate(t.id, name.value)) name.value = t.name; else paint() })
     }
     return h('div', { class: 'xp-row', dataset: { tpl: t.id } },
-      h('span', { class: 'ic' }, iconNode(t.icon || '📄')),
+      h('span', { class: 'ic' }, iconNode(t.icon || defaultPageIcon())),
       h('div', { class: 'main' }, mine ? name : h('b', null, t.name),
         h('small', null, mine ? tt('페이지 {n}개 · 저장: {when}', { n: t.pages.length, when: fmtWhen(t.created) }) : t.desc)),
       h('button', { class: 'xb primary', onclick: () => use(t) }, useLabel),
@@ -338,7 +338,7 @@ function renderTplHint(p, edit) {
   if (!edit || !isBlankPage(p)) return
   tplHintEl = h('div', { class: 'tpl-hint' }, tt('빈 페이지입니다. 바로 쓰기 시작하거나 템플릿으로 시작하세요.'),
     h('div', { class: 'tpl-chips' },
-      allTemplates().slice(0, 5).map((t) => h('button', { title: t.desc || tt('내 템플릿'), onclick: () => fillFromTemplate(t, p.id) }, iconNode(t.icon || '📄'), ' ' + t.name)),
+      allTemplates().slice(0, 5).map((t) => h('button', { title: t.desc || tt('내 템플릿'), onclick: () => fillFromTemplate(t, p.id) }, iconNode(t.icon || defaultPageIcon()), ' ' + t.name)),
       h('button', { onclick: () => openTemplates({ mode: 'apply', pageId: p.id }) }, tt('템플릿 더 보기…'))))
   ui.page.append(tplHintEl)
 }
