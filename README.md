@@ -145,6 +145,11 @@ Edit as usual and press **Ctrl+S** to download an updated copy; until then, unsa
 
 To keep separate notebooks, copy the file. Each copy carries its own document.
 
+> [!TIP]
+> **Keeping your notebook in Google Drive?** Drive does not preview HTML files. Install
+> [Drive HTML Viewer](https://chromewebstore.google.com/detail/drive-html-viewer/ekibjoidfdomfnaifepmdnjloapjmknl)
+> for Chrome and `offidia.html` opens rendered right in Drive, so you can use your notes without downloading the file first.
+
 ## Updating
 
 When a newer release is out, a **New version 1.5.0** badge appears in the top bar.
