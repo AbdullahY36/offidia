@@ -2,7 +2,13 @@
 // 선택은 화면 상태다(문서에 넣지 않는다). 한 번에 한 DB의 행만 고른다.
 const DBSEL = { db: '', lk: '', ids: new Set(), anchor: null }
 const ROW_EL = '.db-tr[data-row], .db-card[data-row], .db-gcard[data-row], .db-li[data-row], .ev[data-row], .tl-row[data-row]'
-let selBar = null, selBarQueued = false
+let selBar = null, selBarSlot = null, selBarQueued = false
+function animateRowCheck(check) {
+  if (!moOn()) return
+  for (const animation of check.getAnimations()) if (animation.id === 'row-check') animation.cancel()
+  const animation = moPop(check)
+  if (animation) animation.id = 'row-check'
+}
 /** 보기 본문을 그린 뒤: 표에는 체크박스 칸을 끼우고, 고른 행을 칠한다. */
 function decorateDbBody(body, dbp, view, edit) {
   if (edit && body.classList.contains('db-table')) {
@@ -19,12 +25,17 @@ function decorateDbBody(body, dbp, view, edit) {
         for (const id of ids) { if (every) DBSEL.ids.delete(id); else DBSEL.ids.add(id) }
         DBSEL.anchor = null
         paintAllRowSel()
+        animateRowCheck(all)
       })
       head.prepend(h('div', { class: 'db-gut db-ck' }, all))
     }
     for (const tr of body.querySelectorAll('.db-tr[data-row]')) {
       const ck = h('input', { type: 'checkbox', title: tt('선택 (Shift+클릭: 범위)'), 'aria-label': tt('행 선택') })
-      ck.addEventListener('click', (e) => { e.stopPropagation(); toggleRowSel(tr, tr.dataset.row, e.shiftKey) })
+      ck.addEventListener('click', (e) => {
+        e.stopPropagation()
+        toggleRowSel(tr, tr.dataset.row, e.shiftKey)
+        animateRowCheck(ck)
+      })
       tr.prepend(h('div', { class: 'db-gut db-ck' }, ck))
     }
     for (const tr of body.querySelectorAll('.db-tr.db-calc')) tr.prepend(h('div', { class: 'db-gut db-ck' })) // 계산 줄도 같은 칸 수로
@@ -79,17 +90,33 @@ function updateSelBar() {
     .find((el) => (el.dataset.lk || '') === DBSEL.lk)
   if (!root) {
     if (DBSEL.ids.size) { DBSEL.ids.clear(); DBSEL.anchor = null; for (const el of document.querySelectorAll('.db .sel')) el.classList.remove('sel') }
-    if (selBar) { selBar.remove(); selBar = null }
+    if (selBar && !selBar.inert) {
+      const slot = selBarSlot
+      const animation = moDbChips(slot, selBar, false)
+      const remove = () => {
+        if (selBarSlot !== slot || !selBar.inert) return
+        slot.remove()
+        selBar = selBarSlot = null
+      }
+      if (animation) animation.addEventListener('finish', remove, { once: true })
+      else remove()
+    }
     return
   }
-  if (!selBar) selBar = h('div', { class: 'db-selbar', role: 'toolbar', 'aria-label': tt('선택한 행') })
-  if (selBar.parentElement !== root) root.insertBefore(selBar, root.querySelector(':scope > .db-bar'))
-  const btn = (label, onclick, cls, title) => h('button', { class: cls || null, type: 'button', title: title || null, onmousedown: (e) => e.preventDefault(), onclick }, label)
-  selBar.replaceChildren(h('span', { class: 'n' }, tt('{n}개 선택됨', { n: DBSEL.ids.size })),
-    btn(tt('속성 편집'), (e) => openBulkEdit(e.currentTarget)),
-    btn(tt('복제'), duplicateSelRows),
-    btn(tt('삭제'), deleteSelRows, 'danger', 'Delete'),
-    btn('✕', clearRowSel, 'x', tt('선택 해제 (Esc)')))
+  if (!selBar) {
+    const btn = (label, onclick, cls, title) => h('button', { class: cls || null, type: 'button', title: title || null, onmousedown: (e) => e.preventDefault(), onclick }, label)
+    selBar = h('div', { class: 'db-selbar', role: 'toolbar', hidden: true, 'aria-label': tt('선택한 행') },
+      h('span', { class: 'n' }),
+      btn(tt('속성 편집'), (e) => openBulkEdit(e.currentTarget)),
+      btn(tt('복제'), duplicateSelRows),
+      btn(tt('삭제'), deleteSelRows, 'danger', 'Delete'),
+      btn('✕', clearRowSel, 'x', tt('선택 해제 (Esc)')))
+    selBarSlot = h('div', { class: 'db-selbar-slot', hidden: true }, selBar)
+  }
+  const count = tt('{n}개 선택됨', { n: DBSEL.ids.size })
+  if (selBar.firstElementChild.textContent !== count) selBar.firstElementChild.textContent = count
+  if (selBarSlot.parentElement !== root) root.insertBefore(selBarSlot, root.querySelector(':scope > .db-bar'))
+  if (selBarSlot.hidden || selBar.inert) moDbChips(selBarSlot, selBar, true)
 }
 function deleteSelRows() {
   const doomed = new Set()

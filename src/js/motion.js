@@ -374,10 +374,12 @@ function moDbChips(box, group, opening) {
       if (finish) finish()
       animation.cancel()
     }
+    return animation
   }
+  let resize
   if (before.height !== after.height || before.paddingTop !== after.paddingTop) {
     box.hidden = false
-    animate(box, [before, after], () => { box.hidden = !show.size })
+    resize = animate(box, [before, after], () => { box.hidden = !show.size })
   }
   const target = box.getBoundingClientRect()
   for (const el of groups) {
@@ -396,6 +398,7 @@ function moDbChips(box, group, opening) {
         () => { el.hidden = true })
     }
   }
+  return resize
 }
 
 // 고정 창이 차지하는 너비를 본문과 함께 움직인다. 화면을 덮는 창은 자체 애니메이션을 쓴다.

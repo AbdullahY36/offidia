@@ -25,4 +25,4 @@ a.db-linked-title:hover{text-decoration:underline!important}
 .csvm .sum{margin-top:12px;padding:8px 12px;background:var(--callout);border-radius:6px;font-weight:500}
 .csvm .warn{color:var(--danger);font-size:13px;margin-top:4px}
 .csvm .note{font-size:12px;margin-top:6px}
-@media print{.db-ck,.db-selbar,.peek-bar,.peek-rz,.peek-host,.db-new-more,.db-tpl-hint{display:none!important}.peek,.peek-split,.peek-box{display:block;position:static;width:auto;border:0;background:none;padding:0}}
+@media print{.db-ck,.db-selbar-slot,.peek-bar,.peek-rz,.peek-host,.db-new-more,.db-tpl-hint{display:none!important}.peek,.peek-split,.peek-box{display:block;position:static;width:auto;border:0;background:none;padding:0}}
