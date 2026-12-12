@@ -235,7 +235,9 @@ fs.mkdirSync(DIR, { recursive: true })
     await p3.waitForSelector('a.md-file')
     await p3.waitForFunction(() => (document.querySelector('a.md-file').getAttribute('href') || '').startsWith('blob:'))
     const d3 = await p3.evaluate(() => window.offidia.doc())
-    ok(d3.pages[0].blocks[0].type === 'file' && Object.keys(d3.assets).length === 1, '다른 문서에 붙여넣기: 자산 따라옴', d3.pages[0].blocks)
+    // 시작 문서의 자산도 남아 있을 수 있으므로(loadDoc은 앞 문서의 자산을 지우지 않는다) 개수가 아니라 붙여 넣은 블록의 자산을 본다
+    const b3 = d3.pages[0].blocks[0], k3 = String(b3.src || '').replace(/^asset:/, '')
+    ok(b3.type === 'file' && String(b3.src).startsWith('asset:') && d3.assets[k3] === Object.values(own.assets)[0], '다른 문서에 붙여넣기: 자산 따라옴', d3.pages[0].blocks)
     await p3.close()
   }
   // --- http로 열린 문서에서는 YouTube 플레이어 ---

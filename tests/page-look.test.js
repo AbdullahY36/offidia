@@ -79,7 +79,9 @@ const ok = H.check
   await page.waitForSelector('.menu.epick .ep-scroll')
   const total = await page.locator('.emoji-grid button').count()
   ok('이모지 수백 개', total > 500, String(total))
-  ok('분류 탭', (await page.locator('.ep-cats button').count()) === 8)
+  // 문서에 사용자 이모지가 있으면(시작 문서의 데모처럼) 그 분류 탭이 하나 더 붙는다
+  const customTab = (await page.evaluate(() => (window.offidia.doc().emojis || []).length)) ? 1 : 0
+  ok('분류 탭', (await page.locator('.ep-cats button').count()) === 8 + customTab)
   await page.fill('.ep-search input', '로켓')
   ok('한국어 검색', (await page.locator('.emoji-grid button').allTextContents()).includes('🚀'))
   await page.fill('.ep-search input', 'rocket')
@@ -88,7 +90,7 @@ const ok = H.check
   p = await cur(); ok('검색 후 Enter로 고르기', p.icon === '🚀', p.icon)
   ok('탭 아이콘(파비콘) 갱신', (await page.evaluate(() => document.querySelector('link[rel=icon]').href)).includes(encodeURIComponent('🚀')))
   await page.click('.page-icon')
-  ok('최근 사용', (await page.locator('.ep-sec').first().textContent()) === '최근 사용' && (await page.locator('.ep-cats button').count()) === 9)
+  ok('최근 사용', (await page.locator('.ep-sec').first().textContent()) === '최근 사용' && (await page.locator('.ep-cats button').count()) === 9 + customTab)
   await page.click('.ep-cats button[title="깃발"]')
   ok('분류로 이동', (await page.evaluate(() => document.querySelector('.ep-scroll').scrollTop)) > 500)
   await page.click('.ep-rand')
