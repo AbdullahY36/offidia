@@ -45,6 +45,7 @@ ui-block-menu.js
 comments.js
 ui-block-command.js
 shortcuts.js
+ai-providers.js
 block-image.js
 block-image-tools.js
 block-media.js
