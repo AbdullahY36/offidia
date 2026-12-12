@@ -7,7 +7,7 @@
 //   날짜는 'YYYY-MM-DD' · 'YYYY-MM-DDTHH:mm' · '시작/끝', 체크박스는 true/false, 파일은 링크 배열.
 // · 잠긴 데이터베이스는 앱과 같이 행(값)은 바꿀 수 있고 속성 · 보기 구조는 바꾸지 않는다. 잠긴 행 페이지는 바꾸지 않는다.
 // · prep은 문서를 바꾸지 않는다(새 DB는 초안 객체로 만들어 두고 apply에서 문서에 넣는다. 새 선택 옵션도 apply에서 만든다).
-const AI_DB_PROP_TYPES = Object.keys(DB_TYPES).filter((t) => t !== 'title' && t !== 'button')
+const AI_DB_PROP_TYPES = Object.keys(DB_TYPES).filter((t) => t !== 'title')
 const AI_VIEW_TYPES = Object.keys(VIEW_TYPES)
 const AI_DB_ROW_MAX = 200 // 한 번에 더하거나 고치는 행 수
 
@@ -41,6 +41,11 @@ function aiPropInfo(p, dbp) {
     o.rollup_relation = rel ? rel.name : p.rel; o.rollup_property = tp ? tp.name : p.target; o.rollup_calc = p.calc
   }
   if (p.type === 'unique_id' && p.prefix) o.prefix = p.prefix
+  if (p.type === 'button' && dbp) {
+    const a = normAction(p.action), name = (id) => (propById(dbp, id) || {}).name || id
+    o.button_label = p.label || ''
+    o.button_action = { kind: a.kind, ...(a.kind === 'url' ? { url: a.url } : null), ...(a.kind === 'set' ? { sets: a.sets.map((x) => { const t = propById(dbp, x.prop); return { property: name(x.prop), value: t && OPTION_TYPES.has(t.type) ? (optOf(t, x.value) || {}).name || x.value : x.value } }) } : null) }
+  }
   if (READONLY_TYPES.has(p.type) || p.type === 'button') o.read_only = true
   return o
 }
@@ -75,6 +80,38 @@ function aiFilterInfo(dbp, list) {
     return { property: p ? p.name : n.prop, operator: n.op, ...(value !== '' && value != null ? { value } : null) }
   })
 }
+// 보기의 세부 설정(앱이 저장하는 모양 그대로): 열 너비 · 열 순서 · 계산 · 그룹 방식 · 하위 그룹 · 페이지 열기 방식 · 카드 · 차트 · 폼 · 타임라인 …
+// 속성은 모델과 이름으로 주고받는다(aiMapViewProps가 이름 ↔ id를 바꾼다)
+const AI_VIEW_SETTINGS = ['widths', 'order', 'calc', 'colCalc', 'groupCfg', 'subGroup', 'subGroupCfg', 'open', 'card', 'cover', 'feed', 'chart', 'form', 'timeline', 'sub']
+function aiMapViewProps(st, f) {
+  const o = cloneJson(st)
+  const keys = (x) => (isObj(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [f(k), v])) : x)
+  if (isObj(o.widths)) o.widths = keys(o.widths)
+  if (Array.isArray(o.order)) o.order = o.order.map(f)
+  if (isObj(o.calc)) o.calc = keys(o.calc)
+  if (isObj(o.colCalc) && o.colCalc.prop) o.colCalc.prop = f(o.colCalc.prop)
+  if (typeof o.subGroup === 'string' && o.subGroup) o.subGroup = f(o.subGroup)
+  if (typeof o.cover === 'string' && o.cover && o.cover !== 'none') o.cover = f(o.cover)
+  if (isObj(o.chart)) { for (const k of ['x', 'group']) if (o.chart[k]) o.chart[k] = f(o.chart[k]); if (o.chart.y && o.chart.y !== 'count') o.chart.y = f(o.chart.y) }
+  if (isObj(o.form) && Array.isArray(o.form.fields)) o.form.fields = o.form.fields.map((q) => { if (!isObj(q)) return q; const { property, ...rest } = q; return { ...rest, prop: f(q.prop || property) } })
+  if (isObj(o.timeline)) { if (o.timeline.end) o.timeline.end = f(o.timeline.end); if (Array.isArray(o.timeline.cols)) o.timeline.cols = o.timeline.cols.map(f) }
+  return o
+}
+function aiViewSettingsInfo(dbp, v) {
+  const st = {}
+  for (const k of AI_VIEW_SETTINGS) if (v[k] != null && !(Array.isArray(v[k]) && !v[k].length) && !(isObj(v[k]) && !Object.keys(v[k]).length)) st[k] = v[k]
+  if (!Object.keys(st).length) return null
+  const out = aiMapViewProps(st, (id) => (propById(dbp, id) || {}).name || id)
+  if (out.form && Array.isArray(out.form.fields)) out.form.fields = out.form.fields.map((q) => { const { prop, ...rest } = q; return { property: prop, ...rest } })
+  return out
+}
+function aiAutoInfo(dbp) {
+  const name = (id) => (propById(dbp, id) || {}).name || id
+  const val = (id, v) => { const p = propById(dbp, id); if (!p || !OPTION_TYPES.has(p.type)) return v; return Array.isArray(v) ? v.map((x) => (optOf(p, x) || {}).name || x) : (optOf(p, v) || {}).name || v }
+  return (dbp.db.automations || []).map((a) => ({ id: a.id, name: a.name || '', enabled: !a.off,
+    trigger: a.trigger.type === 'edit' ? { type: 'edit', property: name(a.trigger.prop), ...(a.trigger.to !== undefined ? { to: val(a.trigger.prop, a.trigger.to) } : null) } : { type: 'add' },
+    actions: a.actions.map((x) => ({ property: name(x.prop), ...(x.clear ? { clear: true } : x.now ? { now: true } : { value: val(x.prop, x.value) }) })) }))
+}
 function aiViewInfo(dbp, v) {
   const name = (id) => (propById(dbp, id) || {}).name || id
   const o = { id: v.id, name: v.name, type: v.type }
@@ -83,6 +120,18 @@ function aiViewInfo(dbp, v) {
   if (v.group) o.group_by = name(v.group)
   if (v.date) o.date_property = name(v.date)
   if (v.hidden.length) o.hidden_properties = v.hidden.map(name)
+  const st = aiViewSettingsInfo(dbp, v)
+  if (st) o.settings = st
+  return o
+}
+/** 행 템플릿 · 자동화 · 하위 항목 · 종속성 */
+function aiDbExtrasInfo(dbp) {
+  const o = {}, tpls = dbTemplates(dbp), sub = subCfg(dbp), dep = depCfg(dbp)
+  if (tpls.length) o.row_templates = tpls.map((t) => ({ id: t.id, title: t.title || '', ...(dbp.db.defaultTemplate === t.id ? { default: true } : null) }))
+  const au = aiAutoInfo(dbp)
+  if (au.length) o.automations = au
+  if (sub) o.subitems = { parent_property: sub.pp.name, children_property: sub.cp.name }
+  if (dep) o.dependencies = { blocked_by_property: dep.bp.name, blocking_property: dep.sp.name, shift: dep.shift, weekends: dep.weekends, ...(dbp.db.deps.date ? { date_property: (propById(dbp, dbp.db.deps.date) || {}).name } : null) }
   return o
 }
 /** read_page가 데이터베이스에 돌려주는 것: 속성 · 보기 · 행(문서 순서, 넘치면 next_offset) */
@@ -99,6 +148,7 @@ function aiDbInfo(dbp, offset) {
     note: 'This is a database: its rows are child pages (read_page on a row id shows its body). Change it with the database tools.',
     ...(dbLocked(dbp.id) ? { locked: true } : null),
     properties: dbp.db.props.map((p) => aiPropInfo(p, dbp)), views: dbp.db.views.map((v) => aiViewInfo(dbp, v)),
+    ...aiDbExtrasInfo(dbp),
     row_count: rows.length, rows: out, ...(i < rows.length ? { next_offset: i } : null),
   }
 }
@@ -205,7 +255,7 @@ function aiRowSpecs(dbp, rows, ctx, update) {
     let row = null
     if (update) {
       row = pageById(str(r.row_id))
-      if (!row || row.parent !== dbp.id || row.tpl) throw aiErr(`rows[${i}]: no row ${JSON.stringify(str(r.row_id))} in database "${titleOf(dbp)}".`)
+      if (!row || row.parent !== dbp.id) throw aiErr(`rows[${i}]: no row (or row template) ${JSON.stringify(str(r.row_id))} in database "${titleOf(dbp)}".`)
       if (pageLocked(row)) throw aiErr(`Row "${titleOf(row)}" is locked. Ask the user to unlock it.`)
     }
     const values = { ...(r.values || {}) }
@@ -216,15 +266,26 @@ function aiRowSpecs(dbp, rows, ctx, update) {
     return { row, values, markdown: str(r.markdown) }
   })
 }
-/** commit 안에서: 새 행들을 DB 끝에 넣는다(기본 템플릿 · ID 번호 · 양방향 관계 · 추가 자동화) */
-function aiInsertRows(dbp, specs, ctx) {
+/** 행 템플릿 찾기: id 또는 이름. 'none'이면 템플릿 없이 */
+function aiRowTemplate(dbp, key) {
+  const k = str(key).trim()
+  if (!k) return null
+  if (k === 'none') return 'none'
+  const list = dbTemplates(dbp), t = list.find((x) => x.id === k) || list.find((x) => (x.title || '') === k)
+  if (!t) throw aiErr(`No row template ${JSON.stringify(k)} in "${titleOf(dbp)}". Templates: ${list.map((x) => `${x.title || '제목 없음'} (${x.id})`).join(', ') || 'none'}.`)
+  return t.id
+}
+/** commit 안에서: 새 행들을 넣는다(템플릿 · ID 번호 · 양방향 관계 · 추가 자동화). opt.after: 이 행 뒤, opt.start: 맨 앞, 없으면 끝 */
+function aiInsertRows(dbp, specs, ctx, opt = {}) {
   const ids = []
-  let after = null
+  const first = opt.start ? dbRows(dbp)[0] : null
+  let after = opt.after || null
   for (const s of specs) {
     const row = newRowPage(dbp.id)
-    templateForNewRow(dbp, row, null)
+    templateForNewRow(dbp, row, opt.tpl || null)
     if (s.markdown.trim()) row.blocks = cloneJson(aiMdBlocks(s.markdown, ctx))
     insertRowPage(dbp.id, row, after)
+    if (first && !after) moveRowPage(row.id, first.id, false)
     aiSetValues(dbp, row, s.values, ctx, true)
     autoOnAdd(dbp.id, row)
     after = row.id
@@ -268,6 +329,8 @@ const AI_PROP_PARAMS = {
   rollup_property: { type: 'string', description: 'For rollup: the property of the related database to roll up (default its title).' },
   rollup_calc: { type: 'string', enum: Object.keys(ROLLUP_CALCS) },
   prefix: { type: 'string', description: 'For unique_id: text before the number, e.g. "TASK".' },
+  button_label: { type: 'string', description: 'For button: the text on the button.' },
+  button_action: { type: 'object', description: 'For button: {"kind": "set", "sets": [{"property": "Status", "value": "Done"}]} (values: option names; checkbox true|false|toggle; date today|now|clear|YYYY-MM-DD; number N, +N, -N), {"kind": "open"} (opens the row), or {"kind": "url", "url": "https://…/{{Property}}"}.' },
 }
 /** 새 속성 하나(초안 객체). c = { dbId, props: 지금까지의 속성(새로 만든 것 포함), names: 쓰는 이름 Set } */
 function aiNewProp(s, c) {
@@ -317,6 +380,31 @@ function aiPropFields(p, s, c, fresh) {
   }
   if (s.prefix != null) { if (type !== 'unique_id') throw aiErr('prefix applies only to unique_id properties.'); p.prefix = cleanPrefix(s.prefix) }
   else if (fresh && type === 'unique_id') { p.prefix = ''; p.next = 1 }
+  if (s.button_label != null || s.button_action != null || (fresh && type === 'button')) {
+    if (type !== 'button') throw aiErr('button_label and button_action apply only to button properties.')
+    if (s.button_label != null || fresh) p.label = str(s.button_label).slice(0, 100)
+    if (s.button_action != null || fresh) p.action = aiButtonAction(s.button_action, c.props)
+  }
+}
+/** 버튼 속성의 동작: { kind: set | open | url, sets: [{ property, value }], url } → 앱의 action(속성 id · 옵션 id) */
+function aiButtonAction(a, props) {
+  if (a == null) return normAction(null)
+  if (!isObj(a) || !['set', 'open', 'url'].includes(a.kind)) throw aiErr('button_action must be {"kind": "set", "sets": [{"property", "value"}]}, {"kind": "open"} or {"kind": "url", "url": "https://… {{Property}}"}.')
+  if (a.kind === 'url') { if (!str(a.url).trim()) throw aiErr('A url button needs url.'); return normAction({ kind: 'url', url: str(a.url).trim() }) }
+  if (a.kind === 'open') return normAction({ kind: 'open' })
+  if (!Array.isArray(a.sets) || !a.sets.length) throw aiErr('A set button needs sets: [{"property", "value"}].')
+  const sets = a.sets.map((x, i) => {
+    if (!isObj(x)) throw aiErr(`sets[${i}] must be {"property", "value"}.`)
+    const t = aiFindProp(props, x.property)
+    if (!t || !BTN_SETTABLE.has(t.type)) throw aiErr(`sets[${i}]: ${JSON.stringify(str(x.property))} is not a property a button can set (${props.filter((q) => BTN_SETTABLE.has(q.type)).map((q) => q.name).join(', ')}).`)
+    let v = x.value == null ? '' : typeof x.value === 'boolean' ? (x.value ? 'true' : 'false') : String(x.value)
+    if (OPTION_TYPES.has(t.type) && v) { const o = (t.options || []).find((q) => q.name === v || q.id === v); if (!o) throw aiErr(`sets[${i}]: "${v}" is not an option of "${t.name}" (${aiOptNames(t)}).`); v = o.id }
+    if (t.type === 'checkbox' && !['true', 'false', 'toggle'].includes(v)) throw aiErr('A checkbox button value is true, false or toggle.')
+    if (t.type === 'date' && v && !['today', 'now', 'clear'].includes(v) && !parseDateLoose(v)) throw aiErr('A date button value is today, now, clear or a date.')
+    if (t.type === 'number' && v && !/^([+-]|=-)?\d+(\.\d+)?$/.test(v)) throw aiErr('A number button value is a number, +N, -N or =-N.')
+    return { prop: t.id, value: v }
+  })
+  return normAction({ kind: 'set', sets })
 }
 /** 식들이 지금 속성 이름으로 읽히는지(행 없이 확인) */
 function aiCheckFormulas(props, list) {
@@ -360,6 +448,12 @@ function aiViewSpec(dbp, s, base) {
     if (!Array.isArray(s.hidden_properties)) throw aiErr('hidden_properties must be a list of property names.')
     out.hidden = s.hidden_properties.map((k) => prop(k, 'hidden_properties')).filter((p) => p.type !== 'title').map((p) => p.id)
   }
+  if (s.settings != null) {
+    if (!isObj(s.settings)) throw aiErr('settings must be an object.')
+    const bad = Object.keys(s.settings).filter((k) => !AI_VIEW_SETTINGS.includes(k))
+    if (bad.length) throw aiErr(`Unknown view settings ${bad.join(', ')}. Settings: ${AI_VIEW_SETTINGS.join(', ')}.`)
+    out.settings = aiMapViewProps(s.settings, (k) => prop(k, 'settings').id)
+  }
   return out
 }
 function aiFilters(dbp, list, depth) {
@@ -399,6 +493,11 @@ function aiApplyView(dbp, v, s) {
   if (s.group !== undefined) { if (s.group) v.group = s.group; else delete v.group; delete v.groupCfg }
   if (s.date) v.date = s.date
   if (s.hidden) v.hidden = s.hidden
+  if (s.settings) {
+    for (const [k, x] of Object.entries(s.settings)) { if (x === null) delete v[k]; else v[k] = x }
+    const nv = ((normalizeDb({ props: dbp.db.props, views: [cloneJson(v)] }) || {}).views || [])[0]
+    if (nv) { for (const k of Object.keys(v)) delete v[k]; Object.assign(v, nv) }
+  }
   ensureViewDeps(dbp.db, v)
 }
 /** 보기 한 줄 설명: 이름 — 종류 · 필터 · 정렬 · 그룹 … (v: 고치는 보기, 없으면 새 보기) */
@@ -412,6 +511,7 @@ function aiViewLine(dbp, v, s) {
   if (s.group !== undefined) bits.push(s.group ? '그룹: ' + pn(s.group) : '그룹 없음')
   if (s.date) bits.push('날짜: ' + pn(s.date))
   if (s.hidden) bits.push(s.hidden.length ? '숨김: ' + s.hidden.map(pn).join(', ') : '숨긴 속성 없음')
+  if (s.settings) bits.push('설정: ' + Object.keys(s.settings).join(', '))
   const name = v ? v.name : s.name || VIEW_TYPES[s.type || 'table'].label
   return `${name}${bits.length ? ' — ' + bits.join(' · ') : ''}`
 }
@@ -428,7 +528,12 @@ const AI_VIEW_ITEM = { type: 'object', properties: {
   sorts: { type: 'array', items: { type: 'object', properties: { property: { type: 'string' }, direction: { type: 'string', enum: ['asc', 'desc'] } } } },
   group_by: { type: ['string', 'null'], description: 'Property to group by (a board needs select or status); null removes grouping.' },
   date_property: { type: 'string', description: 'Date property for calendar and timeline views.' },
-  hidden_properties: { type: 'array', items: { type: 'string' } } } }
+  hidden_properties: { type: 'array', items: { type: 'string' } },
+  settings: { type: 'object', description: 'Other view settings, in the shape read_page shows (properties by name; null removes one): '
+    + 'widths {Property: px}; order [Property…] (column order); calc {Property: count_all|count_values|unique|empty|not_empty|percent_empty|percent_not_empty|sum|average|median|min|max|range|earliest|latest|date_range|checked|unchecked|percent_checked|percent_unchecked} (footer); '
+    + 'groupCfg {by: relative|day|week|month|year|group|alpha, step, sort: asc|desc, hideEmpty, collapsed, hidden}; subGroup Property; subGroupCfg; open center|full (how rows open); card small|large and cover none|FilesProperty (gallery); feed {body: false}; '
+    + 'chart {kind: bar|hbar|line|donut, x: Property, xUnit: day|week|month|year, y: count|NumberProperty, agg: sum|avg|min|max, group: Property, sort: default|value_desc|value_asc|name_asc|name_desc, omitEmpty, legend, values, grid, height: small|medium|large}; '
+    + 'form {title, desc, fields: [{property, label?, desc?, required?}]}; timeline {unit: day|week|month|quarter|year, end: DateProperty, table: bool, cols: [Property…], deps: false}; sub parents|flat (sub-items display).' } } }
 
 aiAddTools([
   {
@@ -441,7 +546,7 @@ aiAddTools([
       icon: { type: 'string', description: 'Optional single emoji.' },
       title_property: { type: 'string', description: 'Name of the title column (default "이름").' },
       properties: { type: 'array', description: 'Columns besides the title.', items: { type: 'object', required: ['name', 'type'], properties: AI_PROP_PARAMS } },
-      views: { type: 'array', description: 'Views to create (default: one table).', items: AI_VIEW_ITEM },
+      views: { type: 'array', description: 'Views to create (default: one table), each like an update_database_views add item.', items: { type: 'object', properties: { name: { type: 'string' }, type: { type: 'string', enum: AI_VIEW_TYPES } } } },
       rows: { type: 'array', items: AI_ROW_ITEM } } },
     prep(a, ctx) {
       const title = str(a.title).trim().slice(0, 300)
@@ -490,17 +595,23 @@ aiAddTools([
   },
   {
     name: 'add_database_rows', label: '행 추가', icon: 'rows-3', write: true,
-    description: 'Add rows to a database. Unknown select / multi_select options are created; status values must be existing statuses. Each row can also get a Markdown body.',
+    description: 'Add rows to a database (at the end, at the start or after a row). New rows get the default row template unless template says otherwise. Unknown select / multi_select options are created; status values must be existing statuses. Each row can also get a Markdown body.',
     parameters: { type: 'object', required: ['database_id', 'rows'], properties: {
       database_id: { type: 'string' },
+      template: { type: 'string', description: 'Row template id or name to start each row from, or "none" for no template (default: the database\'s default template).' },
+      after_row_id: { type: 'string', description: 'Insert after this row (default: at the end).' },
+      position: { type: 'string', enum: ['start', 'end'] },
       rows: { type: 'array', items: { ...AI_ROW_ITEM, properties: { ...AI_ROW_ITEM.properties, markdown: { type: 'string', description: 'Optional page body of the row.' } } } } } },
     prep(a, ctx) {
-      const dbp = aiDb(a.database_id), specs = aiRowSpecs(dbp, a.rows, ctx, false)
+      const dbp = aiDb(a.database_id), specs = aiRowSpecs(dbp, a.rows, ctx, false), tpl = aiRowTemplate(dbp, a.template)
+      const afterRow = str(a.after_row_id) ? pageById(str(a.after_row_id)) : null
+      if (str(a.after_row_id) && (!afterRow || afterRow.parent !== dbp.id || afterRow.tpl)) throw aiErr(`No row ${str(a.after_row_id)} in "${titleOf(dbp)}".`)
       return {
         title: '행 추가', target: `${aiQuote(dbp)} · ${specs.length}개`, blocks: aiPrev(aiRowsTable(dbp, specs)),
+        note: tpl && tpl !== 'none' ? `템플릿: ${titleOf(pageById(tpl))}` : undefined,
         apply() {
           let ids = []
-          aiCommit(() => { ids = aiInsertRows(dbp, specs, ctx) })
+          aiCommit(() => { ids = aiInsertRows(dbp, specs, ctx, { tpl, after: afterRow && afterRow.id, start: !afterRow && a.position === 'start' }) })
           return { ok: true, database_id: dbp.id, row_ids: ids }
         },
         done: (r) => `${aiQuote(dbp)}에 행 ${r.row_ids.length}개 추가`,
@@ -553,8 +664,8 @@ aiAddTools([
     description: 'Add, change or delete properties (columns) of a database. Changing a type converts the existing values like the app does. Deleting a property or an option deletes its values.',
     parameters: { type: 'object', required: ['database_id'], properties: {
       database_id: { type: 'string' },
-      add: { type: 'array', items: { type: 'object', required: ['name', 'type'], properties: AI_PROP_PARAMS } },
-      update: { type: 'array', items: { type: 'object', required: ['property'], properties: { property: { type: 'string', description: 'Current name or id.' }, ...AI_PROP_PARAMS, name: { type: 'string', description: 'New name.' } } } },
+      add: { type: 'array', description: 'New properties, each like a create_database properties item.', items: { type: 'object', required: ['name', 'type'], properties: { name: { type: 'string' }, type: { type: 'string', enum: AI_DB_PROP_TYPES } } } },
+      update: { type: 'array', description: 'property (current name or id) plus the fields to change: name (new name), type (converts values), and the type fields of a create_database properties item (options = the complete new list, number_format, expression, relation_database_id, two_way, rollup_*, prefix, button_label, button_action).', items: { type: 'object', required: ['property'], properties: { property: { type: 'string' } } } },
       delete: { type: 'array', items: { type: 'string' }, description: 'Names or ids of properties to delete.' } } },
     prep(a) {
       const dbp = aiDb(a.database_id, { structure: true })
@@ -635,6 +746,7 @@ aiAddTools([
               if (s.two_way === false) unpairRelation(dbp, p, true)
               if (x.type === 'rollup') { p.rel = x.rel; p.target = x.target; p.calc = x.calc }
               if (s.prefix != null) p.prefix = x.prefix
+              if (x.type === 'button' && (s.button_label != null || s.button_action != null)) { p.label = x.label; p.action = x.action }
             }
             for (const g of gone) deleteProp(dbp.id, g.id)
             dbCacheClear()
@@ -653,32 +765,282 @@ aiAddTools([
     parameters: { type: 'object', required: ['database_id'], properties: {
       database_id: { type: 'string' },
       add: { type: 'array', items: AI_VIEW_ITEM },
-      update: { type: 'array', items: { ...AI_VIEW_ITEM, required: ['view'], properties: { view: { type: 'string', description: 'View id or name.' }, ...AI_VIEW_ITEM.properties } } },
-      delete: { type: 'array', items: { type: 'string' }, description: 'View ids or names.' } } },
+      update: { type: 'array', items: { type: 'object', required: ['view'], description: 'view (id or name) plus any fields of an add item to change.', properties: { view: { type: 'string', description: 'View id or name.' } } } },
+      delete: { type: 'array', items: { type: 'string' }, description: 'View ids or names.' },
+      duplicate: { type: 'array', items: { type: 'string' }, description: 'Views to copy (the copy goes right after the original).' },
+      order: { type: 'array', items: { type: 'string' }, description: 'View names or ids in the new tab order (views left out keep their order after these).' } } },
     prep(a) {
       const dbp = aiDb(a.database_id, { structure: true }), views = dbp.db.views
-      for (const k of ['add', 'update', 'delete']) if (a[k] != null && !Array.isArray(a[k])) throw aiErr(`${k} must be a list.`)
-      const adds = a.add || [], ups = a.update || [], dels = a.delete || []
-      if (!adds.length && !ups.length && !dels.length) throw aiErr('Nothing to change: give add, update or delete.')
+      for (const k of ['add', 'update', 'delete', 'duplicate', 'order']) if (a[k] != null && !Array.isArray(a[k])) throw aiErr(`${k} must be a list.`)
+      const adds = a.add || [], ups = a.update || [], dels = a.delete || [], dups = a.duplicate || [], ord = a.order || []
+      if (!adds.length && !ups.length && !dels.length && !dups.length && !ord.length) throw aiErr('Nothing to change: give add, update, delete, duplicate or order.')
       const findView = (k) => { const s = str(k).trim(), v = views.find((x) => x.id === s) || views.find((x) => x.name === s); if (!v) throw aiErr(`No view ${JSON.stringify(s)} in "${titleOf(dbp)}". Views: ${views.map((x) => `${x.name} (${x.id})`).join(', ')}.`); return v }
       const gone = dels.map(findView)
       if (views.length - new Set(gone).size + adds.length < 1) throw aiErr('A database keeps at least one view.')
       const upd = ups.map((s) => { if (!isObj(s)) throw aiErr('Each update must be an object with "view".'); const v = findView(s.view); if (gone.includes(v)) throw aiErr(`View "${v.name}" is both updated and deleted.`); return { v, sp: aiViewSpec(dbp, s, v) } })
       const add = adds.map((s) => aiViewSpec(dbp, s, null))
-      const lines = [...add.map((sp) => `- 추가: ${aiViewLine(dbp, null, { type: 'table', ...sp })}`), ...upd.map(({ v, sp }) => `- 고침: ${aiViewLine(dbp, v, sp)}`), ...gone.map((v) => `- 삭제: ${v.name}`)]
+      const dupl = dups.map(findView), order = ord.map(findView)
+      const lines = [...dupl.map((v) => `- 복제: ${v.name}`), ...(order.length ? [`- 순서: ${[...new Set(order)].map((v) => v.name).join(', ')}…`] : []), ...add.map((sp) => `- 추가: ${aiViewLine(dbp, null, { type: 'table', ...sp })}`), ...upd.map(({ v, sp }) => `- 고침: ${aiViewLine(dbp, v, sp)}`), ...gone.map((v) => `- 삭제: ${v.name}`)]
       return {
         title: '보기 바꾸기', target: aiQuote(dbp), blocks: aiPrev(lines.join('\n')),
         apply() {
           const made = []
           aiCommit(() => {
             for (const { v, sp } of upd) aiApplyView(dbp, v, sp)
+            for (const v of dupl) { const nv = { ...cloneJson(v), id: uid('v'), name: v.name + ' (사본)' }; dbp.db.views.splice(dbp.db.views.indexOf(v) + 1, 0, nv); made.push(nv) }
             for (const sp of add) { const v = makeView(sp.type || 'table', dbp.db.props); aiApplyView(dbp, v, sp); dbp.db.views.push(v); made.push(v) }
             if (gone.length) dbp.db.views = dbp.db.views.filter((v) => !gone.includes(v))
+            if (order.length) { const first = [...new Set(order)].filter((v) => dbp.db.views.includes(v)); dbp.db.views = [...first, ...dbp.db.views.filter((v) => !first.includes(v))] }
           })
           if (gone.length) for (const v of gone) if (DBUI.view.get(dbp.id) === v.id) DBUI.view.delete(dbp.id)
           return { ok: true, database_id: dbp.id, views: dbp.db.views.map((v) => aiViewInfo(dbp, v)), added_view_ids: made.map((v) => v.id) }
         },
-        done: () => `${aiQuote(dbp)}의 보기 바꿈 · ${[add.length && `추가 ${add.length}`, upd.length && `고침 ${upd.length}`, gone.length && `삭제 ${gone.length}`].filter(Boolean).join(' · ')}`,
+        done: () => `${aiQuote(dbp)}의 보기 바꿈 · ${[add.length && `추가 ${add.length}`, dupl.length && `복제 ${dupl.length}`, upd.length && `고침 ${upd.length}`, gone.length && `삭제 ${gone.length}`, order.length && '순서'].filter(Boolean).join(' · ')}`,
+        page: () => dbp.id,
+      }
+    },
+  },
+])
+
+// ---- 자동화 · 하위 항목/종속성 · 행 다루기 · 행 템플릿 · CSV ----
+/** 모델이 준 자동화 → 앱의 자동화(이름 → id). base가 있으면 그것을 고친다 */
+function aiAutoSpec(dbp, s, base) {
+  if (!isObj(s)) throw aiErr('Each automation must be an object.')
+  const out = base ? cloneJson(base) : { id: uid('au'), name: '', trigger: { type: 'add' }, actions: [] }
+  const opt = (p, n) => { const o = (p.options || []).find((x) => x.name === String(n) || x.id === n); if (!o) throw aiErr(`"${n}" is not an option of "${p.name}" (${aiOptNames(p)}).`); return o.id }
+  if (s.name != null) out.name = str(s.name).slice(0, 120)
+  if (s.enabled != null) { if (s.enabled) delete out.off; else out.off = true }
+  if (s.trigger != null) {
+    if (!isObj(s.trigger) || !['add', 'edit'].includes(s.trigger.type)) throw aiErr('trigger must be {"type": "add"} or {"type": "edit", "property", "to"?}.')
+    if (s.trigger.type === 'add') out.trigger = { type: 'add' }
+    else {
+      const p = aiProp(dbp, s.trigger.property)
+      if (READONLY_TYPES.has(p.type) || p.type === 'button') throw aiErr(`"${p.name}" cannot trigger an automation.`)
+      out.trigger = { type: 'edit', prop: p.id }
+      if (s.trigger.to != null) {
+        if (p.type === 'select' || p.type === 'status') out.trigger.to = opt(p, s.trigger.to)
+        else if (p.type === 'checkbox') out.trigger.to = s.trigger.to === true || s.trigger.to === 'true'
+        else throw aiErr('trigger.to works only with select, status and checkbox properties.')
+      }
+    }
+  }
+  if (s.actions != null) {
+    if (!Array.isArray(s.actions)) throw aiErr('actions must be a list.')
+    out.actions = s.actions.map((x, i) => {
+      if (!isObj(x)) throw aiErr(`actions[${i}] must be {"property", "value"} or {"property", "now": true} or {"property", "clear": true}.`)
+      const p = aiProp(dbp, x.property)
+      if (!autoTypeOk(p.type)) throw aiErr(`An automation cannot set "${p.name}" (${p.type}).`)
+      if (x.clear) return { prop: p.id, clear: true }
+      if (x.now) { if (p.type !== 'date') throw aiErr('now works only with date properties.'); return { prop: p.id, now: true } }
+      const v = x.value
+      if (p.type === 'select' || p.type === 'status') return { prop: p.id, value: opt(p, v) }
+      if (p.type === 'multi_select') return { prop: p.id, value: (Array.isArray(v) ? v : [v]).map((n) => opt(p, n)) }
+      if (p.type === 'checkbox') return { prop: p.id, value: v === true || v === 'true' }
+      if (p.type === 'number') { const n = typeof v === 'number' ? v : parseNum(v); if (n == null) throw aiErr(`actions[${i}]: "${p.name}" needs a number.`); return { prop: p.id, value: n } }
+      if (p.type === 'date') { const d = parseDateLoose(str(v)); if (!d) throw aiErr(`actions[${i}]: "${p.name}" needs a date (or now: true).`); return { prop: p.id, value: d } }
+      if (!str(v)) throw aiErr(`actions[${i}]: give a value (or clear: true).`)
+      return { prop: p.id, value: str(v) }
+    })
+  }
+  if (!out.actions.length) throw aiErr('An automation needs at least one action.')
+  const t = normAutomations({ props: dbp.db.props, automations: [cloneJson(out)] }).automations
+  if (!t || t[0].actions.length !== out.actions.length) throw aiErr('The automation is not valid.')
+  return t[0]
+}
+const aiAutoLine = (dbp, a) => { const i = aiAutoInfo({ db: { ...dbp.db, automations: [a] } })[0]; return `${i.name || '이름 없음'} — ${i.trigger.type === 'add' ? '행 추가 시' : `${i.trigger.property}${i.trigger.to != null ? ` = ${i.trigger.to}` : ''} 바뀔 때`} → ${i.actions.map((x) => `${x.property} ${x.clear ? '비우기' : x.now ? '= 지금' : '= ' + aiShow(null, x.value)}`).join(', ')}${i.enabled ? '' : ' (꺼짐)'}` }
+
+aiAddTools([
+  {
+    name: 'update_database_automations', label: '자동화 바꾸기', icon: 'workflow', write: true,
+    description: 'Add, change, turn on/off or delete automations of a database: when a row is added, or when a property changes (optionally to a given option / checkbox state), set other properties of that row.',
+    parameters: { type: 'object', required: ['database_id'], properties: {
+      database_id: { type: 'string' },
+      add: { type: 'array', items: { type: 'object', properties: {
+        name: { type: 'string' }, enabled: { type: 'boolean' },
+        trigger: { type: 'object', description: '{"type": "add"} or {"type": "edit", "property": "Status", "to": "Done"} (to: option name for select/status, true/false for checkbox; leave out for any change).' },
+        actions: { type: 'array', items: { type: 'object' }, description: '[{"property": "Done date", "now": true}, {"property": "Owner", "value": "Kim"}, {"property": "Note", "clear": true}]. Values: option names, true/false, numbers, dates, text.' } } } },
+      update: { type: 'array', items: { type: 'object', description: 'Like add, plus "automation": its id or name. Fields left out stay.' } },
+      delete: { type: 'array', items: { type: 'string' }, description: 'Automation ids or names.' } } },
+    prep(a) {
+      const dbp = aiDb(a.database_id, { structure: true }), list = dbp.db.automations || []
+      const find = (k) => { const x = list.find((q) => q.id === str(k)) || list.find((q) => q.name === str(k)); if (!x) throw aiErr(`No automation ${JSON.stringify(str(k))}. read_page on the database lists them.`); return x }
+      const adds = (a.add || []).map((s) => aiAutoSpec(dbp, s, null))
+      const upd = (a.update || []).map((s) => { const base = find(s.automation); return { base, next: aiAutoSpec(dbp, s, base) } })
+      const gone = (a.delete || []).map(find)
+      if (!adds.length && !upd.length && !gone.length) throw aiErr('Nothing to change: give add, update or delete.')
+      const lines = [...adds.map((x) => `- 추가: ${aiAutoLine(dbp, x)}`), ...upd.map((x) => `- 고침: ${aiAutoLine(dbp, x.next)}`), ...gone.map((x) => `- 삭제: ${x.name || '이름 없음'}`)]
+      return {
+        title: '자동화 바꾸기', target: aiQuote(dbp), blocks: aiPrev(lines.join('\n')),
+        apply() {
+          aiCommit(() => {
+            let l = (dbp.db.automations || []).filter((x) => !gone.some((g) => g.id === x.id))
+            l = l.map((x) => { const u = upd.find((y) => y.base.id === x.id); return u ? u.next : x })
+            dbp.db.automations = [...l, ...adds]
+            normAutomations(dbp.db)
+          })
+          return { ok: true, database_id: dbp.id, automations: aiAutoInfo(dbp) }
+        },
+        done: () => `${aiQuote(dbp)}의 자동화 바꿈`,
+        page: () => dbp.id,
+      }
+    },
+  },
+  {
+    name: 'update_database_features', label: '하위 항목 · 종속성', icon: 'route', write: true,
+    description: 'Turn on or off sub-items (rows nested under a parent row) and dependencies (rows blocked by other rows, with automatic date shifting) for a database. Turning one on adds a pair of self-relation properties (or uses an existing one); afterwards set parents / blockers with update_database_rows on those properties.',
+    parameters: { type: 'object', required: ['database_id'], properties: {
+      database_id: { type: 'string' },
+      subitems: { type: 'object', properties: { enabled: { type: 'boolean' }, relation_property: { type: 'string', description: 'Existing self-relation to use as "parent" (default: a new pair).' }, remove_properties: { type: 'boolean', description: 'When turning off, also delete the relation pair.' } } },
+      dependencies: { type: 'object', properties: { enabled: { type: 'boolean' }, relation_property: { type: 'string', description: 'Existing self-relation to use as "blocked by".' }, shift: { type: 'string', enum: DEP_SHIFTS.map((x) => x[0]), description: 'When a row\'s dates move: shift blocked rows only if they overlap, keep the gap, or never.' }, weekends: { type: 'boolean', description: 'Count weekends when shifting.' }, date_property: { type: 'string' }, remove_properties: { type: 'boolean' } } } } },
+    prep(a) {
+      const dbp = aiDb(a.database_id, { structure: true }), bits = []
+      const plan = []
+      for (const [kind, key] of [['subitems', 'subitems'], ['deps', 'dependencies']]) {
+        const s = a[key]
+        if (s == null) continue
+        if (!isObj(s)) throw aiErr(`${key} must be an object.`)
+        const on = kind === 'subitems' ? !!subCfg(dbp) : !!depCfg(dbp), want = s.enabled == null ? on : !!s.enabled
+        let pick = ''
+        if (s.relation_property != null) {
+          const p = aiProp(dbp, s.relation_property)
+          if (!hierCandidates(dbp, kind).includes(p)) throw aiErr(`"${p.name}" cannot be used: it must be a relation of this database to itself, not already used by the other feature.`)
+          pick = p.id
+        }
+        let date = null
+        if (kind === 'deps' && s.date_property != null) { const p = aiProp(dbp, s.date_property); if (p.type !== 'date') throw aiErr('date_property must be a date property.'); date = p.id }
+        if (kind === 'deps' && s.shift != null && !DEP_SHIFTS.some(([k]) => k === s.shift)) throw aiErr(`shift must be ${DEP_SHIFTS.map((x) => x[0]).join(', ')}.`)
+        plan.push({ kind, on, want, pick, remove: !!s.remove_properties, shift: s.shift, weekends: s.weekends, date })
+        bits.push(`${kind === 'subitems' ? '하위 항목' : '종속성'} ${want ? (on ? '설정' : '켜기') : on ? '끄기' + (s.remove_properties ? '(속성 삭제)' : '') : '꺼져 있음'}`)
+      }
+      if (!plan.length) throw aiErr('Give subitems or dependencies.')
+      return {
+        title: '하위 항목 · 종속성', target: `${aiQuote(dbp)} · ${bits.join(' · ')}`,
+        apply() {
+          aiCommit(() => {
+            for (const x of plan) {
+              if (x.want && !x.on) hierEnable(dbp, x.kind, x.pick)
+              if (!x.want && x.on) hierDisable(dbp, x.kind, x.remove)
+              if (x.want && x.kind === 'deps' && dbp.db.deps) { if (x.shift) dbp.db.deps.shift = x.shift; if (x.weekends != null) dbp.db.deps.weekends = !!x.weekends; if (x.date) dbp.db.deps.date = x.date }
+            }
+            dbCacheClear()
+          })
+          return { ok: true, database_id: dbp.id, ...aiDbExtrasInfo(dbp), properties: dbp.db.props.map((p) => p.name) }
+        },
+        done: () => `${aiQuote(dbp)} · ${bits.join(' · ')}`,
+        page: () => dbp.id,
+      }
+    },
+  },
+  {
+    name: 'database_row_actions', label: '행 옮기기 · 복제', icon: 'rows-3', write: true,
+    description: 'Reorder rows (manual order, used by views without sorts), duplicate rows (with their sub-items), or apply a row template to existing rows (fills empty values and an empty body).',
+    parameters: { type: 'object', required: ['database_id', 'action', 'row_ids'], properties: {
+      database_id: { type: 'string' }, action: { type: 'string', enum: ['move', 'duplicate', 'apply_template'] },
+      row_ids: { type: 'array', items: { type: 'string' } },
+      after_row_id: { type: 'string', description: 'move: put the rows after this row.' },
+      position: { type: 'string', enum: ['start', 'end'], description: 'move: to the start or end (when after_row_id is not given).' },
+      template: { type: 'string', description: 'apply_template: template id or name.' } } },
+    prep(a) {
+      const dbp = aiDb(a.database_id), act = str(a.action)
+      const rows = [...new Set(aiStrs(a.row_ids))].map((id) => { const r = pageById(id); if (!r || r.parent !== dbp.id || r.tpl) throw aiErr(`No row ${JSON.stringify(id)} in "${titleOf(dbp)}".`); return r })
+      if (!rows.length) throw aiErr('row_ids is empty.')
+      let after = null, tpl = null
+      if (act === 'move') {
+        if (str(a.after_row_id)) { after = pageById(str(a.after_row_id)); if (!after || after.parent !== dbp.id || after.tpl || rows.includes(after)) throw aiErr('after_row_id must be another row of this database.') }
+        else if (!['start', 'end'].includes(a.position)) throw aiErr('move needs after_row_id or position (start | end).')
+      } else if (act === 'apply_template') { tpl = aiRowTemplate(dbp, a.template); if (!tpl || tpl === 'none') throw aiErr('apply_template needs template.') }
+      else if (act !== 'duplicate') throw aiErr('action must be move, duplicate or apply_template.')
+      const label = { move: '행 옮기기', duplicate: '행 복제', apply_template: '템플릿 적용' }[act]
+      return {
+        title: label, target: `${aiQuote(dbp)} · ${rows.slice(0, 4).map(aiQuote).join(', ')}${rows.length > 4 ? ` 외 ${rows.length - 4}개` : ''}` + (after ? ` → ${aiQuote(after)} 뒤` : act === 'move' ? (a.position === 'start' ? ' → 맨 앞' : ' → 맨 끝') : '') + (tpl ? ` · ${aiQuote(pageById(tpl))}` : ''),
+        note: act === 'move' && dbp.db.views.some((v) => v.sorts.length) ? '정렬이 있는 보기에서는 순서가 정렬을 따릅니다' : undefined,
+        apply() {
+          let made = []
+          aiCommit(() => {
+            if (act === 'move') {
+              let ref = after
+              if (!ref) { const rest = dbRows(dbp).filter((r) => !rows.includes(r)); if (rest.length) { if (a.position === 'start') { moveRowPage(rows[0].id, rest[0].id, false); ref = rows[0] } else ref = rest[rest.length - 1] } }
+              for (const r of rows) { if (ref && ref !== r) moveRowPage(r.id, ref.id, true); ref = r }
+            } else if (act === 'duplicate') { for (const r of rows) { const id = dupRowTree(r.id); if (id) made.push(id) } }
+            else for (const r of rows) applyTemplate(r, pageById(tpl))
+            dbCacheClear()
+          })
+          return { ok: true, database_id: dbp.id, ...(made.length ? { new_row_ids: made } : null) }
+        },
+        done: () => `${aiQuote(dbp)} · ${label} ${rows.length}개`,
+        page: () => dbp.id,
+      }
+    },
+  },
+  {
+    name: 'manage_row_templates', label: '행 템플릿', icon: 'layout-template', write: true,
+    description: 'Create, duplicate or delete row templates of a database, or set / unset the default template (applied to every new row). A template holds preset property values and a body; change an existing template\'s values with update_database_rows (row_id = template id) and its body with the block tools (page_id = template id).',
+    parameters: { type: 'object', required: ['database_id', 'action'], properties: {
+      database_id: { type: 'string' }, action: { type: 'string', enum: ['create', 'duplicate', 'delete', 'set_default', 'unset_default'] },
+      template: { type: 'string', description: 'Template id or name (not for create).' },
+      title: { type: 'string' }, icon: { type: 'string' },
+      values: { type: 'object', description: 'create: preset property values (same shapes as add_database_rows).' },
+      default: { type: 'boolean', description: 'create: make it the default template.' },
+      ...AI_CONTENT_REF } },
+    prep(a, ctx) {
+      const dbp = aiDb(a.database_id, { structure: true }), act = str(a.action)
+      if (act === 'create') {
+        const spec = aiRowSpecs(dbp, [{ title: str(a.title).trim() || '새 템플릿', values: a.values }], ctx, false)[0], body = aiContent(a, ctx, { need: false })
+        return {
+          title: '행 템플릿 만들기', target: `${aiQuote(dbp)} · “${aiClip(spec.values.title, 30)}”${a.default ? ' · 기본' : ''}`, blocks: body.length ? body : aiPrev(aiRowsTable(dbp, [spec])),
+          apply() {
+            const t = newRowPage(dbp.id)
+            t.tpl = true
+            const icon = aiIcon(a.icon)
+            if (icon) t.icon = icon
+            if (body.length) t.blocks = cloneJson(body)
+            aiCommit(() => { insertRowPage(dbp.id, t); aiSetValues(dbp, t, spec.values, ctx, true); if (a.default) dbp.db.defaultTemplate = t.id; dbCacheClear() })
+            return { ok: true, database_id: dbp.id, template_id: t.id }
+          },
+          done: () => `${aiQuote(dbp)}에 행 템플릿 만듦`,
+          page: (r) => r.template_id,
+        }
+      }
+      const id = aiRowTemplate(dbp, a.template)
+      if (!id || id === 'none') throw aiErr('Give template (id or name).')
+      const t = pageById(id)
+      const label = { duplicate: '행 템플릿 복제', delete: '행 템플릿 삭제', set_default: '기본 템플릿으로', unset_default: '기본 템플릿 해제' }[act]
+      if (!label) throw aiErr('action must be create, duplicate, delete, set_default or unset_default.')
+      return {
+        title: label, target: `${aiQuote(dbp)} · ${aiQuote(t)}`, ...(act === 'delete' ? { old: t.blocks.slice(0, 50) } : null),
+        apply() {
+          let nid = null
+          aiCommit(() => {
+            if (act === 'duplicate') { const c = { ...cloneJson(t), id: uid('p'), title: (t.title || '제목 없는 템플릿') + ' (사본)', created: nowIso(), updated: nowIso() }; c.blocks = cloneRowBlocks(c.blocks); insertRowPage(dbp.id, c, t.id); nid = c.id }
+            else if (act === 'delete') { const doomed = new Set([t.id, ...pageDescendants(t.id).map((q) => q.id)]); purgeRelations(doomed); S.doc.pages = S.doc.pages.filter((q) => !doomed.has(q.id)); if (dbp.db.defaultTemplate === t.id) delete dbp.db.defaultTemplate }
+            else if (act === 'set_default') dbp.db.defaultTemplate = t.id
+            else delete dbp.db.defaultTemplate
+            dbCacheClear()
+          })
+          return { ok: true, database_id: dbp.id, ...(nid ? { template_id: nid } : null) }
+        },
+        done: () => `${aiQuote(dbp)} · ${label}`,
+        page: () => dbp.id,
+      }
+    },
+  },
+  {
+    name: 'import_csv', label: 'CSV 가져오기', icon: 'upload', write: true,
+    description: 'Add rows to a database from CSV text (first line = property names; the Name/이름/제목/Title column becomes the title). Missing properties are created with guessed types. To make a new database from CSV, create_database first (no rows) and import into it.',
+    parameters: { type: 'object', required: ['database_id', 'csv'], properties: { database_id: { type: 'string' }, csv: { type: 'string' } } },
+    prep(a) {
+      const dbp = aiDb(a.database_id, { structure: true }), table = parseCsv(str(a.csv))
+      if (table.length < 2) throw aiErr('The CSV needs a header line and at least one row.')
+      const md = [`| ${table[0].map(aiCell).join(' | ')} |`, `| ${table[0].map(() => '---').join(' | ')} |`, ...table.slice(1, 21).map((r) => `| ${table[0].map((_, i) => aiCell(str(r[i]))).join(' | ')} |`)].join('\n') + (table.length > 21 ? `\n\n…외 ${table.length - 21}개 행` : '')
+      const fresh = !dbRows(dbp).length
+      return {
+        title: 'CSV 가져오기', target: `${aiQuote(dbp)} · 행 ${table.length - 1}개`, blocks: aiPrev(md),
+        apply() {
+          const n = importCsv(dbp.id, str(a.csv), { fresh })
+          if (!n) throw aiErr('No rows were imported.')
+          return { ok: true, database_id: dbp.id, imported: n, properties: dbp.db.props.map((p) => ({ name: p.name, type: p.type })) }
+        },
+        done: (r) => `${aiQuote(dbp)}에 CSV 행 ${r.imported}개 가져옴`,
         page: () => dbp.id,
       }
     },

@@ -88,6 +88,7 @@ db-automations.js
 db-csv-merge.js
 db-create.js
 ai-agent-db.js
+ai-agent-more.js
 code-highlight.js
 block-code.js
 block-mermaid.js

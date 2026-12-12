@@ -35,7 +35,7 @@ const aiHiddenIds = () => tplEditIds() // 템플릿 편집용 페이지는 목�
 /** 쓸 수 있는 페이지(블록을 바꿀 페이지). 못 쓰면 모델이 읽을 까닭을 던진다 */
 function aiEditablePage(id, { title = false } = {}) {
   const p = aiLivePage(id)
-  if (p.tpl) throw aiErr('This page is a database template; the assistant cannot change templates.')
+  if (p.tpl && !dbPageOf(p.parent)) throw aiErr('This is not an editable page.')
   if (pageLocked(p)) throw aiErr(`Page "${titleOf(p)}" is locked. Ask the user to unlock it first.`)
   if (p.db && !title) throw aiErr(`Page "${titleOf(p)}" is a database, which has no blocks. Use add_database_rows, update_database_rows, delete_database_rows, update_database_properties or update_database_views.`)
   return p
@@ -58,15 +58,15 @@ function aiAllowedUrls(chat) {
   for (const p of S.doc.pages) for (const b of p.blocks || []) for (const u of [b.src, b.url, b.thumb]) if (typeof u === 'string' && /^https?:/i.test(u)) set.add(u)
   return set
 }
-/** 모델이 쓴 Markdown → 블록. 허락하지 않은 바깥 미디어는 링크 문단으로 바꾼다 */
-function aiMdBlocks(md, ctx) {
-  const list = mdToBlocks(str(md), { join: true })
+/** 블록들에서 허락하지 않은 바깥 미디어를 링크 문단으로 바꾼다(버튼이 넣을 블록까지) */
+function aiTame(list, ctx) {
   let allowed = null
+  const ok = (u) => { if (!allowed) allowed = aiAllowedUrls(ctx && ctx.chat); return allowed.has(u) }
   for (const b of list) {
+    if (b.type === 'button') for (const a of b.actions || []) if (a.type === 'insert' && Array.isArray(a.blocks)) aiTame(a.blocks, ctx)
     if (b.type !== 'image' && !MEDIA_TYPES.has(b.type)) continue
     const urls = [b.src, b.url, b.thumb].filter((u) => typeof u === 'string' && /^https?:/i.test(u))
-    if (!allowed) allowed = aiAllowedUrls(ctx && ctx.chat)
-    if (urls.every((u) => allowed.has(u))) continue
+    if (urls.every(ok)) continue
     const href = safeHref(str(b.src) || str(b.url)), label = htmlToText(b.caption || '') || str(b.title) || str(b.name) || href || '링크'
     for (const k of Object.keys(b)) if (k !== 'id' && k !== 'indent') delete b[k]
     b.type = 'p'
@@ -74,7 +74,64 @@ function aiMdBlocks(md, ctx) {
   }
   return list
 }
-const aiNoTouch = (b) => b.type === 'database' || b.type === 'synced' // 지우면 딸린 데이터베이스 · 동기화 사본이 떨어져 나간다
+/** 모델이 쓴 Markdown → 블록 */
+const aiMdBlocks = (md, ctx) => aiTame(mdToBlocks(str(md), { join: true }), ctx)
+/** 블록이 가리키는 페이지 · 데이터베이스가 있는지(정규화한 블록 b). fresh면 링크된 보기 · 버튼이 넣을 블록에 새 id를 준다 */
+function aiBlockRefs(b, where, fresh = true) {
+  if (b.type === 'page' && !pageById(b.page)) throw aiErr(`${where}: a page block needs "page": the id of an existing page.`)
+  if (b.type === 'database') {
+    const d = dbPageOf(b.db)
+    if (!d) throw aiErr(`${where}: a database block needs "db": the id of an existing database.`)
+    if ('views' in b && fresh) { // 링크된 보기: 보기들을 그 DB의 속성에 맞춰 정화한다
+      const vs = (normalizeDb({ props: d.db.props, views: Array.isArray(b.views) ? cloneJson(b.views) : [] }) || {}).views || []
+      b.views = vs.map((v) => ({ ...v, id: uid('v') }))
+    }
+  }
+  if (b.type === 'button') for (const a of b.actions || []) {
+    if (a.type === 'open' && a.page && !pageById(a.page)) throw aiErr(`${where}: button action "open" needs an existing page id.`)
+    if (a.type === 'addrow' && a.db && !dbPageOf(a.db)) throw aiErr(`${where}: button action "addrow" needs an existing database id.`)
+    if (a.type === 'insert') for (const k of a.blocks) { if (fresh) k.id = uid('b'); aiBlockRefs(k, where + ' (button)', fresh) }
+  }
+}
+/** 모델이 준 블록 JSON 목록 → 정화한 새 블록들(새 id). Markdown이 나타내지 못하는 블록 · 필드를 쓸 때 */
+function aiJsonBlocks(list, ctx) {
+  if (!Array.isArray(list) || !list.length) throw aiErr('blocks must be a non-empty list of block objects such as {"type": "callout", "icon": "💡", "html": "Note"}.')
+  if (list.length > 2000) throw aiErr('At most 2000 blocks per call.')
+  const out = list.map((b, i) => {
+    if (!isObj(b)) throw aiErr(`blocks[${i}] must be an object such as {"type": "p", "html": "text"}.`)
+    const type = str(b.type) || 'p'
+    if (!KNOWN_TYPES.has(type)) throw aiErr(`blocks[${i}]: unknown block type ${JSON.stringify(type)}. Block types: ${[...KNOWN_TYPES].join(', ')}.`)
+    const raw = cloneJson(b)
+    delete raw.id
+    const base = newBlock(type)
+    if (type === 'synced' && raw.sync) delete base.orig // sync를 주면 그 묶음의 사본(내용은 원본에서 온다), 없으면 새 원본
+    const nb = normalizeBlock({ ...base, ...raw, type }, uid('b'))
+    aiBlockRefs(nb, `blocks[${i}]`)
+    return nb
+  })
+  return aiTame(out, ctx)
+}
+/** 도구 인자의 내용: markdown 또는 blocks(JSON) */
+function aiContent(a, ctx, { need = true } = {}) {
+  const hasMd = typeof a.markdown === 'string' && a.markdown.trim(), hasJson = Array.isArray(a.blocks) && a.blocks.length
+  if (hasMd && hasJson) throw aiErr('Give either markdown or blocks, not both.')
+  if (hasJson) return aiJsonBlocks(a.blocks, ctx)
+  if (hasMd) return aiMdBlocks(a.markdown, ctx)
+  if (need) throw aiErr('Give the content as markdown or as blocks.')
+  return []
+}
+/** Markdown으로 그대로 나타나지 않는 블록인가(read_page가 data를 붙인다) */
+const AI_MD_SAFE = new Set(['p', 'h1', 'h2', 'h3', 'bullet', 'number', 'todo', 'quote', 'code', 'divider'])
+const aiNeedsData = (b) => !AI_MD_SAFE.has(b.type) || !!b.color || !!b.toggle || (b.type === 'code' && (b.caption || b.wrap))
+  || /<(span|mark|u|time)\b|data-page|data-tex/i.test(str(b.html))
+/** read_page의 data: 블록 JSON에서 id · indent를 뺀 것(긴 것은 줄인다) */
+function aiBlockData(b) {
+  const { id: _i, indent: _n, ...rest } = b
+  const s = JSON.stringify(rest)
+  return s.length > 4000 ? { type: b.type, truncated: true } : rest
+}
+/** 블록을 지울 때 알릴 것: 데이터베이스 블록을 지워도 데이터베이스는 하위 페이지로 남는다 */
+const aiDbBlockNote = (list) => (list.some((b) => b.type === 'database') ? ' · 데이터베이스는 페이지로 남음' : '')
 /** commit 안에서: 그 페이지의 수정 시각(touched는 보고 있는 페이지만 고친다) */
 const aiStamp = (p) => { p.updated = nowIso() }
 /** 페이지를 부모 아래 마지막에 넣을 자리(addPage와 같다) */
@@ -84,9 +141,57 @@ function aiPageSlot(parentId) {
   const desc = pageDescendants(parentId), last = desc.length ? desc[desc.length - 1] : pageById(parentId)
   return pages.indexOf(last) + 1
 }
+/** commit 안에서: 페이지(와 하위 페이지)를 새 부모 아래 마지막으로 옮긴다 */
+function aiReparent(p, parent, after = null) {
+  const pages = S.doc.pages
+  const moving = [p, ...pageDescendants(p.id)].filter((q, i, l) => l.indexOf(q) === i)
+  for (const q of moving) pages.splice(pages.indexOf(q), 1)
+  p.parent = parent ? parent.id : null
+  const sibs = pages.filter((q) => (q.parent || null) === p.parent)
+  let at
+  if (after) { const d = pageDescendants(after.id); at = pages.indexOf(d.length ? d[d.length - 1] : after) + 1 }
+  else if (sibs.length) { const last = sibs[sibs.length - 1], d = pageDescendants(last.id); at = pages.indexOf(d.length ? d[d.length - 1] : last) + 1 }
+  else at = parent ? pages.indexOf(parent) + 1 : pages.length
+  pages.splice(at, 0, ...moving)
+  if (parent) { S.expanded.add(parent.id); lsSet(expandKey(), [...S.expanded]) }
+}
+/** read_page에 보일 페이지 설정(기본값이 아닌 것만) */
+function aiLookInfo(p) {
+  const o = {}
+  if (isFav(p)) o.favorite = true
+  if (S.doc.home === p.id) o.start_page = true
+  if (p.cover) o.cover = p.cover.startsWith('data:') ? 'image' : p.cover
+  if (p.coverPos != null) o.cover_position = p.coverPos
+  if (p.font) o.font = p.font
+  if (p.smallText) o.small_text = true
+  if (p.fullWidth) o.full_width = true
+  if (p.backlinks) o.backlinks = p.backlinks
+  if (p.discussion === 'off') o.comments_box = false
+  if (p.tpl) o.row_template_of = p.parent
+  return o
+}
 const aiIcon = (v) => { const s = str(v).trim(); return s && s.length <= 16 && /\p{Extended_Pictographic}/u.test(s) && !/[<>"'\s]/.test(s) ? s : '' }
 
 // ---- 도구 ----
+const AI_BLOCKS_DOC = 'Blocks as JSON, for what Markdown cannot express. A page is a flat list: nesting is "indent" (0–8; children follow their parent with a deeper indent). '
+  + 'Text blocks p, h1, h2, h3, bullet, number, todo ("checked"), toggle ("open"), quote, callout ("icon": emoji) hold "html": inline HTML with <b> <i> <u> <s> <code> <mark> <br>, <a href="…">, '
+  + 'colored text <span data-color="red"> or background <span data-color="red_bg"> (gray, brown, orange, yellow, green, blue, purple, pink, red), a page mention <a href="#p/PAGE_ID" data-page="PAGE_ID">title</a>, '
+  + 'inline math <span data-tex="x^2">x^2</span>, a date <time data-date="2026-12-20">. Any block takes "color" (the same names, or NAME_bg for a background). Headings take "toggle": true to fold their children. '
+  + 'Others: code {text, lang, caption?, wrap?}; divider; equation {tex}; table {rows: [[cell html…]…], hrow?: header row, hcol?: header column, bg?: cell colors}; image {src, caption, width?, align?: center|right}; '
+  + 'bookmark|embed {url, caption}; video|audio|file|pdf {src, name, caption}; page {page: PAGE_ID} (link to a page); database {db: DATABASE_ID} (shows a database; add "views": [...] for its own linked views); '
+  + 'columns (a row of 2–5 columns): a columns block, then for each column a column block (indent +1, optional "w" width ratio) followed by its content (indent +2); '
+  + 'toc (table of contents); breadcrumb; synced (a synced block: children follow with indent +1; give "sync": an existing synced block\'s sync id to add a copy); '
+  + 'button {label, icon?, actions: [{type: "insert", where: "below"|"above", blocks: [...]} | {type: "open", page} | {type: "newpage", title, parent, open} | {type: "url", url} | {type: "addrow", db, title, open}]}. '
+  + 'Remote images and media must be links the user gave in this chat or that already appear in the notes.'
+/** 다른 도구에서는 insert_blocks의 설명을 가리킨다(같은 긴 설명을 요청마다 여러 번 보내지 않게) */
+const AI_CONTENT_REF = {
+  markdown: { type: 'string', description: 'Content as Markdown.' },
+  blocks: { type: 'array', items: { type: 'object' }, description: 'Content as JSON blocks, in the format described for insert_blocks.blocks.' },
+}
+const AI_CONTENT_PARAMS = {
+  markdown: { type: 'string', description: 'Content as Markdown (headings, lists, to-dos, quotes, code, tables, dividers, $math$, links). Use this for ordinary text.' },
+  blocks: { type: 'array', items: { type: 'object' }, description: AI_BLOCKS_DOC },
+}
 // read: run(args, ctx) → 결과 객체. write: prep(args, ctx) → { title, target, note?, old?, blocks?, apply() → 결과, done(결과) → 요약 }
 const AI_TOOLS = [
   {
@@ -105,7 +210,7 @@ const AI_TOOLS = [
         && (parent ? (parent === 'root' ? !p.parent : p.parent === parent) : !isRowPage(p))
         && terms.every((t) => (p.title || '').toLowerCase().includes(t)))
       const pages = all.slice(0, limit).map((p) => ({ id: p.id, title: p.title || '', kind: aiPageKind(p), parent_id: p.parent || null, path: aiPath(p) || undefined,
-        children: childPages(p.id).length || undefined, locked: pageLocked(p) || undefined }))
+        children: childPages(p.id).length || undefined, locked: pageLocked(p) || undefined, favorite: isFav(p) || undefined }))
       return { total: all.length, pages, ...(all.length > limit ? { truncated: true } : null), current_page_id: pageById(S.pageId) ? S.pageId : null }
     },
     done: (r) => `페이지 목록 보기 · ${r.total}개`,
@@ -141,14 +246,14 @@ const AI_TOOLS = [
   },
   {
     name: 'read_page', label: '페이지 읽기', icon: 'file-text',
-    description: 'Read one page. Returns its blocks in order, each with its id, type, indent level and Markdown; you need block ids to update, insert after or delete blocks. For a database it returns its properties, views and rows with their values; for a database row also its property values. Long results come in parts: call again with offset = next_offset.',
+    description: 'Read one page. Returns its blocks in order, each with its id, type, indent level and Markdown; blocks that Markdown cannot fully show (colors, callouts, toggles, columns, media, buttons, synced blocks, tables, equations, mentions…) also carry "data", their JSON fields. You need block ids to change, insert after, move or delete blocks. For a database it returns its properties, views and rows with their values; for a database row also its property values. Long results come in parts: call again with offset = next_offset.',
     parameters: { type: 'object', required: ['page_id'], properties: {
       page_id: { type: 'string' },
       offset: { type: 'integer', description: 'Index of the first block (or database row) to return (default 0).' } } },
     run(a) {
       const p = aiLivePage(a.page_id)
       const head = { id: p.id, title: p.title || '', icon: iconText(p.icon) || undefined, kind: aiPageKind(p), parent_id: p.parent || null, path: aiPath(p) || undefined,
-        locked: pageLocked(p) || undefined, updated: p.updated || p.created || undefined,
+        locked: pageLocked(p) || undefined, updated: p.updated || p.created || undefined, ...aiLookInfo(p),
         child_pages: childPages(p.id).filter((c) => !c.tpl).slice(0, 50).map((c) => ({ id: c.id, title: c.title || '' })) }
       if (p.db) return { ...head, ...aiDbInfo(p, a.offset) } // 속성 · 보기 · 행 값(ai-agent-db.js)
       if (isRowPage(p)) { head.database_id = p.parent; head.values = aiRowInfo(dbPageOf(p.parent), p).values }
@@ -159,19 +264,20 @@ const AI_TOOLS = [
         const b = blocks[i], md = aiBlockMd(b)
         if (out.length && used + md.length > AI_READ_CHARS) break
         used += md.length
-        out.push({ id: b.id, type: b.type, ...(indentOf(b) ? { indent: indentOf(b) } : null), md: aiClip(md, AI_READ_CHARS) })
+        out.push({ id: b.id, type: b.type, ...(indentOf(b) ? { indent: indentOf(b) } : null), md: aiClip(md, AI_READ_CHARS), ...(aiNeedsData(b) ? { data: aiBlockData(b) } : null) })
       }
-      return { ...head, block_count: blocks.length, blocks: out, ...(i < blocks.length ? { next_offset: i } : null) }
+      const comments = from ? [] : aiComments(p)
+      return { ...head, block_count: blocks.length, blocks: out, ...(i < blocks.length ? { next_offset: i } : null), ...(comments.length ? { comments } : null) }
     },
     done: (r) => `${aiClip(`“${r.title || '제목 없음'}”`, 44)} 읽음`,
     page: (r) => r.id,
   },
   {
     name: 'create_page', label: '새 페이지 만들기', icon: 'plus', write: true,
-    description: 'Create a new page with Markdown content. Without parent_id it becomes a top-level page.',
+    description: 'Create a new page with content (markdown or blocks; do not repeat the title as a heading). Without parent_id it becomes a top-level page.',
     parameters: { type: 'object', required: ['title'], properties: {
       title: { type: 'string' },
-      markdown: { type: 'string', description: 'Page body in Markdown (do not repeat the title as a heading).' },
+      ...AI_CONTENT_REF,
       parent_id: { type: 'string', description: 'Create it as a sub-page of this page.' },
       icon: { type: 'string', description: 'Optional single emoji.' } } },
     prep(a, ctx) {
@@ -179,7 +285,7 @@ const AI_TOOLS = [
       const parent = str(a.parent_id) && str(a.parent_id) !== 'root' ? aiLivePage(a.parent_id) : null
       if (parent && parent.db) throw aiErr('Creating database rows is not supported yet; choose a normal page as parent_id.')
       if (parent && parent.tpl) throw aiErr('Cannot create pages inside a template.')
-      const blocks = str(a.markdown).trim() ? aiMdBlocks(a.markdown, ctx) : []
+      const blocks = aiContent(a, ctx, { need: false })
       return {
         title: '새 페이지 만들기', target: `“${aiClip(title || '제목 없음', 60)}”` + (parent ? ` · ${aiQuote(parent)} 아래` : ' · 맨 위'), blocks,
         apply() {
@@ -201,30 +307,32 @@ const AI_TOOLS = [
   },
   {
     name: 'insert_blocks', label: '블록 추가', icon: 'list-plus', write: true,
-    description: 'Insert Markdown content into a page as new blocks: right after a block (and its nested children) or at the start or end of the page.',
-    parameters: { type: 'object', required: ['page_id', 'markdown'], properties: {
+    description: 'Insert content (markdown or blocks) into a page as new blocks: right after a block (and its nested children), as its first children, or at the start or end of the page.',
+    parameters: { type: 'object', required: ['page_id'], properties: {
       page_id: { type: 'string' },
-      markdown: { type: 'string' },
+      ...AI_CONTENT_PARAMS,
       after_block_id: { type: 'string', description: 'Insert after this block. The new blocks get its indent level.' },
-      position: { type: 'string', enum: ['start', 'end'], description: 'Where to insert when after_block_id is not given (default end).' } } },
+      position: { type: 'string', enum: ['start', 'end', 'inside'], description: 'Where to insert when after_block_id is not given (default end). "inside" with after_block_id puts the blocks as the first children of that block (toggle, column, synced block…).' } } },
     prep(a, ctx) {
       const p = aiEditablePage(a.page_id)
-      const list = aiMdBlocks(a.markdown, ctx)
-      if (!list.length) throw aiErr('markdown is empty.')
+      const list = aiContent(a, ctx)
+      if (!list.length) throw aiErr('The content is empty.')
+      if (a.position === 'inside' && !str(a.after_block_id)) throw aiErr('position "inside" needs after_block_id.')
       const after = str(a.after_block_id)
       const i = after ? blockIndex(after, p) : -1
       if (after && i < 0) throw aiErr(`No block ${after} on page "${titleOf(p)}". Read the page again to get current block ids.`)
-      const where = i >= 0 ? `${aiClip(`“${blockPlain(p.blocks[i]).trim() || p.blocks[i].type}”`, 32)} 뒤` : a.position === 'start' ? '맨 앞' : '맨 끝'
+      const inside = i >= 0 && a.position === 'inside'
+      const where = i >= 0 ? `${aiClip(`“${blockPlain(p.blocks[i]).trim() || p.blocks[i].type}”`, 32)} ${inside ? '안' : '뒤'}` : a.position === 'start' ? '맨 앞' : '맨 끝'
       return {
         title: '블록 추가', target: `${aiQuote(p)} · ${where}`, blocks: list,
         apply() {
-          const blocks = p.blocks, base = i >= 0 ? indentOf(blocks[i]) : 0
+          const blocks = p.blocks, base = i >= 0 ? indentOf(blocks[i]) + (inside ? 1 : 0) : 0
           const add = cloneJson(list)
-          for (const b of add) setIndent(b, indentOf(b) + base)
+          for (const b of add) setIndent(b, Math.min(8, indentOf(b) + base))
           const blank = blocks.length === 1 && blocks[0].type === 'p' && !blockPlain(blocks[0]).trim() // 빈 새 페이지: 빈 문단을 바꾼다
           aiCommit(() => {
             if (blank && i < 0) blocks.splice(0, 1, ...add)
-            else blocks.splice(i >= 0 ? subtreeEnd(blocks, i) : a.position === 'start' ? 0 : blocks.length, 0, ...add)
+            else blocks.splice(inside ? i + 1 : i >= 0 ? subtreeEnd(blocks, i) : a.position === 'start' ? 0 : blocks.length, 0, ...add)
             aiStamp(p)
           })
           return { ok: true, page_id: p.id, inserted: add.length, block_ids: add.slice(0, 50).map((b) => b.id) }
@@ -236,23 +344,23 @@ const AI_TOOLS = [
   },
   {
     name: 'update_block', label: '블록 고치기', icon: 'pencil', write: true,
-    description: 'Replace one block with new Markdown (its nested children are kept). The Markdown may turn into several blocks; the first keeps the block id. Use this for targeted edits.',
-    parameters: { type: 'object', required: ['page_id', 'block_id', 'markdown'], properties: {
-      page_id: { type: 'string' }, block_id: { type: 'string' }, markdown: { type: 'string' } } },
+    description: 'Replace one block with new content (markdown or blocks); its nested children are kept. The content may turn into several blocks; the first keeps the block id. To change only some fields (check a to-do, color, callout icon, type…) use update_blocks.',
+    parameters: { type: 'object', required: ['page_id', 'block_id'], properties: {
+      page_id: { type: 'string' }, block_id: { type: 'string' }, ...AI_CONTENT_REF } },
     prep(a, ctx) {
       const p = aiEditablePage(a.page_id), i = blockIndex(str(a.block_id), p)
       if (i < 0) throw aiErr(`No block ${str(a.block_id)} on page "${titleOf(p)}". Read the page again to get current block ids.`)
       const old = p.blocks[i]
-      if (aiNoTouch(old) || (BLOCK_DEFS[old.type] || {}).container) throw aiErr(`A ${old.type} block cannot be changed by the assistant. Ask the user to change it.`)
-      const list = aiMdBlocks(a.markdown, ctx)
-      if (!list.length) throw aiErr('markdown is empty. Use delete_blocks to remove a block.')
+      if ((BLOCK_DEFS[old.type] || {}).container) throw aiErr(`A ${old.type} block holds the columns layout. Change its content blocks, use update_blocks for its fields, or delete_blocks to remove the whole layout.`)
+      const list = aiContent(a, ctx)
+      if (!list.length) throw aiErr('The content is empty. Use delete_blocks to remove a block.')
       return {
         title: '블록 고치기', target: aiQuote(p), old: [old], blocks: list,
         apply() {
           const cur = p.blocks[i], base = indentOf(cur), add = cloneJson(list)
           for (const b of add) setIndent(b, indentOf(b) + base)
           add[0].id = cur.id // 댓글 · 블록 링크가 그대로 붙어 있게
-          if (add[0].type === cur.type && cur.color) add[0].color = cur.color
+          if (add[0].type === cur.type && cur.color && !('color' in add[0])) add[0].color = cur.color
           aiCommit(() => { p.blocks.splice(i, 1, ...add); aiStamp(p) })
           return { ok: true, page_id: p.id, block_ids: add.slice(0, 50).map((b) => b.id) }
         },
@@ -262,15 +370,120 @@ const AI_TOOLS = [
     },
   },
   {
-    name: 'replace_page_content', label: '페이지 내용 전체 바꾸기', icon: 'file-pen-line', write: true,
-    description: 'Replace the whole body of a page with new Markdown (rewrite, translate or restructure a page). Blocks Markdown cannot express (files, embeds, buttons…) are lost, so prefer update_block for small edits.',
-    parameters: { type: 'object', required: ['page_id', 'markdown'], properties: { page_id: { type: 'string' }, markdown: { type: 'string' } } },
+    name: 'update_blocks', label: '블록 속성 바꾸기', icon: 'pen-line', write: true,
+    description: 'Change some fields of existing blocks without rewriting them: check or uncheck to-dos, set or remove a color or background, change the type (p → h2, bullet → todo…), a callout icon, open or close toggles, indent (children move along), image width or alignment, code language, table cells, button actions, linked database views… Each change sets only the given fields; null removes a field. Block fields are described under insert_blocks.blocks.',
+    parameters: { type: 'object', required: ['page_id', 'changes'], properties: {
+      page_id: { type: 'string' },
+      changes: { type: 'array', items: { type: 'object', required: ['block_id', 'set'], properties: { block_id: { type: 'string' }, set: { type: 'object', description: 'Fields to set, e.g. {"checked": true}, {"color": "blue_bg"}, {"type": "h2"}, {"indent": 1}.' } } } } } },
     prep(a, ctx) {
       const p = aiEditablePage(a.page_id)
-      if (p.blocks.some(aiNoTouch)) throw aiErr(`Page "${titleOf(p)}" contains inline databases or synced blocks, which would be lost. Edit it block by block instead.`)
-      const list = aiMdBlocks(a.markdown, ctx)
+      if (!Array.isArray(a.changes) || !a.changes.length) throw aiErr('changes is empty.')
+      const seen = new Set()
+      const plan = a.changes.map((c, k) => {
+        if (!isObj(c) || !isObj(c.set)) throw aiErr(`changes[${k}] must be {"block_id": "...", "set": {...}}.`)
+        const id = str(c.block_id), i = blockIndex(id, p)
+        if (i < 0) throw aiErr(`No block ${id} on page "${titleOf(p)}". Read the page again to get current block ids.`)
+        if (seen.has(id)) throw aiErr(`Block ${id} appears twice in changes; merge them.`)
+        seen.add(id)
+        const cur = p.blocks[i], set = cloneJson(c.set), next = cloneJson(cur)
+        delete set.id
+        const type = set.type != null ? str(set.type) : cur.type
+        delete set.type
+        if (type !== cur.type) {
+          if (!KNOWN_TYPES.has(type)) throw aiErr(`changes[${k}]: unknown block type ${JSON.stringify(type)}.`)
+          if ((BLOCK_DEFS[cur.type] || {}).container || (BLOCK_DEFS[type] || {}).container) throw aiErr('A block cannot be turned into or out of a columns layout; insert a new columns layout instead.')
+          convertBlock(next, type)
+        }
+        for (const [key, v] of Object.entries(set)) { if (v === null) delete next[key]; else next[key] = v }
+        const nb = normalizeBlock(next, cur.id)
+        aiBlockRefs(nb, `changes[${k}]`, 'views' in set || 'actions' in set)
+        aiTame([nb], ctx)
+        return { id, old: cur, nb, shift: indentOf(nb) - indentOf(cur), keys: [...(type !== cur.type ? ['type'] : []), ...Object.keys(set)] }
+      })
+      const keys = [...new Set(plan.flatMap((x) => x.keys))]
       return {
-        title: '페이지 내용 전체 바꾸기', target: aiQuote(p), note: `블록 ${p.blocks.length}개 → ${Math.max(1, list.length)}개`, old: p.blocks.slice(0, 200), blocks: list,
+        title: '블록 속성 바꾸기', target: aiQuote(p), note: `블록 ${plan.length}개 · ${aiClip(keys.join(', '), 80)}`, old: plan.map((x) => x.old).slice(0, 100), blocks: plan.map((x) => x.nb).slice(0, 100),
+        apply() {
+          aiCommit(() => {
+            for (const x of plan) {
+              const j = blockIndex(x.id, p)
+              if (j < 0) throw aiErr(`Block ${x.id} is gone.`)
+              if (x.shift) for (let q = j + 1, end = subtreeEnd(p.blocks, j); q < end; q++) setIndent(p.blocks[q], Math.max(0, Math.min(8, indentOf(p.blocks[q]) + x.shift)))
+              p.blocks[j] = cloneJson(x.nb)
+            }
+            aiStamp(p)
+          })
+          return { ok: true, page_id: p.id, updated: plan.length }
+        },
+        done: (r) => `${aiQuote(p)}의 블록 ${r.updated}개 바꿈`,
+        page: () => p.id,
+      }
+    },
+  },
+  {
+    name: 'move_blocks', label: '블록 옮기기', icon: 'move-right', write: true,
+    description: 'Move blocks (each with its nested children) within a page or to another page: after a block, inside a block (as its first children), or at the start or end of the page. Moving into a columns layout: use position "inside" with a column block id.',
+    parameters: { type: 'object', required: ['page_id', 'block_ids'], properties: {
+      page_id: { type: 'string', description: 'The page the blocks are on now.' },
+      block_ids: { type: 'array', items: { type: 'string' } },
+      to_page_id: { type: 'string', description: 'Destination page (default: the same page).' },
+      after_block_id: { type: 'string', description: 'Put them after this block (and its children) on the destination page.' },
+      position: { type: 'string', enum: ['start', 'end', 'inside'], description: 'Without after_block_id: start or end of the page (default end). With after_block_id, "inside" makes them its first children.' } } },
+    prep(a) {
+      const p = aiEditablePage(a.page_id), to = str(a.to_page_id) ? aiEditablePage(a.to_page_id) : p
+      const ids = [...new Set(aiStrs(a.block_ids))]
+      if (!ids.length) throw aiErr('block_ids is empty.')
+      const missing = ids.filter((id) => blockIndex(id, p) < 0)
+      if (missing.length) throw aiErr(`No block(s) ${missing.join(', ')} on page "${titleOf(p)}". Read the page again to get current block ids.`)
+      if (to !== p && ids.some((id) => id.includes('@'))) throw aiErr('These blocks are inside a synced copy; move the synced block itself or edit the original.')
+      const moving = new Set(), heads = []
+      for (const id of ids.slice().sort((x, y) => blockIndex(x, p) - blockIndex(y, p))) {
+        if (moving.has(id)) continue
+        const i = blockIndex(id, p)
+        heads.push(id)
+        for (let j = i, end = subtreeEnd(p.blocks, i); j < end; j++) moving.add(p.blocks[j].id)
+      }
+      const after = str(a.after_block_id), inside = a.position === 'inside'
+      if (inside && !after) throw aiErr('position "inside" needs after_block_id.')
+      if (after && blockIndex(after, to) < 0) throw aiErr(`No block ${after} on page "${titleOf(to)}".`)
+      if (after && to === p && moving.has(after)) throw aiErr('Cannot move blocks after or inside themselves.')
+      const list = p.blocks.filter((b) => moving.has(b.id))
+      const where = after ? `${aiClip(`“${blockPlain(to.blocks[blockIndex(after, to)]).trim() || to.blocks[blockIndex(after, to)].type}”`, 32)} ${inside ? '안' : '뒤'}` : a.position === 'start' ? '맨 앞' : '맨 끝'
+      return {
+        title: '블록 옮기기', target: `${aiQuote(p)}${to !== p ? ' → ' + aiQuote(to) : ''} · ${where}`, note: `블록 ${list.length}개`, old: list.slice(0, 100),
+        apply() {
+          aiCommit(() => {
+            const chunks = heads.map((id) => { const i = blockIndex(id, p); return p.blocks.slice(i, subtreeEnd(p.blocks, i)) })
+            p.blocks = p.blocks.filter((b) => !moving.has(b.id))
+            const dest = to.blocks, k = after ? blockIndex(after, to) : -1
+            const base = k >= 0 ? indentOf(dest[k]) + (inside ? 1 : 0) : 0
+            const add = []
+            for (const c of chunks) { const d0 = indentOf(c[0]); for (const b of c) { setIndent(b, Math.max(0, Math.min(8, indentOf(b) - d0 + base))); add.push(b) } }
+            const blank = to !== p && dest.length === 1 && dest[0].type === 'p' && !blockPlain(dest[0]).trim()
+            if (blank && k < 0) dest.splice(0, 1, ...add)
+            else dest.splice(inside ? k + 1 : k >= 0 ? subtreeEnd(dest, k) : a.position === 'start' ? 0 : dest.length, 0, ...add)
+            if (!p.blocks.length) p.blocks.push(newBlock('p'))
+            afterBlocksMoved(p, to, add) // 다른 페이지로: 딸린 하위 페이지 · 인라인 데이터베이스와 댓글도 함께 간다
+            aiStamp(p); aiStamp(to)
+            dbCacheClear()
+          })
+          return { ok: true, page_id: to.id, moved: list.length }
+        },
+        done: (r) => `블록 ${r.moved}개 옮김` + (to !== p ? ` · ${aiQuote(p)} → ${aiQuote(to)}` : ` · ${aiQuote(p)}`),
+        page: () => to.id,
+      }
+    },
+  },
+  {
+    name: 'replace_page_content', label: '페이지 내용 전체 바꾸기', icon: 'file-pen-line', write: true,
+    description: 'Replace the whole body of a page with new content (markdown or blocks) to rewrite, translate or restructure it. Blocks left out are gone (keep a database, file or button by passing its "data" from read_page in blocks), so prefer update_block / update_blocks for small edits.',
+    parameters: { type: 'object', required: ['page_id'], properties: { page_id: { type: 'string' }, ...AI_CONTENT_REF } },
+    prep(a, ctx) {
+      const p = aiEditablePage(a.page_id)
+      const list = aiContent(a, ctx, { need: false })
+      const lostDb = aiDbBlockNote(p.blocks.filter((b) => b.type === 'database' && !list.some((n) => n.type === 'database' && n.db === b.db)))
+      return {
+        title: '페이지 내용 전체 바꾸기', target: aiQuote(p), note: `블록 ${p.blocks.length}개 → ${Math.max(1, list.length)}개${lostDb}`, old: p.blocks.slice(0, 200), blocks: list,
         apply() {
           const add = list.length ? cloneJson(list) : [newBlock('p')]
           aiCommit(() => { p.blocks = add; aiStamp(p) })
@@ -295,10 +508,8 @@ const AI_TOOLS = [
       const doomed = new Set()
       for (const id of ids) { const i = blockIndex(id, p); for (let j = i, end = kids ? subtreeEnd(p.blocks, i) : i + 1; j < end; j++) doomed.add(p.blocks[j].id) }
       const gone = p.blocks.filter((b) => doomed.has(b.id))
-      const bad = gone.find(aiNoTouch)
-      if (bad) throw aiErr(`A ${bad.type} block cannot be deleted by the assistant. Ask the user to delete it.`)
       return {
-        title: '블록 삭제', target: aiQuote(p), note: `블록 ${gone.length}개`, old: gone,
+        title: '블록 삭제', target: aiQuote(p), note: `블록 ${gone.length}개${aiDbBlockNote(gone)}`, old: gone,
         apply() {
           aiCommit(() => {
             if (!kids) for (const id of ids) { const i = blockIndex(id, p); if (i < 0) continue; for (let j = i + 1, end = subtreeEnd(p.blocks, i); j < end; j++) setIndent(p.blocks[j], indentOf(p.blocks[j]) - 1) }
@@ -314,64 +525,145 @@ const AI_TOOLS = [
     },
   },
   {
-    name: 'update_page', label: '페이지 이름 · 아이콘 바꾸기', icon: 'type', write: true,
-    description: 'Rename a page or change its icon (works for databases too).',
+    name: 'update_page', label: '페이지 설정 바꾸기', icon: 'type', write: true,
+    description: 'Change a page\'s title, icon, cover and look (works for databases too): font, small text, full width, lock, backlinks and comment box. Only the given fields change. Unlocking always asks the user.',
     parameters: { type: 'object', required: ['page_id'], properties: {
-      page_id: { type: 'string' }, title: { type: 'string' }, icon: { type: 'string', description: 'A single emoji, or "" to remove the icon.' } } },
-    prep(a) {
-      const p = aiEditablePage(a.page_id, { title: true })
-      const title = typeof a.title === 'string' ? a.title.trim().slice(0, 300) : null
-      const icon = typeof a.icon === 'string' ? aiIcon(a.icon) : null
-      if (typeof a.icon === 'string' && a.icon.trim() && !icon) throw aiErr('icon must be a single emoji.')
-      if (title == null && icon == null) throw aiErr('Give a title or an icon.')
+      page_id: { type: 'string' }, title: { type: 'string' },
+      icon: { type: 'string', description: 'A single emoji, an image link the user gave, or "" to remove the icon.' },
+      cover: { type: 'string', description: `"preset:NAME" (${Object.keys(COVER_PRESETS).join(', ')}), an image link the user gave, or "" to remove the cover.` },
+      cover_position: { type: 'integer', description: 'Vertical position of the cover image, 0 (top) to 100 (bottom); default 50.' },
+      font: { type: 'string', enum: ['default', 'serif', 'mono'] },
+      small_text: { type: 'boolean' }, full_width: { type: 'boolean' },
+      locked: { type: 'boolean', description: 'Lock the page against edits, or unlock it.' },
+      backlinks: { type: 'string', enum: ['collapsed', 'open', 'off'], description: 'How the list of pages linking here is shown.' },
+      comments_box: { type: 'boolean', description: 'Show the comment box at the top of the page.' } } },
+    prep(a, ctx) {
+      const p = aiLivePage(a.page_id)
+      if (p.tpl) throw aiErr('This page is a database template; use update_row_template.')
+      const set = {}, bits = []
+      if (typeof a.title === 'string') { set.title = a.title.trim().slice(0, 300); if (set.title !== p.title) bits.push(`이름 → “${aiClip(set.title || '제목 없음', 40)}”`) }
+      if (typeof a.icon === 'string') {
+        const v = a.icon.trim(), img = /^https?:/i.test(v) ? v : v.startsWith('asset:') && S.doc.assets[v.slice(6)] ? v : ''
+        if (img && /^https?:/i.test(img) && !aiAllowedUrls(ctx.chat).has(img)) throw aiErr('The icon image must be a link the user gave in this chat or one already in the notes.')
+        set.icon = img || aiIcon(v)
+        if (v && !set.icon) throw aiErr('icon must be a single emoji or an image link.')
+        bits.push(`아이콘 → ${img ? '이미지' : set.icon || '없음'}`)
+      }
+      if (typeof a.cover === 'string') {
+        const v = a.cover.trim()
+        if (v.startsWith('preset:')) { if (!COVER_PRESETS[v.slice(7)]) throw aiErr(`Unknown cover preset. Presets: ${Object.keys(COVER_PRESETS).join(', ')}.`) }
+        else if (/^https?:/i.test(v)) { if (!aiAllowedUrls(ctx.chat).has(v)) throw aiErr('The cover image must be a link the user gave in this chat or one already in the notes; otherwise use a preset.') }
+        else if (v.startsWith('asset:')) { if (!S.doc.assets[v.slice(6)]) throw aiErr('No such image in this file.') }
+        else if (v) throw aiErr('cover must be "preset:NAME", an image link, or "".')
+        set.cover = v
+        bits.push(v ? `커버 → ${v.startsWith('preset:') ? v.slice(7) : '이미지'}` : '커버 없앰')
+      }
+      if (a.cover_position != null) { const n = Number(a.cover_position); if (!Number.isFinite(n)) throw aiErr('cover_position must be 0–100.'); set.coverPos = Math.max(0, Math.min(100, Math.round(n))); bits.push(`커버 위치 ${set.coverPos}`) }
+      if (a.font != null) { if (!['default', 'serif', 'mono'].includes(a.font)) throw aiErr('font must be default, serif or mono.'); set.font = a.font === 'default' ? '' : a.font; bits.push(`글꼴 → ${a.font}`) }
+      if (a.small_text != null) { set.smallText = !!a.small_text; bits.push(`작은 텍스트 ${set.smallText ? '켬' : '끔'}`) }
+      if (a.full_width != null) { set.fullWidth = !!a.full_width; bits.push(`전체 너비 ${set.fullWidth ? '켬' : '끔'}`) }
+      if (a.locked != null) { set.locked = !!a.locked; bits.push(set.locked ? '잠금' : '잠금 풀기') }
+      if (a.backlinks != null) { if (!['collapsed', 'open', 'off'].includes(a.backlinks)) throw aiErr('backlinks must be collapsed, open or off.'); set.backlinks = a.backlinks === 'collapsed' ? '' : a.backlinks; bits.push(`백링크 → ${a.backlinks}`) }
+      if (a.comments_box != null) { set.discussion = a.comments_box ? '' : 'off'; bits.push(`댓글 칸 ${a.comments_box ? '보이기' : '숨기기'}`) }
+      if (!Object.keys(set).length) throw aiErr('Nothing to change.')
+      const unlock = set.locked === false && !!p.locked
+      if (pageLocked(p) && !unlock) throw aiErr(`Page "${titleOf(p)}" is locked. Unlock it first (locked: false), which asks the user.`)
+      if (trashedPage(p.id) === p) throw aiErr('This page is in the trash.')
       const was = titleOf(p)
       return {
-        title: '페이지 이름 · 아이콘 바꾸기', target: `“${aiClip(was, 40)}”` + (title != null && title !== p.title ? ` → “${aiClip(title || '제목 없음', 40)}”` : '') + (icon != null ? ` · 아이콘 ${icon || '없음'}` : ''),
+        title: unlock ? '페이지 잠금 풀기' : '페이지 설정 바꾸기', target: `“${aiClip(was, 40)}” · ${bits.join(' · ')}`, ask: unlock,
         apply() {
-          aiCommit(() => { if (title != null) p.title = title; if (icon != null) p.icon = icon; aiStamp(p) })
+          aiCommit(() => {
+            for (const [k, v] of Object.entries(set)) { if (v === '' && k !== 'title' && k !== 'icon' || v === false) delete p[k]; else p[k] = v }
+            normalizePageLook(p)
+            aiStamp(p)
+          })
           return { ok: true, page_id: p.id, title: p.title }
         },
-        done: (r) => (title != null && title !== was ? `페이지 이름 바꿈 · “${aiClip(was, 30)}” → “${aiClip(r.title || '제목 없음', 30)}”` : `${aiQuote(p)} 아이콘 바꿈`),
+        done: (r) => (set.title != null && set.title !== was && bits.length === 1 ? `페이지 이름 바꿈 · “${aiClip(was, 30)}” → “${aiClip(r.title || '제목 없음', 30)}”` : `${aiQuote(p)} · ${aiClip(bits.join(' · '), 60)}`),
         page: () => p.id,
       }
     },
   },
   {
     name: 'move_page', label: '페이지 옮기기', icon: 'move-right', write: true,
-    description: 'Move a page (with its sub-pages) under another page or to the top level, optionally right after one of the new parent\'s child pages. Database rows stay in their database.',
+    description: 'Move a page (with its sub-pages) under another page or to the top level, first, last or right after one of the new parent\'s child pages. Moving a page into a database makes it a row of that database; moving a row out makes it a normal page (its property values stay only for properties of a database it returns to).',
     parameters: { type: 'object', required: ['page_id'], properties: {
       page_id: { type: 'string' },
-      parent_id: { type: 'string', description: 'New parent page id, or "root" for the top level. Can be left out when after_page_id is given.' },
-      after_page_id: { type: 'string', description: 'Place it right after this sibling page (default: last).' } } },
+      parent_id: { type: 'string', description: 'New parent page or database id, or "root" for the top level. Can be left out when after_page_id is given.' },
+      after_page_id: { type: 'string', description: 'Place it right after this sibling page.' },
+      position: { type: 'string', enum: ['first', 'last'], description: 'Without after_page_id: first or last among the new siblings (default last).' } } },
     prep(a) {
       const p = aiLivePage(a.page_id)
-      if (p.tpl) throw aiErr('Cannot move a template.')
-      if (isRowPage(p)) throw aiErr('This page is a database row; rows stay in their database. Use add_database_rows / delete_database_rows to move data.')
-      if (p.db && p.parent && (pageById(p.parent).blocks || []).some((b) => b.type === 'database' && b.db === p.id)) throw aiErr(`Database "${titleOf(p)}" is shown inline on its parent page and moves with that block. Ask the user to move it.`)
+      if (p.tpl) throw aiErr('Row templates stay in their database.')
+      if (p.db && p.parent && (pageById(p.parent).blocks || []).some((b) => b.type === 'database' && b.db === p.id)) throw aiErr(`Database "${titleOf(p)}" is shown inline on its parent page; move that database block with move_blocks instead (the database follows its block).`)
       const after = str(a.after_page_id) ? aiLivePage(a.after_page_id) : null
-      const pid = str(a.parent_id) || (after ? after.parent || 'root' : '')
-      if (!pid) throw aiErr('Give parent_id (a page id, or "root" for the top level).')
-      const parent = pid === 'root' ? null : aiLivePage(pid)
+      const pid = str(a.parent_id) || (after ? after.parent || 'root' : p.parent ? '' : '')
+      if (!pid && !after && !a.position) throw aiErr('Give parent_id (a page id, or "root" for the top level), after_page_id or position.')
+      const parent = pid === 'root' || (!pid && !p.parent) ? null : pid ? aiLivePage(pid) : pageById(p.parent)
       if (parent && (parent.id === p.id || pageDescendants(p.id).some((d) => d.id === parent.id))) throw aiErr('Cannot move a page inside itself or its own sub-pages.')
-      if (parent && parent.db) throw aiErr('Cannot move a page into a database (it would become a row). Use add_database_rows instead.')
       if (parent && parent.tpl) throw aiErr('Cannot move a page into a template.')
+      if (parent && parent.db && p.db) throw aiErr('A database cannot become a row of another database.')
       if (after && (after.id === p.id || (after.parent || null) !== (parent ? parent.id : null))) throw aiErr('after_page_id must be another child page of the new parent.')
       const from = p.parent ? pageById(p.parent) : null
+      const becomes = parent && parent.db && (!from || from.id !== parent.id) ? ' · 행이 됨' : from && from.db && (!parent || parent.id !== from.id) ? ' · 보통 페이지가 됨' : ''
       return {
-        title: '페이지 옮기기', target: `${aiQuote(p)} · ${from ? aiQuote(from) : '맨 위'} → ${parent ? aiQuote(parent) + ' 아래' : '맨 위'}` + (after ? ` · ${aiQuote(after)} 다음` : ''),
+        title: '페이지 옮기기', target: `${aiQuote(p)} · ${from ? aiQuote(from) : '맨 위'} → ${parent ? aiQuote(parent) + ' 아래' : '맨 위'}` + (after ? ` · ${aiQuote(after)} 다음` : a.position === 'first' ? ' · 맨 앞' : '') + becomes,
         apply() {
           aiCommit(() => {
-            const pages = S.doc.pages
-            pages.splice(pages.indexOf(p), 1)
-            p.parent = parent ? parent.id : null
-            const sibs = pages.filter((q) => (q.parent || null) === p.parent)
-            pages.splice(after ? pages.indexOf(after) + 1 : sibs.length ? pages.indexOf(sibs[sibs.length - 1]) + 1 : parent ? pages.indexOf(parent) + 1 : pages.length, 0, p)
-            if (parent) { S.expanded.add(parent.id); lsSet(expandKey(), [...S.expanded]) }
+            const was = p.parent
+            aiReparent(p, parent, after)
+            if (!after && a.position === 'first') {
+              const sibs = S.doc.pages.filter((q) => (q.parent || null) === (p.parent || null) && q !== p)
+              if (sibs.length) { const moving = [p, ...pageDescendants(p.id)]; const pages = S.doc.pages; for (const q of moving) pages.splice(pages.indexOf(q), 1); pages.splice(pages.indexOf(sibs[0]), 0, ...moving) }
+            }
+            const d = p.parent !== was && dbPageOf(p.parent)
+            if (d) { if (!isObj(p.props)) p.props = {}; afterRowInsert(d, p) } // 데이터베이스 안으로: 행이 된다(ID 번호 · 양방향 관계)
+            p.updated = nowIso()
             dbCacheClear()
           })
-          return { ok: true, page_id: p.id, parent_id: p.parent }
+          return { ok: true, page_id: p.id, parent_id: p.parent, kind: aiPageKind(p) }
         },
         done: () => `${aiQuote(p)}을(를) ${parent ? aiQuote(parent) + ' 아래로' : '맨 위로'} 옮김`,
+        page: () => p.id,
+      }
+    },
+  },
+  {
+    name: 'turn_into_page', label: '블록을 하위 페이지로', icon: 'file-text', write: true,
+    description: 'Turn blocks into sub-pages: each block\'s text becomes the title of a new sub-page, its nested children become that page\'s body, and a link to the page is left in its place.',
+    parameters: { type: 'object', required: ['page_id', 'block_ids'], properties: { page_id: { type: 'string' }, block_ids: { type: 'array', items: { type: 'string' } } } },
+    prep(a) {
+      const p = aiEditablePage(a.page_id), ids = [...new Set(aiStrs(a.block_ids))]
+      if (!ids.length) throw aiErr('block_ids is empty.')
+      const heads = ids.map((id) => { const i = blockIndex(id, p); if (i < 0) throw aiErr(`No block ${id} on page "${titleOf(p)}".`); const b = p.blocks[i]; if (!isRich(b.type) && b.type !== 'code') throw aiErr(`Block ${id} (${b.type}) has no text to become a page title.`); return b })
+      return {
+        title: '블록을 하위 페이지로', target: `${aiQuote(p)} · ${heads.slice(0, 4).map((b) => `“${aiClip(blockPlain(b).trim() || '제목 없음', 24)}”`).join(', ')}${heads.length > 4 ? ` 외 ${heads.length - 4}개` : ''}`,
+        apply() {
+          const made = []
+          aiCommit(() => {
+            const blocks = p.blocks
+            for (const h0 of heads) {
+              const b = blocks.find((x) => x.id === h0.id)
+              if (!b) continue
+              const i = blocks.indexOf(b), ind = indentOf(b)
+              const kids = blocks.splice(i + 1, subtreeEnd(blocks, i) - i - 1)
+              for (const k of kids) setIndent(k, indentOf(k) - ind - 1)
+              const title = (b.type === 'code' ? (b.text || '').split('\n')[0] : htmlToText(b.html || '')).replace(/\s+/g, ' ').trim()
+              const np = newPage(title, p.id)
+              if (kids.length) np.blocks = kids
+              S.doc.pages.splice(aiPageSlot(p.id), 0, np)
+              convertBlock(b, 'page')
+              b.page = np.id
+              afterBlocksMoved(p, np, kids)
+              made.push(np.id)
+            }
+            S.expanded.add(p.id); lsSet(expandKey(), [...S.expanded])
+            aiStamp(p)
+          })
+          return { ok: true, page_id: p.id, new_page_ids: made }
+        },
+        done: (r) => `${aiQuote(p)}의 블록 ${r.new_page_ids.length}개를 하위 페이지로`,
         page: () => p.id,
       }
     },
@@ -426,7 +718,7 @@ async function aiExecTool(call, { chat, perm, ask, signal = null }) {
     }
     if (perm === 'read') return fail('This chat is read-only. The user can allow edits from the permission button under the message box.')
     let plan = def.prep(args, ctx)
-    if (perm !== 'auto' || S.mode !== 'edit') {
+    if (perm !== 'auto' || S.mode !== 'edit' || plan.ask) { // plan.ask: 잠금 풀기 · 영구 삭제처럼 늘 묻는 것
       const d = await ask({ name, icon: def.icon, title: plan.title, target: plan.target, note: plan.note, old: plan.old, blocks: plan.blocks, view: S.mode !== 'edit' })
       if (d.kind === 'stop') return { status: 'stopped', summary: `${plan.title} · ${plan.target}`, result: { ok: false, error: 'The user stopped the assistant before answering. Nothing was changed.' } }
       if (d.kind === 'deny') {
