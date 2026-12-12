@@ -107,6 +107,7 @@ cloud-core.js
 cloud-dropbox.js
 cloud-gdrive.js
 cloud-ui.js
+app-update.js
 ui-dialog.js
 search.js
 ui-more-menu.js

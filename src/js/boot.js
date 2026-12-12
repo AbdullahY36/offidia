@@ -42,5 +42,6 @@ function boot() {
   }
   const drafted = checkDraft()
   void resumeConnection(lsGet(modeKey(), null) === 'edit', drafted)
+  updInit() // 새 버전 확인과 배지(문서를 읽지 못한 상태에서는 하지 않는다: 업데이트가 시작 문서를 써 넣으면 안 된다)
 }
 
