@@ -30,7 +30,7 @@ async function enterEdit() {
   }
   const re = await rememberedHandle()
   if (re && (await adopt(re, true, false, true))) { setMode('edit'); return } // 다른 폴더의 같은 이름 파일이면 파일 선택으로
-  if ((await connectFlow()) !== null) setMode('edit')
+  if ((await connectFlow('edit')) !== null) setMode('edit') // 연결했거나 연결 없이 편집을 골랐다
 }
 async function exitEdit() {
   setMode('view')
@@ -108,7 +108,12 @@ async function startNewDocument() {
 async function saveNow() {
   endRun()
   if (F.handle) { await flush(); if (!dirty() && !F.conflict) toast(tt('저장했습니다')); return }
-  if (hasFsa) { if (await connectFlow()) { if (S.mode !== 'edit') setMode('edit'); return } }
+  if (hasFsa) {
+    // 연결 안내에서 고른다: 파일에 연결(실시간 저장) · 사본 다운로드 · 취소(아무것도 하지 않는다)
+    const r = await connectFlow('save')
+    if (r) { if (S.mode !== 'edit') setMode('edit') } else if (r === false) downloadCopy()
+    return
+  }
   downloadCopy()
 }
 const fileSafe = (s) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'offidia'

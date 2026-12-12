@@ -33,7 +33,7 @@ function onWindowDrop(e) {
       if (!handle || handle.kind !== 'file') return
       // 편집 중에 다른 offidia 문서 · 보통 HTML을 놓으면 가져온다(offidia 문서는 고르기 창). 이 문서의 파일 · 빈 셸이면 연결
       if (S.mode === 'edit' && !(await dropConnects(handle))) { void offidiaRouteFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }); return }
-      if (await adopt(handle, true)) { setMode('edit'); toast(tt('{name}에 연결했습니다', { name: handle.name })) }
+      if (await adopt(handle, true)) setMode('edit') // 무엇을 했는지(연결 · 저장 · 불러오기)는 adopt가 알린다
     })
     return
   }

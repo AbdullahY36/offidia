@@ -45,8 +45,15 @@ async function ensureWrite(handle, interactive) {
 let ownBody = null
 const isOwnBlock = (b) => b != null && (normBlock(b) === normBlock(BOOT_BLOCK) || (ownBody != null && normBlock(b) === normBlock(ownBody)))
 /**
- * 핸들을 이 문서의 저장 대상으로 삼는다. 파일이 이 문서인지(docId), 열어 둔 뒤 바뀌었는지 확인하고,
- * 필요하면 묻는다. interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
+ * 핸들을 이 문서의 저장 대상으로 삼는다. 저장 대상을 정하는 일과 내용을 맞추는 일을 나눠서 한다:
+ *  1. 파일을 읽어 지금 화면과 견준다.
+ *  2. 내용이 같으면 그대로 잇는다. 다르면 어느 쪽으로 맞출지 정한다 —
+ *     · 빈 문서 블록(새 셸): 지금 문서를 써 넣는다.
+ *     · 파일은 이 화면이 열 때(마지막으로 이어 쓸 때) 그대로이고 바뀐 것은 화면뿐(같은 문서 · 저장 안 된 변경): 화면의 변경을 저장한다.
+ *     · 이미 정해 둔 대상에 다시 잇고(trusted · own) 바뀐 것은 파일뿐: 파일 내용으로 맞춘다(감시가 외부 변경을 불러오는 것과 같다).
+ *     · 그 밖에는 묻는다(askSync): 파일과 화면을 나란히 보이고, 불러올지 덮어쓸지 사용자가 고른다.
+ *       interactive가 아니면 묻지 않고, 물어야 할 상황이면 연결하지 않는다.
+ *  3. 고른 대로 맞춘 뒤 저장 대상으로 삼고, interactive면 무엇을 했는지 알린다.
  * trusted: 이 파일에서 직접 이어 둔 대상(클라우드)이라 다른 문서가 들어 있어도 저장 안 된 변경이 없으면 묻지 않고 불러온다.
  * own: 기억한 핸들 — 이 페이지 자신의 파일(isOwnBlock)이 아니면 묻지도 잇지도 않고 false(부르는 쪽이 파일 선택으로 넘어간다).
  * 묻지 않고(interactive가 아닐 때) 이 파일에 없던 문서를 불러오면 S.carried에 남긴다: 위쪽의 [버리기]로 이 파일의 문서로 돌아간다.
@@ -64,18 +71,18 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   if (block === null) { await say(tt('offidia 문서가 아닙니다'), tt('{name}에는 문서 블록(#{id})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.', { name: handle.name, id: DOC_BLOCK_ID })); return false }
   const disk = block ? parseDocText(block) : null
   if (block && !disk) { await say(tt('문서를 읽을 수 없습니다'), tt('{name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.', { name: handle.name })); return false }
-  let action = disk ? 'keep' : 'overwrite' // 빈 문서 블록(새 셸)이면 지금 문서를 써 넣는다
+  // how: 무엇을 했는지(알림 글) — same 내용이 같음 · empty 빈 파일에 씀 · mine 화면의 변경을 씀 · sync 파일을 따라감 · load/overwrite 사용자가 고름
+  let action = disk ? 'keep' : 'overwrite', how = disk ? 'same' : 'empty'
   if (disk && docText(disk) !== docText(S.doc)) {
-    if ((disk.docId === S.doc.docId || trusted) && !dirty()) action = 'load' // 열어 둔 뒤 파일이 바뀌었다
+    const sameDoc = disk.docId === S.doc.docId, mine = dirty(), known = isOwnBlock(block)
+    if (sameDoc && known && mine) { action = 'overwrite'; how = 'mine' }
+    else if ((sameDoc || trusted) && !mine && (trusted || own || !interactive)) { action = 'load'; how = 'sync' }
     else if (!interactive) return false
-    else if (disk.docId !== S.doc.docId) {
-      action = await modal({ title: tt('다른 문서가 들어 있는 파일입니다'), body: tt('{name}에는 “{title}” 문서가 들어 있습니다. 어떻게 할까요?', { name: handle.name, title: disk.title }),
-        actions: [{ label: tt('취소'), value: null }, { label: tt('그 파일 내용 열기'), value: 'load' }, { label: tt('지금 내용으로 덮어쓰기'), value: 'overwrite', danger: true }] })
-    } else {
-      action = await modal({ title: tt('파일이 바뀌어 있습니다'), body: tt('{name}이(가) 이 화면을 연 뒤에 바뀌었고, 여기에도 저장 안 된 변경이 있습니다.', { name: handle.name }),
-        actions: [{ label: tt('취소'), value: null }, { label: tt('파일 내용 불러오기'), value: 'load' }, { label: tt('내 변경으로 덮어쓰기'), value: 'overwrite', danger: true }] })
+    else {
+      action = await askSync(handle, file, disk, { sameDoc, mine, changed: !known })
+      if (!action) return false
+      how = action
     }
-    if (!action) return false
   }
   disconnect(false)
   if (!handle.cloud) cloudForget() // 저장 대상은 하나: 로컬 파일을 고르면 다음에 열 때도 클라우드가 아니라 이 파일에 잇는다
@@ -87,14 +94,90 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   if (action === 'load') {
     applyDisk(disk, text, file)
     S.carried = !interactive && !isOwnBlock(block) ? { from: handle.cloud ? CLOUD[handle.cloud].name : handle.name, cloud: !!handle.cloud } : null
-    if (interactive) toast(tt('파일의 최신 내용을 불러왔습니다'))
   }
   if (action === 'overwrite') S.savedRev = -1
   void persistHandle(handle)
   startPolling()
   renderStatus()
   if (dirty()) flush()
+  // 무엇을 했는지 알린다. 클라우드는 부르는 쪽(cloud-ui.js · cloud-core.js)이 알리고, 기억한 이 파일에 말없이 다시 이은 것은 알리지 않는다
+  if (interactive && !handle.cloud && !(own && how === 'same')) {
+    const name = handle.name
+    toast(how === 'same' ? tt('{name}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다', { name })
+      : how === 'empty' ? tt('{name}에 지금 문서를 저장하고 연결했습니다', { name })
+        : how === 'mine' ? tt('저장 안 된 변경을 {name}에 저장하고 연결했습니다', { name })
+          : how === 'overwrite' ? tt('{name}을(를) 지금 화면 내용으로 덮어쓰고 연결했습니다', { name })
+            : how === 'load' ? tt('{name}의 내용을 불러오고 연결했습니다. Ctrl+Z로 이전 화면으로 돌아갈 수 있습니다', { name })
+              : tt('{name}의 최신 내용을 불러오고 연결했습니다', { name }), how === 'same' || how === 'sync' ? 3500 : 5000)
+  }
   return true
+}
+
+// ---- 내용 맞추기: 고른 파일과 지금 화면이 다를 때 ------------------------------------------
+// 어느 쪽 내용을 남길지는 사용자가 고른다. 양쪽을 나란히 보여(문서 · 마지막 편집 · 페이지 수 · 무엇이 바뀌었는지)
+// 무엇이 덮어써지는지 알고 고르게 한다. 기본 단추(Enter)는 되돌릴 수 있는 "파일 내용 불러오기"(Ctrl+Z)다.
+const syncWhen = (ms) => { if (!ms) return ''; try { return new Date(ms).toLocaleString(UI_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) } catch { return new Date(ms).toLocaleString() } }
+const docEdited = (doc) => { const t = Date.parse(doc && doc.modified); return Number.isFinite(t) ? t : 0 }
+/** 두 문서의 페이지 차이(파일에 저장되는 모양 기준): 파일에만 · 화면에만 있는 페이지, 양쪽에 있지만 내용이 다른 페이지 */
+function pageDiff(fileDoc, screenDoc) {
+  const pages = (d) => { try { return new Map(JSON.parse(docText(d)).pages.map((p) => [p.id, p])) } catch { return new Map() } }
+  const a = pages(fileDoc), b = pages(screenDoc), out = { onlyFile: [], onlyScreen: [], changed: [] }
+  for (const [id, p] of a) { const q = b.get(id); if (!q) out.onlyFile.push(p); else if (JSON.stringify(p) !== JSON.stringify(q)) out.changed.push(q) }
+  for (const [id, q] of b) if (!a.has(id)) out.onlyScreen.push(q)
+  return out
+}
+/**
+ * 파일과 화면 중 어느 쪽으로 맞출지 묻는다. 'load'(화면 ← 파일) · 'overwrite'(파일 ← 화면) · null(취소)
+ * st: { sameDoc 같은 문서인가, mine 화면에 저장 안 된 변경이 있나, changed 파일이 이 화면이 열 때와 달라졌나 }
+ */
+function askSync(handle, file, disk, st) {
+  const label = handleLabel(handle)
+  const fileAt = docEdited(disk) || file.lastModified || 0, screenAt = docEdited(S.doc)
+  const newer = fileAt && screenAt && fileAt !== screenAt ? (fileAt > screenAt ? 'file' : 'screen') : ''
+  const card = (side, head, sub, doc, at, tags) => h('section', { class: 'sc-side', dataset: { side } },
+    h('div', { class: 'sc-head' }, h('b', null, head), newer === side && h('span', { class: 'sc-newer' }, tt('더 최근'))),
+    h('div', { class: 'sc-name', title: sub }, sub),
+    h('dl', { class: 'sc-meta' },
+      h('dt', null, tt('문서')), h('dd', null, doc.title || tt('제목 없음')),
+      h('dt', null, tt('마지막 편집')), h('dd', null, syncWhen(at) || '—'),
+      h('dt', null, tt('페이지')), h('dd', null, String(doc.pages.length))),
+    h('div', { class: 'sc-tags' }, tags.filter(Boolean).map(([cls, text]) => h('span', { class: 'sc-tag ' + cls }, text))))
+  const fileTags = [!st.sameDoc ? ['warn', tt('다른 문서')] : st.changed ? ['warn', tt('이 화면을 연 뒤 바뀜')] : ['', tt('이 화면을 열 때와 같음')]]
+  const screenTags = [st.mine ? ['warn', tt('저장 안 된 변경 있음')] : ['', tt('저장 안 된 변경 없음')]]
+  // 같은 문서면 무엇이 다른지 페이지 단위로 보인다
+  let diff = null
+  if (st.sameDoc) {
+    const d = pageDiff(disk, S.doc)
+    const names = (list) => list.slice(0, 3).map((p) => '“' + (p.title || tt('제목 없음')) + '”').join(', ') + (list.length > 3 ? ' ' + tt('외 {n}개', { n: list.length - 3 }) : '')
+    const rows = [
+      d.onlyFile.length && [tt('파일에만 있는 페이지 {n}개', { n: d.onlyFile.length }), names(d.onlyFile)],
+      d.onlyScreen.length && [tt('화면에만 있는 페이지 {n}개', { n: d.onlyScreen.length }), names(d.onlyScreen)],
+      d.changed.length && [tt('내용이 다른 페이지 {n}개', { n: d.changed.length }), names(d.changed)],
+    ].filter(Boolean)
+    diff = h('div', { class: 'sc-diff' }, h('b', null, tt('다른 곳')),
+      rows.length ? h('ul', null, rows.map(([a, b]) => h('li', null, h('span', null, a), ' ', h('span', { class: 'sc-pages' }, b))))
+        : h('p', { class: 'x-note' }, tt('페이지 내용은 같고, 문서 이름 · 휴지통 · 기록 같은 문서 설정만 다릅니다.')))
+  }
+  // 상황 설명과 권하는 쪽: 화면에 변경이 없고 파일만 달라졌으면 파일을 불러오는 것이 맞다
+  const recommendLoad = st.sameDoc && !st.mine && st.changed
+  const lead = !st.sameDoc ? tt('{name}에는 다른 문서(“{title}”)가 들어 있습니다. 이 파일을 저장할 곳으로 정하기 전에, 어느 쪽 내용을 남길지 고르세요.', { name: label, title: disk.title || tt('제목 없음') })
+    : st.changed && st.mine ? tt('{name}이(가) 이 화면을 연 뒤에 바뀌었고, 화면에도 저장 안 된 변경이 있습니다. 한쪽을 고르면 다른 쪽의 변경은 사라집니다.', { name: label })
+      : recommendLoad ? tt('{name}이(가) 이 화면을 연 뒤에 바뀌었습니다. 화면에는 저장 안 된 변경이 없으니 파일 내용을 불러오면 됩니다.', { name: label })
+        : tt('{name}의 내용이 지금 화면과 다릅니다. 이 파일을 저장할 곳으로 정하기 전에, 어느 쪽 내용을 남길지 고르세요.', { name: label })
+  const body = h('div', { class: 'x-form sc-form' },
+    h('p', { class: 'sc-lead' }, lead),
+    h('div', { class: 'sc-sides' },
+      card('file', tt('파일'), label, disk, fileAt, fileTags),
+      card('screen', tt('지금 화면'), tt('이 창에 보이는 내용'), S.doc, screenAt, screenTags)),
+    diff,
+    h('ul', { class: 'sc-what x-note' },
+      h('li', null, h('b', null, tt('파일 내용 불러오기')), ' — ', tt('화면이 파일 내용으로 바뀝니다. Ctrl+Z로 지금 화면으로 돌아갈 수 있습니다.')),
+      h('li', null, h('b', null, tt('지금 화면으로 파일 덮어쓰기')), ' — ', tt('파일에 있던 내용 대신 지금 화면이 저장됩니다. 파일의 내용은 되돌릴 수 없습니다.'))))
+  return modal({ title: st.sameDoc ? tt('파일과 화면의 내용이 다릅니다') : tt('다른 문서가 들어 있는 파일입니다'), body,
+    // 위험한 쪽(덮어쓰기)을 가운데에 두어 기본 포커스(마지막 단추)가 되돌릴 수 있는 불러오기에 가게 한다
+    actions: [{ label: tt('취소'), value: null }, { label: tt('지금 화면으로 파일 덮어쓰기'), value: 'overwrite', danger: true },
+      { label: tt('파일 내용 불러오기'), value: 'load', primary: recommendLoad }],
+    onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
 }
 // 파일 선택 창의 시작 위치.
 // 이 API는 경로 문자열로 시작 폴더를 정할 수 없다(startIn은 정해진 폴더 이름이나 이미 가진 핸들만 받는다).
@@ -136,44 +219,64 @@ async function pickAndAdopt(startHandle) {
   }
   return adopt(handle, true)
 }
-/** 연결 안내. true: 연결됨, false: 연결 없이 편집, null: 취소. */
-async function connectFlow() {
-  if (S.detached) return newDocSaveFlow()
+/** 연결 안내의 다른 길: 어디서 열었는지에 따라 하나(편집 → 연결 없이 편집 · Ctrl+S → 사본 다운로드), 메뉴 · 상태 표시면 없다. 고르면 false를 돌려준다 */
+function connectAlt(why) {
+  return why === 'edit' ? { label: tt('연결 없이 편집'), value: 'alt', note: tt('연결 없이 편집하면 변경은 이 브라우저에 임시로 보관됩니다. 나중에 연결하거나 Ctrl+S로 새 파일을 내려받아 저장하세요.') }
+    : why === 'save' ? { label: tt('사본 다운로드'), value: 'alt', note: tt('사본 다운로드는 지금 내용이 담긴 새 HTML 파일을 내려받습니다. 연결하지 않으므로 이 파일은 바뀌지 않습니다.') }
+      : null
+}
+/**
+ * 연결 안내: 편집 내용을 저장할 파일을 정한다. 파일을 고른 뒤 무슨 일이 일어나는지(내용 확인 → 다르면 묻기 → 실시간 저장)를
+ * 순서대로 보여, 저장할 곳을 정하는 일과 내용을 맞추는 일이 섞여 보이지 않게 한다. 내용 맞추기는 adopt가 한다.
+ * 새 문서(S.detached)는 이 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(newDocSaveFlow).
+ * why: 어디서 열었나 — 'edit' 편집 모드로(연결 없이 편집) · 'save' Ctrl+S(사본 다운로드) · 'connect' 메뉴 · 상태 표시(다른 길 없음)
+ * 돌려주는 값: true 연결됨 · false 다른 길을 골랐다(연결 없이 편집 · 사본 다운로드) · null 취소
+ */
+async function connectFlow(why = 'connect') {
+  if (S.detached) return newDocSaveFlow(why)
   const name = FILE_NAME || tt('이 HTML 파일')
   const startHandle = await rememberedHandle()
   const copyPath = !startHandle && IS_WINDOWS_PATH
   const where = startHandle
-    ? h('p', null, tt('선택 창은 이 파일이 있는 폴더에서 열립니다.'))
+    ? h('div', { class: 'x-note' }, tt('선택 창은 이 파일이 있는 폴더에서 열립니다.'))
     : FILE_PATH
-      ? h('div', null,
-        h('p', null, copyPath
-          ? tt('“파일 선택”을 누르면 이 파일의 경로가 클립보드에 복사됩니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르면 바로 열립니다.')
-          : tt('선택 창에서 아래 위치의 파일을 고르세요. (macOS는 Cmd+Shift+G로 경로를 붙여넣을 수 있습니다.)')),
-        h('p', { style: 'font-family:var(--mono);font-size:12px;background:var(--code-bg);padding:6px 8px;border-radius:5px;word-break:break-all;color:var(--fg)' }, FILE_PATH))
+      ? [h('div', { class: 'x-note' }, copyPath
+        ? tt('“파일 선택”을 누르면 이 파일의 경로가 클립보드에 복사됩니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르면 바로 열립니다.')
+        : tt('선택 창에서 아래 위치의 파일을 고르세요. (macOS는 Cmd+Shift+G로 경로를 붙여넣을 수 있습니다.)')),
+      h('div', { class: 'sc-path' }, FILE_PATH)]
       : null
-  const v = await modal({ title: tt('이 파일에 실시간 저장'), body: h('div', null,
-    h('p', { html: tt('편집 내용을 <b>{name}</b>에 바로 저장하려면 브라우저에 이 파일의 쓰기 권한을 줘야 합니다. 지금 열려 있는 이 HTML 파일을 고르세요.', { name: escapeHtml(name) }) }),
-    where,
-    h('p', null, tt('파일을 이 창으로 끌어다 놓아도 연결됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.')),
-    h('p', null, tt('여러 기기에서 쓰려면 “클라우드…”로 Dropbox나 Google Drive에 저장할 수도 있습니다.'))),
-  actions: [{ label: tt('취소'), value: null }, { label: tt('연결 없이 편집'), value: 'local' }, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('파일 선택…'), value: 'pick', primary: true }] })
+  const step = (title, text, ...more) => h('li', null, h('b', null, title), h('div', { class: 'x-note' }, text), ...more)
+  const alt = connectAlt(why)
+  const v = await modal({ title: tt('이 파일에 실시간 저장'), body: h('div', { class: 'x-form sc-form' },
+    h('p', { class: 'sc-lead', html: tt('편집 내용을 저장할 파일을 정합니다. 지금 열려 있는 <b>{name}</b>을(를) 고르면 아래 순서로 연결됩니다.', { name: escapeHtml(name) }) }),
+    h('ol', { class: 'sc-steps' },
+      step(tt('파일 고르기'), tt('브라우저가 이 파일에 쓸 권한을 묻습니다. 파일을 이 창으로 끌어다 놓아도 됩니다.'), where),
+      step(tt('내용 확인'), tt('고른 파일과 지금 화면을 견줍니다. 같으면 바로 연결하고, 다르면 파일 내용을 불러올지 지금 화면으로 덮어쓸지 먼저 묻습니다.'),
+        dirty() && h('div', { class: 'x-note sc-mine' }, tt('지금 화면에 저장 안 된 변경이 있습니다. 파일이 이 화면을 연 뒤 바뀌지 않았다면 연결하면서 바로 저장됩니다.'))),
+      step(tt('실시간 저장', null, 'step'), tt('그다음부터는 편집할 때마다 이 파일에 저장되고, 다른 프로그램이 파일을 고치면 화면에 반영됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.'))),
+    h('p', { class: 'x-note' }, tt('여러 기기에서 쓰려면 “클라우드…”로 Dropbox나 Google Drive에 저장할 수도 있습니다.')),
+    alt && h('p', { class: 'x-note' }, alt.note)),
+  actions: [{ label: tt('취소'), value: null }, alt, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('파일 선택…'), value: 'pick', primary: true }].filter(Boolean),
+  onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
   if (v === 'pick') {
     if (copyPath) await copyQuiet(FILE_PATH) // 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
     return (await pickAndAdopt(startHandle)) ? true : null
   }
   if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
-  return v === 'local' ? false : null
+  return v === 'alt' ? false : null
 }
 /** 새 문서(S.detached)의 연결 안내: 지금 열린 HTML 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(그 파일의 문서를 덮어쓰지 않게).
- *  true: 연결됨, false: 연결 없이 편집, null: 취소. */
-async function newDocSaveFlow() {
+ *  why · 돌려주는 값은 connectFlow와 같다: true 연결됨 · false 다른 길(연결 없이 편집 · 사본 다운로드) · null 취소. */
+async function newDocSaveFlow(why = 'connect') {
+  const alt = connectAlt(why)
   const v = await modal({ title: tt('새 문서 저장'), body: h('div', null,
     h('p', null, tt('이 문서는 아직 어디에도 저장되지 않은 새 문서입니다. 새 HTML 파일로 저장하면 이후의 편집 내용이 그 파일에 실시간으로 저장됩니다.')),
-    h('p', null, tt('지금 열려 있는 HTML 파일과 그 안의 문서는 바뀌지 않습니다.'))),
-  actions: [{ label: tt('취소'), value: null }, { label: tt('연결 없이 편집'), value: 'local' }, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('새 파일로 저장…'), value: 'save', primary: true }] })
+    h('p', null, tt('지금 열려 있는 HTML 파일과 그 안의 문서는 바뀌지 않습니다.')),
+    alt && h('p', null, alt.note)),
+  actions: [{ label: tt('취소'), value: null }, alt, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('새 파일로 저장…'), value: 'save', primary: true }].filter(Boolean) })
   if (v === 'save') return (await saveAsNewFile()) ? true : null
   if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
-  return v === 'local' ? false : null
+  return v === 'alt' ? false : null
 }
 /** 지금 문서를 담은 새 HTML 파일을 만들고(저장 위치를 고른다) 그 파일에 잇는다. 이후 편집은 그 파일에 실시간으로 저장된다. */
 async function saveAsNewFile() {
