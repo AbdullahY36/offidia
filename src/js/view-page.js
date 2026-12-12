@@ -238,7 +238,7 @@ function renderBlock(b, num, edit, vis) {
     }
     case 'bookmark': case 'video': case 'audio': case 'file': case 'pdf': case 'embed': renderMedia(el, b, edit, text); break
     case 'database': {
-      const d = dbPageOf(b.db)
+      const d = blockDb(b)
       el.append(h('div', { class: 'body' }, d ? renderDb(d, { inline: true, lk: linkedKey(b) }) : h('div', { class: 'db-missing' }, Array.isArray(b.views) ? tt('⚠️ 원본 데이터베이스가 삭제되어 링크된 보기를 보여 줄 수 없습니다. 이 블록을 지우거나, 실행 취소로 원본을 되살리세요.') : tt('⚠️ 삭제된 데이터베이스'))))
       break
     }

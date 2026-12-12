@@ -32,7 +32,7 @@ const dbLocked = (dbId) => pageLocked(pageById(dbId))
 function viewLocked(dbId, viewId) {
   if (dbLocked(dbId)) return true
   if (!viewId) return false
-  for (const p of S.doc.pages) if (p.locked) for (const b of p.blocks) if (b.type === 'database' && b.db === dbId && Array.isArray(b.views) && b.views.some((v) => v.id === viewId)) return true
+  for (const p of S.doc.pages) if (p.locked) for (const b of p.blocks) if (b.type === 'database' && Array.isArray(b.views) && b.views.some((v) => v.id === viewId && viewSrc(b, v) === dbId)) return true
   return false
 }
 function viewLockGuard(dbId, viewId) {

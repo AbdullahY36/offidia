@@ -7,6 +7,7 @@
 .modal ul.x-note{padding-left:18px;margin:0 0 4px}
 .x-bar{height:6px;border-radius:3px;background:var(--hover);overflow:hidden;margin-top:14px}
 .x-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.modal .x-eta{margin:8px 0 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .x-skip{font-size:13px;color:var(--muted);margin-top:8px}
 .x-skip summary{cursor:pointer}
 .x-skip ul{max-height:180px;overflow:auto;padding-left:18px;margin:6px 0 0}

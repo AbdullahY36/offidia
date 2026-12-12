@@ -29,20 +29,22 @@ function frontMatter(text) {
   const t = m[1].match(/^title[ \t]*:[ \t]*(.+)$/m)
   return { body: text.slice(m[0].length), yaml: m[1], title: t ? t[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '' }
 }
-/** 진행 창. onCancel을 주면 취소 단추가 생긴다(누르면 한 번 부르고, 그 뒤의 글은 바꾸지 않는다) */
-function importProgress(title, onCancel = null) {
-  const msg = h('p', { class: 'x-msg' }, tt('준비 중…')), fill = h('i')
+/** 진행 창. onCancel을 주면 취소 단추가 생긴다(누르면 한 번 부르고, 그 뒤의 글은 바꾸지 않는다).
+ *  o.label · o.stopping: 단추 이름과 누른 뒤의 글(기본 "취소" · "취소하는 중…"). set(글, 비율, 보조 줄): 보조 줄은 막대 아래(남은 시간 등) */
+function importProgress(title, onCancel = null, o = {}) {
+  const msg = h('p', { class: 'x-msg' }, tt('준비 중…')), fill = h('i'), sub = h('p', { class: 'x-note x-eta', hidden: true })
   let stopped = false
   const stop = onCancel ? h('div', { class: 'acts' }, h('button', { type: 'button', onclick: (e) => {
     if (stopped) return
-    stopped = true; e.currentTarget.disabled = true; msg.textContent = tt('취소하는 중…'); onCancel()
-  } }, tt('취소'))) : null
-  const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, title), msg, h('div', { class: 'x-bar' }, fill), stop))
+    stopped = true; e.currentTarget.disabled = true; msg.textContent = o.stopping || tt('취소하는 중…'); onCancel()
+  } }, o.label || tt('취소'))) : null
+  const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', null, title), msg, h('div', { class: 'x-bar' }, fill), sub, stop))
   document.body.append(back)
   let last = 0
   return {
-    async set(text, frac) {
+    async set(text, frac, note) {
       if (!stopped) msg.textContent = text
+      if (note !== undefined) { sub.textContent = note || ''; sub.hidden = !note }
       fill.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'
       if (performance.now() - last > 50) { await new Promise((r) => setTimeout(r)); last = performance.now() } // 화면이 그려질 틈
     },
@@ -269,7 +271,7 @@ function importMergeDoc(doc, parent) {
     const c = { ...b, id: bmap.get(b.id) || b.id }
     if (c.type === 'page' && map.has(c.page)) c.page = map.get(c.page)
     if (c.type === 'database' && map.has(c.db)) c.db = map.get(c.db)
-    if (c.type === 'database' && Array.isArray(c.views)) c.views = c.views.map(subOpenFix) // 링크된 보기의 하위 항목 펼침 상태
+    if (c.type === 'database' && Array.isArray(c.views)) c.views = c.views.map(subOpenFix).map((v) => (isObj(v) && map.has(v.db) ? { ...v, db: map.get(v.db) } : v)) // 링크된 보기의 하위 항목 펼침 상태 · 탭의 원본
     for (const k of ['src', 'thumb', 'icon']) if (typeof c[k] === 'string') c[k] = asset(c[k]) // 이미지·미디어·북마크 썸네일·콜아웃 아이콘
     if (c.type === 'synced' && syncUsed.has(c.sync)) { if (!smap.has(c.sync)) smap.set(c.sync, 's-' + uid('b')); c.sync = smap.get(c.sync) }
     if (c.type === 'button' && Array.isArray(c.actions)) c.actions = c.actions.map((x) => {

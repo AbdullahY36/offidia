@@ -85,7 +85,7 @@ function aiBlockRefs(b, where, fresh = true) {
     const d = dbPageOf(b.db)
     if (!d) throw aiErr(`${where}: a database block needs "db": the id of an existing database.`)
     if ('views' in b && fresh) { // 링크된 보기: 보기들을 그 DB의 속성에 맞춰 정화한다
-      const vs = (normalizeDb({ props: d.db.props, views: Array.isArray(b.views) ? cloneJson(b.views) : [] }) || {}).views || []
+      const vs = normLinkedViews({ db: b.db, views: Array.isArray(b.views) ? cloneJson(b.views).filter((v) => !isObj(v) || !v.db || dbPageOf(v.db)) : [] }, (id) => (dbPageOf(id) || { db: { props: [] } }).db.props)
       b.views = vs.map((v) => ({ ...v, id: uid('v') }))
     }
   }

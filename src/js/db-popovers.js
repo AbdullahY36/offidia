@@ -738,7 +738,7 @@ function openAddView(dbId, anchor) {
   if (viewLockGuard(dbId, lk ? ((linkedBlock(lk) || { views: [] }).views[0] || {}).id : '')) return
   openMenu(anchor.getBoundingClientRect(), [{ section: tt('보기 추가') }, ...Object.entries(VIEW_TYPES).map(([t, d]) => ({ label: d.label, icon: d.icon, action: () => {
     const nv = makeView(t, dbPageOf(dbId).db.props)
-    dbCommit(() => { const d = dbPageOf(dbId); ensureViewDeps(d.db, nv); dbViews(d, lk).push(nv) })
+    dbCommit(() => { const d = dbPageOf(dbId), b = lk ? linkedBlock(lk) : null; ensureViewDeps(d.db, nv); if (b && b.db !== d.id) nv.db = d.id; dbViews(d, lk).push(nv) }) // 원본이 여러 개인 링크된 보기: 지금 탭의 원본으로
     DBUI.view.set(lk || dbId, nv.id)
     refreshDb(dbId)
   } }))], { keyboard: true })

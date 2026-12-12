@@ -273,7 +273,7 @@ function exportBlocksHtml(blocks, ctx) {
         return `<p class="plink">${href ? `<a href="${escapeHtml(href)}">${text}</a>` : text}</p>` + kids(n)
       }
       case 'database': {
-        const d = dbPageOf(b.db)
+        const d = blockDb(b) // 링크된 보기는 지금 탭의 원본
         if (!d) return kids(n)
         const href = ctx.link(d.id), title = escapeHtml(d.title || '')
         return `<div class="xdb">${title ? `<div class="xdb-title">${href ? `<a href="${escapeHtml(href)}">${title}</a>` : title}</div>` : ''}${exportDbHtml(d, ctx, Array.isArray(b.views) ? b.id : '')}</div>` + kids(n)

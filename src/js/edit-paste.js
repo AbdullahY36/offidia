@@ -176,7 +176,7 @@ function parseOwnClip(json) {
     if (nb.type === 'database' && !dbPageOf(nb.db)) {
       const info = isObj(pages[nb.db]) ? pages[nb.db] : {}
       nb = normalizeBlock({ type: 'p', indent: nb.indent, html: escapeHtml(`🗂️ ${str(info.title) || tt('데이터베이스')}`) }, nb.id)
-    }
+    } else if (nb.type === 'database' && Array.isArray(nb.views)) nb.views = nb.views.filter((v) => !isObj(v) || !v.db || dbPageOf(v.db)) // 링크된 보기: 원본이 이 문서에 없는 탭은 뺀다
     return nb
   })
   // 열이나 토글 안에서 복사한 블록은 깊이 들여쓰여 있다: 가장 얕은 것을 맨 왼쪽으로 당긴다

@@ -1,9 +1,14 @@
 // ---- 렌더링 -------------------------------------------------------------------
 const DBUI = { view: new Map(), query: new Map(), month: new Map() }
-function activeView(dbp, lk = '') { const vs = dbViews(dbp, lk), id = DBUI.view.get(lk || dbp.id); return vs.find((v) => v.id === id) || vs[0] }
+function activeView(dbp, lk = '') {
+  const vs = dbViews(dbp, lk), id = DBUI.view.get(lk || dbp.id), b = lk ? linkedBlock(lk) : null
+  const mine = b && vs === b.views ? linkedViewsIn(b, dbp.id) : vs // 링크된 보기: 이 원본을 보여 주는 탭 중에서
+  return mine.find((v) => v.id === id) || mine[0] || vs[0]
+}
 function dbCommit(fn) { closeMenu(); commit(fn) }
 
 function renderDb(dbp, opts = {}) {
+  if (opts.lk) { const b = linkedBlock(opts.lk), d = b && blockDb(b); if (d && d.db) dbp = d } // 링크된 보기: 지금 탭의 원본을 그린다(탭마다 다를 수 있다)
   const edit = S.mode === 'edit', view = activeView(dbp, opts.lk)
   const root = h('div', { class: 'db' + (opts.inline ? ' inline' : ''), dataset: { db: dbp.id } })
   root._opts = opts

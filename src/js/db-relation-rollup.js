@@ -152,7 +152,7 @@ function dbFixCopies(idMap) {
     for (const v of c.db.views) if (Array.isArray(v.subOpen)) v.subOpen = v.subOpen.map((id) => idMap.get(id) || id) // 하위 항목의 펼침 상태도 사본의 행으로
   }
   for (const c of copies) { // 링크된 보기(블록에 든 보기)의 펼침 상태: 대상 DB도 같이 복제됐을 때만
-    if (Array.isArray(c.blocks)) for (const b of c.blocks) if (b.type === 'database' && fresh.has(b.db) && Array.isArray(b.views)) for (const v of b.views) if (isObj(v) && Array.isArray(v.subOpen)) v.subOpen = v.subOpen.map((id) => idMap.get(id) || id)
+    if (Array.isArray(c.blocks)) for (const b of c.blocks) if (b.type === 'database' && Array.isArray(b.views)) for (const v of b.views) if (isObj(v) && fresh.has(viewSrc(b, v)) && Array.isArray(v.subOpen)) v.subOpen = v.subOpen.map((id) => idMap.get(id) || id)
   }
   for (const c of copies) {
     if (!c.db) continue

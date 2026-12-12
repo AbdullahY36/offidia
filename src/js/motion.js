@@ -184,7 +184,7 @@ function moLetters(el) {
 }
 
 // ---- 누른 것 앞뒤: 보기 탭 · 체크 칸 · 토글 ---------------------------------------------------
-const moDbKey = (db) => { const b = db.closest('.blk[data-id]'); return [db.dataset.db, b ? b.dataset.id : '', db.closest('.peek') ? 'peek' : ''].join('|') }
+const moDbKey = (db) => { const b = db.closest('.blk[data-id]'); return [db.dataset.lk ? '' : db.dataset.db, b ? b.dataset.id : '', db.closest('.peek') ? 'peek' : ''].join('|') } // 링크된 보기는 탭마다 원본이 바뀔 수 있다
 const moFindDb = (key) => Array.from(document.querySelectorAll('.db')).find((d) => moDbKey(d) === key) || null
 function moClickBefore(e) {
   MO.tab = MO.tick = MO.fold = null

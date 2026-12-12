@@ -5,7 +5,8 @@
 // 파일 내려받기(자산) · 실패한 파일, 데이터베이스 속성 유형 · 상태 그룹 · 관계형 짝 · 롤업 · ID · 수식 값(날짜 글자 → 날짜), 요청 머리글, 한도 초과 뒤 다시 보내기,
 // 보기(GET /views → /views/{id}: 종류 · 정렬 · 필터(상대 날짜, 또는) · 보이는 속성 · 너비 · 순서 · 그룹 · 캘린더 · 타임라인),
 // 링크된 보기(빈 "New database" 데이터 소스는 빼고 원본마다 링크된 블록 · 공유하지 않은 원본은 건너뜀), 다른 데이터베이스를 비추는 보기,
-// 실행 취소 한 번, 시크릿 기억(문서에는 없음), 스크립트 API(only · parent), 중간 취소(문서 그대로).
+// 실행 취소 한 번, 시크릿 기억(문서에는 없음), 스크립트 API(only · parent), 중간 중단(문서 그대로) → 이어서 가져오기(IndexedDB에 쌓은 응답 · 파일을 다시 써서
+// 요청이 줄고 결과는 처음부터 한 것과 같다, 고르기 화면이 지난번 고른 것을 되살린다, 끝나면 지운다), 남은 시간 · 끝날 시각 글.
 const H = require('./lib/harness'), { ok, eq } = H
 const TOKEN = 'ntn_test_secret_123'
 const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (401|403|404|429)/
@@ -400,7 +401,8 @@ function fakeNotion() {
   // ---- 링크된 보기 ----
   ok(!d.pages.some((p) => p.title === 'New database'), 'linked view: the empty "New database" source is not imported', d.pages.map((p) => p.title))
   const lks = child.blocks.filter((b) => b.type === 'database')
-  eq('linked view: one linked block per source, in tab order', lks.map((b) => [b.db, b.views.map((v) => [v.name, v.type])]), [[tasks.id, [['Open tasks', 'table']]], [projects.id, [['Project list', 'list']]]])
+  eq('linked view: one linked block whose tabs show different sources, in tab order', lks.map((b) => [b.db, b.views.map((v) => [v.name, v.type, v.db || null])]),
+    [[tasks.id, [['Open tasks', 'table', null], ['Project list', 'list', projects.id]]]])
   eq('linked view: its own filter and sort', [lks[0].views[0].filters, lks[0].views[0].sorts], [[{ prop: props.Status.id, op: 'is_not', value: opt(props.Status, 'Done') }], [{ prop: 'title', desc: false }]])
   ok(new Set([...tv, ...lks.flatMap((b) => b.views)].map((v) => v.id)).size === tv.length + 2, 'linked view: view ids are unique in the document')
 
@@ -414,8 +416,25 @@ function fakeNotion() {
   ok(/1주 전/.test(await page.evaluate(() => document.querySelector('.db').textContent)), 'render: the relative date shows in the filter bar')
   await page.evaluate((id) => { location.hash = '#p/' + id }, child.id)
   await page.waitForTimeout(300)
-  const lkr = await page.evaluate(() => [...document.querySelectorAll('.blocks .db[data-lk]')].map((el) => [el.querySelectorAll('.db-tr[data-row], .db-li[data-row], [data-row]').length > 0, el.textContent.includes('Open tasks') || el.textContent.includes('Project list')]))
-  eq('render: both linked views draw their source rows', lkr, [[true, true], [true, true]])
+  const lkState = () => page.evaluate(() => [...document.querySelectorAll('.blocks .db[data-lk]')].map((el) => [el.dataset.db, (el.querySelector('.db-linked-title') || {}).textContent,
+    [...el.querySelectorAll('.db-tab[data-view]')].map((t) => (t.classList.contains('on') ? '*' : '') + t.textContent), [...el.querySelectorAll('[data-row]')].length > 0]))
+  eq('render: the linked view is one block with both tabs, the first shows its source', await lkState(), [[tasks.id, 'Tasks', ['*Open tasks', 'Project list'], true]])
+  await page.click('.blocks .db[data-lk] .db-tab[data-view]:not(.on)')
+  await page.waitForTimeout(200)
+  eq('render: the other tab switches the block to its own source', await lkState(), [[projects.id, 'Projects', ['Open tasks', '*Project list'], true]])
+  const plId = lks[0].views[1].id
+  eq('linked view: the tab is found under its own source', await page.evaluate(({ db, v }) => [!!window.__ev(`viewOf(${JSON.stringify(db)}, ${JSON.stringify(v)})`), window.__ev(`dbAllViews(dbPageOf(${JSON.stringify(db)})).some((x) => x.id === ${JSON.stringify(v)})`), window.__ev(`viewKey(${JSON.stringify(db)}, ${JSON.stringify(v)})`)], { db: projects.id, v: plId }),
+    [true, true, lks[0].id])
+  await page.click('.blocks .db[data-lk] .db-tab.add')
+  await page.click('.menu .item:has-text("보드")')
+  await page.waitForTimeout(200)
+  const added = (await doc()).pages.find((p) => p.id === child.id).blocks.find((b) => b.id === lks[0].id).views
+  eq('linked view: a view added on that tab gets its source', added.map((v) => [v.type, v.db || null]), [['table', null], ['list', projects.id], ['board', projects.id]])
+  eq('render: the added tab shows that source', (await lkState())[0].slice(0, 3), [projects.id, 'Projects', ['Open tasks', 'Project list', '*보드']])
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(200)
+  await page.click('.blocks .db[data-lk] .db-tab[data-view]:first-child')
+  await page.waitForTimeout(200)
+  eq('render: back to the first tab', (await lkState())[0].slice(0, 3), [tasks.id, 'Tasks', ['*Open tasks', 'Project list']])
 
   // ---- 시크릿: 기억은 이 브라우저에만 ----
   eq('secret: remembered in localStorage when asked', await page.evaluate(() => JSON.parse(localStorage.getItem('offidia:notion') || 'null')), { token: TOKEN })
@@ -446,17 +465,88 @@ function fakeNotion() {
   const hb2 = d2.pages.find((p) => p.id === homeId).blocks
   ok(sub && hb2[hb2.length - 1].type === 'page' && hb2[hb2.length - 1].page === sub.id, 'api: parent page gets a link block to it')
 
-  // ---- 중간 취소: 문서는 그대로 ----
+  // ---- 남은 시간 글 ----
+  eq('eta: rate from recent items → time left and clock time', await ev('notionEta({ n: 10, est: 70, gaps: Array(10).fill(1000), replayed: 0 }, new Date(2026, 0, 1, 15, 0).getTime())'),
+    '10 / 70개 · 남은 시간 약 1분 · ' + await page.evaluate(() => new Date(2026, 0, 1, 15, 1).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })) + '쯤 끝남')
+  eq('eta: too few items yet', await ev('notionEta({ n: 3, est: 9, gaps: [1, 2], replayed: 0 })'), '3 / 9개 · 남은 시간을 재는 중…')
+  eq('eta: while reusing saved responses', await ev('notionEta({ n: 3, est: 9, gaps: [], replayed: 40 })'), '3 / 9개 · 읽어 둔 응답 40개를 다시 쓰는 중(이어서 가져오기)')
+  eq('eta: past the estimate', await ev('notionEta({ n: 12, est: 9, gaps: [], replayed: 0 })'), '12 / 12개 · 거의 다 읽었습니다')
+  eq('eta: durations', await ev('[notionDur(20000), notionDur(5 * 60000), notionDur(90 * 60000), notionDur(120 * 60000)]'), ['1분 안', '5분', '1시간 30분', '2시간'])
+  const staleCase = (exp, files) => ev(`notionStale({ results: [{ image: { file: { url: 'https://s3.example/x.png?sig=1', expiry_time: '${exp}' } } }] }, new Set(${JSON.stringify(files)}))`)
+  eq('resume: a saved response with an expired file link is asked again unless that file was saved', [await staleCase('2000-01-01T00:00:00Z', []), await staleCase('2000-01-01T00:00:00Z', ['https://s3.example/x.png']), await staleCase('2999-01-01T00:00:00Z', [])], [true, false, false])
+
+  // ---- 중간 중단: 문서는 그대로, 읽은 것은 남는다 ----
+  const idbCount = () => page.evaluate(() => new Promise((resolve) => {
+    const r = indexedDB.open('offidia-notion')
+    r.onsuccess = () => {
+      const db = r.result, names = ['res', 'file', 'run'].filter((n) => db.objectStoreNames.contains(n))
+      if (!names.length) { db.close(); resolve({ res: 0, file: 0, run: 0 }); return }
+      const tx = db.transaction(names), out = { res: 0, file: 0, run: 0 }
+      for (const n of names) { const q = tx.objectStore(n).count(); q.onsuccess = () => { out[n] = q.result } }
+      tx.oncomplete = () => { db.close(); resolve(out) }
+    }
+    r.onerror = () => resolve(null)
+  }))
+  const toastText = () => page.evaluate(() => (document.querySelector('.toast:not([hidden])') || {}).textContent || '')
+  const apiSince = (i) => N.log.slice(i).map((x) => x.key).filter((k) => !k.startsWith('S3 ') && k !== 'GET /v1/users/me' && k !== 'POST /v1/search')
+  const QKEY = `POST /v1/data_sources/${dl(DS_TASKS)}/query`
   const n2 = d2.pages.length
-  N.delay.set(`GET /v1/blocks/${dl(HOME)}/children`, 1500)
+  N.delay.set(QKEY, 3000)
+  let mark = N.log.length
   const pCancel = page.evaluate(({ tok, id }) => window.offidia.importNotion({ token: tok, only: [id] }), { tok: TOKEN, id: HOME })
   await page.waitForFunction(() => [...document.querySelectorAll('.modal h2')].some((h) => h.textContent === '노션에서 가져오는 중'))
-  await page.waitForTimeout(300)
+  for (let i = 0; i < 200 && !N.log.slice(mark).some((x) => x.key === QKEY); i++) await sleep(25)
+  const eta = await page.evaluate(() => (document.querySelector('.modal .x-eta') || {}).textContent || '')
+  ok(/^\d+ \/ 8개 · /.test(eta), 'eta: shown under the bar, counting the pages · data sources · rows under the picked page (8)', eta)
+  ok(await btn('중단').count() === 1, 'stop: the button says stop (resumable)')
+  await btn('중단').click()
+  eq('stop: importNotion resolves null', await pCancel, null)
+  eq('stop: document unchanged', (await doc()).pages.length, n2)
+  ok(/중단.*이어서/.test(await toastText()), 'stop: says it can resume', await toastText())
+  ok(!(await page.$('.modal-back')), 'stop: no dialog left open')
+  const kept = await idbCount()
+  ok(kept && kept.run === 1 && kept.res > 10 && kept.file >= 2, 'stop: responses · files · the run are kept in IndexedDB', kept)
+  const firstRun = apiSince(mark)
+  N.delay.delete(QKEY)
+
+  // ---- 고르기 화면: 지난번 가져오기를 되살린다(시작하지 않고 닫아도 남는다) ----
+  await ev('openImportDialog()')
+  await btn('노션에서').click()
+  await page.waitForSelector('.modal .ni-token')
+  await page.press('.ni-token', 'Enter')
+  await page.waitForSelector('.modal .ni-list')
+  const again = await page.evaluate(() => [document.querySelector('.ni-again') ? document.querySelector('.ni-again').textContent : '', !!(document.querySelector('.ni-resume') || {}).checked,
+    [...document.querySelectorAll('.ni-item input')].map((x) => x.checked)])
+  ok(/중단한 가져오기가 있습니다/.test(again[0]) && /\d+ \/ 8개까지 읽었습니다/.test(again[0]) && /읽어 둔 응답 \d+개 · 파일 \d+개/.test(again[0]), 'pick: tells about the stopped import and how far it got', again[0])
+  eq('pick: resume is on, and the stopped import\'s items are picked', [again[1], again[2]], [true, [true, false, false]])
   await btn('취소').click()
-  eq('cancel: importNotion resolves null', await pCancel, null)
-  eq('cancel: document unchanged', (await doc()).pages.length, n2)
-  ok(/취소/.test(await page.evaluate(() => (document.querySelector('.toast:not([hidden])') || {}).textContent || '')), 'cancel: says so')
-  ok(!(await page.$('.modal-back')), 'cancel: no dialog left open')
+  eq('pick: closing it keeps what was read', (await idbCount()).run, 1)
+
+  // ---- 이어서 가져오기 ----
+  mark = N.log.length
+  const pRes = page.evaluate(({ tok, id }) => window.offidia.importNotion({ token: tok, only: [id] }), { tok: TOKEN, id: HOME })
+  await modalTitle('노션 가져오기 완료')
+  await btn('확인').click()
+  const resumed = await pRes, resumedApi = apiSince(mark)
+  const viewKeys = firstRun.filter((k) => /^GET \/v1\/views\/\w/.test(k)) // 보기 하나씩(목록은 로그 키에 데이터베이스 id가 없어 뺀다)
+  ok(viewKeys.length >= 7 && viewKeys.every((k) => !resumedApi.includes(k)), 'resume: what was read before the stop is not asked again', viewKeys.filter((k) => resumedApi.includes(k)))
+  ok(resumedApi.includes(QKEY), 'resume: goes on from where it stopped')
+  for (let i = 0; i < 40 && (await idbCount()).res; i++) await sleep(50)
+  eq('resume: cleared after it finishes', await idbCount(), { res: 0, file: 0, run: 0 })
+
+  // ---- 처음부터 다시: 결과가 같다 ----
+  mark = N.log.length
+  const pFresh = page.evaluate(({ tok, id }) => window.offidia.importNotion({ token: tok, only: [id] }), { tok: TOKEN, id: HOME })
+  await modalTitle('노션 가져오기 완료')
+  await btn('확인').click()
+  const fresh = await pFresh, freshApi = apiSince(mark)
+  ok(resumedApi.length < freshApi.length - 10, 'resume: far fewer Notion requests than a full import', [resumedApi.length, freshApi.length])
+  const counts = (r) => r && [r.pages, r.databases, r.rows, r.files, r.icons, r.skipped.length]
+  eq('resume: same result as a full import', counts(resumed), counts(fresh))
+  const d3 = await doc(), homes = d3.pages.filter((p) => p.title === 'Home' && p.parent == null).slice(-2)
+  const shape = (pg) => pg.blocks.map((b) => b.type + (b.src ? ':' + b.src : '') + (b.type === 'database' ? ':' + d3.pages.filter((x) => x.parent === b.db).map((x) => x.title).join('|') : ''))
+  ok(homes.length === 2 && JSON.stringify(shape(homes[0])) === JSON.stringify(shape(homes[1])), 'resume: the resumed page is block for block the same (files too)', homes.map(shape))
+  await page.evaluate(() => { location.hash = '' })
 
   ok(!T.errs.length, 'no console errors', T.errs.slice(0, 5))
   await T.browser.close(); process.exit(H.fails() ? 1 : 0)
