@@ -30,7 +30,7 @@ function renderTree(animate = true) {
       ui.tree.append(h('div', { class: 'tnode' + (p.id === S.pageId || p.id === curDb ? ' on' : ''), style: `--d:${depth}`, dataset: { id: p.id },
         onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
         h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id, e.currentTarget.parentElement) } }, has ? svgIcon('chevron-right') : ''),
-        h('span', { class: 'ti' }, pageIcon(p)),
+        h('span', { class: p.icon ? 'ti' : 'ti default-icon' }, pageIcon(p)),
         h('span', { class: 'tt' }, p.title || tt('제목 없음')),
         h('span', { class: 'ta' },
           h('button', { title: tt('하위 페이지 추가'), onclick: (e) => { e.stopPropagation(); addPage(p.id) } }, svgIcon('plus')),
