@@ -85,6 +85,7 @@ function mapBlockHtml(b, fn) {
   if (b.type === 'table' && Array.isArray(b.rows)) for (const r of b.rows) if (Array.isArray(r)) for (let i = 0; i < r.length; i++) put(r, i)
   return b
 }
+const DOC_ICON_DEFAULT = '📒'
 /** 신뢰하지 않는 JSON → 문서. 모르는 필드는 보존한다(형식은 덧붙이기만). 문서가 아니면 null. */
 function normalizeDoc(raw) {
   if (!isObj(raw) || !Array.isArray(raw.pages)) return null
@@ -92,6 +93,8 @@ function normalizeDoc(raw) {
   const doc = { ...raw, format: FORMAT, version: Number.isInteger(raw.version) ? raw.version : 1 }
   doc.docId = str(raw.docId) || uuid()
   doc.title = str(raw.title) || '내 노트'
+  // 문서 아이콘: 페이지 아이콘과 같은 형식(이모지 | 'asset:키' | 주소). 필드가 없으면(새 문서 · 예전 문서) 기본 아이콘, ""이면 아이콘 없음
+  doc.icon = typeof raw.icon === 'string' ? raw.icon : DOC_ICON_DEFAULT
   doc.assets = {}
   // 자산: 이미지·미디어, 그리고 데이터베이스의 파일 속성에 담은 파일(data: 주소)
   if (isObj(raw.assets)) for (const [k, v] of Object.entries(raw.assets)) if (validAssetData(str(v))) doc.assets[k] = v

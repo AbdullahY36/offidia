@@ -9,11 +9,12 @@ const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else 
 
 function buildShell() {
   ui.wsName = h('div', { class: 'ws-name', spellcheck: 'false', title: '작업 공간 이름' })
+  ui.wsIcon = h('button', { class: 'ws-icon', type: 'button', onclick: (e) => pickDocIcon(e.currentTarget) })
   ui.tree = h('div', { class: 'tree' })
   ui.sideTop = h('div', { class: 'side-top' }) // 즐겨찾기 · 최근
   ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, svgIcon('star'))
   ui.sidebar = h('aside', { class: 'sidebar' },
-    h('div', { class: 'ws' }, logoSvg('ws-logo'), ui.wsName),
+    h('div', { class: 'ws' }, ui.wsIcon, ui.wsName),
     h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), '검색', h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, 'Ctrl+P')),
     (ui.remindBtn = h('button', { class: 'side-btn remind-btn', hidden: true, onclick: (e) => openReminderList(e.currentTarget) })),
     ui.sideTop,
@@ -65,6 +66,23 @@ function sideNarrowInit() {
   }, true)
   ui.sidebar.addEventListener('click', (e) => { if (e.target.closest('.tnode') && !e.target.closest('.tw, .ta')) shut() })
 }
+/** 문서 아이콘(작업 공간 이름 앞). 페이지 아이콘과 같은 형식이고 같은 고르기 창을 쓴다. 기본은 📒(normalizeDoc).
+ *  제거하면(""), 보기 모드에서는 자리를 비우고 편집 모드에서는 줄에 마우스를 올렸을 때 "추가" 자리표시를 보인다. */
+function renderWsIcon() {
+  const icon = str(S.doc.icon), edit = S.mode === 'edit', el = ui.wsIcon
+  el.hidden = !icon && !edit
+  el.disabled = !edit
+  el.classList.toggle('empty', !icon)
+  el.title = !edit ? '' : icon ? '문서 아이콘 바꾸기' : '문서 아이콘 추가'
+  el.setAttribute('aria-label', el.title || '문서 아이콘')
+  if (el.dataset.icon === icon && el.firstChild) return // 같은 아이콘이면 그림을 다시 만들지 않는다
+  el.dataset.icon = icon
+  el.replaceChildren(icon ? iconNode(icon) : svgIcon('smile-plus'))
+}
+function pickDocIcon(anchor) {
+  if (S.mode !== 'edit') return
+  openEmojiPicker(anchor, (em) => commit(() => { S.doc.icon = em }), { onRemove: S.doc.icon ? () => commit(() => { S.doc.icon = '' }) : null }) // 필드를 지우면 다시 불러올 때 기본 아이콘이 되므로 ""로 남긴다
+}
 function updateDocTitle() {
   const p = curPage()
   document.title = `${(p && p.title) || '제목 없음'} — ${S.doc.title}`
@@ -78,6 +96,7 @@ function renderAll() {
   document.body.classList.toggle('editing', S.mode === 'edit')
   ui.wsName.textContent = S.doc.title
   ui.wsName.contentEditable = S.mode === 'edit' ? 'plaintext-only' : 'false'
+  renderWsIcon()
   ui.modeBtn.textContent = S.mode === 'edit' ? '완료' : '✏️ 편집'
   ui.modeBtn.title = S.mode === 'edit' ? '보기 모드로 (편집 내용은 이미 저장 중)' : '편집 모드 — 이 파일에 실시간 저장'
   noteVisit()
