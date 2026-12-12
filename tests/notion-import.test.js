@@ -1,0 +1,387 @@
+// 노션 API 가져오기: 가져오기 대화상자 › 노션에서… . api.notion.com과 노션 첨부 파일 저장소(S3)를 가로채 가짜 서버로 돌린다(네트워크를 쓰지 않는다).
+// 가짜 서버는 Notion-Version 2026-03-11의 모양을 따른다: 검색(페이지 + 데이터 소스, 커서), 블록 자식(작은 page_size로 커서), 블록 · 페이지 조회,
+// 데이터베이스 → data_sources, 데이터 소스 스키마 · 조회, 25개를 넘는 관계형(페이지 속성 항목), 429 + Retry-After, 401.
+// 확인하는 것: 시크릿 오류 → 다시 입력, 맨 위 항목 고르기(블록 아래 페이지 · 행 · 인라인 DB는 빠진다), 블록 · 서식 · 멘션 변환, 다단 너비, 동기화 블록,
+// 파일 내려받기(자산) · 실패한 파일, 데이터베이스 속성 유형 · 상태 그룹 · 관계형 짝 · 롤업 · ID · 수식 값, 요청 머리글, 한도 초과 뒤 다시 보내기,
+// 실행 취소 한 번, 시크릿 기억(문서에는 없음), 스크립트 API(only · parent), 중간 취소(문서 그대로).
+const H = require('./lib/harness'), { ok, eq } = H
+const TOKEN = 'ntn_test_secret_123'
+const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (401|403|404|429)/
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization, Content-Type, Notion-Version',
+  'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS', 'access-control-expose-headers': 'X-Notion-Request-Id, Retry-After' }
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+const S3 = 'https://prod-files-secure.s3.us-west-2.amazonaws.com/ws-1/'
+const T0 = '2026-01-02T03:04:05.000Z', T1E = '2026-02-03T04:05:06.000Z'
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const U = (n) => `${String(n).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`
+const dl = (id) => String(id).replace(/-/g, '')
+
+// ---- 가짜 노션 작업 공간 ----
+const HOME = U(1), CHILD = U(2), COLPAGE = U(3), LOOSE = U(4)
+const DB_TASKS = U(10), DS_TASKS = U(11), DB_PROJ = U(12), DS_PROJ = U(13), DS_HIDDEN = U(14)
+const RT1 = U(20), RT2 = U(21), RT3 = U(22), RP1 = U(30), RP2 = U(31)
+const ann = (a = {}) => ({ bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default', ...a })
+const rt = (content, a = {}, link = null) => ({ type: 'text', text: { content, link: link ? { url: link } : null }, annotations: ann(a), plain_text: content, href: link })
+const men = (mention, plain) => ({ type: 'mention', mention, annotations: ann(), plain_text: plain, href: null })
+const eqn = (expression) => ({ type: 'equation', equation: { expression }, annotations: ann(), plain_text: expression, href: null })
+const hosted = (name) => ({ type: 'file', file: { url: S3 + name + '?X-Amz-Signature=abc', expiry_time: '2026-12-12T08:00:00.000Z' } })
+const BLOCKS = {}, CHILDREN = {}, PAGES = {}
+let bseq = 0
+function setKids(pid, kids, ptype) { CHILDREN[dl(pid)] = kids; for (const k of kids) k.parent = { type: ptype, [ptype]: pid } }
+function B(type, data = {}, kids = null, extra = {}) {
+  const id = extra.id || U(1000 + ++bseq)
+  const b = { object: 'block', id, type, [type]: data, has_children: !!(kids && kids.length), in_trash: false, created_time: T0, last_edited_time: T0, ...extra }
+  BLOCKS[dl(id)] = b
+  if (kids) setKids(id, kids, 'block_id')
+  return b
+}
+const para = (text, kids, color) => B('paragraph', { rich_text: typeof text === 'string' ? [rt(text)] : text, color: color || 'default' }, kids)
+function pageObj(id, parent, title, extra = {}) {
+  const p = { object: 'page', id, parent, created_time: T0, last_edited_time: T1E, in_trash: false, icon: null, cover: null,
+    properties: { title: { id: 'title', type: 'title', title: [rt(title)] } }, url: 'https://www.notion.so/' + dl(id), ...extra }
+  PAGES[dl(id)] = p
+  return p
+}
+const syncOrig = B('synced_block', { synced_from: null }, [para('Synced text')])
+const col1 = B('column', { width_ratio: 0.25 }, [para('Left')])
+const col2 = B('column', { width_ratio: 0.75 }, [para('Right'), B('child_page', { title: 'Column Page' }, null, { id: COLPAGE })])
+setKids(HOME, [
+  B('heading_1', { rich_text: [rt('Welcome')], color: 'blue', is_toggleable: false }),
+  para([rt('Bold', { bold: true }), rt(' and '), rt('code', { italic: true, code: true }), rt(' '), rt('site', {}, 'https://example.com/'), rt(' '),
+    rt('child link', {}, '/' + dl(CHILD)), rt(' '), men({ type: 'page', page: { id: CHILD } }, 'Child'), rt(' '),
+    men({ type: 'date', date: { start: '2026-03-01', end: '2026-03-05', time_zone: null } }, 'March 1, 2026 → March 5, 2026'), rt(' '), eqn('E=mc^2'), rt(' '),
+    men({ type: 'user', user: { object: 'user', id: U(900) } }, '@Kim'), rt(' '), rt('red', { color: 'red_background' }), rt(' '),
+    rt('nowhere', {}, 'https://www.notion.so/Gone-' + dl(U(999)))]),
+  B('bulleted_list_item', { rich_text: [rt('Item A')], color: 'default' }, [B('bulleted_list_item', { rich_text: [rt('Item A.1')], color: 'default' })]),
+  B('numbered_list_item', { rich_text: [rt('One')], color: 'default' }),
+  B('to_do', { rich_text: [rt('Done task')], checked: true, color: 'default' }),
+  B('toggle', { rich_text: [rt('More')], color: 'default' }, [para('Hidden')]),
+  B('heading_2', { rich_text: [rt('Toggle H')], color: 'default', is_toggleable: true }, [para('Under H')]),
+  B('quote', { rich_text: [rt('Quote')], color: 'default' }),
+  B('callout', { rich_text: [rt('Note')], icon: { type: 'emoji', emoji: '⚠️' }, color: 'gray_background' }, [para('Callout child')]),
+  B('code', { rich_text: [rt('print(1)')], language: 'python', caption: [rt('cap')] }),
+  B('code', { rich_text: [rt('graph TD; A-->B')], language: 'mermaid', caption: [] }),
+  B('equation', { expression: 'a^2+b^2=c^2' }),
+  B('divider', {}),
+  B('table_of_contents', { color: 'default' }),
+  B('breadcrumb', {}),
+  B('image', { caption: [rt('pic')], ...hosted('img1.png') }),
+  B('image', { caption: [], type: 'external', external: { url: 'https://example.com/ext.png' } }),
+  B('video', { caption: [], type: 'external', external: { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } }),
+  B('pdf', { caption: [rt('the pdf')], ...hosted('doc.pdf') }),
+  B('bookmark', { url: 'https://example.org/', caption: [rt('bm')] }),
+  B('embed', { url: 'https://example.net/widget', caption: [] }),
+  B('table', { table_width: 2, has_column_header: true, has_row_header: false }, [
+    B('table_row', { cells: [[rt('H1')], [rt('H2')]] }), B('table_row', { cells: [[rt('a')], [rt('b')]] }), B('table_row', { cells: [[rt('c')], [rt('d', { bold: true })]] })]),
+  B('column_list', {}, [col1, col2]),
+  syncOrig,
+  B('child_page', { title: 'Child' }, null, { id: CHILD }),
+  B('child_database', { title: 'Tasks' }, null, { id: DB_TASKS }),
+  B('link_to_page', { type: 'page_id', page_id: CHILD }),
+  B('unsupported', { block_type: 'form' }),
+  B('file', { caption: [], name: 'expired.bin', ...hosted('expired.bin') }),
+], 'page_id')
+setKids(CHILD, [B('synced_block', { synced_from: { type: 'block_id', block_id: syncOrig.id } }, [para('Synced text')]), para('Child body')], 'page_id')
+setKids(COLPAGE, [para('In column')], 'page_id')
+setKids(LOOSE, [para('Loose body')], 'page_id')
+pageObj(HOME, { type: 'workspace', workspace: true }, 'Home', { icon: { type: 'emoji', emoji: '🏠' }, cover: { type: 'external', external: { url: 'https://example.com/home-cover.jpg' } } })
+pageObj(CHILD, { type: 'page_id', page_id: HOME }, 'Child', { icon: hosted('icon.png'), cover: { type: 'external', external: { url: 'https://example.com/cover.jpg' } } })
+pageObj(COLPAGE, { type: 'block_id', block_id: col2.id }, 'Column Page')
+pageObj(LOOSE, { type: 'workspace', workspace: true }, 'Loose')
+// 데이터베이스
+const DSPROPS_TASKS = {
+  Name: { id: 'title', name: 'Name', type: 'title', title: {} },
+  Status: { id: 'st%3A', name: 'Status', type: 'status', status: { options: [{ id: 's1', name: 'Not started', color: 'default' }, { id: 's2', name: 'In progress', color: 'blue' }, { id: 's3', name: 'Done', color: 'green' }],
+    groups: [{ id: 'g1', name: 'To-do', color: 'gray', option_ids: ['s1'] }, { id: 'g2', name: 'In progress', color: 'blue', option_ids: ['s2'] }, { id: 'g3', name: 'Complete', color: 'green', option_ids: ['s3'] }] } },
+  Tags: { id: 'tg', name: 'Tags', type: 'multi_select', multi_select: { options: [{ id: 't1', name: 'red', color: 'red' }, { id: 't2', name: 'ux', color: 'purple' }] } },
+  Due: { id: 'du', name: 'Due', type: 'date', date: {} },
+  Done: { id: 'dn', name: 'Done', type: 'checkbox', checkbox: {} },
+  Est: { id: 'es', name: 'Est', type: 'number', number: { format: 'number_with_commas' } },
+  Link: { id: 'ln', name: 'Link', type: 'url', url: {} },
+  Owner: { id: 'ow', name: 'Owner', type: 'people', people: {} },
+  Attach: { id: 'at', name: 'Attach', type: 'files', files: {} },
+  Score: { id: 'sc', name: 'Score', type: 'formula', formula: { expression: 'prop("Est") * 2' } },
+  Project: { id: 'pr', name: 'Project', type: 'relation', relation: { data_source_id: DS_PROJ, database_id: DB_PROJ, type: 'dual_property', dual_property: { synced_property_id: 'tk', synced_property_name: 'Tasks' } } },
+  'Proj count': { id: 'pc', name: 'Proj count', type: 'rollup', rollup: { relation_property_id: 'pr', relation_property_name: 'Project', rollup_property_id: 'title', rollup_property_name: 'Name', function: 'count' } },
+  ID: { id: 'id', name: 'ID', type: 'unique_id', unique_id: { prefix: 'T' } },
+  Note: { id: 'nt', name: 'Note', type: 'rich_text', rich_text: {} },
+  Created: { id: 'cr', name: 'Created', type: 'created_time', created_time: {} },
+  Kind: { id: 'kd', name: 'Kind', type: 'select', select: { options: [{ id: 'k1', name: 'Bug', color: 'red' }] } },
+  Btn: { id: 'bt', name: 'Btn', type: 'button', button: {} },
+}
+const DSPROPS_PROJ = {
+  Name: { id: 'title', name: 'Name', type: 'title', title: {} },
+  Tasks: { id: 'tk', name: 'Tasks', type: 'relation', relation: { data_source_id: DS_TASKS, database_id: DB_TASKS, type: 'dual_property', dual_property: { synced_property_id: 'pr', synced_property_name: 'Project' } } },
+  Hidden: { id: 'hd', name: 'Hidden', type: 'relation', relation: { data_source_id: DS_HIDDEN, database_id: U(15), type: 'single_property', single_property: {} } },
+  Total: { id: 'tt', name: 'Total', type: 'rollup', rollup: { relation_property_id: 'hd', relation_property_name: 'Hidden', rollup_property_id: 'x', rollup_property_name: 'X', function: 'sum' } },
+}
+const P = (type, value, id) => ({ id: id || type, type, [type]: value })
+function row(id, ds, db, title, props, extra = {}) {
+  return pageObj(id, { type: 'data_source_id', data_source_id: ds, database_id: db }, title, { properties: { Name: P('title', title ? [rt(title)] : [], 'title'), ...props }, ...extra })
+}
+const ROWS_TASKS = [
+  row(RT1, DS_TASKS, DB_TASKS, 'Write spec', { Status: P('status', { id: 's2', name: 'In progress', color: 'blue' }), Tags: P('multi_select', [{ id: 't1', name: 'red', color: 'red' }, { id: 't2', name: 'ux', color: 'purple' }]),
+    Due: P('date', { start: '2026-04-01', end: null, time_zone: null }), Done: P('checkbox', false), Est: P('number', 1200), Link: P('url', 'https://example.com/spec'),
+    Owner: P('people', [{ object: 'user', id: U(900), name: 'Kim' }]), Attach: P('files', [{ name: 'a.txt', ...hosted('a.txt') }]),
+    Score: P('formula', { type: 'number', number: 2400 }), Project: { id: 'pr', type: 'relation', relation: [{ id: RP1 }], has_more: false },
+    'Proj count': P('rollup', { type: 'number', number: 1, function: 'count' }), ID: P('unique_id', { number: 1, prefix: 'T' }), Note: P('rich_text', [rt('note 1')]),
+    Created: P('created_time', T0), Kind: P('select', { id: 'k1', name: 'Bug', color: 'red' }), Btn: P('button', {}) }, { icon: { type: 'emoji', emoji: '📝' } }),
+  row(RT2, DS_TASKS, DB_TASKS, 'Ship', { Status: P('status', { id: 's3', name: 'Done', color: 'green' }), Due: P('date', { start: '2026-04-02T09:30:00.000+09:00', end: null, time_zone: null }),
+    Done: P('checkbox', true), Score: P('formula', { type: 'number', number: null }), Project: { id: 'pr', type: 'relation', relation: [{ id: RP1 }], has_more: true },
+    ID: P('unique_id', { number: 2, prefix: 'T' }), Owner: P('people', []) }),
+  row(RT3, DS_TASKS, DB_TASKS, '', { Status: P('status', null), Project: { id: 'pr', type: 'relation', relation: [], has_more: false }, ID: P('unique_id', { number: 3, prefix: 'T' }),
+    Owner: P('people', [{ object: 'user', id: U(901) }]) }),
+]
+const ROWS_PROJ = [
+  row(RP1, DS_PROJ, DB_PROJ, 'Alpha', { Tasks: { id: 'tk', type: 'relation', relation: [{ id: RT1 }, { id: RT2 }], has_more: false }, Hidden: { id: 'hd', type: 'relation', relation: [{ id: LOOSE }], has_more: false },
+    Total: P('rollup', { type: 'number', number: 5, function: 'sum' }) }),
+  row(RP2, DS_PROJ, DB_PROJ, 'Beta', { Tasks: { id: 'tk', type: 'relation', relation: [{ id: RT2 }], has_more: false } }),
+]
+setKids(RT1, [para('Row body')], 'page_id')
+const DBS = {
+  [dl(DB_TASKS)]: { object: 'database', id: DB_TASKS, title: [rt('Tasks')], parent: { type: 'page_id', page_id: HOME }, is_inline: true, in_trash: false, icon: { type: 'emoji', emoji: '✅' }, cover: null,
+    created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_TASKS, name: 'Tasks' }] },
+  [dl(DB_PROJ)]: { object: 'database', id: DB_PROJ, title: [rt('Projects')], parent: { type: 'workspace', workspace: true }, is_inline: false, in_trash: false, icon: null, cover: null,
+    created_time: T0, last_edited_time: T1E, data_sources: [{ id: DS_PROJ, name: 'Projects' }] },
+}
+const DSS = {
+  [dl(DS_TASKS)]: { object: 'data_source', id: DS_TASKS, title: [rt('Tasks')], parent: { type: 'database_id', database_id: DB_TASKS }, database_parent: { type: 'page_id', page_id: HOME },
+    properties: DSPROPS_TASKS, in_trash: false, icon: { type: 'emoji', emoji: '✅' } },
+  [dl(DS_PROJ)]: { object: 'data_source', id: DS_PROJ, title: [rt('Projects')], parent: { type: 'database_id', database_id: DB_PROJ }, database_parent: { type: 'workspace', workspace: true },
+    properties: DSPROPS_PROJ, in_trash: false, icon: null },
+}
+const QUERY = { [dl(DS_TASKS)]: ROWS_TASKS, [dl(DS_PROJ)]: ROWS_PROJ }
+const SEARCH = [PAGES[dl(HOME)], PAGES[dl(CHILD)], DSS[dl(DS_TASKS)], PAGES[dl(COLPAGE)], PAGES[dl(LOOSE)], ...ROWS_TASKS, DSS[dl(DS_PROJ)], ...ROWS_PROJ]
+const ME = { object: 'user', id: U(800), type: 'bot', name: 'offidia import', bot: { owner: { type: 'workspace', workspace: true }, workspace_name: 'Test WS' } }
+
+function fakeNotion() {
+  const N = { log: [], once429: new Set(), delay: new Map() }
+  const json = (route, status, body, extra = {}) => route.fulfill({ status, headers: { ...CORS, 'content-type': 'application/json', ...extra }, body: JSON.stringify(body) })
+  const err = (route, status, code, message) => json(route, status, { object: 'error', status, code, message })
+  const list = (all, cursor, size) => { const s = cursor ? Number(cursor) : 0, res = all.slice(s, s + size), more = s + size < all.length; return { object: 'list', results: res, has_more: more, next_cursor: more ? String(s + size) : null } }
+  N.handle = async (route) => {
+    const req = route.request(), url = new URL(req.url()), method = req.method()
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    const hdr = req.headers(), path = url.pathname, key = `${method} ${path}`
+    N.log.push({ key, auth: hdr.authorization || '', ver: hdr['notion-version'] || '', at: Date.now() })
+    const wait = N.delay.get(key)
+    if (wait) await sleep(wait)
+    if (hdr.authorization !== 'Bearer ' + TOKEN) return err(route, 401, 'unauthorized', 'API token is invalid.')
+    if (N.once429.has(key)) { N.once429.delete(key); return json(route, 429, { object: 'error', status: 429, code: 'rate_limited', message: 'Rate limited' }, { 'retry-after': '1' }) }
+    const body = (() => { try { return JSON.parse(req.postData() || '{}') } catch { return {} } })()
+    let m
+    if (key === 'GET /v1/users/me') return json(route, 200, ME)
+    if (key === 'POST /v1/search') return json(route, 200, list(SEARCH, body.start_cursor, Math.min(4, body.page_size || 100)))
+    if (method === 'GET' && (m = path.match(/^\/v1\/blocks\/([\w-]+)\/children$/))) {
+      const id = dl(m[1])
+      if (!CHILDREN[id] && !PAGES[id] && !BLOCKS[id]) return err(route, 404, 'object_not_found', 'Could not find block')
+      return json(route, 200, list(CHILDREN[id] || [], url.searchParams.get('start_cursor'), Math.min(3, Number(url.searchParams.get('page_size')) || 100)))
+    }
+    if (method === 'GET' && (m = path.match(/^\/v1\/blocks\/([\w-]+)$/))) { const b = BLOCKS[dl(m[1])]; return b ? json(route, 200, b) : err(route, 404, 'object_not_found', 'Could not find block') }
+    if (method === 'GET' && (m = path.match(/^\/v1\/pages\/([\w-]+)\/properties\/([^/]+)$/))) {
+      if (dl(m[1]) === dl(RT2) && decodeURIComponent(m[2]) === 'pr') return json(route, 200, { object: 'list', results: [RP1, RP2].map((id) => ({ object: 'property_item', id: 'pr', type: 'relation', relation: { id } })), has_more: false, next_cursor: null, type: 'property_item' })
+      return err(route, 404, 'object_not_found', 'no property')
+    }
+    if (method === 'GET' && (m = path.match(/^\/v1\/pages\/([\w-]+)$/))) { const p = PAGES[dl(m[1])]; return p ? json(route, 200, p) : err(route, 404, 'object_not_found', 'Could not find page') }
+    if (method === 'GET' && (m = path.match(/^\/v1\/databases\/([\w-]+)$/))) { const d = DBS[dl(m[1])]; return d ? json(route, 200, d) : err(route, 404, 'object_not_found', 'Could not find database') }
+    if (method === 'GET' && (m = path.match(/^\/v1\/data_sources\/([\w-]+)$/))) { const d = DSS[dl(m[1])]; return d ? json(route, 200, d) : err(route, 404, 'object_not_found', 'Could not find data source') }
+    if (method === 'POST' && (m = path.match(/^\/v1\/data_sources\/([\w-]+)\/query$/))) { const rows = QUERY[dl(m[1])]; return rows ? json(route, 200, list(rows, body.start_cursor, 2)) : err(route, 404, 'object_not_found', 'Could not find data source') }
+    return err(route, 404, 'object_not_found', 'unknown ' + key)
+  }
+  N.files = async (route) => {
+    const url = new URL(route.request().url()), name = url.pathname.split('/').pop()
+    N.log.push({ key: 'S3 ' + name, at: Date.now() })
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, HEAD' } })
+    const types = { 'img1.png': 'image/png', 'icon.png': 'image/png', 'doc.pdf': 'application/pdf', 'a.txt': 'text/plain' }
+    if (!types[name]) return route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/xml' }, body: '<Error><Code>AccessDenied</Code></Error>' })
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': types[name] }, body: /png$/.test(name) ? PNG : name === 'doc.pdf' ? Buffer.from('%PDF-1.4 test') : Buffer.from('hello') })
+  }
+  return N
+}
+
+;(async () => {
+  const N = fakeNotion()
+  const T = await H.open({ kind: 'empty+hook', edit: true, ignore: IGNORE, timeout: 15000 })
+  const { page, ctx } = T
+  // 그 밖의 바깥 주소(그림 · 커버 · 임베드)는 네트워크 없이 빈 응답으로. 경로는 나중에 건 것이 먼저 걸린다
+  await ctx.route(/^https?:\/\//, (route) => route.fulfill({ status: 200, headers: { 'content-type': /\.(png|jpe?g)(\?|$)/.test(route.request().url()) ? 'image/png' : 'text/html' }, body: /\.(png|jpe?g)(\?|$)/.test(route.request().url()) ? PNG : '' }))
+  await ctx.route(/^https:\/\/api\.notion\.com\//, N.handle)
+  await ctx.route(/^https:\/\/prod-files-secure\.s3\.us-west-2\.amazonaws\.com\//, N.files)
+  const ev = (s) => page.evaluate((x) => window.__ev(x), s)
+  const doc = () => page.evaluate(() => window.offidia.doc())
+  const btn = (text) => page.locator('.modal .acts button', { hasText: text })
+  const modalTitle = (t) => page.waitForFunction((x) => [...document.querySelectorAll('.modal h2')].some((h) => h.textContent === x), t, { timeout: 20000 })
+  await ev('NOTION_PACE.gap = 0')
+  const n0 = (await doc()).pages.length
+  N.once429.add(`POST /v1/data_sources/${dl(DS_TASKS)}/query`)
+
+  // ---- 대화상자: 가져오기 › 노션에서… › 시크릿(틀림 → 다시) › 고르기 ----
+  await ev('openImportDialog()')
+  await btn('노션에서').click()
+  await page.waitForSelector('.modal .ni-token')
+  ok(await page.$eval('.ni-keep', (e) => !e.checked), 'token dialog: remember is off by default')
+  await page.fill('.ni-token', 'ntn_wrong')
+  await btn('다음').click()
+  await page.waitForSelector('.modal .cl-keyerr')
+  ok(/시크릿/.test(await page.textContent('.modal .cl-keyerr')), 'wrong secret: dialog comes back with the reason', await page.textContent('.modal .cl-keyerr'))
+  eq('wrong secret: nothing remembered', await page.evaluate(() => localStorage.getItem('offidia:notion')), null)
+  await page.fill('.ni-token', TOKEN)
+  await page.check('.ni-keep')
+  await page.press('.ni-token', 'Enter')
+  await page.waitForSelector('.modal .ni-list')
+  const items = await page.$$eval('.ni-item', (els) => els.map((e) => [e.querySelector('.ni-name').textContent, e.querySelector('.ni-kind').textContent]))
+  eq('pick: only top-level items (pages under blocks, rows and inline DBs are inside them)', items, [['Home', '페이지'], ['Loose', '페이지'], ['Projects', '데이터베이스']])
+  ok(/Test WS/.test(await page.textContent('.modal .ni-form')), 'pick: shows the workspace name')
+  ok(N.log.some((x) => x.key === `GET /v1/blocks/${dl(col2.id)}`), 'scan: resolves a page whose parent is a column block')
+  await btn('가져오기').click()
+  await modalTitle('노션 가져오기 완료')
+  const summary = await page.textContent('.modal')
+  ok(/페이지 4개/.test(summary) && /데이터베이스 2개\(행 5개\)/.test(summary) && /파일 4개/.test(summary), 'summary: counts pages · databases · rows · files', summary)
+  ok(/form/.test(summary) && /expired\.bin/.test(summary) && /Btn/.test(summary), 'summary: lists skipped block · failed file · button property', summary)
+  await btn('확인').click()
+
+  // ---- 요청 ----
+  const api = N.log.filter((x) => !x.key.startsWith('S3 '))
+  ok(api.filter((x) => x.auth === 'Bearer ' + TOKEN).every((x) => x.ver === '2026-03-11') && api.some((x) => x.auth === 'Bearer ' + TOKEN), 'requests: Notion-Version 2026-03-11 with the bearer secret', [...new Set(api.map((x) => x.ver))])
+  const q = N.log.filter((x) => x.key === `POST /v1/data_sources/${dl(DS_TASKS)}/query`)
+  ok(q.length >= 3 && q[1].at - q[0].at >= 900, 'rate limit: 429 → waits Retry-After and sends again (then pages through)', q.map((x) => x.at - q[0].at))
+  ok(N.log.filter((x) => x.key === 'POST /v1/search').length === Math.ceil(SEARCH.length / 4), 'search: follows next_cursor to the end')
+
+  // ---- 문서: 페이지 나무 ----
+  const d = await doc()
+  const byTitle = (t) => d.pages.filter((p) => p.title === t)
+  const one = (t) => byTitle(t)[0]
+  const home = one('Home'), child = one('Child'), colp = one('Column Page'), tasks = one('Tasks'), projects = one('Projects'), loose = one('Loose')
+  ok(home && child && colp && tasks && projects && loose, 'pages: all imported', d.pages.map((p) => p.title))
+  eq('pages: count added', d.pages.length - n0, 11)
+  ok(home.parent === null && loose.parent === null && projects.parent === null, 'tree: roots are top-level')
+  ok(child.parent === home.id && colp.parent === home.id && tasks.parent === home.id, 'tree: sub-pages and inline DB under Home', [child.parent, colp.parent, tasks.parent, home.id])
+  eq('look: emoji icon and external cover', [home.icon, home.cover], ['🏠', 'https://example.com/home-cover.jpg'])
+  ok(/^asset:img-/.test(child.icon) && d.assets[child.icon.slice(6)] && /^data:image\/png/.test(d.assets[child.icon.slice(6)]), 'look: hosted icon is downloaded into an asset', child.icon)
+  eq('look: created / edited time from Notion', [home.created, home.updated], [T0, T1E])
+
+  // ---- 블록 ----
+  const hb = home.blocks
+  const find = (fn) => hb.find(fn)
+  const h1 = find((b) => b.type === 'h1')
+  eq('block: heading with color', [h1 && h1.html, h1 && h1.color], ['Welcome', 'blue'])
+  const rich = hb[1]
+  ok(rich.type === 'p' && rich.html.includes('<b>Bold</b>') && rich.html.includes('<i><code>code</code></i>') && rich.html.includes('<a href="https://example.com/">site</a>'), 'rich: bold · italic code · link', rich.html)
+  ok(rich.html.includes(`<a href="#p/${child.id}" data-page="${child.id}">Child</a>`) && rich.html.split(`data-page="${child.id}"`).length === 3, 'rich: page link and page mention → page mentions', rich.html)
+  ok(rich.html.includes('<time data-date="2026-03-01">') && rich.html.includes('<time data-date="2026-03-05">'), 'rich: date range mention → two date chips', rich.html)
+  ok(rich.html.includes('<span data-tex="E=mc^2">') && rich.html.includes('@Kim') && rich.html.includes('<span data-color="red_bg">red</span>'), 'rich: inline equation · user mention text · background color', rich.html)
+  ok(rich.html.includes(`<a href="https://www.notion.so/${dl(U(999))}">nowhere</a>`), 'rich: link to a page not imported stays a Notion link', rich.html)
+  const ix = (fn) => hb.findIndex(fn)
+  const ia = ix((b) => b.html === 'Item A')
+  eq('nesting: child list item is indented', [hb[ia].type, hb[ia + 1].html, hb[ia + 1].indent], ['bullet', 'Item A.1', 1])
+  ok(find((b) => b.type === 'number' && b.html === 'One') && find((b) => b.type === 'todo' && b.checked && b.html === 'Done task'), 'block: numbered and checked to-do')
+  const tg = ix((b) => b.type === 'toggle')
+  eq('block: toggle with child', [hb[tg].html, hb[tg + 1].html, hb[tg + 1].indent], ['More', 'Hidden', 1])
+  const th = ix((b) => b.type === 'h2')
+  eq('block: toggle heading with child', [hb[th].toggle, hb[th + 1].html, hb[th + 1].indent], [true, 'Under H', 1])
+  const co = ix((b) => b.type === 'callout')
+  eq('block: callout icon · color · child', [hb[co].icon, hb[co].color, hb[co].html, hb[co + 1].indent], ['⚠️', 'gray_bg', 'Note', 1])
+  const code = find((b) => b.type === 'code' && b.lang === 'python')
+  eq('block: code language and caption', [code && code.text, code && code.caption], ['print(1)', 'cap'])
+  ok(find((b) => b.type === 'code' && b.lang === 'mermaid'), 'block: mermaid code stays mermaid')
+  ok(find((b) => b.type === 'equation' && b.tex === 'a^2+b^2=c^2') && find((b) => b.type === 'divider') && find((b) => b.type === 'toc') && find((b) => b.type === 'breadcrumb'), 'block: equation · divider · toc · breadcrumb')
+  const imgs = hb.filter((b) => b.type === 'image')
+  ok(imgs.length === 2 && /^asset:img-/.test(imgs[0].src) && imgs[0].caption === 'pic' && imgs[1].src === 'https://example.com/ext.png', 'block: hosted image → asset, external image → link', imgs)
+  ok(find((b) => b.type === 'embed' && /youtube\.com/.test(b.url)), 'block: YouTube video → embed')
+  const pdf = find((b) => b.type === 'pdf')
+  ok(pdf && /^asset:file-/.test(pdf.src) && pdf.name === 'doc.pdf' && pdf.caption === 'the pdf' && /^data:application\/pdf/.test(d.assets[pdf.src.slice(6)]), 'block: hosted pdf → asset with name', pdf)
+  ok(find((b) => b.type === 'bookmark' && b.url === 'https://example.org/' && b.caption === 'bm') && find((b) => b.type === 'embed' && b.url === 'https://example.net/widget'), 'block: bookmark · embed')
+  const tbl = find((b) => b.type === 'table')
+  eq('block: table rows and header', tbl && [tbl.rows, !!tbl.hrow], [[['H1', 'H2'], ['a', 'b'], ['c', '<b>d</b>']], true])
+  const ci = ix((b) => b.type === 'columns')
+  const cols = hb.slice(ci, ci + 6).map((b) => [b.type, b.indent || 0, b.w || 1, b.html || b.page || ''])
+  eq('block: columns with width ratios and page inside', cols, [['columns', 0, 1, ''], ['column', 1, 0.5, ''], ['p', 2, 1, 'Left'], ['column', 1, 1.5, ''], ['p', 2, 1, 'Right'], ['page', 2, 1, colp.id]])
+  const so = ix((b) => b.type === 'synced')
+  const cs = child.blocks.findIndex((b) => b.type === 'synced')
+  ok(so >= 0 && hb[so].orig && hb[so + 1].html === 'Synced text' && cs >= 0 && !child.blocks[cs].orig && child.blocks[cs].sync === hb[so].sync, 'block: synced original and copy share one group', [hb[so], child.blocks[cs]])
+  ok(find((b) => b.type === 'page' && b.page === child.id) && find((b) => b.type === 'database' && b.db === tasks.id), 'block: child page and inline database')
+  ok(find((b) => b.type === 'p' && b.html === `<a href="#p/${child.id}" data-page="${child.id}">Child</a>`), 'block: link_to_page → page mention')
+  ok(!hb.some((b) => b.type === 'file'), 'block: file that failed to download is left out')
+
+  // ---- 데이터베이스 ----
+  const props = Object.fromEntries(tasks.db.props.map((p) => [p.name, p]))
+  const pprops = Object.fromEntries(projects.db.props.map((p) => [p.name, p]))
+  eq('db: property types', ['Name', 'Status', 'Tags', 'Due', 'Done', 'Est', 'Link', 'Owner', 'Attach', 'Score', 'Project', 'Proj count', 'ID', 'Note', 'Created', 'Kind'].map((n) => props[n] && props[n].type),
+    ['title', 'status', 'multi_select', 'date', 'checkbox', 'number', 'url', 'multi_select', 'files', 'number', 'relation', 'rollup', 'unique_id', 'text', 'created_time', 'select'])
+  ok(!props.Btn, 'db: button property left out')
+  eq('db: status groups and colors', props.Status.options.map((o) => [o.name, o.group, o.color]), [['Not started', 'todo', 'default'], ['In progress', 'doing', 'blue'], ['Done', 'done', 'green']])
+  eq('db: number format · ID prefix and next', [props.Est.format, props.ID.prefix, props.ID.next], ['comma', 'T', 4])
+  ok(props.Project.db === projects.id && props.Project.pair === pprops.Tasks.id && pprops.Tasks.type === 'relation' && pprops.Tasks.pair === props.Project.id, 'db: dual relation keeps its pair', [props.Project, pprops.Tasks])
+  eq('db: rollup through the relation', [props['Proj count'].rel, props['Proj count'].target, props['Proj count'].calc], [props.Project.id, 'title', 'count'])
+  eq('db: relation to a data source not shared → text · its rollup → value', [pprops.Hidden.type, pprops.Total.type], ['text', 'number'])
+  ok(!JSON.stringify(d.pages).includes('"nid"'), 'db: no import bookkeeping left in the document')
+  const rows = d.pages.filter((p) => p.parent === tasks.id), [r1, r2, r3] = rows
+  eq('rows: order and titles', rows.map((r) => r.title), ['Write spec', 'Ship', ''])
+  const opt = (p, name) => (p.options.find((o) => o.name === name) || {}).id
+  const v1 = r1.props
+  eq('row values: status · tags · date · checkbox · number · url · people · formula · ID · text · select',
+    [v1[props.Status.id], v1[props.Tags.id], v1[props.Due.id], v1[props.Done.id], v1[props.Est.id], v1[props.Link.id], v1[props.Owner.id], v1[props.Score.id], v1[props.ID.id], v1[props.Note.id], v1[props.Kind.id]],
+    [opt(props.Status, 'In progress'), [opt(props.Tags, 'red'), opt(props.Tags, 'ux')], '2026-04-01', undefined, 1200, 'https://example.com/spec', [opt(props.Owner, 'Kim')], 2400, 1, 'note 1', opt(props.Kind, 'Bug')])
+  ok(Array.isArray(v1[props.Attach.id]) && v1[props.Attach.id][0].name === 'a.txt' && /^asset:file-/.test(v1[props.Attach.id][0].src), 'row values: hosted file property → asset', v1[props.Attach.id])
+  eq('row values: relation → row ids', v1[props.Project.id], [one('Alpha').id])
+  const localDue = await page.evaluate(() => { const x = new Date('2026-04-02T09:30:00.000+09:00'), p = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}T${p(x.getHours())}:${p(x.getMinutes())}` })
+  eq('row values: time with offset → local time · checked · empty formula left out', [r2.props[props.Due.id], r2.props[props.Done.id], props.Score.id in r2.props], [localDue, true, false])
+  eq('row values: relation over 25 (has_more) is read in full', r2.props[props.Project.id], [one('Alpha').id, one('Beta').id])
+  eq('row values: untitled row · person without a name', [r3.title, props.Owner.id in r3.props, r3.props[props.ID.id]], ['', false, 3])
+  eq('row: icon · body · created', [r1.icon, r1.blocks.map((b) => b.html), r1.created], ['📝', ['Row body'], T0])
+  const alpha = one('Alpha')
+  eq('row values (other DB): relation back · text for the unshared relation · rollup value', [alpha.props[pprops.Tasks.id], alpha.props[pprops.Hidden.id], alpha.props[pprops.Total.id]], [[r1.id, r2.id], 'Loose', 5])
+  eq('db: icon and a table view', [tasks.icon, tasks.db.views.map((v) => v.type)], ['✅', ['table']])
+
+  // ---- 화면 ----
+  ok(await page.evaluate(() => location.hash), 'opens the first imported page')
+  await page.waitForSelector('.blk')
+  ok(await page.evaluate(() => document.querySelectorAll('.blocks .blk').length > 20), 'render: Home page draws its blocks')
+  await page.evaluate((id) => { location.hash = '#p/' + id }, tasks.id)
+  await page.waitForTimeout(300)
+  ok(await page.evaluate(() => document.querySelectorAll('.db-table .db-tr[data-row]').length >= 3), 'render: Tasks database shows its rows')
+
+  // ---- 시크릿: 기억은 이 브라우저에만 ----
+  eq('secret: remembered in localStorage when asked', await page.evaluate(() => JSON.parse(localStorage.getItem('offidia:notion') || 'null')), { token: TOKEN })
+  ok(!(await page.evaluate(() => window.offidia.serialize())).includes(TOKEN), 'secret: never in the saved file')
+  await ev('void notionImportFlow()')
+  await page.waitForSelector('.modal .ni-token')
+  eq('secret: next time the dialog is filled in', await page.evaluate(() => [document.querySelector('.ni-token').value, document.querySelector('.ni-keep').checked]), [TOKEN, true])
+  await btn('취소').click()
+
+  // ---- 실행 취소 한 번 ----
+  await page.evaluate(() => document.activeElement && document.activeElement.blur())
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(250)
+  eq('undo: one step removes the whole import', (await doc()).pages.length, n0)
+  await page.keyboard.press('Control+Shift+z'); await page.waitForTimeout(250)
+  eq('redo: brings it back', (await doc()).pages.length, n0 + 11)
+
+  // ---- 스크립트 API: only · parent ----
+  const homeId = home.id
+  const pApi = page.evaluate(({ tok, id, parent }) => window.offidia.importNotion({ token: tok, only: [id], parent }), { tok: TOKEN, id: LOOSE, parent: homeId })
+  await page.evaluate((id) => { location.hash = '#p/' + id }, homeId)
+  await modalTitle('노션 가져오기 완료')
+  await btn('확인').click()
+  const res = await pApi
+  ok(res && res.pages === 1 && res.databases === 0 && res.requests > 0, 'api: importNotion({ only }) imports just that page', res)
+  const d2 = await doc(), looses = d2.pages.filter((p) => p.title === 'Loose')
+  const sub = looses.find((p) => p.parent === homeId)
+  ok(looses.length === 2 && sub, 'api: parent puts it under the given page', looses.map((p) => p.parent))
+  const hb2 = d2.pages.find((p) => p.id === homeId).blocks
+  ok(sub && hb2[hb2.length - 1].type === 'page' && hb2[hb2.length - 1].page === sub.id, 'api: parent page gets a link block to it')
+
+  // ---- 중간 취소: 문서는 그대로 ----
+  const n2 = d2.pages.length
+  N.delay.set(`GET /v1/blocks/${dl(HOME)}/children`, 1500)
+  const pCancel = page.evaluate(({ tok, id }) => window.offidia.importNotion({ token: tok, only: [id] }), { tok: TOKEN, id: HOME })
+  await page.waitForFunction(() => [...document.querySelectorAll('.modal h2')].some((h) => h.textContent === '노션에서 가져오는 중'))
+  await page.waitForTimeout(300)
+  await btn('취소').click()
+  eq('cancel: importNotion resolves null', await pCancel, null)
+  eq('cancel: document unchanged', (await doc()).pages.length, n2)
+  ok(/취소/.test(await page.evaluate(() => (document.querySelector('.toast:not([hidden])') || {}).textContent || '')), 'cancel: says so')
+  ok(!(await page.$('.modal-back')), 'cancel: no dialog left open')
+
+  ok(!T.errs.length, 'no console errors', T.errs.slice(0, 5))
+  await T.browser.close(); process.exit(H.fails() ? 1 : 0)
+})().catch(async (e) => { console.log('FAIL exception: ' + (e && e.stack || e)); await H.closeAll(); process.exit(1) })

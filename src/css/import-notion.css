@@ -1,0 +1,13 @@
+/* ---- 노션 API 가져오기 (import-notion.js): 시크릿 · 고르기. 칸 · 단계 · 오류 모양은 cloud.css의 것을 함께 쓴다 ---- */
+.ni-form .cl-steps .x-note{margin-top:2px}
+.ni-all{font-size:13px;color:var(--muted);padding:0 12px 0 2px}
+.ni-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;max-height:38vh;overflow-y:auto;flex:none}
+.ni-item{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:14px;cursor:pointer;min-width:0}
+.ni-item+.ni-item{border-top:1px solid var(--line)}
+.ni-item:hover{background:var(--hover)}
+.ni-item input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.ni-ic{flex:none;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
+.ni-ic img{width:18px;height:18px;object-fit:contain;border-radius:3px}
+.ni-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni-kind{flex:none;font-size:12px;color:var(--faint)}
+.modal .x-msg{overflow-wrap:anywhere}

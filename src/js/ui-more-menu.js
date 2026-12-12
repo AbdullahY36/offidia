@@ -119,7 +119,7 @@ function openMoreMenu(anchor) {
     { label: '문서 JSON 복사', icon: '{ }', action: () => copyText(docText(S.doc), '문서 JSON을 복사했습니다') },
     { label: '사본 다운로드', icon: '⬇', hint: '지금 내용이 담긴 새 HTML 파일', action: downloadCopy },
     { label: '내보내기…', icon: '⤓', hint: 'Markdown · HTML · PDF', action: openExportDialog },
-    { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션 zip · Word · Evernote · offidia 문서', action: openImportDialog },
+    { label: '가져오기…', icon: '⤒', hint: 'Markdown · 노션(zip · API) · Word · Evernote · offidia 문서', action: openImportDialog },
     ...moreMenuDocX(),
     mermaidCdnItem(),
     F.handle && !F.handle.cloud ? { label: '파일 연결 끊기', icon: '⛓', hint: F.handle.name, action: () => { disconnect(true); toast('파일 연결을 끊었습니다') } }

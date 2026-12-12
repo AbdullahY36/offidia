@@ -32,6 +32,8 @@ window.offidia = Object.freeze({
   export: (o) => runExport(o),
   /** File 배열을 가져온다(실행 취소 한 번) → { pages, databases, rows, images, skipped } */
   importFiles: (files, opt) => importFiles(files, opt),
+  /** 노션 API로 가져온다(실행 취소 한 번) — opt: { token, parent?, bodies?, only?: [노션 id] } → { pages, databases, rows, files, skipped, requests } | null */
+  importNotion: (opt) => notionImportApi(opt),
   zip: (files) => zipBuild(files),
   ...xApi(), // isTrashed · livePages · trash · templates · history
   setMode: (m) => (m === 'edit' ? enterEdit() : exitEdit()),
