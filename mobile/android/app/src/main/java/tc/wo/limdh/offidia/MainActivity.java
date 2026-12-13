@@ -1,4 +1,4 @@
-package io.offidia.mobile;
+package tc.wo.limdh.offidia;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

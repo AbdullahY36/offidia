@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Offidia</string>
     <string name="title_activity_main">Offidia</string>
-    <string name="package_name">io.offidia.mobile</string>
-    <string name="custom_url_scheme">io.offidia.mobile</string>
+    <string name="package_name">tc.wo.limdh.offidia</string>
+    <string name="custom_url_scheme">tc.wo.limdh.offidia</string>
 </resources>

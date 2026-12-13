@@ -1,4 +1,4 @@
-package io.offidia.mobile;
+package tc.wo.limdh.offidia;
 
 import android.content.Context;
 import android.content.SharedPreferences;

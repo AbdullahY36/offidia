@@ -2455,6 +2455,7 @@ I18N.en = {
   'Markdown · 노션(zip · API) · Word · Evernote · offidia 문서': 'Markdown · Notion (zip · API) · Word · Evernote · offidia document',
   '클라우드 / 파일에 연결…': 'Connect to cloud / file…',
   '클라우드 / 파일 / WebDAV에 연결…': 'Connect to cloud / file / WebDAV…',
+  '개인정보처리방침': 'Privacy Policy',
   '실시간 저장': 'Saves in real time',
 
   // zip.js

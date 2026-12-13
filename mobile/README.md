@@ -13,7 +13,7 @@ npm.cmd ci
 npm.cmd run sync:android
 Set-Location android
 .\gradlew.bat :app:assembleDebug
-android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=io.offidia.mobile.MainActivity
+android run --apks=app/build/outputs/apk/debug/app-debug.apk --activity=tc.wo.limdh.offidia.MainActivity
 ```
 
 The debug build accepts unauthenticated HTTP on `127.0.0.1` for an emulator fixture forwarded with `adb reverse`. Use HTTPS for a real WebDAV connection.

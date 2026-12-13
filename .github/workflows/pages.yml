@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir -p _site
           node tools/build.mjs --reset-doc --out _site/index.html
+          cp docs/privacy.html _site/privacy.html
           sed -i 's/^<html lang="ko">$/<html lang="en" data-default-ui-lang="en">/' _site/index.html
           grep -Fx '<html lang="en" data-default-ui-lang="en">' _site/index.html
       - uses: actions/upload-pages-artifact@v4
