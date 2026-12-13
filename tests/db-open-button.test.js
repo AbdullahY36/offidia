@@ -30,13 +30,32 @@ const H = require('./lib/harness'), { ok, eq } = H
   ok(true, 'table: the open button still opens the row')
   await page.goto(H.url(T.file) + '#p/p-dm-tasks'); await page.waitForSelector(cell)
 
+  const wideDoc = await page.evaluate(() => window.offidia.doc())
+  wideDoc.pages.find((p) => p.id === 'p-dm-tasks').db.views.find((v) => v.type === 'table').widths.title = 800
+  await page.evaluate((doc) => window.offidia.loadDoc(doc), wideDoc)
+  await narrow('.db-table', 400)
+  await page.hover(cell, { position: { x: 80, y: 16 } })
+  const open = page.locator(`${cell} .db-open`)
+  const visibleAtRight = () => open.evaluate((btn) => {
+    const table = btn.closest('.db-table'), right = table.getBoundingClientRect().left + table.clientWidth
+    const gap = right - btn.getBoundingClientRect().right
+    return { gap, scroll: table.scrollLeft, label: btn.textContent }
+  })
+  await page.waitForFunction((s) => parseFloat(document.querySelector(s).closest('.db-table').style.getPropertyValue('--db-title-clip')) > 0, cell)
+  const clipped = await visibleAtRight()
+  ok(clipped.gap >= 0 && clipped.gap <= 12 && clipped.scroll === 0 && /열기|Open/.test(clipped.label), 'table: text button fits at the visible right edge without scrolling', clipped)
+  await open.click()
+  await page.waitForFunction((id) => location.hash.includes(id) || !!document.querySelector('.peek'), first)
+  await page.goto(H.url(T.file) + '#p/p-dm-tasks'); await page.waitForSelector(cell)
+
   // 줄바꿈 칸: 단추 자리를 늘 비워 두어, 올려도 다시 줄바꿈되지 않는다
   await page.evaluate(() => { const d = window.offidia.doc(), p = d.pages.find((x) => x.id === 'p-dm-tasks'), v = p.db.views.find((x) => x.type === 'table'); v.wrapCols = ['title']; return window.offidia.loadDoc(d) })
   await page.waitForSelector('.db-table .db-td.title.wrapped')
   await narrow('.db-table .db-tr > :nth-child(2)', 200)
-  const wIdle = await measure(cell)
   await page.hover(cell); await page.waitForTimeout(150)
   const wHover = await measure(cell)
+  await page.mouse.move(0, 0)
+  const wIdle = await measure(cell)
   ok(wHover.shown && wHover.gap >= 4, 'wrapped: the button shows beside the title, not over it', wHover)
   eq('wrapped: hovering does not re-wrap the title (row height stays)', wHover.h, wIdle.h)
 

@@ -53,6 +53,22 @@ function tableView(dbp, view, rows, edit) {
     }
   }
   if (!hasCalc(view)) wrap.append(h('div', { class: 'db-count' }, tt('개수 {n}', { n: rows.length })))
+  const title = props.find((p) => p.type === 'title')
+  const titleHead = title && Array.from(head.children).find((th) => th.dataset.prop === title.id)
+  if (titleHead) {
+    let clip = 0
+    const alignOpen = () => {
+      const cell = titleHead.getBoundingClientRect()
+      const right = wrap.getBoundingClientRect().left + wrap.clientWidth
+      const next = right - cell.left >= 60 ? Math.max(0, Math.ceil(cell.right - right)) : 0
+      if (next === clip) return
+      clip = next
+      wrap.style.setProperty('--db-title-clip', `${clip}px`)
+    }
+    wrap.addEventListener('scroll', alignOpen, { passive: true })
+    onSized(wrap, alignOpen)
+    onSized(head, alignOpen)
+  }
   return wrap
 }
 function startResize(e, dbId, viewId, propId, th) {

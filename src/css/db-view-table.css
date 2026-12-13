@@ -35,6 +35,8 @@ body.db-resizing,body.db-resizing *{cursor:col-resize!important;user-select:none
 .db-td.title.wrapped>.tv{margin-right:6px}
 .db-td.title.wrapped>.db-open{display:block;visibility:hidden}
 .db-tr:hover .db-td.title.wrapped>.db-open{visibility:visible}
+/* 가로로 잘린 제목 열에서는 보이는 오른쪽 경계 안으로 열기 단추를 당긴다. */
+@media screen{.db-tr:hover .db-td.title,.db-td.title.wrapped{padding-right:calc(8px + var(--db-title-clip,0px))}}
 .db-td.t-number{text-align:right;font-variant-numeric:tabular-nums}
 .db-td input[type=checkbox],.db-prop input[type=checkbox],.db-card input[type=checkbox],.db-gcard input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle;accent-color:var(--accent);pointer-events:none}
 .db-rh{display:grid;place-items:center;color:transparent;cursor:grab;font-size:12px;letter-spacing:-2px;border-radius:4px;user-select:none;touch-action:none}
