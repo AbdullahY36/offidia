@@ -18,6 +18,7 @@ const mkDoc = () => ({ format: 'offidia/notes', version: 1, docId: 'drag-db', ti
 
 ;(async () => {
   const { page, ev, load, doc, view, drag, done } = await boot()
+  await page.setViewportSize({ width: 1500, height: 1300 }) // DB에 행을 더한 뒤에도 맨 아래 블록의 손잡이에 닿을 수 있게 한다.
   const host = async () => (await doc()).pages.find((p) => p.id === 'pH').blocks.map((b) => b.id)
   const rows = async () => (await doc()).pages.filter((p) => p.parent === 'pD')
   const handleOf = async (id) => {

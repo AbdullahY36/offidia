@@ -84,6 +84,26 @@ const { open, check, fails } = require('./lib/blocks-env')
     // C를 밖으로 → 열 하나 → 다단 풀림
     await dragTo('.blk[data-id="c"]', cb.x + 60, cb.y + cb.height + 60)
     bl = await blocks(); check('unwrap single column', types(bl) === 'p p p', types(bl))
+    // 블록 안쪽 위 절반에서도 자식으로 놓을 수 있고, 위쪽 가장자리에서는 앞으로 옮긴다.
+    for (const target of [{ type: 'code', text: '' }, { type: 'table', rows: [['one'], ['two']] }, { type: 'toggle', html: 'closed' }]) {
+      await load([{ id: 'target', ...target }, { id: 'move', type: 'p', html: 'move' }])
+      const rect = await page.locator('.blk[data-id="target"]').boundingBox()
+      await dragTo('.blk[data-id="move"]', rect.x + 55, rect.y + rect.height * 0.35)
+      bl = await blocks()
+      check(`drag inside ${target.type}`, bl[0].id === 'target' && bl[1].id === 'move' && bl[1].indent === 1 && (target.type !== 'toggle' || bl[0].open), bl)
+    }
+    await load([{ id: 'target', type: 'code', text: 'one\ntwo\nthree' }, { id: 'move', type: 'p', html: 'move' }])
+    const codeRect = await page.locator('.blk[data-id="target"]').boundingBox()
+    await dragTo('.blk[data-id="move"]', codeRect.x + 55, codeRect.y + 2)
+    bl = await blocks(); check('drag at top edge moves before code block', bl[0].id === 'move' && !bl[0].indent, bl)
+    const embedUrl = 'https://example.test/embed'
+    await page.route(embedUrl, (route) => route.fulfill({ contentType: 'text/html', body: '<p>Embedded page</p>' }))
+    await load([{ id: 'target', type: 'embed', url: embedUrl, height: 160 }, { id: 'move', type: 'p', html: 'move' }])
+    const frame = page.locator('.blk[data-id="target"] iframe')
+    await page.frameLocator('.blk[data-id="target"] iframe').getByText('Embedded page').waitFor()
+    const frameRect = await frame.boundingBox()
+    await dragTo('.blk[data-id="move"]', frameRect.x + 55, frameRect.y + 30)
+    bl = await blocks(); check('drag inside embedded frame reaches block drop handler', bl[0].id === 'target' && bl[1].indent === 1, bl)
     // --- 토글 제목
     await load([{ id: 'a', type: 'p', html: '' }])
     await page.click('[data-edit="a"]'); await slash('토글 제목', '토글 제목 2')

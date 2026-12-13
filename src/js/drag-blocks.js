@@ -138,18 +138,29 @@ function blockDropAt(st, hit, again) {
     autoScrollAt(st.y, again)
     return
   }
-  let g = rows.length
-  for (let i = 0; i < rows.length; i++) { const r = rows[i].getBoundingClientRect(); if (st.y < r.top + r.height / 2) { g = i; break } }
+  const dx = st.x - st.x0
+  let g = rows.length, inside = false
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i], r = row.getBoundingClientRect(), edge = Math.min(8, r.height / 4)
+    const left = r.left + (parseFloat(row.style.getPropertyValue('--indent')) || 0) * 26
+    // 블록 안쪽으로 끌면 높이의 절반보다 위에 있어도 그 블록의 자식 자리를 가리킨다.
+    if (dx > 30 && st.x >= left + 26 && st.x < r.right && st.y >= r.top + edge && st.y < r.bottom - edge
+      && row.dataset.type !== 'database' && !(BLOCK_DEFS[row.dataset.type] || {}).container) {
+      g = i + 1
+      inside = true
+      break
+    }
+    if (st.y < r.top + r.height / 2) { g = i; break }
+  }
   const A = rows[g - 1], B = rows[g], ba = A ? blockById(A.dataset.id) : null
   // 놓을 수 있는 들여쓰기: 위 블록의 자식(+1)까지, 아래 블록이 위 블록의 자식이면 그 깊이 이상.
-  // 기본은 위 블록과 같은 깊이. 오른쪽으로 60px 넘게 끌면 한 단계 안으로, 왼쪽으로 끌면 바깥으로
+  // 줄 사이에 놓을 때 기본은 위 블록과 같은 깊이. 오른쪽으로 60px 넘게 끌면 한 단계 안으로, 왼쪽으로 끌면 바깥으로
   // (대각선으로 글자 쪽을 향해 끄는 정도로는 들여쓰기가 바뀌지 않게 여유를 둔다).
   const ia = ba ? indentOf(ba) : base
   const hi = ba ? ia + ((BLOCK_DEFS[ba.type] || {}).container ? 0 : 1) : base
   const lo = B ? Math.max(base, Math.min(indentOf(blockById(B.dataset.id)), hi)) : base
-  const dx = st.x - st.x0
   const step = dx > 60 ? 1 + Math.floor((dx - 60) / 40) : dx < -30 ? -(1 + Math.floor((-dx - 30) / 30)) : 0
-  const d = Math.max(lo, Math.min(hi, 8, ia + step))
+  const d = Math.max(lo, Math.min(hi, 8, ia + (inside ? 1 : step)))
   // tail: 아래 블록이 없을 때 그 뒤에 놓을 블록(상자의 마지막 줄, 빈 열이면 열 자신)
   st.target = { before: B ? B.dataset.id : null, after: A ? A.dataset.id : null, indent: d, tail: B ? null : A ? A.dataset.id : tailOf }
   const box = boxEl.getBoundingClientRect(), dv = d - base - (A ? syncShiftAt(curPage().blocks, blockIndex(A.dataset.id), d) : 0)
