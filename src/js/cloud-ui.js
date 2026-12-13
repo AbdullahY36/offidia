@@ -7,14 +7,14 @@ const cloudWhen = (ms) => (ms ? new Date(ms).toLocaleString(UI_LOCALE) : '')
 const cloudSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB')
 
 /** 클라우드에 잇는다. link: 다시 이을 파일(로그인만 다시). true: 연결됨 */
-async function cloudConnectFlow(link = null) {
+async function cloudConnectFlow(link = null, signal = null) {
   let id = link && CLOUD[link.p] ? link.p : null
   if (!(id && cloudReady(id) && cloudAuth(id))) {
     // 앱 키 때문에 로그인이 막히면(클라이언트 유형 · ID · 보안 비밀) 연결 화면을 원인과 함께 다시 열어 고치게 한다
     let keyErr = null
     for (;;) {
       id = await cloudDialog(keyErr ? keyErr.id : id, keyErr)
-      if (!id) return false
+      if (!id || signal?.aborted) return false
       if (cloudAuth(id)) break
       const r = await cloudLogin(id)
       if (r === true) break
@@ -22,12 +22,15 @@ async function cloudConnectFlow(link = null) {
       return false
     }
   }
+  if (signal?.aborted) return false
   const relink = !!(link && link.p === id)
-  const hd = relink ? cloudHandle(id, link) : await cloudChooseFile(id)
-  if (!hd) return false
+  const hd = relink ? cloudHandle(id, link, signal) : await cloudChooseFile(id)
+  if (!hd || signal?.aborted) return false
+  if (relink && signal) hd.onStep = (step, size) => cloudBusyBar(link, step, size)
   if (F.handle && !F.handle.cloud && dirty()) { try { await flush() } catch { /* 로컬 파일에 못 써도 클라우드로 옮긴다 */ } }
   const ok = await adopt(hd, true, relink)
   if (!ok) return false
+  hd.signal = null; hd.onStep = null
   cloudRemember(hd)
   if (S.mode === 'edit') lsSet(modeKey(), 'edit')
   toast(tt('{target}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다', { target: handleLabel(hd) }), 4000)
@@ -213,6 +216,24 @@ async function cloudChooseFile(id) {
 const cloudTarget = (link) => CLOUD[link.p].name + ' · ' + link.name
 const cloudBarOn = () => /^cloud-/.test(bannerKind())
 function cloudBarHide() { if (cloudBarOn()) hideBanner() }
+const cloudLocalEditLabel = () => tt('연결 끊고 편집')
+function cloudEditChoice(link) {
+  return modal({ title: tt('편집'), body: h('div', null,
+    h('p', null, ttParts('이 파일은 {target}에 이어져 있습니다. 연결하면 화면이 클라우드의 최신 내용으로 바뀌고, 편집 내용이 실시간으로 저장됩니다.', { target: h('b', null, cloudTarget(link)) })),
+    h('p', null, connectAlt('edit').note)),
+    actions: [{ label: tt('취소') }, { label: cloudLocalEditLabel(), value: 'local' }, { label: tt('연결'), value: 'cloud', primary: true }] })
+}
+function cloudEditLocally() {
+  cloudStop(false)
+  cloudDeclined = true; cloudWantEdit = false
+  if (F.handle?.cloud) disconnect(true)
+  else cloudForget()
+  cloudBarHide()
+  setMode('edit')
+  if (dirty()) scheduleDraft()
+  toast(tt('연결 없이 편집하면 변경은 이 브라우저에 임시로 보관됩니다. 나중에 연결하거나 Ctrl+S로 새 파일을 내려받아 저장하세요.'), 6000)
+}
+const cloudLocalEditButton = () => h('button', { class: 'cl-bar-local', onclick: cloudEditLocally }, cloudLocalEditLabel())
 /** 열 때 묻기: 이 파일이 이어 둔 클라우드 파일에 지금 이을까? */
 function cloudAskBar(link) {
   const auto = h('input', { type: 'checkbox', class: 'cl-bar-auto' })
@@ -221,8 +242,9 @@ function cloudAskBar(link) {
     h('label', { class: 'cl-bar-check' }, auto, tt('다음부터 묻지 않고 연결')),
     h('button', { onclick: () => {
       cloudBarHide(); cloudDeclined = true; cloudWantEdit = false
-      toast(tt('클라우드에 연결하지 않고 이 파일의 내용을 보여 줍니다. ✏️ 편집을 누르면 연결합니다.'), 4500)
+      toast(tt('클라우드에 연결하지 않고 이 파일의 내용을 보여 줍니다.'), 4500)
     } }, tt('나중에')),
+    cloudLocalEditButton(),
     h('button', { class: 'primary', onclick: () => { void cloudResume(true, auto.checked ? { setAuto: true } : {}) } }, tt('연결'))])
 }
 /** 잇는 동안: 무엇을 하는지와 [중단]. 단계만 바뀌면 글만 고친다 */
@@ -232,13 +254,15 @@ function cloudBusyBar(link, step, size) {
   if (cur) { cur.textContent = what; return }
   showBanner('cloud-busy', [h('span', { class: 'cl-spin', 'aria-hidden': 'true' }),
     h('span', { class: 'grow', role: 'status' }, ttParts('{target}에 연결하는 중…', { target: h('b', null, cloudTarget(link)) }), ' ', h('span', { class: 'cl-bar-step' }, what)),
-    h('button', { class: 'cl-bar-stop', onclick: cloudStop }, svgIcon('x'), tt('중단'))])
+    h('button', { class: 'cl-bar-stop', onclick: () => cloudStop() }, svgIcon('x'), tt('중단')),
+    cloudLocalEditButton()])
 }
 /** 묻지 않고 잇다가 못 이었다: 이유와 [다시 시도](로그인이 필요하면 [로그인…]). 다시 시도는 물어 가며 잇는다 */
 function cloudFailBar(link, msg, login = false) {
   showBanner('cloud-fail', [h('span', null, svgIcon('triangle-alert')),
     h('span', { class: 'grow' }, ttParts('{target}에 연결하지 못했습니다.', { target: h('b', null, cloudTarget(link)) }), ' ', msg),
     h('button', { onclick: () => { cloudBarHide(); cloudDeclined = true; cloudWantEdit = false } }, tt('닫기')),
+    cloudLocalEditButton(),
     h('button', { class: 'primary', onclick: () => { void cloudResume(true) } }, login ? tt('로그인…') : tt('다시 시도'))])
 }
 

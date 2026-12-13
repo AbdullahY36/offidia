@@ -62,9 +62,10 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   if (!(await ensureWrite(handle, interactive))) { if (interactive) toast(tt('쓰기 권한이 없어 연결하지 못했습니다')); return false }
   let file, r
   try { file = await handle.getFile(); r = await readDocFile(file) } catch (err) { // 큰 파일은 조각으로 읽는다
-    if (interactive) toast(tt('파일을 읽을 수 없습니다: {error}', { error: err.message || err.name }))
+    if (interactive && !handle.signal?.aborted) toast(tt('파일을 읽을 수 없습니다: {error}', { error: err.message || err.name }))
     return false
   }
+  if (handle.signal?.aborted) return false
   const block = r.body
   if (own && !isOwnBlock(block)) return false
   const say = (title, body) => interactive && modal({ title, body, actions: [{ label: tt('확인'), value: true, primary: true }] })
@@ -84,6 +85,7 @@ async function adopt(handle, interactive, trusted = false, own = false) {
       how = action
     }
   }
+  if (handle.signal?.aborted) return false
   disconnect(false)
   if (!handle.cloud) cloudForget() // 저장 대상은 하나: 로컬 파일을 고르면 다음에 열 때도 클라우드가 아니라 이 파일에 잇는다
   F.handle = handle

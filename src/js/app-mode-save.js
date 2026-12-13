@@ -14,9 +14,15 @@ async function enterEdit() {
   if (S.mode === 'edit') return
   if (window.offidiaMobile && !F.handle) { await window.offidiaMobile.enterEdit(); return }
   if (F.handle) { setMode('edit'); return }
-  if (cloudLink()) { // 클라우드에 이어 둔 파일: 다시 잇는다(로그인이 풀렸으면 다시 로그인). 못 이어도 편집은 임시본으로 이어간다
+  const link = cloudLink()
+  if (link) {
     if (cloudDraftPending()) toast(tt('위의 임시본을 복구하거나 버리면 클라우드에 다시 연결합니다'), 5000)
     else {
+      if (!cloudResuming) {
+        const choice = await cloudEditChoice(link)
+        if (choice === 'local') { cloudEditLocally(); return }
+        if (choice !== 'cloud') return
+      }
       const r = await cloudResume(true)
       if (r === null) return // 띠의 [중단]을 눌렀다: 보기 모드에 머문다
       if (!r && !F.handle) toast(tt('클라우드에 연결하지 못해 편집 내용은 이 브라우저에 임시로 보관됩니다. 상태 표시를 눌러 다시 연결하세요.'), 5000)
