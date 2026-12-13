@@ -72,12 +72,13 @@ function docTextExtras(L, doc) {
 function extraAssetText(doc) {
   return doc.trash || doc.templates || doc.history ? JSON.stringify([doc.trash, doc.templates, histForSave(doc)]) : ''
 }
-/** 실행 취소 스냅샷에 휴지통과 템플릿을 함께 담는다(참조만). 버전 기록은 실행 취소와 무관하게 쌓인다. */
-const extraSnap = () => ({ trash: S.doc.trash, templates: S.doc.templates })
+/** 실행 취소 스냅샷에 휴지통 · 템플릿 · 구성원을 함께 담는다(참조만 — 바꿀 때는 새 배열로). 버전 기록은 실행 취소와 무관하게 쌓인다. */
+const extraSnap = () => ({ trash: S.doc.trash, templates: S.doc.templates, people: S.doc.people })
 function extraRestore(x) {
   if (!x) return
   setExtra('trash', x.trash || [])
   setExtra('templates', x.templates || [])
+  setExtra('people', x.people || []) // 구성원: 가져오기를 되돌리면 그때 더한 사람도 빠진다
 }
 /** 실행 취소에 남기지 않는 변경(버전 기록, 자동 정리, 설정): 저장만 예약한다. */
 let extraBusy = false

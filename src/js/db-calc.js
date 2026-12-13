@@ -127,6 +127,7 @@ function dbViewFix(db, v) {
     const kind = opKind(p), ops = FILTER_OPS[kind]
     if (ops && !ops.some(([k]) => k === f.op)) return false
     if (p.type === 'status' && /^g:(todo|doing|done)$/.test(str(f.value))) return true // 상태 그룹으로 거르기
+    if (PERSON_TYPES.has(p.type)) return true // 구성원은 문서 단위다(읽어 들이는 중에는 S.doc이 다른 문서): 없는 사람이면 아무 행도 맞지 않을 뿐
     return !((kind === 'option' || kind === 'multi') && f.value && !optOf(p, f.value))
   })
   if (!byId.has(v.group)) delete v.group

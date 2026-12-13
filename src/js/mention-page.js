@@ -38,7 +38,7 @@ function updateLinkMenu(composingNow = false) {
   const q = text.slice(ctx.start + ctx.len, off)
   if (q.length > 40 || /\n/.test(q) || (ctx.trig === '@' && /^\s/.test(q))) return closeMenu()
   const items = linkItems(q, ctx)
-  ctx.miss = items.some((it) => it.page || it.date) ? 0 : composingNow ? ctx.miss : ctx.miss + 1
+  ctx.miss = items.some((it) => it.page || it.date || it.person) ? 0 : composingNow ? ctx.miss : ctx.miss + 1
   if (ctx.trig === '@' && ctx.miss > 2) return closeMenu() // 이메일·일반 글자의 @
   fillMenu(items)
 }
@@ -54,6 +54,8 @@ function linkItems(q, ctx) {
   if (ctx.trig === '@') {
     const days = mentionDateItems(q, ctx)
     if (days.length) out.unshift({ section: tt('날짜') }, ...days)
+    const people = personLinkItems(q, ctx) // 문서의 구성원
+    if (people.length) out.unshift(...people)
   }
   if (ql) out.push({ section: tt('새로 만들기') }, { label: tt('“{title}” 새 페이지', { title: q.trim() }), icon: '＋', hint: tt('이 페이지 아래에 만들고 링크'), action: () => pickLink(ctx, null, q.trim()) })
   return out

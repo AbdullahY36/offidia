@@ -35,6 +35,7 @@ function chartKeys(row, p, unit, byGroup = false) {
     const o = optOf(p, v), g = o && statusGroup(o)
     return g ? [{ k: 'g:' + g, label: STATUS_GROUPS[g], color: { todo: 'default', doing: 'blue', done: 'green' }[g], ord: Object.keys(STATUS_GROUPS).indexOf(g) }] : []
   }
+  if (PERSON_TYPES.has(p.type)) return (Array.isArray(v) ? v : []).map((id) => ({ k: 'u:' + id, label: personName(id), color: personColor(id), ord: null })) // 사람마다
   if (hasOptions(p)) {
     return (Array.isArray(v) ? v : v ? [v] : []).map((id) => { const i = p.options.findIndex((o) => o.id === id), o = p.options[i]; return o ? { k: 'o:' + id, label: o.name || ' ', color: o.color, ord: i } : null }).filter(Boolean)
   }

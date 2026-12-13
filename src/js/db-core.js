@@ -11,14 +11,15 @@ const DB_TYPES = { // label: 화면 이름(지금 언어). 저장 값은 키(typ
   title: { label: tt('제목'), icon: 'type' }, text: { label: tt('텍스트'), icon: 'text' }, number: { label: tt('숫자'), icon: 'hash' },
   select: { label: tt('선택'), icon: 'circle-chevron-down' }, multi_select: { label: tt('다중 선택'), icon: 'list' }, status: { label: tt('상태'), icon: 'circle-dot-dashed' },
   date: { label: tt('날짜'), icon: 'calendar' }, checkbox: { label: tt('체크박스'), icon: 'square-check' }, url: { label: 'URL', icon: 'link' },
-  email: { label: tt('이메일'), icon: 'at-sign' }, phone: { label: tt('전화번호'), icon: 'phone' },
+  email: { label: tt('이메일'), icon: 'at-sign' }, phone: { label: tt('전화번호'), icon: 'phone' }, person: { label: tt('사람'), icon: 'users' },
   created_time: { label: tt('생성 일시'), icon: 'clock' }, last_edited_time: { label: tt('최종 편집 일시'), icon: 'clock-arrow-up' },
+  created_by: { label: tt('생성자'), icon: 'user' }, last_edited_by: { label: tt('최종 편집자'), icon: 'user-pen' },
   formula: { label: tt('수식'), icon: 'sigma' }, relation: { label: tt('관계형'), icon: 'arrow-up-right' }, rollup: { label: tt('롤업'), icon: 'search' },
   files: { label: tt('파일과 미디어'), icon: 'paperclip' }, button: { label: tt('버튼'), icon: 'mouse-pointer-click' }, unique_id: { label: 'ID', icon: 'fingerprint' },
 }
 const OPTION_TYPES = new Set(['select', 'multi_select', 'status'])
-// 칸에서 직접 고칠 수 없는 유형. 수식·롤업·버튼은 저장된 값이 없고(계산), ID는 행을 만들 때 매긴다.
-const READONLY_TYPES = new Set(['created_time', 'last_edited_time', 'formula', 'rollup', 'button', 'unique_id'])
+// 칸에서 직접 고칠 수 없는 유형. 수식·롤업·버튼은 저장된 값이 없고(계산), ID는 행을 만들 때 매긴다. 생성자·최종 편집자는 행 페이지의 by · editor를 읽는다(구성원 — people.js).
+const READONLY_TYPES = new Set(['created_time', 'last_edited_time', 'created_by', 'last_edited_by', 'formula', 'rollup', 'button', 'unique_id'])
 const STATUS_GROUPS = { todo: tt('할 일'), doing: tt('진행 중'), done: tt('완료') } // 키(todo·doing·done)가 저장 값, 값은 화면 이름
 const statusGroup = (o) => (o && STATUS_GROUPS[o.group] ? o.group : 'todo')
 const ROLLUP_CALCS = { show: tt('원본 표시'), show_unique: tt('고유한 값 표시'), count: tt('모두 세기'), count_values: tt('값 세기'), unique: tt('고유한 값 세기'),
@@ -146,6 +147,6 @@ const dbRows = (dbp) => S.doc.pages.filter((q) => q.parent === dbp.id && !q.tpl)
 const propById = (dbp, id) => dbp.db.props.find((p) => p.id === id)
 const viewOf = (dbId, viewId) => { const d = dbPageOf(dbId); return d ? d.db.views.find((v) => v.id === viewId) || linkedView(dbId, viewId) : null }
 const editableProp = (p) => !READONLY_TYPES.has(p.type)
-const optOf = (p, id) => (p.options || []).find((o) => o.id === id) || null
+const optOf = (p, id) => (PERSON_TYPES.has(p.type) ? personOpt(id) : (p.options || []).find((o) => o.id === id) || null) // 사람 속성은 구성원을 옵션처럼
 const nextOptColor = (p) => COLOR_NAMES[(p.options || []).length % COLOR_NAMES.length]
 

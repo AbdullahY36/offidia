@@ -17,16 +17,21 @@
 //    목차 · 이동 경로 · 그림 · 동영상(YouTube · Vimeo 주소는 임베드) · 오디오 · PDF · 파일 · 북마크 · 링크 미리보기 · 임베드 · 표(머리글 행 · 열) ·
 //    다단(2~5열, 너비 비율) · 동기화 블록 · 하위 페이지 · 데이터베이스(인라인 · 전체 페이지) · 페이지 링크.
 //  - 서식 있는 글: 굵게 · 기울임 · 밑줄 · 취소선 · 코드 · 색 · 링크 · 인라인 수식 · 멘션(페이지 · 데이터베이스 → 페이지 멘션, 날짜 → 날짜 칩,
-//    사람 → @이름 글자). 노션 페이지를 가리키는 링크도 함께 가져온 페이지면 페이지 멘션이 된다(아니면 노션 주소 링크).
+//    사람 → 사람 멘션). 노션 페이지를 가리키는 링크도 함께 가져온 페이지면 페이지 멘션이 된다(아니면 노션 주소 링크).
+//  - 사람(구성원 — people.js): 노션 사용자를 문서의 구성원으로 잇는다(구성원의 notion = 노션 사용자 id: 다시 가져와도 같은 사람). 멘션 · 사람 속성 ·
+//    페이지를 만든/고친 사람 · 댓글 쓴 사람이 모두 그 구성원을 id로 가리킨다. 이름 · 얼굴은 GET /users(통합에 사용자 정보 권한이 있을 때)와
+//    값에 딸려 온 사용자 객체에서 얻는다. 권한이 없으면 이름 없는 구성원으로 잇고 건너뛴 항목에 적는다. 얼굴은 내려받아 자산으로(안 되면 주소).
+//  - 댓글(o.comments): 페이지 · 행의 페이지 댓글과 블록마다의 댓글(노션은 블록마다 따로 물어야 준다). 풀리지 않은 것만 온다(API가 해결된 댓글을
+//    주지 않는다). 토론(discussion_id) 하나 = 스레드 하나. 글 일부에 단 댓글은 그 블록의 댓글이 된다(어느 글자인지 API가 알려 주지 않는다).
 //  - 데이터 소스 하나 = 데이터베이스 하나(한 DB에 소스가 여럿이면 "DB 이름 · 소스 이름"으로 하나씩). 행 = 행 페이지(본문은 o.bodies일 때).
 //    속성: 제목 · 텍스트 · 숫자(형식) · 선택 · 다중 선택 · 상태(그룹) · 날짜(기간) · 체크박스 · URL · 이메일 · 전화번호 · 파일 · 생성/편집 일시 ·
 //    ID(접두사) · 관계형(양방향 짝) · 롤업(계산 방식). 관계형 · 롤업은 대상 데이터베이스가 함께 들어올 때만 살아 있는 속성이고, 아니면 글자 · 값으로 남는다.
-//    수식은 노션 식을 옮기지 않고 결과 값(숫자 · 글자 · 체크박스 · 날짜)으로, 사람은 다중 선택으로, 만든 사람 · 확인 · 장소는 글자로 담는다.
-//  - 빠지는 것: 댓글, 데이터베이스 보기(표 보기 하나를 만든다), 버튼 속성, 템플릿 버튼, 링크된 데이터베이스(원본을 읽을 수 없을 때).
+//    수식은 노션 식을 옮기지 않고 결과 값(숫자 · 글자 · 체크박스 · 날짜)으로, 사람 · 생성자 · 최종 편집자는 같은 유형(구성원)으로, 확인 · 장소는 글자로 담는다.
+//  - 빠지는 것: 해결된 댓글 · 댓글 첨부 파일, 버튼 속성, 템플릿 버튼, 링크된 데이터베이스(원본을 읽을 수 없을 때).
 const NOTION_API = 'https://api.notion.com/v1'
 const NOTION_VERSION = '2026-03-11'
 const NOTION_KEY = 'offidia:notion' // { token } — "이 브라우저에 기억"을 켰을 때만
-const NOTION_OPT_KEY = 'offidia:notion-opt' // { bodies } — 고르기 화면의 선택
+const NOTION_OPT_KEY = 'offidia:notion-opt' // { bodies, comments } — 고르기 화면의 선택
 const NOTION_HELP = 'https://www.notion.so/profile/integrations'
 const NOTION_PACE = { gap: 340, retries: 6, timeout: 30000, fileTimeout: 120000, par: 3 } // par: 행을 함께 읽는 수(요청 간격은 그대로 지킨다)
 const NOTION_FILE_MAX = 20 * 1024 * 1024
@@ -184,7 +189,7 @@ function notionCachePut(C, key, val) {
 async function notionRunSave(C, pick) {
   const c = C.cache
   if (!c) return
-  const rec = { at: c.run && c.run.at ? c.run.at : Date.now(), upd: Date.now(), roots: pick.roots.map(notionRootKey), parent: pick.parent || null, bodies: pick.bodies !== false,
+  const rec = { at: c.run && c.run.at ? c.run.at : Date.now(), upd: Date.now(), roots: pick.roots.map(notionRootKey), parent: pick.parent || null, bodies: pick.bodies !== false, comments: pick.comments !== false,
     n: Math.max(C.n, c.run && c.run.est === C.est ? Number(c.run.n) || 0 : 0), est: C.est } // 다시 쓰는 중에는 지난번 진행을 줄이지 않는다
   c.run = rec
   try { await notionIdb(c.db, 'run', 'put', c.scope, rec) } catch { /* 무시 */ }
@@ -231,6 +236,17 @@ const notionDate = (s) => (/^\d{4}-\d{2}-\d{2}/.test(str(s)) ? normDatePart(s) :
 function notionDateVal(d) { if (!isObj(d)) return ''; const a = notionDate(d.start), b = notionDate(d.end); return a ? (b ? `${a}/${b}` : a) : '' }
 const notionChip = (iso) => `<time data-date="${iso}">${escapeHtml(fmtDate(iso))}</time>`
 const notionUserName = (u) => str(isObj(u) ? u.name : '').trim()
+/** 사용자 객체(id만 있는 부분 객체일 수도 있다)를 C.users에 기억한다 → 노션 사용자 id(하이픈 없음). 아니면 ''.
+ *  name: 객체에 이름이 없을 때 쓸 이름. ref: 가져오는 내용이 가리키는 사람(얼굴을 내려받는다) */
+function notionUser(C, u, name = '', ref = true) {
+  const nid = notionId(isObj(u) ? u.id : '')
+  if (!nid) return ''
+  const had = C.users.get(nid) || {}, nm = notionUserName(u) || str(name).trim()
+  C.users.set(nid, { name: had.name || nm, avatar: had.avatar || httpUrl(isObj(u) ? str(u.avatar_url) : ''),
+    email: had.email || (isObj(u) && isObj(u.person) ? str(u.person.email) : '') })
+  if (ref) C.seen.add(nid)
+  return nid
+}
 function notionLang(l) {
   l = str(l).toLowerCase().trim()
   if (l in LANG_ALIAS) return LANG_ALIAS[l]
@@ -257,7 +273,8 @@ function notionMention(r) {
     case 'page': case 'database': { const nid = notionId(v.id); return nid ? `<a data-notion="${nid}">${txt || tt('제목 없음')}</a>` : txt }
     case 'date': { const a = notionDate(v.start), b = notionDate(v.end); return a ? notionChip(a) + (b ? ' → ' + notionChip(b) : '') : txt }
     case 'link_preview': case 'link_mention': { const url = httpUrl(v.url || v.href || r.href); return url ? `<a href="${escapeHtml(url)}">${txt || escapeHtml(url)}</a>` : txt }
-    default: return txt // 사람(@이름) · 템플릿 멘션 · 사용자 지정 이모지(:이름:)
+    case 'user': { const nid = notionId(v.id); return nid ? `<span data-nuser="${nid}">${txt}</span>` : txt } // 넣을 때 구성원 멘션으로(글자는 "@이름" — 권한이 없으면 "@Anonymous")
+    default: return txt // 템플릿 멘션 · 사용자 지정 이모지(:이름:)
   }
 }
 /** 서식 있는 글 배열 → 인라인 HTML(정화는 넣을 때 normalizeBlock이 한다) */
@@ -344,19 +361,20 @@ function notionTitleById(C, nid) {
 
 // ---- 파일 ----
 /** 노션에 올린 파일 하나를 내려받아 자산으로(같은 파일은 한 번만). 실패하면 건너뛴 항목에 적고 '' */
-async function notionFetchAsset(C, url, kind, label) {
+/** quiet: 못 받아도 건너뛴 항목에 적지 않고 파일로 세지 않는다(구성원 얼굴) */
+async function notionFetchAsset(C, url, kind, label, quiet = false) {
   if (!/^https:\/\//i.test(url)) return ''
   const key0 = url.split('?')[0]
-  if (!C.files.has(key0)) C.files.set(key0, notionFetchAsset1(C, url, key0, kind, label)) // 받는 중인 것도 함께 기다린다
+  if (!C.files.has(key0)) C.files.set(key0, notionFetchAsset1(C, url, key0, kind, label, quiet)) // 받는 중인 것도 함께 기다린다
   return C.files.get(key0)
 }
-async function notionFetchAsset1(C, url, key0, kind, label) {
+async function notionFetchAsset1(C, url, key0, kind, label, quiet) {
   const c = C.cache, fk = c ? c.scope + '\u001f' + key0 : ''
   if (c && c.files.has(key0)) {
     try {
       const hit = await notionIdb(c.db, 'file', 'get', fk)
-      if (isObj(hit) && hit.msg) { C.skipped.push(hit.msg); return '' }
-      if (isObj(hit) && hit.key && validAssetData(hit.data)) { C.assets[hit.key] = hit.data; C.stats.files++; C.replayed++; return 'asset:' + hit.key }
+      if (isObj(hit) && hit.msg) { if (!quiet) C.skipped.push(hit.msg); return '' }
+      if (isObj(hit) && hit.key && validAssetData(hit.data)) { C.assets[hit.key] = hit.data; if (!quiet) C.stats.files++; C.replayed++; return 'asset:' + hit.key }
     } catch { /* 새로 받는다 */ }
   }
   const keep = (rec) => { if (c) notionIdb(c.db, 'file', 'put', fk, rec).then(() => c.files.add(key0), () => {}) }
@@ -371,7 +389,7 @@ async function notionFetchAsset1(C, url, key0, kind, label) {
     C.live = true
     if (!blob || blob.size > NOTION_FILE_MAX) {
       const msg = tt('{label} — {size}로 커서 담지 않았습니다({max}까지)', { label, size: fmtBytes(blob ? blob.size : len), max: fmtBytes(NOTION_FILE_MAX) })
-      C.skipped.push(msg)
+      if (!quiet) C.skipped.push(msg)
       keep({ msg })
       return ''
     }
@@ -382,12 +400,12 @@ async function notionFetchAsset1(C, url, key0, kind, label) {
     if (!validAssetData(data) || (kind === 'image' && !/^data:image\//i.test(data))) throw new Error('형식') // i18n-ignore — 바로 아래 catch가 삼켜 화면에 나오지 않는다
     const key = (kind === 'image' ? 'img-' : 'file-') + cyrb53(data).toString(36)
     C.assets[key] = data
-    C.stats.files++
+    if (!quiet) C.stats.files++
     keep({ key, data })
     out = 'asset:' + key
   } catch {
     if (C.signal.aborted) throw notionAbort()
-    C.skipped.push(tt('{label} — 노션에 올린 파일을 내려받지 못했습니다', { label }))
+    if (!quiet) C.skipped.push(tt('{label} — 노션에 올린 파일을 내려받지 못했습니다', { label }))
   } finally { clearTimeout(timer); C.signal.removeEventListener('abort', stop) }
   return out
 }
@@ -439,22 +457,25 @@ async function notionIcon(C, ic, label) {
   if (ic.type === 'custom_emoji') return notionFetchAsset(C, str(isObj(ic.custom_emoji) ? ic.custom_emoji.url : ''), 'image', tt('{label}의 아이콘', { label }))
   return notionFileSrc(C, ic, 'image', tt('{label}의 아이콘', { label }))
 }
-/** 아이콘 · 커버 · 만든/고친 시각 */
+/** 아이콘 · 커버 · 만든/고친 시각 · 만든/고친 사람 */
 async function notionLook(C, nd, o) {
   const label = nd.title || tt('제목 없음')
   nd.icon = await notionIcon(C, o.icon, label)
   if (isObj(o.cover)) nd.cover = await notionFileSrc(C, o.cover, 'image', tt('{label}의 커버', { label }))
   if (str(o.created_time)) nd.created = o.created_time
   if (str(o.last_edited_time)) nd.updated = o.last_edited_time
+  if (isObj(o.created_by)) nd.by = notionUser(C, o.created_by)
+  if (isObj(o.last_edited_by)) nd.editor = notionUser(C, o.last_edited_by)
 }
 
 // ---- 읽기: 검색 → 맨 위 항목 ----
 function notionCtx(token) {
   const ctl = new AbortController()
-  return { token, ctl, signal: ctl.signal, calls: 0, waits: 0, salt: Math.random().toString(36).slice(2, 6), prog: null, o: { bodies: true },
+  return { token, ctl, signal: ctl.signal, calls: 0, waits: 0, salt: Math.random().toString(36).slice(2, 6), prog: null, o: { bodies: true, comments: true },
+    users: new Map(), seen: new Set(), avatars: new Map(), noUsers: false, noComments: false, cmAttach: 0, // 구성원(노션 사용자 id → 이름 · 얼굴 · 이메일), 댓글
     known: new Map(), sources: new Map(), dbIds: new Set(), blockPage: new Map(), roots: [],
     nodes: new Map(), dbs: new Map(), order: [], assets: {}, files: new Map(), skipped: [],
-    stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0 }, est: 1, n: 0,
+    stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0, comments: 0 }, est: 1, n: 0,
     up: new Map(), dsDb: new Map(), // 검색으로 안 부모(항목 → 부모 페이지 · 데이터 소스), 데이터 소스 → 데이터베이스: 남은 양 어림에 쓴다
     cache: null, replayed: 0, live: false, lastTick: 0, // 이어서 가져오기, 남은 시간 재기:
     estK: { page: 1, row: 0 }, nK: { page: 0, row: 0 }, rate: { page: [0, 0], row: [0, 0] }, lastKind: 'page', eta: { end: 0, at: 0, shown: 0, text: '' } }
@@ -610,9 +631,49 @@ async function notionPage(C, nid, parentNid, title0 = '', obj = null) {
   await notionTick(C, nd.title)
   await notionLook(C, nd, p)
   await notionBody(C, nd)
+  await notionComments(C, nd)
   nd.done = true // 미리 보기: 다 읽었다
   C.stats.pages++
   return nd
+}
+/** 페이지(행)와 그 블록들의 댓글 → nd.cms: [{ block: offidia 블록 id | '', items: [{ text, created, by: 노션 사용자 id }] }].
+ *  노션은 페이지 id로 물으면 페이지 댓글만 주므로 블록마다 한 번씩 묻는다. 통합에 댓글 읽기 권한이 없으면(403) 한 번 적고 그만 묻는다 */
+async function notionComments(C, nd) {
+  if (!C.o.comments || C.noComments) return
+  const targets = [[nd.nid, ''], ...(nd.bmap || [])], disc = new Map()
+  if (targets.length > 1) await notionTick(C, tt('{title} — 댓글', { title: nd.title || tt('제목 없음') }), 0)
+  for (const [bid, ob] of targets) {
+    let list
+    try { list = await notionAll(C, 'GET', '/comments?block_id=' + bid) } catch (e) {
+      if (!notionSkippable(e)) throw e
+      if (e.status === 403) { C.noComments = true; C.skipped.push(tt('댓글 — 통합에 댓글 읽기 권한이 없어 가져오지 않았습니다. 노션 통합 설정의 기능에서 “댓글 읽기”를 켜세요')); return }
+      continue
+    }
+    for (const c of list) {
+      if (!isObj(c) || c.object !== 'comment') continue
+      const did = str(c.discussion_id) || str(c.id)
+      if (!disc.has(did)) disc.set(did, { block: ob, items: [] })
+      const att = Array.isArray(c.attachments) ? c.attachments.length : 0, text = notionPlain(c.rich_text).trim()
+      C.cmAttach += att
+      if (!text && !att) continue
+      const by = notionUser(C, c.created_by, isObj(c.display_name) ? str(c.display_name.resolved_name) : '')
+      disc.get(did).items.push({ text: text || tt('(첨부 파일)'), created: str(c.created_time), by })
+    }
+  }
+  nd.cms = [...disc.values()].filter((t) => t.items.length).map((t) => ({ ...t, items: t.items.sort((a, b) => a.created.localeCompare(b.created)) }))
+}
+/** 작업 공간 구성원의 이름 · 얼굴(GET /users). 통합에 사용자 정보 권한이 없으면 403: 값에 딸려 오는 것만으로(대개 id뿐) */
+async function notionUsers(C) {
+  try { for (const u of await notionAll(C, 'GET', '/users')) notionUser(C, u, '', false) } catch (e) { if (!notionSkippable(e)) throw e; C.noUsers = true }
+}
+/** 가리킨 사용자의 얼굴을 내려받는다(안 되면 주소 그대로) */
+async function notionAvatars(C) {
+  for (const nd of C.order) for (const b of nd.blocks || []) for (const s of blockHtmls(b)) for (const m of s.matchAll(/data-nuser="([0-9a-f]{32})"/g)) C.seen.add(m[1])
+  const list = [...C.seen].filter((nid) => (C.users.get(nid) || {}).avatar)
+  await notionPool(C, list, NOTION_PACE.par, async (nid) => {
+    const url = C.users.get(nid).avatar
+    C.avatars.set(nid, (await notionFetchAsset(C, url, 'image', '', true)) || url)
+  })
 }
 /** 페이지 · 행의 본문. 읽을 수 없으면(권한 · 지워짐) 거기까지 읽은 것만 두고 건너뛴 항목에 적는다 */
 async function notionBody(C, nd) {
@@ -631,6 +692,8 @@ async function notionBlock(C, b, ind, nd) {
     const col = notionColor(v.color)
     if (col) nb.color = col
     out.push(nb)
+    // 댓글을 물을 블록: 노션 블록 → 처음 만든 offidia 블록. 하위 페이지 · 데이터베이스는 그 페이지가, 동기화 사본의 내용은 원본이 묻는다
+    if (t !== 'child_page' && t !== 'child_database' && !nd.inSync) { const m = nd.bmap || (nd.bmap = new Map()); if (!m.has(b.id)) m.set(b.id, nb.id) }
     return nb
   }
   const kids = (i = ind + 1) => (b.has_children ? notionBlocks(C, b.id, i, nd) : null)
@@ -698,7 +761,8 @@ async function notionBlock(C, b, ind, nd) {
       const head = add('synced', { sync: `s-n${C.salt}-${from || notionId(b.id)}` })
       if (from) delete head.orig
       if (from) {
-        try { await notionBlocks(C, from, ind + 1, nd) } catch (e) { if (!notionSkippable(e)) throw e; await kids() }
+        nd.inSync = (nd.inSync || 0) + 1
+        try { await notionBlocks(C, from, ind + 1, nd) } catch (e) { if (!notionSkippable(e)) throw e; await kids() } finally { nd.inSync-- }
       } else await kids()
       return
     }
@@ -836,7 +900,8 @@ async function notionSource(C, dsId, parentNid, db, name) {
         } catch (e) { if (!notionSkippable(e)) throw e }
       }
     }
-    if (rn.fresh && C.o.bodies) await notionBody(C, rn)
+    for (const v of Object.values(isObj(rn.raw.properties) ? rn.raw.properties : {})) if (isObj(v) && v.type === 'people') for (const u of Array.isArray(v.people) ? v.people : []) notionUser(C, u) // 이름 · 얼굴
+    if (rn.fresh && C.o.bodies) { await notionBody(C, rn); await notionComments(C, rn) }
     rn.done = true
     C.stats.rows++
   })
@@ -895,7 +960,8 @@ function notionDbProps(C, nd) {
       case 'status': p.type = 'status'; p.options = notionStatusOpts(cfg); break
       case 'date': case 'checkbox': case 'url': case 'email': case 'files': case 'created_time': case 'last_edited_time': p.type = t; break
       case 'phone_number': p.type = 'phone'; break
-      case 'people': p.type = 'multi_select'; p.options = []; break
+      case 'people': p.type = 'person'; break
+      case 'created_by': case 'last_edited_by': p.type = t; break // 행 페이지의 by · editor를 읽는다
       case 'unique_id': p.type = 'unique_id'; p.prefix = cleanPrefix(cfg.prefix); p.next = 1; break
       case 'formula': {
         const ft = sample(name, (v) => (isObj(v.formula) ? str(v.formula.type) : ''))
@@ -904,7 +970,7 @@ function notionDbProps(C, nd) {
       }
       case 'rollup': p.type = { number: 'number', date: 'date' }[sample(name, (v) => (isObj(v.rollup) ? str(v.rollup.type) : ''))] || 'text'; break
       case 'button': C.skipped.push(tt('{page} › {prop} — 버튼 속성은 가져오지 않았습니다', { page: nd.title, prop: p.name })); continue
-      default: break // 텍스트 · 만든 사람 · 관계형(둘째 바퀴) · 확인 · 장소 · 모르는 유형
+      default: break // 텍스트 · 관계형(둘째 바퀴) · 확인 · 장소 · 모르는 유형
     }
     props.push(p)
     conv.set(name, { p, how, cfg, sid: str(s.id) })
@@ -947,12 +1013,12 @@ function notionRowProps(C, nd, rn) {
     if (!isObj(v)) continue
     let val
     switch (x.how) {
-      case 'title': case 'created_time': case 'last_edited_time': case 'rollup': continue // 제목 · 시각은 페이지 필드, 롤업은 계산한다
+      case 'title': case 'created_time': case 'last_edited_time': case 'created_by': case 'last_edited_by': case 'rollup': continue // 제목 · 시각 · 만든/고친 사람은 페이지 필드, 롤업은 계산한다
       case 'rich_text': val = notionPlain(v.rich_text); break
       case 'number': val = typeof v.number === 'number' && Number.isFinite(v.number) ? v.number : undefined; break
       case 'select': case 'status': val = notionOptId(p, v[x.how]); break
       case 'multi_select': val = (Array.isArray(v.multi_select) ? v.multi_select : []).map((o) => notionOptId(p, o)).filter(Boolean); break
-      case 'people': val = [...new Set((Array.isArray(v.people) ? v.people : []).map((u) => notionOptId(p, { name: notionUserName(u) })).filter(Boolean))]; break
+      case 'people': val = [...new Set((Array.isArray(v.people) ? v.people : []).map((u) => C.member(notionUser(C, u))).filter(Boolean))]; break
       case 'date': val = notionDateVal(v.date); break
       case 'checkbox': val = v.checkbox === true; break
       case 'url': case 'email': case 'phone_number': val = str(v[x.how]); break
@@ -1002,7 +1068,10 @@ function notionCond(C, p, key, c) {
     const t = (op === 'contains' || op === 'does_not_contain') && notionTitleById(C, notionId(val))
     return t ? one(op === 'contains' ? 'contains' : 'not_contains', t) : null
   }
-  if (key === 'people' || key === 'created_by' || key === 'last_edited_by') return null // 사람 id → 이름은 알 수 없다
+  if (key === 'people' || key === 'created_by' || key === 'last_edited_by') { // 사람: 노션 사용자 id → 구성원("나"(me)는 옮길 수 없다)
+    const nid = (op === 'contains' || op === 'does_not_contain') && notionId(val)
+    return nid ? one(op === 'contains' ? 'has' : 'has_not', C.member(nid)) : null
+  }
   switch (opKind(p.type)) {
     case 'checkbox': return typeof val === 'boolean' && (op === 'equals' || op === 'does_not_equal') ? one(val === (op === 'equals') ? 'checked' : 'unchecked') : null
     case 'number': return NOTION_NUM_OPS[op] && typeof val === 'number' && Number.isFinite(val) ? one(NOTION_NUM_OPS[op], val) : null
@@ -1125,14 +1194,23 @@ function notionApply(C, o) {
   const nodes = C.order
   if (!nodes.length) return null
   const dbs = nodes.filter((nd) => nd.kind === 'db')
+  // 구성원: 노션 사용자 → 이 문서의 구성원(예전에 가져온 같은 사람이면 그 구성원). 가리키는 사람만 더한다(아래 putPeople)
+  const had = new Map(peopleOf().filter((x) => x.notion).map((x) => [x.notion, x.id])), mem = new Map()
+  C.member = (nid) => { if (!nid) return ''; if (!mem.has(nid)) mem.set(nid, had.get(nid) || uid('u')); return mem.get(nid) }
   for (const nd of dbs) notionDbProps(C, nd)
   notionDbLinks(C, dbs)
-  // 노션 링크 · 멘션 → 페이지 멘션(함께 들어온 페이지) 또는 노션 주소
+  // 노션 링크 · 멘션 → 페이지 멘션(함께 들어온 페이지) 또는 노션 주소. 사람 멘션 → 구성원 멘션
   const target = (nid) => C.nodes.get(nid) || (C.dbs.get(nid) || []).map((d) => (d.link ? d.link.map((x) => C.nodes.get(x)).find(Boolean) : d)).find(Boolean) || null // 링크된 보기면 그 (첫) 원본
   const fix = (html) => {
-    if (!str(html).includes('data-notion')) return html
+    if (!str(html).includes('data-notion') && !str(html).includes('data-nuser')) return html
     const d = INERT.createElement('div')
     d.innerHTML = html
+    for (const sp of d.querySelectorAll('span[data-nuser]')) {
+      const nid = sp.getAttribute('data-nuser'), t = sp.textContent.replace(/^@/, '').trim()
+      if (t && t !== 'Anonymous') notionUser(C, { id: nid }, t) // 권한이 없으면 노션이 "@Anonymous"라고 적는다
+      sp.removeAttribute('data-nuser')
+      sp.setAttribute('data-person', C.member(nid))
+    }
     for (const a of d.querySelectorAll('a[data-notion]')) {
       const nid = a.getAttribute('data-notion'), t = target(nid)
       a.removeAttribute('data-notion')
@@ -1145,6 +1223,13 @@ function notionApply(C, o) {
     const page = { id: nd.id, title: nd.title, icon: nd.icon || '', parent: null, created: nd.created || nowIso(), blocks: [] }
     if (nd.updated) page.updated = nd.updated
     if (nd.cover) page.cover = nd.cover
+    if (nd.by) page.by = C.member(nd.by)
+    if (nd.editor) page.editor = { id: C.member(nd.editor), at: page.updated || page.created } // 이 앱에서 고치면 at이 맞지 않아 빠진다(pageEditor)
+    if (nd.cms && nd.cms.length) {
+      page.comments = nd.cms.map((t) => ({ id: uid('cm'), ...(t.block ? { block: t.block } : null),
+        items: t.items.map((c) => ({ id: uid('ci'), text: c.text, created: c.created || nowIso(), ...(c.by ? { by: C.member(c.by) } : null) })) }))
+      C.stats.comments += page.comments.reduce((n, t) => n + t.items.length, 0)
+    }
     page.blocks = nd.blocks.map((b) => normalizeBlock(mapBlockHtml(b, fix), b.id))
     tidyColumns(page.blocks)
     normalizePageLook(page)
@@ -1192,8 +1277,20 @@ function notionApply(C, o) {
     })
   }
   const roots = nodes.filter((nd) => nd.page.parent === o.parent && nd.kind !== 'row')
+  // 구성원: 이름 · 얼굴 · 이메일은 이번에 안 것으로(모르면 예전 값). 이름을 모르는 사람은 이름 없는 구성원 — 권한을 켜고 다시 가져오면 채워진다
+  const people = [...mem].map(([nid, id]) => {
+    const u = C.users.get(nid) || {}, old = personById(id) || {}, q = { ...old, id, notion: nid, name: u.name || old.name || '' }
+    const av = C.avatars.get(nid) || old.avatar
+    if (av) q.avatar = av
+    if (u.email || old.email) q.email = u.email || old.email
+    return q
+  })
+  C.stats.people = people.length
+  if (people.length && C.noUsers && people.some((q) => !q.name)) C.skipped.push(tt('구성원 — 통합에 사용자 정보 읽기 권한이 없어 이름을 모르는 사람이 있습니다. 노션 통합 설정의 기능에서 “사용자 정보 읽기”를 켜고 다시 가져오면 같은 구성원에 이름이 채워집니다'))
+  if (C.cmAttach) C.skipped.push(tt('댓글 첨부 파일 {n}개는 가져오지 않았습니다', { n: C.cmAttach }))
   endRun()
   checkpoint()
+  putPeople(people)
   Object.assign(S.doc.assets, C.assets)
   let at = S.doc.pages.length
   if (o.parent) { const desc = pageDescendants(o.parent); at = S.doc.pages.indexOf(desc.length ? desc[desc.length - 1] : pageById(o.parent)) + 1 }
@@ -1207,7 +1304,7 @@ function notionApply(C, o) {
 /** 고른 맨 위 항목부터 읽고 넣는다. pick: { roots, parent, bodies } → 요약 또는 null(취소 · 실패) */
 async function notionRun(C, pick) {
   const target = pageById(pick.parent)
-  C.o = { parent: target && !target.db ? target.id : null, bodies: pick.bodies !== false }
+  C.o = { parent: target && !target.db ? target.id : null, bodies: pick.bodies !== false, comments: pick.comments !== false }
   if (pick.fresh && C.cache) { try { await notionCacheDrop(C.cache) } catch { C.cache = null } } // 처음부터
   C.estK = notionEstimate(C, pick.roots, C.o.bodies)
   C.est = Math.max(1, C.estK.page + C.estK.row)
@@ -1218,11 +1315,13 @@ async function notionRun(C, pick) {
   C.prog = prog
   let first = null
   try {
+    await notionUsers(C)
     for (const r of pick.roots) {
       if (r.kind === 'db') { if (r.nid) await notionDatabase(C, r.nid, null, r.title); else await notionSource(C, r.ds, null, null, '') }
       else await notionPage(C, r.nid, null, r.title, r.obj)
     }
     await notionLinkSources(C)
+    await notionAvatars(C)
     await prog.set(tt('문서에 넣는 중…'), 0.97)
     C.o.parent = await importReady(run, C.o.parent)
     first = notionApply(C, C.o)
@@ -1240,8 +1339,10 @@ async function notionRun(C, pick) {
   }
   if (C.cache) { const c = C.cache; C.cache = null; notionCacheDrop(c).catch(() => { /* 다음에 열 때 오래된 것으로 지운다 */ }).finally(() => c.db.close()) }
   const kinds = (k) => C.order.filter((nd) => nd.kind === k).length
-  const s = { pages: kinds('page'), dbs: kinds('db'), rows: kinds('row'), files: C.stats.files }, got = [s.pages ? tt('페이지 {n}개', { n: s.pages }) : '', s.dbs ? tt('데이터베이스 {n}개({rows})', { n: s.dbs, rows: tt('행 {n}개', { n: s.rows }) }) : '', s.files ? tt('파일 {n}개', { n: s.files }) : ''].filter(Boolean)
-  const out = { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls }
+  const s = { pages: kinds('page'), dbs: kinds('db'), rows: kinds('row'), files: C.stats.files, people: C.stats.people || 0, comments: C.stats.comments }
+  const got = [s.pages ? tt('페이지 {n}개', { n: s.pages }) : '', s.dbs ? tt('데이터베이스 {n}개({rows})', { n: s.dbs, rows: tt('행 {n}개', { n: s.rows }) }) : '', s.files ? tt('파일 {n}개', { n: s.files }) : '',
+    s.people ? tt('구성원 {n}명', { n: s.people }) : '', s.comments ? tt('댓글 {n}개', { n: s.comments }) : ''].filter(Boolean)
+  const out = { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, people: s.people, comments: s.comments, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls }
   const title = got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다')
   const summary = (folded) => importSummary(title, h('div', null,
     h('p', null, got.length ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
@@ -1305,7 +1406,7 @@ async function notionImportFlow(opt = {}) {
     return notionRun(C, pick)
   }
 }
-/** 스크립트 API: offidia.importNotion({ token, parent?, bodies?, only?, resume? }) — 대화상자 없이(진행 창 · 요약은 띄운다).
+/** 스크립트 API: offidia.importNotion({ token, parent?, bodies?, comments?, only?, resume? }) — 대화상자 없이(진행 창 · 요약은 띄운다).
  *  only: 가져올 노션 페이지 · 데이터베이스 id 목록(없으면 통합이 볼 수 있는 맨 위 항목 전부).
  *  resume: false면 지난번에 중단하며 쌓아 둔 응답을 버리고 처음부터(기본은 이어서) */
 async function notionImportApi(opt = {}) {
@@ -1333,7 +1434,7 @@ async function notionImportApi(opt = {}) {
       else roots.push({ kind: 'page', nid: id, title: notionTitleById(C, id), obj: C.known.get(id) })
     }
   }
-  return notionRun(C, { roots, parent: opt.parent || null, bodies: opt.bodies !== false, fresh: opt.resume === false })
+  return notionRun(C, { roots, parent: opt.parent || null, bodies: opt.bodies !== false, comments: opt.comments !== false, fresh: opt.resume === false })
 }
 
 // ---- 대화상자 ----
@@ -1385,8 +1486,9 @@ function notionPickDialog(C, me, opt) {
     h('span', { class: 'ni-kind' }, r.kind === 'db' ? tt('데이터베이스') : tt('페이지', null, 'kind')))))
   const where = h('select', null, h('option', { value: '' }, tt('최상위 페이지로')), cur && !cur.db ? h('option', { value: cur.id }, tt('“{title}”의 하위 페이지로', { title: cur.title || tt('제목 없음') })) : null)
   where.value = opt.parent && cur && opt.parent === cur.id && !cur.db ? cur.id : ''
-  const bodies = h('input', { type: 'checkbox' })
+  const bodies = h('input', { type: 'checkbox' }), comments = h('input', { type: 'checkbox' })
   bodies.checked = run ? run.bodies !== false : saved.bodies !== false
+  comments.checked = run ? run.comments !== false : saved.comments !== false
   const resume = h('input', { type: 'checkbox', class: 'ni-resume', checked: true })
   const when = run ? new Date(Number(run.upd)).toLocaleString(UI_LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
   const body = h('div', { class: 'x-form cl-form ni-form' },
@@ -1399,12 +1501,13 @@ function notionPickDialog(C, me, opt) {
     list,
     h('label', { class: 'x-row' }, h('span', null, tt('넣을 곳')), where),
     h('label', { class: 'x-row' }, h('span', null, tt('데이터베이스 행의 본문도 가져오기')), bodies),
+    h('label', { class: 'x-row' }, h('span', null, tt('댓글도 가져오기'), h('small', { class: 'ni-sub' }, tt('노션은 블록마다 따로 물어야 댓글을 주므로 오래 걸립니다'))), comments),
     h('p', { class: 'x-note' }, C.cache ? tt('노션은 통합마다 초당 요청 수를 제한합니다. 페이지가 많으면 오래 걸릴 수 있습니다. 중간에 중단해도 문서는 바뀌지 않고, 읽은 내용은 이 브라우저에 남아 다음에 이어서 가져올 수 있습니다.')
       : tt('노션은 통합마다 초당 요청 수를 제한합니다. 페이지가 많으면 몇 분 걸릴 수 있고, 중간에 취소하면 문서는 바뀌지 않습니다.')))
   return modal({ title: tt('노션에서 가져올 항목'), body, actions: [{ label: tt('취소') }, { label: tt('가져오기'), primary: true, run: () => {
     const roots = C.roots.filter((_, i) => boxes[i].checked)
     if (!roots.length) { toast(tt('가져올 항목을 고르세요')); return null }
-    lsSet(NOTION_OPT_KEY, { bodies: bodies.checked })
-    return { roots, parent: where.value || null, bodies: bodies.checked, fresh: !!run && !resume.checked }
+    lsSet(NOTION_OPT_KEY, { bodies: bodies.checked, comments: comments.checked })
+    return { roots, parent: where.value || null, bodies: bodies.checked, comments: comments.checked, fresh: !!run && !resume.checked }
   } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal', 'ni-modal') } })
 }

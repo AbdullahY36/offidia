@@ -29,10 +29,11 @@ function aiProp(dbp, key) {
   if (!p) throw aiErr(`Database "${titleOf(dbp)}" has no property ${JSON.stringify(str(key))}. Its properties: ${dbp.db.props.map((x) => x.name).join(', ')}.`)
   return p
 }
-const aiOptNames = (p) => (p.options || []).map((o) => o.name).join(', ') || '(none)'
+const aiOptNames = (p) => propOpts(p).map((o) => o.name).join(', ') || '(none)'
 function aiPropInfo(p, dbp) {
   const o = { id: p.id, name: p.name, type: p.type }
   if (p.options) o.options = p.options.map((x) => (p.type === 'status' ? { name: x.name, group: statusGroup(x) } : x.name))
+  if (p.type === 'person') o.people = peopleOf().slice(0, 100).map((x) => x.name) // 고를 수 있는 사람(문서의 구성원)
   if (p.format && p.format !== 'number') o.number_format = p.format
   if (p.type === 'formula') o.expression = p.expr
   if (p.type === 'relation') { const t = dbPageOf(p.db); o.relation_database_id = p.db; if (t) o.relation_database = t.title || ''; o.two_way = !!pairOf(p) }
@@ -58,6 +59,7 @@ function aiRowValue(row, p) {
     case 'checkbox': return !!v
     case 'select': case 'status': return (optOf(p, v) || {}).name
     case 'multi_select': return (Array.isArray(v) ? v : []).map((id) => (optOf(p, id) || {}).name).filter(Boolean)
+    case 'person': case 'created_by': case 'last_edited_by': return valItems(row, p)
     case 'date': return normDateVal(v) || str(v)
     case 'relation': return relRows(row, p).filter(Boolean).map((r) => ({ id: r.id, title: r.title || '' }))
     case 'files': return v.map((f) => (f.src.startsWith('asset:') ? { name: f.name } : { name: f.name, url: f.src }))
@@ -183,6 +185,11 @@ function aiValue(p, v, ctx, dry) {
       const list = Array.isArray(v) ? v.map(one) : typeof v === 'string' ? v.split(/\s*,\s*/) : null
       if (!list || list.some((x) => !x)) throw bad('a list of option names')
       return dry ? list : [...new Set(list)].map((n) => optionByName(p, n, true).id)
+    }
+    case 'person': { // 구성원 이름(없는 이름은 구성원을 더한다)
+      const list = Array.isArray(v) ? v.map(one) : typeof v === 'string' ? v.split(/\s*,\s*/) : null
+      if (!list || list.some((x) => !x)) throw bad('a list of people names')
+      return dry ? list : [...new Set(list.map((n) => personByName(n, true).id))]
     }
     case 'relation': {
       const t = dbPageOf(p.db)
@@ -475,7 +482,8 @@ function aiFilters(dbp, list, depth) {
       if (kind === 'number') { const n = typeof raw === 'number' ? raw : parseNum(raw); if (n == null) throw aiErr(`Filter on "${p.name}" needs a number.`); value = n }
       else if (kind === 'option' || kind === 'multi') {
         const n = String(raw).trim()
-        if (p.type === 'status' && STATUS_GROUPS[n] && !optionByName(p, n, false)) value = 'g:' + n // 상태 그룹으로 거르기
+        if (PERSON_TYPES.has(p.type)) { const u = personByName(n); if (!u) throw aiErr(`"${n}" is not a person in this document (${aiOptNames(p)}).`); value = u.id }
+        else if (p.type === 'status' && STATUS_GROUPS[n] && !optionByName(p, n, false)) value = 'g:' + n // 상태 그룹으로 거르기
         else { const o = optionByName(p, n, false); if (!o) throw aiErr(`"${n}" is not an option of "${p.name}" (${aiOptNames(p)}).`); value = o.id }
       } else if (kind === 'date') { const d = String(raw).trim(); value = d === 'today' ? 'today' : parseDateLoose(d); if (!value) throw aiErr(`Filter on "${p.name}" needs a date (YYYY-MM-DD or "today").`) }
       else value = String(raw)
@@ -520,10 +528,10 @@ const aiCountRows = (dbp, test) => dbRows(dbp).filter(test).length
 // ---- 도구 ----
 const AI_ROW_ITEM = { type: 'object', properties: {
   title: { type: 'string' },
-  values: { type: 'object', description: 'Property name → value. select/status: option name; multi_select: list of names; date: "YYYY-MM-DD", "YYYY-MM-DDTHH:mm" or "start/end"; checkbox: true/false; number: number; relation: list of row ids or titles; files: list of links. null clears a value.' } } }
+  values: { type: 'object', description: 'Property name → value. select/status: option name; multi_select: list of names; person: list of people names (the document\'s members); date: "YYYY-MM-DD", "YYYY-MM-DDTHH:mm" or "start/end"; checkbox: true/false; number: number; relation: list of row ids or titles; files: list of links. null clears a value.' } } }
 const AI_VIEW_ITEM = { type: 'object', properties: {
   name: { type: 'string' }, type: { type: 'string', enum: AI_VIEW_TYPES },
-  filters: { type: 'array', description: 'Each {"property", "operator", "value"} or {"group": "and"|"or", "filters": [...]}. Operators — text: contains, not_contains, is, is_not, starts, empty, not_empty; number: eq, ne, gt, lt, ge, le, empty, not_empty; select/status: is, is_not, empty, not_empty (value = option name; status also todo/doing/done); multi_select: has, has_not, empty, not_empty; date: is, before, after, on_before, on_after, empty, not_empty (value YYYY-MM-DD or "today"); checkbox: checked, unchecked.', items: { type: 'object' } },
+  filters: { type: 'array', description: 'Each {"property", "operator", "value"} or {"group": "and"|"or", "filters": [...]}. Operators — text: contains, not_contains, is, is_not, starts, empty, not_empty; number: eq, ne, gt, lt, ge, le, empty, not_empty; select/status: is, is_not, empty, not_empty (value = option name; status also todo/doing/done); multi_select: has, has_not, empty, not_empty; person / created_by / last_edited_by: has, has_not, empty, not_empty (value = person name); date: is, before, after, on_before, on_after, empty, not_empty (value YYYY-MM-DD or "today"); checkbox: checked, unchecked.', items: { type: 'object' } },
   filter_operator: { type: 'string', enum: ['and', 'or'] },
   sorts: { type: 'array', items: { type: 'object', properties: { property: { type: 'string' }, direction: { type: 'string', enum: ['asc', 'desc'] } } } },
   group_by: { type: 'string', description: 'Property to group by (a board needs select or status); an empty string removes grouping.' },

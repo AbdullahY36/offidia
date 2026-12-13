@@ -1,6 +1,7 @@
 // ---- 댓글 -------------------------------------------------------------------
 // 혼자 쓰는 메모용 댓글. 페이지의 comments 필드에 스레드로 저장한다(없으면 필드도 없다 — 예전 문서와 호환).
-//   comments: [{ id, block?, inline?, quote?, resolved?, items: [{ id, text, created, edited? }] }]
+//   comments: [{ id, block?, inline?, quote?, resolved?, items: [{ id, text, created, edited?, by? }] }]
+//   · by: 쓴 사람(구성원 id — people.js). 다른 앱에서 가져온 댓글에만 있다. 이 앱에서 쓴 댓글은 없다.
 //   · block이 없으면 페이지 토론, block만 있으면 블록 댓글.
 //   · inline이면 글 일부 댓글: 글 안의 <span data-comment="스레드 id">가 자리를 표시하고(해결되면 data-resolved가 붙는다)
 //     block은 그 표시가 있는 블록을 따라간다.
@@ -200,7 +201,7 @@ function cmItemEl(pageId, t, c, edit, first) {
       if (!th.items.length) cmRemoveThread(p, th)
     }), t.items.length === 1 ? tt('댓글과 스레드 삭제') : tt('댓글 삭제'), 'danger')) : null
   return h('div', { class: 'cm-item' },
-    h('div', { class: 'cm-meta' }, h('span', null, cmTime(c.created) + (c.edited ? ' · ' + tt('편집됨') : '')), acts),
+    h('div', { class: 'cm-meta' }, c.by ? personChip(str(c.by), 'cm-by') : null, h('span', null, cmTime(c.created) + (c.edited ? ' · ' + tt('편집됨') : '')), acts),
     h('div', { class: 'cm-text' }, c.text))
 }
 function cmThreadEl(pageId, t, edit, { quote = true } = {}) {

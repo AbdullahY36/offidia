@@ -102,6 +102,7 @@ function editCell(dbId, rowId, propId, cell) {
   const c = ctx()
   if (!c || !editableProp(c.p)) return
   if (OPTION_TYPES.has(c.p.type)) return openOptionPop(dbId, rowId, propId, cell)
+  if (c.p.type === 'person') return openPersonPop(dbId, rowId, propId, cell)
   if (c.p.type === 'date') return openDatePop(dbId, rowId, propId, cell)
   if (c.p.type === 'relation') return openRelationPop(dbId, rowId, propId, cell)
   if (c.p.type === 'files') return openFilesPop(dbId, rowId, propId, cell)
@@ -810,7 +811,7 @@ function filterValueControl(dbId, viewId, i, p, f) {
   if (NO_VALUE_OPS.has(f.op)) return null
   const setV = (val) => popCommit(() => { const v = viewOf(dbId, viewId), x = v && filterAt(v, i); if (x) x.value = val })
   const kind = opKind(p)
-  if (kind === 'option' || kind === 'multi') return popSel([['', tt('— 옵션 —')], ...(p.type === 'status' ? Object.entries(STATUS_GROUPS).map(([g, name]) => ['g:' + g, tt('그룹: {name}', { name })]) : []), ...p.options.map((o) => [o.id, o.name || ' '])], f.value, setV)
+  if (kind === 'option' || kind === 'multi') return popSel([['', PERSON_TYPES.has(p.type) ? tt('— 사람 —') : tt('— 옵션 —')], ...(p.type === 'status' ? Object.entries(STATUS_GROUPS).map(([g, name]) => ['g:' + g, tt('그룹: {name}', { name })]) : []), ...propOpts(p).map((o) => [o.id, o.name || ' '])], f.value, setV)
   if (kind === 'date') {
     if (isRelDate(f.value)) return h('span', { class: 'row' }, h('span', { class: 'pill' }, DATE_REL[f.value][0]), popBtn('×', () => setV(''), 'x'))
     const d = h('input', { type: 'date', value: datePart(f.value) })

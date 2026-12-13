@@ -1,0 +1,24 @@
+/* ---- 구성원(people.js): 얼굴 · 사람 칩(데이터베이스 칸 · 댓글 · 페이지 정보) · 글 안 사람 멘션 · 사람 고르기 ---- */
+.pf{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:600;line-height:1;color:#fff;background:var(--pfc,var(--t-gray)) center/cover no-repeat;user-select:none}
+.pf[data-c=brown]{--pfc:var(--t-brown)}
+.pf[data-c=orange]{--pfc:var(--t-orange)}
+.pf[data-c=yellow]{--pfc:var(--t-yellow)}
+.pf[data-c=green]{--pfc:var(--t-green)}
+.pf[data-c=blue]{--pfc:var(--t-blue)}
+.pf[data-c=purple]{--pfc:var(--t-purple)}
+.pf[data-c=pink]{--pfc:var(--t-pink)}
+.pf[data-c=red]{--pfc:var(--t-red)}
+.pf.img{background-color:var(--line)}
+.person{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;vertical-align:middle}
+.person .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person.missing .pn{color:var(--faint)}
+.person.sm{gap:4px}
+.person.sm .pf{width:16px;height:16px;font-size:9px}
+.pills.people{display:inline-flex;flex-wrap:wrap;gap:4px 10px;min-width:0}
+.cm-meta .person{color:var(--fg);font-weight:500}
+.cm-meta .pf{width:18px;height:18px;font-size:10px}
+.txt span.pmention{color:var(--muted);font-weight:500;border-radius:3px;white-space:nowrap}
+.txt span.pmention.missing{color:var(--faint)}
+.ppop .person-pill{display:inline-flex;align-items:center;gap:4px}
+.ppop .person-pill .pf{width:16px;height:16px;font-size:9px}
+.ppop .oi .person{flex:1}

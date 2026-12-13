@@ -147,7 +147,7 @@ function renderDbChips(dbp, view, edit) {
     if (!p) continue
     let val = ''
     if (!NO_VALUE_OPS.has(f.op)) {
-      if (OPTION_TYPES.has(p.type)) val = str(f.value).startsWith('g:') ? tt('그룹 {name}', { name: STATUS_GROUPS[f.value.slice(2)] || '' }) : (optOf(p, f.value) || {}).name || ''
+      if (OPTION_TYPES.has(p.type) || PERSON_TYPES.has(p.type)) val = str(f.value).startsWith('g:') ? tt('그룹 {name}', { name: STATUS_GROUPS[f.value.slice(2)] || '' }) : (optOf(p, f.value) || {}).name || ''
       else if (opKind(p) === 'date') val = filterDateText(f.value)
       else val = String(f.value ?? '')
     }
@@ -179,6 +179,7 @@ function renderValue(row, p) {
     case 'email': { const s = str(v); return s ? h('a', { href: 'mailto:' + s }, s) : '' }
     case 'phone': { const s = str(v); return s ? h('a', { href: 'tel:' + s.replace(/[^\d+]/g, '') }, s) : '' }
     case 'created_time': case 'last_edited_time': return h('span', { class: 'faint' }, valText(row, p))
+    case 'person': case 'created_by': case 'last_edited_by': return h('span', { class: 'pills people' }, (Array.isArray(v) ? v : []).map((id) => personChip(id)))
     default: return valText(row, p)
   }
 }

@@ -127,6 +127,7 @@ function normalizeDoc(raw) {
   }
   normalizeExtras(doc, raw, fixId) // 휴지통 · 페이지 템플릿 · 버전 기록
   normalizeEmojis(doc) // 사용자 이모지
+  normalizePeople(doc) // 구성원(가져온 작성자 · 멘션 · 사람 속성 · 댓글 작성자가 가리킨다)
   normalizeDbExtras(doc, byId) // 링크된 보기(블록의 views), 새 행 템플릿
   if (!doc.pages.length) doc.pages.push(newPage(tt('새 페이지')))
   syncEnforce(doc, syncState(doc)) // 동기화 블록: 사본에 원본 내용을 펼친다

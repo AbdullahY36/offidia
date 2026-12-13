@@ -381,6 +381,7 @@ function fxProp(cx, p) {
     case 'multi_select': return (Array.isArray(raw) ? raw : []).map((id) => (optOf(p, id) || {}).name).filter(Boolean)
     case 'date': return fxFromDateVal(raw)
     case 'created_time': case 'last_edited_time': { const v = propVal(row, p), d = v ? new Date(v) : null; return fxOkDate(d) ? fxDate(d, true) : null }
+    case 'person': case 'created_by': case 'last_edited_by': return valItems(row, p) // 사람 이름 목록
     case 'formula': return formulaRaw(row, p, cx.dbp)
     case 'rollup': { const r = rollupRaw(row, p, cx.dbp); return r.kind === 'date' ? fxFromDateVal(r.value) : r.value }
     case 'relation': return relRows(row, p).map((r) => r.title || '')

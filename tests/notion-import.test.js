@@ -5,6 +5,8 @@
 // 파일 내려받기(자산) · 실패한 파일, 데이터베이스 속성 유형 · 상태 그룹 · 관계형 짝 · 롤업 · ID · 수식 값(날짜 글자 → 날짜), 요청 머리글, 한도 초과 뒤 다시 보내기,
 // 보기(GET /views → /views/{id}: 종류 · 정렬 · 필터(상대 날짜, 또는) · 보이는 속성 · 너비 · 순서 · 그룹 · 캘린더 · 타임라인),
 // 링크된 보기(빈 "New database" 데이터 소스는 빼고 원본마다 링크된 블록 · 공유하지 않은 원본은 건너뜀), 다른 데이터베이스를 비추는 보기,
+// 구성원(GET /users · 값에 딸린 사용자 · 멘션 글자 → 문서의 구성원, 작성자 · 고친 사람 · 사람 속성 · 멘션 · 필터가 같은 구성원을 가리킨다),
+// 댓글(GET /comments: 페이지 토론과 답글 · 블록 댓글 · 첨부만 있는 댓글 · 행의 댓글, 쓴 사람),
 // 실행 취소 한 번, 시크릿 기억(문서에는 없음), 스크립트 API(only · parent), 중간 중단(문서 그대로) → 이어서 가져오기(IndexedDB에 쌓은 응답 · 파일을 다시 써서
 // 요청이 줄고 결과는 처음부터 한 것과 같다, 고르기 화면이 지난번 고른 것을 되살린다, 끝나면 지운다), 남은 시간 · 끝날 시각 글.
 const H = require('./lib/harness'), { ok, eq } = H
@@ -18,6 +20,7 @@ const T0 = '2026-01-02T03:04:05.000Z', T1E = '2026-02-03T04:05:06.000Z'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const U = (n) => `${String(n).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`
 const dl = (id) => String(id).replace(/-/g, '')
+const KIM = U(900), LEE = U(901), GUEST = U(902), H1 = U(50) // 구성원: Kim · Lee는 작업 공간 구성원(GET /users), Guest는 손님(멘션 글자 · 댓글 표시 이름으로만 이름을 안다)
 
 // ---- 가짜 노션 작업 공간 ----
 const HOME = U(1), CHILD = U(2), COLPAGE = U(3), LOOSE = U(4)
@@ -41,7 +44,7 @@ function B(type, data = {}, kids = null, extra = {}) {
 }
 const para = (text, kids, color) => B('paragraph', { rich_text: typeof text === 'string' ? [rt(text)] : text, color: color || 'default' }, kids)
 function pageObj(id, parent, title, extra = {}) {
-  const p = { object: 'page', id, parent, created_time: T0, last_edited_time: T1E, in_trash: false, icon: null, cover: null,
+  const p = { object: 'page', id, parent, created_time: T0, last_edited_time: T1E, created_by: { object: 'user', id: KIM }, last_edited_by: { object: 'user', id: LEE }, in_trash: false, icon: null, cover: null,
     properties: { title: { id: 'title', type: 'title', title: [rt(title)] } }, url: 'https://www.notion.so/' + dl(id), ...extra }
   PAGES[dl(id)] = p
   return p
@@ -50,7 +53,7 @@ const syncOrig = B('synced_block', { synced_from: null }, [para('Synced text')])
 const col1 = B('column', { width_ratio: 0.25 }, [para('Left')])
 const col2 = B('column', { width_ratio: 0.75 }, [para('Right'), B('child_page', { title: 'Column Page' }, null, { id: COLPAGE })])
 setKids(HOME, [
-  B('heading_1', { rich_text: [rt('Welcome')], color: 'blue', is_toggleable: false }),
+  B('heading_1', { rich_text: [rt('Welcome')], color: 'blue', is_toggleable: false }, null, { id: H1 }),
   para([rt('Bold', { bold: true }), rt(' and '), rt('code', { italic: true, code: true }), rt(' '), rt('site', {}, 'https://example.com/'), rt(' '),
     rt('child link', {}, '/' + dl(CHILD)), rt(' '), men({ type: 'page', page: { id: CHILD } }, 'Child'), rt(' '),
     men({ type: 'date', date: { start: '2026-03-01', end: '2026-03-05', time_zone: null } }, 'March 1, 2026 → March 5, 2026'), rt(' '), eqn('E=mc^2'), rt(' '),
@@ -86,13 +89,13 @@ setKids(HOME, [
   B('file', { caption: [], name: 'expired.bin', ...hosted('expired.bin') }),
 ], 'page_id')
 // Child에는 링크된 보기 둘: Tasks · Projects를 탭으로 보여 주는 것, 공유하지 않은 데이터 소스를 보여 주는 것
-setKids(CHILD, [B('synced_block', { synced_from: { type: 'block_id', block_id: syncOrig.id } }, [para('Synced text')]), para('Child body'),
+setKids(CHILD, [B('synced_block', { synced_from: { type: 'block_id', block_id: syncOrig.id } }, [para('Synced text')]), para([rt('Child body '), men({ type: 'user', user: { object: 'user', id: GUEST } }, '@Guest')]),
   B('child_database', { title: '' }, null, { id: DB_LINK }), B('child_database', { title: '' }, null, { id: DB_LINK2 })], 'page_id')
 // 전체 페이지 데이터베이스(is_inline: false): 부모 페이지에는 링크만 남는다
 setKids(COLPAGE, [para('In column'), B('child_database', { title: 'Notes' }, null, { id: DB_NOTES })], 'page_id')
 setKids(LOOSE, [para('Loose body')], 'page_id')
 pageObj(HOME, { type: 'workspace', workspace: true }, 'Home', { icon: { type: 'emoji', emoji: '🏠' }, cover: { type: 'external', external: { url: 'https://example.com/home-cover.jpg' } } })
-pageObj(CHILD, { type: 'page_id', page_id: HOME }, 'Child', { icon: hosted('icon.png'), cover: { type: 'external', external: { url: 'https://example.com/cover.jpg' } } })
+pageObj(CHILD, { type: 'page_id', page_id: HOME }, 'Child', { icon: hosted('icon.png'), cover: { type: 'external', external: { url: 'https://example.com/cover.jpg' } }, last_edited_by: { object: 'user', id: GUEST } })
 // 노션 기본 아이콘: 지금 모양({type:'icon'}), 예전 모양(notion.so/icons 주소), 비슷한 것이 없는 이름
 pageObj(COLPAGE, { type: 'block_id', block_id: col2.id }, 'Column Page', { icon: { type: 'icon', icon: { name: 'graduate', color: 'lightgray' } } })
 pageObj(LOOSE, { type: 'workspace', workspace: true }, 'Loose', { icon: { type: 'external', external: { url: 'https://www.notion.so/icons/document_blue.svg?mode=light' } } })
@@ -118,6 +121,7 @@ const DSPROPS_TASKS = {
   Kind: { id: 'kd', name: 'Kind', type: 'select', select: { options: [{ id: 'k1', name: 'Bug', color: 'red' }] } },
   Btn: { id: 'bt', name: 'Btn', type: 'button', button: {} },
   When: { id: 'wh', name: 'When', type: 'formula', formula: { expression: 'prop("Project").map(current.prop("Due"))' } },
+  Author: { id: 'au', name: 'Author', type: 'created_by', created_by: {} },
 }
 const DSPROPS_PROJ = {
   Name: { id: 'title', name: 'Name', type: 'title', title: {} },
@@ -186,7 +190,7 @@ V(DB_TASKS, DS_TASKS, 'All', 'table', { properties: [{ property_id: 'st%3A', pro
   { property_id: 'tg', property_name: 'Tags', visible: false }, { property_id: 'du', property_name: 'Due', visible: true }], wrap_cells: true },
   { sorts: [{ property: 'Due', direction: 'descending' }], filter: { or: [{ property: 'Due', date: { after: 'one_week_ago' } }, { property: 'dn', checkbox: { equals: false } }] } })
 V(DB_TASKS, DS_TASKS, 'Board', 'board', { group_by: { type: 'status', property_id: 'st%3A', group_by: 'group', sort: { type: 'manual' }, hide_empty_groups: false }, properties: [{ property_id: 'tg', visible: true }] },
-  { filter: { and: [{ property: 'Kind', select: { equals: 'Bug' } }, { property: 'Est', number: { greater_than: 10 } }, { property: 'Owner', people: { contains: U(900) } }] } })
+  { filter: { and: [{ property: 'Kind', select: { equals: 'Bug' } }, { property: 'Est', number: { greater_than: 10 } }, { property: 'Owner', people: { contains: U(900) } }, { property: 'Owner', people: { contains: 'me' } }] } })
 V(DB_TASKS, DS_TASKS, 'Cal', 'calendar', { date_property_id: 'du', view_range: 'month' }, { filter: { property: 'Due', date: { past_month: {} } } })
 V(DB_TASKS, DS_TASKS, 'By project', 'table', { group_by: { type: 'relation', property_id: 'pr', sort: { type: 'ascending' }, hide_empty_groups: true } })
 V(DB_TASKS, DS_TASKS, 'Places', 'map', {})
@@ -199,6 +203,18 @@ V(DB_LINK2, DS_HIDDEN, 'Secret', 'table', {})
 V(DB_NOTES, DS_NOTES, 'All notes', 'table', {})
 const SEARCH = [PAGES[dl(HOME)], PAGES[dl(CHILD)], DSS[dl(DS_TASKS)], PAGES[dl(COLPAGE)], PAGES[dl(LOOSE)], ...ROWS_TASKS, DSS[dl(DS_PROJ)], ...ROWS_PROJ, DSS[dl(DS_GHOST)]]
 const ME = { object: 'user', id: U(800), type: 'bot', name: 'offidia import', bot: { owner: { type: 'workspace', workspace: true }, workspace_name: 'Test WS' } }
+const USERS = [ // 손님(GUEST)은 목록에 없다
+  { object: 'user', id: KIM, type: 'person', name: 'Kim', avatar_url: 'https://example.com/kim.png', person: { email: 'kim@example.com' } },
+  { object: 'user', id: LEE, type: 'person', name: 'Lee', avatar_url: null, person: { email: 'lee@example.com' } }, ME]
+// 댓글(GET /comments?block_id): 페이지 토론(답글 하나), 제목 블록의 토론(손님 · 첨부만 있는 답글), 행의 댓글. 블록 id로 물어야 블록 댓글이 온다
+const cmt = (n, parent, disc, by, text, at, extra = {}) => ({ object: 'comment', id: U(3000 + n), parent, discussion_id: U(3100 + disc), created_time: at, last_edited_time: at,
+  created_by: { object: 'user', id: by }, rich_text: text ? [rt(text)] : [], attachments: [], display_name: { type: 'user', resolved_name: '' }, ...extra })
+const COMMENTS = {
+  [dl(HOME)]: [cmt(2, { type: 'page_id', page_id: HOME }, 0, LEE, 'Thanks!', '2026-01-04T00:00:00.000Z'), cmt(1, { type: 'page_id', page_id: HOME }, 0, KIM, 'Looks good', '2026-01-03T00:00:00.000Z')],
+  [dl(H1)]: [cmt(3, { type: 'block_id', block_id: H1 }, 1, GUEST, 'Rename this?', '2026-01-05T00:00:00.000Z', { display_name: { type: 'user', resolved_name: 'Guest' } }),
+    cmt(4, { type: 'block_id', block_id: H1 }, 1, KIM, '', '2026-01-06T00:00:00.000Z', { attachments: [{ category: 'image', file: { url: S3 + 'shot.png', expiry_time: '2026-12-12T08:00:00.000Z' } }] })],
+  [dl(RT1)]: [cmt(5, { type: 'page_id', page_id: RT1 }, 2, LEE, 'Row note', '2026-01-07T00:00:00.000Z')],
+}
 
 function fakeNotion() {
   const N = { log: [], once429: new Set(), delay: new Map() }
@@ -217,6 +233,8 @@ function fakeNotion() {
     const body = (() => { try { return JSON.parse(req.postData() || '{}') } catch { return {} } })()
     let m
     if (key === 'GET /v1/users/me') return json(route, 200, ME)
+    if (key === 'GET /v1/users') return json(route, 200, list(USERS, url.searchParams.get('start_cursor'), 2))
+    if (key === 'GET /v1/comments') return json(route, 200, list(COMMENTS[dl(url.searchParams.get('block_id') || '')] || [], url.searchParams.get('start_cursor'), 1))
     if (key === 'POST /v1/search') return json(route, 200, list(SEARCH, body.start_cursor, Math.min(4, body.page_size || 100)))
     if (method === 'GET' && (m = path.match(/^\/v1\/blocks\/([\w-]+)\/children$/))) {
       const id = dl(m[1])
@@ -284,7 +302,8 @@ function fakeNotion() {
   await btn('가져오기').click()
   await modalTitle('노션 가져오기 완료')
   const summary = await page.textContent('.modal')
-  ok(/페이지 4개/.test(summary) && /데이터베이스 3개\(행 5개\)/.test(summary) && /파일 4개/.test(summary), 'summary: counts pages · databases · rows · files', summary)
+  ok(/페이지 4개/.test(summary) && /데이터베이스 3개\(행 5개\)/.test(summary) && /파일 4개/.test(summary) && /구성원 3명/.test(summary) && /댓글 5개/.test(summary), 'summary: counts pages · databases · rows · files · members · comments', summary)
+  ok(/댓글 첨부 파일 1개/.test(summary) && !/사용자 정보 읽기 권한/.test(summary), 'summary: comment attachment not imported · no missing-capability note', summary)
   ok(/form/.test(summary) && /expired\.bin/.test(summary) && /Btn/.test(summary), 'summary: lists skipped block · failed file · button property', summary)
   ok(/노션 기본 아이콘 2개/.test(summary) && /qqzx-blorp/.test(summary), 'summary: counts native icons and lists the one with no match', summary)
   ok(/Places.*map 보기는 표 보기로/.test(summary) && /Board.*옮기지 못한 조건이 있습니다\(필터\)/.test(summary), 'summary: view type fallback · dropped filter condition', summary)
@@ -362,8 +381,8 @@ function fakeNotion() {
   // ---- 데이터베이스 ----
   const props = Object.fromEntries(tasks.db.props.map((p) => [p.name, p]))
   const pprops = Object.fromEntries(projects.db.props.map((p) => [p.name, p]))
-  eq('db: property types', ['Name', 'Status', 'Tags', 'Due', 'Done', 'Est', 'Link', 'Owner', 'Attach', 'Score', 'Project', 'Proj count', 'ID', 'Note', 'Created', 'Kind'].map((n) => props[n] && props[n].type),
-    ['title', 'status', 'multi_select', 'date', 'checkbox', 'number', 'url', 'multi_select', 'files', 'number', 'relation', 'rollup', 'unique_id', 'text', 'created_time', 'select'])
+  eq('db: property types', ['Name', 'Status', 'Tags', 'Due', 'Done', 'Est', 'Link', 'Owner', 'Attach', 'Score', 'Project', 'Proj count', 'ID', 'Note', 'Created', 'Kind', 'Author'].map((n) => props[n] && props[n].type),
+    ['title', 'status', 'multi_select', 'date', 'checkbox', 'number', 'url', 'person', 'files', 'number', 'relation', 'rollup', 'unique_id', 'text', 'created_time', 'select', 'created_by'])
   ok(!props.Btn, 'db: button property left out')
   eq('db: status groups and colors', props.Status.options.map((o) => [o.name, o.group, o.color]), [['Not started', 'todo', 'default'], ['In progress', 'doing', 'blue'], ['Done', 'done', 'green']])
   eq('db: number format · ID prefix and next', [props.Est.format, props.ID.prefix, props.ID.next], ['comma', 'T', 4])
@@ -374,16 +393,17 @@ function fakeNotion() {
   const rows = d.pages.filter((p) => p.parent === tasks.id), [r1, r2, r3] = rows
   eq('rows: order and titles', rows.map((r) => r.title), ['Write spec', 'Ship', ''])
   const opt = (p, name) => (p.options.find((o) => o.name === name) || {}).id
+  const ppl = d.people || [], who = (n) => ppl.find((x) => x.name === n) || {}
   const v1 = r1.props
   eq('row values: status · tags · date · checkbox · number · url · people · formula · ID · text · select',
     [v1[props.Status.id], v1[props.Tags.id], v1[props.Due.id], v1[props.Done.id], v1[props.Est.id], v1[props.Link.id], v1[props.Owner.id], v1[props.Score.id], v1[props.ID.id], v1[props.Note.id], v1[props.Kind.id]],
-    [opt(props.Status, 'In progress'), [opt(props.Tags, 'red'), opt(props.Tags, 'ux')], '2026-04-01', undefined, 1200, 'https://example.com/spec', [opt(props.Owner, 'Kim')], 2400, 1, 'note 1', opt(props.Kind, 'Bug')])
+    [opt(props.Status, 'In progress'), [opt(props.Tags, 'red'), opt(props.Tags, 'ux')], '2026-04-01', undefined, 1200, 'https://example.com/spec', [who('Kim').id], 2400, 1, 'note 1', opt(props.Kind, 'Bug')])
   ok(Array.isArray(v1[props.Attach.id]) && v1[props.Attach.id][0].name === 'a.txt' && /^asset:file-/.test(v1[props.Attach.id][0].src), 'row values: hosted file property → asset', v1[props.Attach.id])
   eq('row values: relation → row ids', v1[props.Project.id], [one('Alpha').id])
   const localDue = await page.evaluate(() => { const x = new Date('2026-04-02T09:30:00.000+09:00'), p = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}T${p(x.getHours())}:${p(x.getMinutes())}` })
   eq('row values: time with offset → local time · checked · empty formula left out', [r2.props[props.Due.id], r2.props[props.Done.id], props.Score.id in r2.props], [localDue, true, false])
   eq('row values: relation over 25 (has_more) is read in full', r2.props[props.Project.id], [one('Alpha').id, one('Beta').id])
-  eq('row values: untitled row · person without a name', [r3.title, props.Owner.id in r3.props, r3.props[props.ID.id]], ['', false, 3])
+  eq('row values: untitled row · person known only by id (name from GET /users)', [r3.title, r3.props[props.Owner.id], r3.props[props.ID.id]], ['', [who('Lee').id], 3])
   eq('row: icon · body · created', [r1.icon, r1.blocks.map((b) => b.html), r1.created], ['📝', ['Row body'], T0])
   const alpha = one('Alpha')
   eq('row values (other DB): relation back · text for the unshared relation · rollup value', [alpha.props[pprops.Tasks.id], alpha.props[pprops.Hidden.id], alpha.props[pprops.Total.id]], [[r1.id, r2.id], 'Loose', 5])
@@ -399,13 +419,27 @@ function fakeNotion() {
   eq('view: hidden · widths · column order', [all.hidden, all.widths, all.order], [[props.Tags.id], { [props.Status.id]: 120, title: 300 }, [props.Status.id, 'title', props.Tags.id, props.Due.id]])
   const bd = vb('Board')
   eq('view: board grouped by status group', [bd.group, bd.groupCfg], [props.Status.id, { by: 'group' }])
-  eq('view: board filter keeps what it can ("and" drops the person condition)', bd.filters, [{ prop: props.Kind.id, op: 'is', value: opt(props.Kind, 'Bug') }, { prop: props.Est.id, op: 'gt', value: 10 }])
+  eq('view: board filter keeps what it can (the person condition → member, "me" is dropped)', bd.filters, [{ prop: props.Kind.id, op: 'is', value: opt(props.Kind, 'Bug') }, { prop: props.Est.id, op: 'gt', value: 10 }, { prop: props.Owner.id, op: 'has', value: who('Kim').id }])
   ok(bd.hidden.includes(props.Status.id) && !bd.hidden.includes(props.Tags.id), 'view: cards show only the properties turned on', bd.hidden)
   eq('view: calendar date · past month → two relative conditions', [vb('Cal').date, vb('Cal').filters], [props.Due.id, [{ prop: props.Due.id, op: 'on_after', value: 'one_month_ago' }, { prop: props.Due.id, op: 'on_before', value: 'today' }]])
   eq('view: grouped by relation, ascending, empty groups hidden', [vb('By project').group, vb('By project').groupCfg], [props.Project.id, { sort: 'asc', hideEmpty: true }])
   const pl = vb('Plan')
   eq('view: timeline date · zoom · table columns', [pl.date, pl.timeline.unit, pl.timeline.cols], [props.Due.id, 'week', [props.Status.id]])
   eq('views: other database keeps only its own views', projects.db.views.map((v) => v.name), ['Projects'])
+
+  // ---- 구성원 · 작성자 · 멘션 · 댓글 ----
+  eq('people: only the members the import points at, linked by Notion id (guest named by the mention)', ppl.map((x) => [x.name, x.notion, x.email || '']).sort(),
+    [['Guest', dl(GUEST), ''], ['Kim', dl(KIM), 'kim@example.com'], ['Lee', dl(LEE), 'lee@example.com']])
+  ok(/^(asset:img-|https:\/\/example\.com\/kim\.png$)/.test(who('Kim').avatar || '') && !who('Lee').avatar, 'people: avatar (downloaded, else its address) · none when Notion has none', ppl)
+  eq('author: page created by · last edited by (stamped with the edit time) → members', [home.by, home.editor, child.editor.id, r1.by], [who('Kim').id, { id: who('Lee').id, at: T1E }, who('Guest').id, who('Kim').id])
+  ok(rich.html.includes(`<span data-person="${who('Kim').id}">@Kim</span>`), 'mention: user mention → person mention of the member', rich.html)
+  ok(child.blocks.some((b) => String(b.html || '').includes(`<span data-person="${who('Guest').id}">@Guest</span>`)), 'mention: guest (not in GET /users) is named by the mention text')
+  const thr = (p) => (p.comments || []).map((t) => [t.block || '', t.items.map((c) => [c.text, c.by, c.created])])
+  eq('comments: page discussion with its reply in time order · heading block discussion (guest, attachment only)', thr(home),
+    [['', [['Looks good', who('Kim').id, '2026-01-03T00:00:00.000Z'], ['Thanks!', who('Lee').id, '2026-01-04T00:00:00.000Z']]],
+      [h1.id, [['Rename this?', who('Guest').id, '2026-01-05T00:00:00.000Z'], ['(첨부 파일)', who('Kim').id, '2026-01-06T00:00:00.000Z']]]])
+  eq('comments: on a database row', thr(r1), [['', [['Row note', who('Lee').id, '2026-01-07T00:00:00.000Z']]]])
+  ok(N.log.some((x) => x.key === 'GET /v1/comments') && !thr(child).length, 'comments: asked per page and block · none where Notion has none')
 
   // ---- 링크된 보기 ----
   ok(!d.pages.some((p) => p.title === 'New database'), 'linked view: the empty "New database" source is not imported', d.pages.map((p) => p.title))
@@ -419,10 +453,15 @@ function fakeNotion() {
   ok(await page.evaluate(() => location.hash), 'opens the first imported page')
   await page.waitForSelector('.blk')
   ok(await page.evaluate(() => document.querySelectorAll('.blocks .blk').length > 20), 'render: Home page draws its blocks')
+  eq('render: person mention · page discussion authors · last edited by in the page meta', await page.evaluate(() => [
+    [...document.querySelectorAll('.blocks .txt span.pmention')].map((s) => s.textContent),
+    [...document.querySelectorAll('.cm-page .cm-meta .person .pn')].map((s) => s.textContent),
+    (document.querySelector('.page-meta .person .pn') || {}).textContent]), [['@Kim'], ['Kim', 'Lee'], 'Lee'])
   await page.evaluate((id) => { location.hash = '#p/' + id }, tasks.id)
   await page.waitForTimeout(300)
   ok(await page.evaluate(() => document.querySelectorAll('.db-table .db-tr[data-row]').length === 2), 'render: the first view filters its rows (due after a week ago or not done)', await page.evaluate(() => document.querySelectorAll('.db-table .db-tr[data-row]').length))
   ok(/1주 전/.test(await page.evaluate(() => document.querySelector('.db').textContent)), 'render: the relative date shows in the filter bar')
+  ok(await page.evaluate(() => [...document.querySelectorAll('.db-table .db-tr[data-row] .person .pn')].some((s) => s.textContent === 'Kim')), 'render: person cells show the member chip')
   await page.evaluate((id) => { location.hash = '#p/' + id }, child.id)
   await page.waitForTimeout(300)
   const lkState = () => page.evaluate(() => [...document.querySelectorAll('.blocks .db[data-lk]')].map((el) => [el.dataset.db, (el.querySelector('.db-linked-title') || {}).textContent,

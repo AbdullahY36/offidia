@@ -315,7 +315,10 @@ function importMergeDoc(doc, parent) {
   // 동기화 묶음 id가 지금 문서의 묶음과 겹치면 새 id로(겹친 채 두면 두 묶음이 하나로 합쳐져 한쪽 내용이 사라진다)
   const syncUsed = new Set(S.doc.pages.flatMap((p) => p.blocks.filter((b) => b.type === 'synced').map((b) => b.sync))), smap = new Map()
   const asset = (v) => (str(v).startsWith('asset:') && akey.has(v.slice(6)) ? 'asset:' + akey.get(v.slice(6)) : v)
+  // 구성원: 같은 사람(노션 id · 같은 id와 이름)은 이 문서의 구성원으로 잇고, 나머지는 더한다(id가 겹치면 새 id)
+  const umap = mergePeople(peopleOf(doc).map((x) => (x.avatar ? { ...x, avatar: asset(x.avatar) } : x)))
   const fix = (html) => {
+    html = remapPersonHtml(html, umap)
     if ((!map.size && !bmap.size) || !str(html).includes('data-page')) return html
     const d = INERT.createElement('div')
     d.innerHTML = html
@@ -371,6 +374,8 @@ function importMergeDoc(doc, parent) {
     if (isObj(q.db) && Array.isArray(q.db.views) && map.size) q.db = { ...q.db, views: q.db.views.map(subOpenFix) } // 하위 항목의 펼침 상태(subitems·deps 설정은 속성 id라 그대로 맞는다)
     if (isObj(p.props)) q.props = rowProps(p)
     if (Array.isArray(p.comments)) q.comments = p.comments.map((t) => (t.block && bmap.has(t.block) ? { ...t, block: bmap.get(t.block) } : t))
+    const owner = dbOf.get(p.parent)
+    remapPersonRefs(q, umap, owner ? owner.db.props.filter((x) => x.type === 'person').map((x) => x.id) : null)
     q.blocks = p.blocks.map(block)
     return q
   })

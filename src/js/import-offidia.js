@@ -122,6 +122,7 @@ function offidiaSubset(doc, ids, opt, R) {
   for (const k of ['trash', 'trashDays', 'history', 'templates', 'emojis']) delete raw[k]
   if (tpls.length) raw.templates = tpls.map((t) => { const own = new Set(t.pages.map((p) => p.id)); return { ...t, pages: t.pages.map((p) => prune(p, (id) => own.has(id))) } })
   if (opt.emojis && doc.emojis) raw.emojis = doc.emojis
+  if (doc.people) raw.people = peopleUsed(peopleOf(doc), [raw.pages, raw.templates || []]) // 고른 페이지 · 템플릿이 가리키는 구성원만
   const sub = normalizeDoc(raw)
   const used = usedAssets({ ...sub, icon: '' })
   sub.assets = Object.fromEntries(Object.entries(sub.assets).filter(([k]) => used.has(k)))

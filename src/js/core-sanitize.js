@@ -42,6 +42,7 @@ function cleanTree(node) {
     cleanTree(child)
     const tag = RENAME[child.tagName] || child.tagName
     if (tag === 'TIME') { const t = cleanDateChip(child); if (t) child.replaceWith(t); else child.replaceWith(...child.childNodes); continue } // 날짜 멘션
+    if (tag === 'SPAN' && child.hasAttribute('data-person')) { const t = cleanPersonChip(child); if (t) { child.replaceWith(t); continue } } // 사람 멘션
     const href = tag === 'A' ? safeHref(child.getAttribute('href')) : null
     const color = tag === 'SPAN' ? validColor(child.getAttribute('data-color')) : null
     const page = href && href.startsWith('#p/') && child.getAttribute('data-page') === href.slice(3) ? href.slice(3) : null

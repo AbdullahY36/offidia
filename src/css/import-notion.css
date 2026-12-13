@@ -23,3 +23,4 @@ button.oi-tw:hover{background:var(--line)}
 .oi-tw svg{width:14px;height:14px}
 .oi-same{color:var(--warn)}
 /* 가져오는 중 미리 보기(읽기 전용): 왼쪽 나무 · 오른쪽 본문 */
+.ni-sub{display:block;font-size:12px;color:var(--faint);margin-top:1px}

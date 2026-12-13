@@ -3,6 +3,8 @@ function propVal(row, p) {
   if (p.type === 'title') return row.title || ''
   if (p.type === 'created_time') return row.created || ''
   if (p.type === 'last_edited_time') return row.updated || row.created || ''
+  if (p.type === 'created_by') { const id = pageCreator(row); return id ? [id] : [] }
+  if (p.type === 'last_edited_by') { const id = pageEditor(row); return id ? [id] : [] }
   if (p.type === 'formula') return fxOut(formulaRaw(row, p))
   if (p.type === 'rollup') { const r = rollupRaw(row, p); return r.kind === 'list' ? r.value.join(', ') : r.value }
   if (p.type === 'relation') return relIds(row, p)
@@ -91,6 +93,7 @@ function valText(row, p) {
     case 'checkbox': return v ? '✓' : ''
     case 'date': return v ? fmtDateRange(v) : ''
     case 'created_time': case 'last_edited_time': return v ? new Date(v).toLocaleString(UI_LOCALE) : ''
+    case 'person': case 'created_by': case 'last_edited_by': return (Array.isArray(v) ? v : []).map(personName).join(', ')
     case 'relation': return relRows(row, p).map((r) => r.title || tt('제목 없음')).join(', ')
     case 'files': return v.map((f) => f.name).join(', ')
     case 'unique_id': return v == null || v === '' ? '' : (str(p.prefix) ? p.prefix + '-' : '') + v
@@ -122,6 +125,7 @@ function valItems(row, p) {
   const v = propVal(row, p)
   switch (p.type) {
     case 'multi_select': return (Array.isArray(v) ? v : []).map((id) => (optOf(p, id) || {}).name).filter(Boolean)
+    case 'person': case 'created_by': case 'last_edited_by': return (Array.isArray(v) ? v : []).map(personName)
     case 'relation': return relRows(row, p).map((r) => r.title || tt('제목 없음'))
     case 'files': return v.map((f) => f.name)
     case 'rollup': { const r = rollupRaw(row, p); if (r.kind === 'list') return r.value.slice(); break }
@@ -133,7 +137,7 @@ function valItems(row, p) {
 function convertProp(dbp, p, type) {
   if (p.type === type || type === 'title' || p.type === 'title') return
   const rows = dbRows(dbp)
-  const texts = rows.map((r) => (p.type === 'multi_select' ? (propVal(r, p) || []).map((id) => (optOf(p, id) || {}).name).filter(Boolean) : [valText(r, p)]))
+  const texts = rows.map((r) => (p.type === 'multi_select' || PERSON_TYPES.has(p.type) ? valItems(r, p) : [valText(r, p)]))
   const wasOpt = OPTION_TYPES.has(p.type), oldOptions = p.options || []
   const links = p.type === 'url' ? rows.map((r) => str(propVal(r, p))) : p.type === 'files' ? rows.map((r) => propVal(r, p).filter((f) => !f.src.startsWith('asset:')).map((f) => f.src)) : null
   if (p.type === 'relation') unpairRelation(dbp, p, false)
@@ -179,7 +183,8 @@ function fromText(p, raw) {
     case 'date': return parseDateRangeLoose(raw) || null
     case 'select': case 'status': return optionByName(p, raw, true).id
     case 'multi_select': return raw.split(/\s*,\s*/).filter(Boolean).map((n) => optionByName(p, n, true).id)
-    case 'created_time': case 'last_edited_time': case 'formula': case 'rollup': case 'button': case 'unique_id': return null
+    case 'person': return [...new Set(raw.split(/\s*,\s*/).map((n) => (personByName(n, true) || {}).id).filter(Boolean))] // 이름 → 구성원(없으면 더한다)
+    case 'created_time': case 'last_edited_time': case 'created_by': case 'last_edited_by': case 'formula': case 'rollup': case 'button': case 'unique_id': return null
     case 'relation': { // 대상 DB에서 같은 제목의 행을 찾아 잇는다(없는 제목은 버린다)
       const t = dbPageOf(p.db), rows = t ? dbRows(t) : []
       const untitled = (n) => n === tt('제목 없음') || n === '제목 없음' // 제목 없는 행은 어느 언어로 적힌 "제목 없음"으로도 찾는다 // i18n-ignore

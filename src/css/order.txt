@@ -46,6 +46,7 @@ db-prop-types.css
 db-filter-group-calc.css
 code-syntax.css
 mentions.css
+people.css
 backlinks.css
 comments.css
 icons.css

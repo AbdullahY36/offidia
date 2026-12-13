@@ -422,6 +422,9 @@ function pageStatsEl(p) {
   const up = when(p.updated || p.created), cr = when(p.created)
   if (up) line(h('span', { class: 't' }, tt('마지막 수정 {time}', { time: up })))
   if (cr) line(h('span', { class: 't' }, tt('만든 날 {time}', { time: cr })))
+  const by = pageCreator(p), ed = pageEditor(p) // 가져온 페이지의 작성자 · 마지막으로 고친 사람
+  if (by) line(h('span', { class: 't' }, tt('만든 사람') + ' '), personChip(by, 'sm'))
+  if (ed) line(h('span', { class: 't' }, tt('마지막으로 고친 사람') + ' '), personChip(ed, 'sm'))
   return box
 }
 

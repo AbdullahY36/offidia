@@ -27,7 +27,7 @@ const filterDateText = (v) => (isRelDate(v) ? DATE_REL[v][0] : fmtDate(v))
 /** 필터 연산의 종류. 속성(권장 — 수식·롤업의 결과 유형을 푼다)이나 유형 이름을 받는다. */
 function opKind(type) {
   if (isObj(type)) type = effType(type)
-  return { number: 'number', select: 'option', status: 'option', multi_select: 'multi', date: 'date', created_time: 'date', last_edited_time: 'date', checkbox: 'checkbox' }[type] || 'text'
+  return { number: 'number', select: 'option', status: 'option', multi_select: 'multi', person: 'multi', created_by: 'multi', last_edited_by: 'multi', date: 'date', created_time: 'date', last_edited_time: 'date', checkbox: 'checkbox' }[type] || 'text'
 }
 const opLabel = (type, op) => (FILTER_OPS[opKind(type)].find(([k]) => k === op) || [op, op])[1]
 function matchFilter(row, p, f) {
@@ -157,7 +157,7 @@ function filterNodeText(dbp, n) {
   if (!p || !filterActive(n)) return ''
   let val = ''
   if (!NO_VALUE_OPS.has(n.op)) {
-    if (OPTION_TYPES.has(p.type)) val = (optOf(p, n.value) || {}).name || ''
+    if (OPTION_TYPES.has(p.type) || PERSON_TYPES.has(p.type)) val = (optOf(p, n.value) || {}).name || ''
     else if (opKind(p) === 'date') val = filterDateText(n.value)
     else val = String(n.value ?? '')
   }

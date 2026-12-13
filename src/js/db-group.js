@@ -87,7 +87,7 @@ function groupInfo(p, cfg, key) {
   if (p.type === 'relation') { const r = pageById(key), label = r ? r.title || tt('제목 없음') : key; return { key, label, ord: label, named: true } }
   if (byStatusGroup(p, cfg)) { const g = key.slice(2), name = STATUS_GROUPS[g] || g; return { key, label: name, opt: { id: key, name, color: { todo: 'default', doing: 'blue', done: 'green' }[g] || 'default', group: g }, ord: Object.keys(STATUS_GROUPS).indexOf(g), named: true } }
   switch (opKind(p)) {
-    case 'option': case 'multi': { const o = optOf(p, key); return { key, label: o ? o.name : key, opt: o, ord: (p.options || []).indexOf(o), named: true } }
+    case 'option': case 'multi': { const o = optOf(p, key); return { key, label: o ? o.name : PERSON_TYPES.has(p.type) ? personName(key) : key, opt: o, ord: propOpts(p).findIndex((x) => x.id === key), named: true } }
     case 'checkbox': return { key, label: key === '1' ? tt('체크됨') : tt('체크 안 됨'), ord: key === '1' ? 0 : 1 }
     case 'date': return { key, label: dateGroupLabel(key, dateUnit(cfg)), ord: GROUP_REL[key] ? dayShift(GROUP_REL[key][1]) : key }
     case 'number': { const a = Number(key), st = numStep(cfg); return { key, label: st ? `${fmtNumber(a, p.format)} ~ ${fmtNumber(+(a + st).toPrecision(12), p.format)}` : fmtNumber(a, p.format), ord: a } }

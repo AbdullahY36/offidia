@@ -58,7 +58,7 @@ function renderPageBody() {
   title.textContent = p.title
   if (edit) title.contentEditable = 'plaintext-only'
   head.append(title)
-  if (p.updated && !p.db) head.append(h('div', { class: 'page-meta', dataset: { mo: 'meta' } }, tt('마지막 수정 {time}', { time: new Date(p.updated).toLocaleString(UI_LOCALE) })))
+  if (p.updated && !p.db) { const ed = pageEditor(p); head.append(h('div', { class: 'page-meta', dataset: { mo: 'meta' } }, tt('마지막 수정 {time}', { time: new Date(p.updated).toLocaleString(UI_LOCALE) }), ed ? [' · ', personChip(ed, 'sm')] : null)) }
   const backlinks = renderBacklinks(p)
   if (backlinks) head.append(backlinks)
   const discussion = cmRenderPageDiscussion(p, edit)
@@ -179,6 +179,7 @@ function renderBlock(b, num, edit, vis) {
     if (html && html.includes('data-page')) decorateMentions(t, edit)
     if (html && html.includes('data-tex')) decorateMath(t, edit)
     if (html && html.includes('data-date')) decorateDates(t, edit)
+    if (html && html.includes('data-person')) decoratePeople(t, edit)
     return t
   }
   switch (b.type) {

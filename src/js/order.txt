@@ -15,6 +15,7 @@ core-sanitize.js
 core-model.js
 block-registry.js
 core-state.js
+people.js
 core-caret.js
 view-shell.js
 view-sidebar.js
