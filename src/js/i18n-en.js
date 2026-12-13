@@ -2328,6 +2328,7 @@ I18N.en = {
   '이 파일은 {target}에 이어져 있습니다. 연결하면 화면이 클라우드의 최신 내용으로 바뀌고, 편집 내용이 실시간으로 저장됩니다.': 'This file is linked to {target}. Connecting replaces what you see with the latest cloud content, and your edits are saved in real time.',
   '다음부터 묻지 않고 연결': 'Connect without asking next time',
   '클라우드에 연결하지 않고 이 파일의 내용을 보여 줍니다. ✏️ 편집을 누르면 연결할지 고를 수 있습니다.': "Showing this file's own content without connecting to the cloud. Press ✏️ Edit to choose whether to connect.",
+  '연결 끊고 편집': 'Disconnect and edit',
   '최신 내용 내려받기 · {size}': 'Downloading latest content · {size}',
   '최신 내용 내려받기': 'Downloading latest content',
   '파일 정보 확인': 'Checking file info',

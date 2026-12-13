@@ -206,7 +206,12 @@ async function cloudResumeRun(job) {
   const fail = (msg, login = false) => { if (!sig.aborted) cloudFailBar(link, msg, login); return false }
   const quiet = (r) => { if (!sig.aborted) cloudBarHide(); return r }
   // 로그인부터 다시: 연결 대화상자로 넘긴다. 이으면 띠에서 고른 것(묻지 않기 · 편집 모드)을 마저 한다
-  const relogin = async () => { quiet(); const ok = await cloudConnectFlow(link); if (ok) cloudResumed(job); return ok }
+  const relogin = async () => {
+    quiet()
+    const ok = await cloudConnectFlow(link, sig)
+    if (ok) cloudResumed(job)
+    return quiet(ok)
+  }
   if (!cloudReady(link.p) || !cloudAuth(link.p)) {
     if (interactive) return relogin()
     return fail(tt('{service}에 다시 로그인해야 합니다', { service: P.name }), true)
@@ -249,14 +254,14 @@ function cloudResumed(job) {
   if (cloudWantEdit) { cloudWantEdit = false; if (S.mode !== 'edit') setMode('edit') }
 }
 /** 띠의 [중단]: 잇던 것을 멈추고 지금 화면(이 파일의 내용)에 머문다 */
-function cloudStop() {
+function cloudStop(announce = true) {
   const job = cloudResuming
   if (!job) return
   job.ctl.abort(); job.stop()
   cloudDeclined = true; cloudWantEdit = false
   cloudBarHide()
-  if (job.auto) { cloudSetAuto(false); toast(tt('클라우드 연결을 중단했습니다. 다음에 열 때는 연결할지 먼저 묻습니다.'), 5000) }
-  else toast(tt('클라우드 연결을 중단했습니다'), 3500)
+  if (job.auto) cloudSetAuto(false)
+  if (announce) toast(job.auto ? tt('클라우드 연결을 중단했습니다. 다음에 열 때는 연결할지 먼저 묻습니다.') : tt('클라우드 연결을 중단했습니다'), job.auto ? 5000 : 3500)
 }
 /** 임시본 복구 띠가 떠 있다(아직 고르지 않았다) */
 const cloudDraftPending = () => bannerKind() === 'draft'

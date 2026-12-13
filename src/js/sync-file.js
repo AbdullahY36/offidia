@@ -108,6 +108,7 @@ async function writeNow() {
   try {
     // 저장할 데이터: 작은 문서는 HTML 글 하나, 큰 문서는 Blob(문서 블록 + 자산 블록들 — 문자열 하나로 합치지 않는다)
     const o = docOut(F.shell, S.doc), data = await docOutData(o)
+    if (F.handle !== handle) return
     let after
     if (handle.save) {
       // 클라우드 · 서버: 미리 확인하지 않고 "마지막으로 본 버전일 때만" 쓴다. 그 사이 바뀌었으면 ConflictError(아래 catch)

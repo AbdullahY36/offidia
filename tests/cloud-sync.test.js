@@ -489,12 +489,43 @@ function fakeGoogle() {
   await fast()
 
   // ---- 연결 끊기(상태 표시 드롭다운) ----
+  const editLink = { ...(await ls('offidia:cloud-link:' + homeId)), auto: false }
   await openConn()
   ok(/Dropbox · 내 노트\.html/.test(await page.textContent('.menu .item:has-text("클라우드 연결 끊기")')), 'menu: disconnect item names the file')
   await page.click('.menu .item:has-text("클라우드 연결 끊기")')
   await page.waitForFunction(() => !window.offidia.status().connected)
   eq('disconnect: link forgotten', await ls('offidia:cloud-link:' + homeId), null)
   ok(!!(await ls('offidia:cloud-auth:dropbox')), 'disconnect: stays logged in (only the file link is dropped)')
+  const reloadLinked = async () => {
+    await page.evaluate(([key, link]) => {
+      localStorage.setItem(key, JSON.stringify(link))
+      localStorage.removeItem(key.replace('cloud-link', 'mode'))
+    }, ['offidia:cloud-link:' + homeId, editLink])
+    await page.reload()
+    await page.waitForSelector('.banner[data-kind="cloud-ask"]')
+  }
+  // 띠의 "연결 끊고 편집": 이어 둔 클라우드 파일을 잊고 이 파일의 내용을 편집한다(창의 "연결 없이 편집"은 기억한 채 이번에만 — 위에서 확인)
+  await reloadLinked()
+  m0 = metaCalls()
+  await page.click('.banner[data-kind="cloud-ask"] .cl-bar-local')
+  await page.waitForSelector('body.editing')
+  eq('edit locally: forgets the link without requesting the cloud file', [await ls('offidia:cloud-link:' + homeId), metaCalls()], [null, m0])
+  ok(!(await docStr()).includes('MARK-DRAFT'), 'edit locally: keeps the contents of the open HTML')
+
+  await reloadLinked()
+  D.delay = 500
+  await page.click('.mode-btn')
+  await page.click('.modal .acts .primary')
+  await page.waitForFunction(() => document.querySelector('.cl-bar-step')?.textContent.includes('최신 내용 내려받기'))
+  await page.click('.banner .cl-bar-local')
+  await page.waitForSelector('body.editing')
+  await page.waitForTimeout(700)
+  eq('edit locally during download: no connection or remembered link', [(await status()).connected, await ls('offidia:cloud-link:' + homeId)], [false, null])
+  ok(!(await docStr()).includes('MARK-DRAFT'), 'edit locally during download: late cloud response does not replace the document')
+  D.delay = 0
+  await addText('MARK-LOCAL-ONLY')
+  ok(await until(async () => (await ls('offidia:draft:' + homeId))?.body.includes('MARK-LOCAL-ONLY'), 3000), 'edit locally: changes are kept in a browser draft')
+  ok(!f.content.includes('MARK-LOCAL-ONLY'), 'edit locally: changes are not uploaded to the disconnected file')
   ok(!T.errs.length, 'no console errors (Dropbox)', T.errs.slice(0, 6))
 
   // ================= Google Drive: 기기 코드 · 다른 기기에서 올린 다른 문서 열기 =================
