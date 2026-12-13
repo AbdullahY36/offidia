@@ -396,6 +396,39 @@ function fakeGoogle() {
   eq('stop: stays in view mode', await page.evaluate(() => document.body.classList.contains('editing')), false)
   D.delay = 0
 
+  // ---- 이어 둔 파일이 있어도 ✏️ 편집은 묻지 않고 잇지 않는다: 연결 안내에서 고른다(다른 문서를 가져오려고 편집을 켰을 수 있다) ----
+  m0 = metaCalls()
+  await page.click('.mode-btn')
+  await page.waitForSelector('.modal.sc-modal .sc-cloud')
+  const linkDlg = await page.evaluate(() => ({ text: document.querySelector('.modal .sc-cloud').textContent, btns: [...document.querySelectorAll('.modal .acts button')].map((b) => b.textContent),
+    primary: document.querySelector('.modal .acts button.primary').textContent, focus: document.activeElement.textContent }))
+  ok(/Dropbox · 내 노트\.html에 이어져 있습니다/.test(linkDlg.text) && /최신 내용으로 바뀝니다/.test(linkDlg.text), 'edit: dialog names the linked cloud file and what reconnecting does', linkDlg)
+  eq('edit: choices are cancel, edit without connecting, reconnect (default)', [linkDlg.btns, linkDlg.primary, linkDlg.focus], [['취소', '연결 없이 편집', 'Dropbox에 다시 연결'], 'Dropbox에 다시 연결', 'Dropbox에 다시 연결'])
+  await page.screenshot({ path: H.tmp('shot-cloud-edit-choose.png') })
+  await page.waitForTimeout(200)
+  eq('edit: no request to the cloud while choosing', metaCalls(), m0)
+  eq('edit: not connected while choosing', (await status()).connected, false)
+  await page.click('.modal .acts button:has-text("취소")')
+  eq('edit cancel: stays in view mode', await page.evaluate(() => document.body.classList.contains('editing')), false)
+  // 연결 없이 편집: 이 파일의 내용 그대로 편집한다(다른 HTML 가져오기 등). 이어 둔 파일은 기억한 채
+  await page.click('.mode-btn')
+  await page.click('.modal .acts button:has-text("연결 없이 편집")')
+  await page.waitForSelector('body.editing')
+  eq('edit without connecting: not connected', (await status()).connected, false)
+  ok(!(await docStr()).includes('MARK-DRAFT'), 'edit without connecting: this file\'s own content stays (not replaced by the cloud)')
+  eq('edit without connecting: no request to the cloud', metaCalls(), m0)
+  ok(!!(await ls('offidia:cloud-link:' + homeId)), 'edit without connecting: link kept for later')
+  // 보기 모드로 나갔다가 다시 편집 → 이번에는 다시 연결(기본 단추) → 잇고 편집 모드
+  await page.click('.mode-btn')
+  await page.waitForFunction(() => !document.body.classList.contains('editing'))
+  await page.click('.mode-btn')
+  await page.waitForSelector('.modal.sc-modal .sc-cloud')
+  await primary()
+  ok(await until(async () => (await status()).cloud === 'dropbox', 10000), 'edit → reconnect: connects to the linked file')
+  ok((await docStr()).includes('MARK-DRAFT'), 'edit → reconnect: latest cloud content shown')
+  ok(await until(() => page.evaluate(() => document.body.classList.contains('editing')), 3000), 'edit → reconnect: edit mode')
+  eq('edit → reconnect: auto-connect stays off', (await ls('offidia:cloud-link:' + homeId)).auto, undefined)
+
   // ---- 그다음 열 때는 다시 묻는다. 묻지 않기를 고르지 않고 연결 ----
   await page.reload()
   await page.waitForFunction(() => !!window.offidia)
@@ -584,6 +617,20 @@ function fakeGoogle() {
     await cp.waitForSelector('.modal.cl-modal')
     ok(true, 'fsa: connect dialog offers 클라우드… which opens the cloud dialog')
     await cp.keyboard.press('Escape')
+    // 이 파일이 클라우드 파일에 이어져 있으면: 같은 연결 안내가 그 파일을 밝히고 "다시 연결"이 기본, 파일 선택 · 연결 없이 편집도 고를 수 있다
+    await cp.waitForFunction(() => !document.querySelector('.modal'))
+    await cp.evaluate(() => { localStorage.setItem('offidia:cloud-link:' + window.offidia.doc().docId, JSON.stringify({ p: 'dropbox', id: 'id:x', name: '내 노트.html' })) })
+    let cloudCalls = 0
+    await cctx.route(/^https:\/\/(api|content)\.dropboxapi\.com\//, (r) => { cloudCalls++; return r.abort() })
+    await cp.click('.mode-btn')
+    await cp.waitForSelector('.modal.sc-modal .sc-cloud')
+    const fd = await cp.evaluate(() => ({ title: document.querySelector('.modal h2').textContent, note: document.querySelector('.modal .sc-cloud').textContent, lines: document.querySelector('.modal .sc-form').children.length,
+      btns: [...document.querySelectorAll('.modal .acts button')].map((b) => b.textContent), primary: document.querySelector('.modal .acts button.primary').textContent }))
+    ok(fd.title === '이 파일에 실시간 저장' && fd.lines === 1 && /Dropbox · 내 노트\.html에 이어져 있습니다/.test(fd.note), 'fsa linked: the usual connect dialog, one line naming the linked cloud file', fd)
+    eq('fsa linked: reconnect is the default, file pick and edit without connecting stay', [fd.btns, fd.primary], [['취소', '연결 없이 편집', '파일 선택…', 'Dropbox에 다시 연결'], 'Dropbox에 다시 연결'])
+    await cp.click('.modal .acts button:has-text("연결 없이 편집")')
+    await cp.waitForSelector('body.editing')
+    eq('fsa linked: edit without connecting — no cloud request, not connected', [cloudCalls, await cp.evaluate(() => window.offidia.status().connected)], [0, false])
   } else ok(true, 'fsa: (skipped: this Chromium has no showOpenFilePicker)')
 
   await H.closeAll(); process.exit(H.fails() ? 1 : 0)

@@ -221,7 +221,7 @@ function cloudAskBar(link) {
     h('label', { class: 'cl-bar-check' }, auto, tt('다음부터 묻지 않고 연결')),
     h('button', { onclick: () => {
       cloudBarHide(); cloudDeclined = true; cloudWantEdit = false
-      toast(tt('클라우드에 연결하지 않고 이 파일의 내용을 보여 줍니다. ✏️ 편집을 누르면 연결합니다.'), 4500)
+      toast(tt('클라우드에 연결하지 않고 이 파일의 내용을 보여 줍니다. ✏️ 편집을 누르면 연결할지 고를 수 있습니다.'), 4500)
     } }, tt('나중에')),
     h('button', { class: 'primary', onclick: () => { void cloudResume(true, auto.checked ? { setAuto: true } : {}) } }, tt('연결'))])
 }

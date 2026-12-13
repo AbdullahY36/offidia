@@ -228,11 +228,38 @@ function connectAlt(why) {
     : why === 'save' ? { label: tt('사본 다운로드'), value: 'alt', note: tt('사본 다운로드는 지금 내용이 담긴 새 HTML 파일을 내려받습니다. 연결하지 않으므로 이 파일은 바뀌지 않습니다.') }
       : null
 }
+/** 연결 안내의 클라우드 단추: 이 파일이 이어 둔 클라우드 파일이 있으면 그 파일에 다시 잇는 단추(어디인지 밝힌다), 없으면 클라우드 연결 대화상자를 여는 단추 */
+function connectCloudAction(primary = false) {
+  const link = cloudLink()
+  return { label: link ? tt('{service}에 다시 연결', { service: CLOUD[link.p].name }) : tt('클라우드…'), value: 'cloud', primary }
+}
+/** 연결 안내의 한 줄: 이어 둔 클라우드 파일이 있으면 어디인지, 다시 이으면 무슨 일이 일어나는지. 없으면 null */
+function connectCloudNote() {
+  const link = cloudLink()
+  return link ? h('p', { class: 'sc-lead sc-cloud' }, ttParts('이 파일은 {target}에 이어져 있습니다. 다시 연결하면 화면이 클라우드의 최신 내용으로 바뀝니다.', { target: h('b', null, cloudTarget(link)) })) : null
+}
+/** 연결 안내에서 클라우드를 골랐다: 이어 둔 파일이 있으면 다시 잇고(띠에 진행 상황과 [중단]), 없으면 클라우드 연결 대화상자. true 연결됨 · null 못 이음 · 중단 · 취소 */
+async function connectCloud() {
+  const link = cloudLink()
+  const ok = link && !F.handle && !cloudDraftPending() ? await cloudResume(true) : await cloudConnectFlow(link)
+  return ok ? true : null
+}
+/** 파일에 직접 쓸 수 없는 브라우저인데 이 파일이 클라우드 파일에 이어져 있다: 다시 이을지, 다른 길(연결 없이 편집)로 갈지 고른다 */
+async function cloudLinkFlow(why) {
+  const alt = connectAlt(why)
+  const v = await modal({ title: tt('클라우드에 이어 둔 파일'), body: h('div', { class: 'x-form sc-form' }, connectCloudNote()),
+    actions: [{ label: tt('취소'), value: null }, alt, connectCloudAction(true)].filter(Boolean),
+    onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
+  if (v === 'cloud') return connectCloud()
+  return v === 'alt' ? false : null
+}
 /**
- * 연결 안내: 편집 내용을 저장할 파일을 정한다. 파일을 고른 뒤 무슨 일이 일어나는지(내용 확인 → 다르면 묻기 → 실시간 저장)를
- * 순서대로 보여, 저장할 곳을 정하는 일과 내용을 맞추는 일이 섞여 보이지 않게 한다. 내용 맞추기는 adopt가 한다.
+ * 연결 안내: 편집 내용을 저장할 파일을 정한다. 본문은 한 줄이고 고를 수 있는 것은 단추가 말한다.
+ * 고른 파일과 화면의 내용 맞추기(다르면 묻기)는 adopt가 그때 한다.
  * 새 문서(S.detached)는 이 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(newDocSaveFlow).
  * http(s)로 연 페이지는 그 서버가 WebDAV 쓰기를 받으면 서버판 안내(davConnectFlow), 아니고 파일에도 쓸 수 없는 브라우저면 바로 클라우드로 간다.
+ * 이 파일이 클라우드 파일에 이어져 있으면(cloudLink) 어느 안내든 그 파일을 밝히고 "다시 연결"을 기본 단추로 둔다. 다시 이으면 화면이
+ * 클라우드의 내용으로 바뀌므로 묻지 않고 잇지 않는다(다른 문서를 가져오려고 편집을 켰을 수도 있다). 파일에 쓸 수 없는 브라우저는 cloudLinkFlow.
  * why: 어디서 열었나 — 'edit' 편집 모드로(연결 없이 편집) · 'save' Ctrl+S(사본 다운로드) · 'connect' 메뉴 · 상태 표시(다른 길 없음)
  * davAsked: 부르는 쪽이 방금 서버에 물었다(enterEdit). 로그인 창을 취소했으면 다시 묻지 않는다(창이 두 번 뜨지 않게)
  * 돌려주는 값: true 연결됨 · false 다른 길을 골랐다(연결 없이 편집 · 사본 다운로드) · null 취소
@@ -242,36 +269,26 @@ async function connectFlow(why = 'connect', davAsked = false) {
   // http(s)로 연 페이지: 그 서버가 WebDAV 쓰기를 받으면 이 파일 대신 서버의 이 파일에 잇는다(sync-dav.js)
   if (davAsked ? DAV.state === 'yes' : await davDetect(true)) return davConnectFlow(why)
   // 서버가 쓰기를 받지 않거나 로그인하지 않았고, 파일에도 쓸 수 없는 브라우저: 서버판 안내로 온 길이 원래 가던 곳으로(Ctrl+S는 사본 다운로드)
-  if (!hasFsa && davEligible()) return why === 'save' ? false : (await cloudConnectFlow(cloudLink())) ? true : null
+  if (!hasFsa && davEligible() && why === 'save') return false
+  if (!hasFsa && cloudLink() && connectAlt(why)) return cloudLinkFlow(why) // 이어 둔 클라우드 파일: 다시 이을지 먼저 고른다
+  if (!hasFsa && davEligible()) return (await cloudConnectFlow(cloudLink())) ? true : null
   const name = FILE_NAME || tt('이 HTML 파일')
   const startHandle = await rememberedHandle()
   const copyPath = !startHandle && IS_WINDOWS_PATH
-  const where = startHandle
-    ? h('div', { class: 'x-note' }, tt('선택 창은 이 파일이 있는 폴더에서 열립니다.'))
-    : FILE_PATH
-      ? [h('div', { class: 'x-note' }, copyPath
-        ? tt('“파일 선택”을 누르면 이 파일의 경로가 클립보드에 복사됩니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르면 바로 열립니다.')
-        : tt('선택 창에서 아래 위치의 파일을 고르세요. (macOS는 Cmd+Shift+G로 경로를 붙여넣을 수 있습니다.)')),
-      h('div', { class: 'sc-path' }, FILE_PATH)]
-      : null
-  const step = (title, text, ...more) => h('li', null, h('b', null, title), h('div', { class: 'x-note' }, text), ...more)
-  const alt = connectAlt(why)
+  const alt = connectAlt(why), linked = !!cloudLink()
+  // 본문은 한 줄: 이어 둔 클라우드 파일이 있으면 그것을, 없으면 이 파일을 고르라고만 한다(무엇을 고를 수 있는지는 단추가 말한다)
   const v = await modal({ title: tt('이 파일에 실시간 저장'), body: h('div', { class: 'x-form sc-form' },
-    h('p', { class: 'sc-lead', html: tt('편집 내용을 저장할 파일을 정합니다. 지금 열려 있는 <b>{name}</b>을(를) 고르면 아래 순서로 연결됩니다.', { name: escapeHtml(name) }) }),
-    h('ol', { class: 'sc-steps' },
-      step(tt('파일 고르기'), tt('브라우저가 이 파일에 쓸 권한을 묻습니다. 파일을 이 창으로 끌어다 놓아도 됩니다.'), where),
-      step(tt('내용 확인'), tt('고른 파일과 지금 화면을 견줍니다. 같으면 바로 연결하고, 다르면 파일 내용을 불러올지 지금 화면으로 덮어쓸지 먼저 묻습니다.'),
-        dirty() && h('div', { class: 'x-note sc-mine' }, tt('지금 화면에 저장 안 된 변경이 있습니다. 파일이 이 화면을 연 뒤 바뀌지 않았다면 연결하면서 바로 저장됩니다.'))),
-      step(tt('실시간 저장', null, 'step'), tt('그다음부터는 편집할 때마다 이 파일에 저장되고, 다른 프로그램이 파일을 고치면 화면에 반영됩니다. 한 번 연결하면 다음부터는 권한 확인만 하면 됩니다.'))),
-    h('p', { class: 'x-note' }, tt('여러 기기에서 쓰려면 “클라우드…”로 Dropbox나 Google Drive에 저장할 수도 있습니다.')),
-    alt && h('p', { class: 'x-note' }, alt.note)),
-  actions: [{ label: tt('취소'), value: null }, alt, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('파일 선택…'), value: 'pick', primary: true }].filter(Boolean),
+    linked ? connectCloudNote() : h('p', { class: 'sc-lead', html: tt('지금 연 <b>{name}</b>을(를) 고르면 편집 내용이 그 파일에 실시간으로 저장됩니다.', { name: escapeHtml(name) }) })),
+  // 이어 둔 클라우드 파일이 있으면 그 파일에 다시 잇는 것이 기본(맨 끝 · 포커스), 없으면 파일 선택이 기본
+  actions: [{ label: tt('취소'), value: null }, alt, ...(linked ? [{ label: tt('파일 선택…'), value: 'pick' }, connectCloudAction(true)]
+    : [connectCloudAction(), { label: tt('파일 선택…'), value: 'pick', primary: true }])].filter(Boolean),
   onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
   if (v === 'pick') {
-    if (copyPath) await copyQuiet(FILE_PATH) // 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
+    // 처음(기억한 핸들이 없을 때)에는 이 파일의 경로를 클립보드에 넣어, 선택 창의 파일 이름 칸에 붙여 넣고 Enter로 바로 열게 한다. 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
+    if (copyPath && (await copyQuiet(FILE_PATH))) toast(tt('이 파일의 경로를 복사했습니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르세요.'), 8000)
     return (await pickAndAdopt(startHandle)) ? true : null
   }
-  if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
+  if (v === 'cloud') return connectCloud()
   return v === 'alt' ? false : null
 }
 /** 새 문서(S.detached)의 연결 안내: 지금 열린 HTML 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(그 파일의 문서를 덮어쓰지 않게).
@@ -282,9 +299,9 @@ async function newDocSaveFlow(why = 'connect') {
     h('p', null, tt('이 문서는 아직 어디에도 저장되지 않은 새 문서입니다. 새 HTML 파일로 저장하면 이후의 편집 내용이 그 파일에 실시간으로 저장됩니다.')),
     h('p', null, tt('지금 열려 있는 HTML 파일과 그 안의 문서는 바뀌지 않습니다.')),
     alt && h('p', null, alt.note)),
-  actions: [{ label: tt('취소'), value: null }, alt, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('새 파일로 저장…'), value: 'save', primary: true }].filter(Boolean) })
+  actions: [{ label: tt('취소'), value: null }, alt, connectCloudAction(), { label: tt('새 파일로 저장…'), value: 'save', primary: true }].filter(Boolean) })
   if (v === 'save') return (await saveAsNewFile()) ? true : null
-  if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
+  if (v === 'cloud') return connectCloud()
   return v === 'alt' ? false : null
 }
 /** 지금 문서를 담은 새 HTML 파일을 만들고(저장 위치를 고른다) 그 파일에 잇는다. 이후 편집은 그 파일에 실시간으로 저장된다. */

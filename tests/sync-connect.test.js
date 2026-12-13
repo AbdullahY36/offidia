@@ -107,26 +107,24 @@ window.__dirtyScreen = (title) => { checkpoint(); S.doc.pages.find((p) => p.id =
   await ev(`__dirtyScreen('MARK-QUIET')`)
   eq('quiet: both changed → not connected, no dialog', [await ev(`adopt(__mk('offidia.html', __edited((d) => { d.pages.find((p) => p.id === d.home).title = 'MARK-T' })), false)`), await hasModal()], [false, false])
 
-  // ---- 9. 연결 안내: 순서를 보이고, 다른 길은 어디서 열었는지에 따라 ----
+  // ---- 9. 연결 안내: 본문은 한 줄(이 파일을 고르라는 것), 다른 길은 어디서 열었는지에 따라 ----
   await reset()
   const guide = async (why) => {
     await start(`connectFlow('${why}')`)
     await page.waitForSelector('.modal h2:text-is("이 파일에 실시간 저장")')
-    const r = { steps: await page.evaluate(() => [...document.querySelectorAll('.modal .sc-steps > li > b')].map((b) => b.textContent)), buttons: await buttons(),
-      mine: await page.evaluate(() => !!document.querySelector('.modal .sc-mine')) }
+    const r = { body: await page.evaluate(() => [...document.querySelector('.modal .sc-form').children].map((e) => e.tagName + ':' + e.textContent)), buttons: await buttons() }
     await page.keyboard.press('Escape')
     r.result = await result()
     return r
   }
   const g = await guide('edit')
-  eq('guide: three steps (choose → compare → live save)', g.steps, ['파일 고르기', '내용 확인', '실시간 저장'])
+  eq('guide: body is one line naming this file', g.body, ['P:지금 연 offidia.html을(를) 고르면 편집 내용이 그 파일에 실시간으로 저장됩니다.'])
   eq('guide from edit: 연결 없이 편집', g.buttons, ['취소', '연결 없이 편집', '클라우드…', '파일 선택…*'])
   eq('guide: cancel returns null', g.result, null)
-  eq('guide: no unsaved-changes note on a clean screen', g.mine, false)
   eq('guide from Ctrl+S: 사본 다운로드 instead', (await guide('save')).buttons, ['취소', '사본 다운로드', '클라우드…', '파일 선택…*'])
   eq('guide from menu/status: no other way', (await guide('connect')).buttons, ['취소', '클라우드…', '파일 선택…*'])
   await ev(`__dirtyScreen('MARK-G')`)
-  eq('guide: unsaved changes note shown when the screen is dirty', (await guide('connect')).mine, true)
+  eq('guide: still one line when the screen is dirty', (await guide('connect')).body.length, 1)
   await start(`connectFlow('save')`)
   await page.waitForSelector('.modal .acts button:has-text("사본 다운로드")')
   await page.click('.modal .acts button:has-text("사본 다운로드")')

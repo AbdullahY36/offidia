@@ -63,11 +63,6 @@
 .modal.sc-modal>h2,.modal.sc-modal>.acts{flex:none}
 .sc-form{gap:12px}
 .modal .sc-lead{margin:0;color:var(--fg)}
-.sc-steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:14px}
-.sc-steps li::marker{color:var(--muted);font-weight:600}
-.sc-steps .x-note{margin:2px 0 0}
-.sc-path{margin-top:6px;font-family:var(--mono);font-size:12px;background:var(--code-bg);padding:6px 8px;border-radius:5px;word-break:break-all;color:var(--fg)}
-.modal .sc-mine{color:var(--warn)}
 .sc-sides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sc-side{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .sc-head{display:flex;align-items:center;gap:6px;min-width:0}

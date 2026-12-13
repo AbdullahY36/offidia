@@ -233,15 +233,18 @@ async function davConnect(interactive) {
 }
 /** 연결 안내(서버판): 이 페이지를 내준 서버에 잇는다. why · 돌려주는 값은 connectFlow와 같다 */
 async function davConnectFlow(why = 'connect') {
-  const alt = connectAlt(why)
+  const alt = connectAlt(why), linked = !!cloudLink()
   const v = await modal({ title: tt('서버에 실시간 저장'), body: h('div', { class: 'x-form sc-form' },
+    connectCloudNote(),
     h('p', { class: 'sc-lead', html: tt('이 페이지를 내준 서버(<b>{host}</b>)가 WebDAV로 파일 쓰기를 받습니다. 연결하면 편집 내용이 서버의 <b>{name}</b>에 바로 저장되고, 다른 곳에서 이 파일을 고치면 몇 초 안에 화면에 반영됩니다.',
       { host: escapeHtml(location.host), name: escapeHtml(FILE_NAME) }) }),
     h('p', { class: 'x-note' }, tt('서버가 로그인을 요구하면 브라우저가 아이디와 비밀번호를 묻습니다. offidia는 로그인 정보를 받거나 저장하지 않습니다.')),
     alt && h('p', { class: 'x-note' }, alt.note)),
-  actions: [{ label: tt('취소'), value: null }, alt, { label: tt('클라우드…'), value: 'cloud' }, { label: tt('서버에 연결'), value: 'dav', primary: true }].filter(Boolean),
+  // 이어 둔 클라우드 파일이 있으면 그 파일에 다시 잇는 것이 기본(sync-connect.js connectFlow와 같다)
+  actions: [{ label: tt('취소'), value: null }, alt, ...(linked ? [{ label: tt('서버에 연결'), value: 'dav' }, connectCloudAction(true)]
+    : [connectCloudAction(), { label: tt('서버에 연결'), value: 'dav', primary: true }])].filter(Boolean),
   onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
   if (v === 'dav') return (await davConnect(true)) ? true : null
-  if (v === 'cloud') return (await cloudConnectFlow(cloudLink())) ? true : null
+  if (v === 'cloud') return connectCloud()
   return v === 'alt' ? false : null
 }
