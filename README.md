@@ -128,6 +128,20 @@ far. Everything goes into the document at once at the end, and a single undo tak
 HTML or PDF, zipped when there is more than one file. **Download a copy** saves a new `offidia.html` with your
 current notes inside. Both are in the document menu: click the notebook name at the bottom of the sidebar.
 
+### Let AI do the editing
+
+Open the AI chat with the button at the bottom-right or **Ctrl+J**, then ask about the page or hand it a task.
+The AI works with the same building blocks you do: it reads pages, writes and rearranges blocks, creates and
+moves pages, adds rows and changes properties and views in databases, and leaves comments. Before each change it
+shows what will be added or replaced and waits for **Allow**, **Allow all in this chat** or **Deny**. Set the
+button under the input to **Read only** to keep it from changing anything. Each change is one step in the
+undo history, so **Ctrl+Z** takes it back.
+
+The chat starts with the current page; add other pages with `@`. It uses your own OpenAI or OpenRouter API key
+(document menu › **AI provider**). The key and the chat history stay in your browser and are never written into the file.
+
+![Asking the AI chat to summarize Weekly Sync and move its action items to Launch Plan: it reads both pages, asks before adding a summary callout and three rows, and the new tasks appear in the Launch Plan table](docs/media/ai-chat.gif)
+
 ### Let other tools edit the file
 
 Because the document is JSON inside the file, anything that can write a file can update your notes.
@@ -146,8 +160,6 @@ If both sides changed, it asks which version to keep.
 - **Templates**: meeting notes, to-do list, journal, project plan, reading list and weekly plan, plus your own pages saved as templates.
 - **Mentions**: link pages with `[[` or `@`, insert dates with `@today` or `@tomorrow` and set reminders
   that show up in the sidebar **Inbox**, add emoji with `:name:`.
-- **AI chat** about the current page, plus any pages you add with `@`. It uses your own OpenAI or OpenRouter
-  API key; the key and the chat history stay in your browser and are never written into the file.
 - **Cloud saving**: choose **Connect to cloud / file…** in the document menu to save to Dropbox or Google Drive
   as you type, straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
 - **WebDAV server saving**: put `offidia.html` on a WebDAV server (for example Apache `mod_dav`, rclone `serve webdav`
