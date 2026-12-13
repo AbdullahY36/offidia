@@ -17,10 +17,12 @@ no server, no install, no account, no subscription.
 ![One file](https://img.shields.io/badge/app-one%20HTML%20file-555)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-2ea44f)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
-  <img src="docs/media/hero-light.png" alt="offidia: a page with a cover image, the page tree in the sidebar and an English sample document" width="900">
-</picture>
+<a href="https://cr545l.github.io/offidia/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
+    <img src="docs/media/hero-light.png" alt="offidia: a page with a cover image, the page tree in the sidebar and an English sample document" width="900">
+  </picture>
+</a>
 
 </div>
 
