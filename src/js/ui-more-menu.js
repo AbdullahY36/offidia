@@ -131,6 +131,7 @@ function openDocumentMenu(anchor) {
     { section: tt('문서') },
     { label: tt('이름 바꾸기'), icon: '✎', action: beginDocRename },
     S.mode === 'edit' && { label: tt('아이콘 바꾸기'), icon: 'smile', action: () => pickDocIcon(anchor === ui.wsName ? ui.wsIcon : anchor) },
+    S.mode === 'edit' && peopleOf().length && { label: tt('구성원…'), icon: 'users', hint: tt('이름 고치기'), action: () => void openPeopleDialog() },
     { section: tt('설정') },
     ...moreMenuExtra(anchor),
     { label: tt('개인정보처리방침'), icon: 'shield', action: () => window.open('https://cr545l.github.io/offidia/privacy.html', '_blank', 'noopener') },

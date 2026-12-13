@@ -50,7 +50,8 @@ function importProgress(title, onCancel = null, o = {}) {
       lastFrac = Math.max(0, Math.min(1, frac))
       fill.style.width = Math.round(lastFrac * 100) + '%'
       if (folded) paintPill()
-      if (performance.now() - last > 50) { await new Promise((r) => setTimeout(r)); last = performance.now() } // 화면이 그려질 틈
+      // 화면이 그려질 틈. 숨은 탭에서는 그릴 것이 없고, 연달아 건 타이머는 Chrome이 1분에 한 번으로 늦춰 가져오기가 거의 멈춘다(intensive throttling)
+      if (!document.hidden && performance.now() - last > 50) { await new Promise((r) => setTimeout(r)); last = performance.now() }
     },
     get folded() { return folded },
     unfold: () => unfold(),

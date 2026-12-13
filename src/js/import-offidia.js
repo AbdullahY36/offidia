@@ -219,7 +219,7 @@ async function offidiaRun(doc, pick) {
     R.templates ? tt('페이지 템플릿 {n}개', { n: R.templates }) : ''].filter(Boolean)
   const title = got.length ? tt('가져오기 완료') : tt('가져온 것이 없습니다')
   const summary = (folded) => importSummary(title, h('div', null,
-    h('p', null, got.length ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
+    h('p', null, got.length ? tt('가져왔습니다: {items}. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
     R.emojis ? h('p', { class: 'x-msg' }, tt('사용자 이모지 {n}개를 더했습니다.', { n: R.emojis })) : null,
     R.skipped.length ? h('details', { class: 'x-skip', open: R.skipped.length <= 8 }, h('summary', null, tt('건너뛴 항목 {n}개', { n: R.skipped.length })),
       h('ul', null, R.skipped.slice(0, 300).map((s) => h('li', null, s)))) : null), R.first, folded)

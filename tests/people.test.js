@@ -2,7 +2,8 @@
 // 확인하는 것: 정규화(잘못된 항목 · 겹친 id는 빠진다), 사람 속성(칸 표시 · 고르기 창 · 이름으로 새 사람 더하기 · 실행 취소로 구성원도 돌아감),
 // 생성자 · 최종 편집자(페이지의 by · editor — 이 앱에서 고치면 최종 편집자가 빠진다), 필터 · 그룹 · 수식 · 글자 값, 유형 바꾸기(다중 선택 → 사람),
 // 글 안 사람 멘션(정화 · 지금 이름으로 그리기 · "@" 메뉴로 넣기), 댓글 쓴 사람, 페이지 정보의 만든 사람, 저장 글에 구성원 · 얼굴 자산이 남는다,
-// 다른 문서와 합치기(노션 id가 같으면 같은 구성원, id가 겹치는 다른 사람은 새 id로 — 가리키는 곳도 따라간다).
+// 다른 문서와 합치기(노션 id가 같으면 같은 구성원, id가 겹치는 다른 사람은 새 id로 — 가리키는 곳도 따라간다),
+// 이름 없는 구성원("이름 없는 사용자 N") · 구성원 고치기(문서 메뉴 › 구성원… — 만든 페이지로 알아보고 이름을 채운다, 실행 취소, 다시 가져와도 남는다).
 const H = require('./lib/harness'), { ok, eq } = H
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 const T0 = '2026-01-02T03:04:05.000Z', T1 = '2026-05-05T00:00:00.000Z'
@@ -130,6 +131,49 @@ const DOC = {
       ['u-kim', `<span data-person="${same.id}">@Somebody else</span> <span data-person="u-kim">@K</span>`, 'u-new', true, 'u-new'])
     eq('merge: no duplicate of the same person', d.people.filter((x) => x.notion === 'n1').length, 1)
   }
+  // ---- 이름 없는 구성원 · 구성원 고치기(문서 메뉴 › 구성원…) ----
+  // 노션이 이름을 감춘 사람은 이름이 비어 들어온다: "이름 없는 사용자 N"으로 서로 구분되고, 구성원… 에서 만든 페이지를 보고 이름을 채운다
+  const DOC2 = { format: 'offidia/notes', version: 1, docId: 'people-test-2', title: 'People 2', home: 'h2',
+    people: [{ id: 'u-a', name: '', notion: 'na' }, { id: 'u-b', name: '', notion: 'nb' }, { id: 'u-c', name: 'Cho' }],
+    pages: [
+      { id: 'h2', title: 'Home 2', parent: null, created: T0, updated: T0, blocks: [{ id: 'm1', type: 'p', html: 'Ask <span data-person="u-b">@Anonymous</span>' }] },
+      { id: 'w1', title: 'Weekly notes', parent: 'h2', created: T0, updated: T1, by: 'u-a', editor: { id: 'u-b', at: T1 }, blocks: [] },
+      { id: 'w2', title: 'Sprint plan', parent: 'h2', created: T0, updated: T0, by: 'u-a', blocks: [] },
+    ] }
+  ok(await page.evaluate((x) => window.offidia.loadDoc(x), DOC2), 'nameless: loadDoc')
+  await page.evaluate(() => { location.hash = '#p/h2' })
+  await page.waitForSelector('.blk[data-id="m1"] span[data-person]')
+  eq('nameless: told apart as "이름 없는 사용자 N" (mention · names)', [await page.$eval('.blk[data-id="m1"] span[data-person]', (e) => e.textContent), await ev(`[personName('u-a'), personName('u-b'), personName('u-c')]`)],
+    ['@이름 없는 사용자 2', ['이름 없는 사용자 1', '이름 없는 사용자 2', 'Cho']])
+  await ev(`setMode('edit')`)
+  await ev(`openDocumentMenu(ui.wsName)`)
+  await page.locator('.menu .item', { hasText: '구성원…' }).click()
+  await page.waitForSelector('.modal .pd-list')
+  const rows = await page.$$eval('.modal .pd-row', (els) => els.map((e) => [e.classList.contains('nameless'), e.querySelector('.pd-name').placeholder, e.querySelector('.pd-facts').textContent, (e.querySelector('.pd-recent') || {}).textContent || '']))
+  eq('dialog: every member, nameless marked, with what they made and recent titles', rows, [
+    [true, '이름 없는 사용자 1', '만든 페이지 2', '최근: “Weekly notes”, “Sprint plan”'],
+    [true, '이름 없는 사용자 2', '마지막으로 고친 페이지 1 · 멘션 1', '최근: “Weekly notes”'],
+    [false, 'Cho', '이 문서에서 가리키는 곳이 없습니다', '']])
+  ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('pd-name')), 'dialog: focus starts on the first nameless member')
+  const stamps = (await D()).pages.map((p) => [p.id, p.updated])
+  await page.locator('.modal .pd-name').nth(0).fill('Alice')
+  await page.locator('.modal .acts button', { hasText: '저장' }).click()
+  await page.waitForFunction(() => !document.querySelector('.modal .pd-list'))
+  d = await D()
+  eq('save: the name is filled · others unchanged', d.people.map((x) => [x.id, x.name, x.notion || '']), [['u-a', 'Alice', 'na'], ['u-b', '', 'nb'], ['u-c', 'Cho', '']])
+  eq('save: numbering follows (the other nameless member is now 1)', await page.$eval('.blk[data-id="m1"] span[data-person]', (e) => e.textContent), '@이름 없는 사용자 1')
+  eq('save: page edit times are untouched (last-edited-by stays valid)', [d.pages.map((p) => [p.id, p.updated]), await ev(`pageEditor(pageById('w1'))`)], [stamps, 'u-b'])
+  await ev('undo()')
+  eq('undo: the name goes back', (await D()).people.map((x) => x.name), ['', '', 'Cho'])
+  // 다시 가져와도(같은 노션 id) 채운 이름이 남는다: 이름 없는 같은 사람이 들어와도 이름을 지우지 않는다
+  await ev('redo()')
+  const again = { format: 'offidia/notes', version: 1, docId: 'again', title: 'Again', home: 'g1', people: [{ id: 'u-x', name: '', notion: 'na' }],
+    pages: [{ id: 'g1', title: 'Again', parent: null, created: T0, by: 'u-x', blocks: [] }] }
+  await page.evaluate(() => { window.__t = setInterval(() => { const b = [...document.querySelectorAll('.modal .acts button')].find((x) => x.textContent === '확인'); if (b) b.click() }, 50) })
+  await page.evaluate((t) => window.offidia.importOffidia(t).then((x) => x, (e) => String(e)).finally(() => clearInterval(window.__t)), JSON.stringify(again))
+  d = await D()
+  eq('merge: a nameless incoming member with the same Notion id keeps the filled name', [d.people.filter((x) => x.notion === 'na').map((x) => x.name), d.pages.find((p) => p.title === 'Again').by], [['Alice'], 'u-a'])
+
   ok(!T.errs.length, 'no console errors', T.errs.slice(0, 10))
   await T.browser.close()
 })()
