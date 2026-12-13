@@ -7,6 +7,7 @@
 // 확인하는 것: 열 때 묻지 않고 잇기, 편집 → 조건부 PUT, 다른 곳의 저장 반영, 충돌, 끊기 → 다음에 열 때 잇지 않음 → 연결 안내로 다시 잇기,
 // 서버 쪽이 더 새로울 때, 업데이트가 서버에 쓰고 다시 열기, DAV가 아닌 서버, 로그인 창이 뜰 요청을 열 때 보내지 않음.
 const H = require('./lib/harness'), { ok, eq } = H
+const { pathToFileURL } = require('node:url')
 const IGNORE = /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FILE_NOT_FOUND|status of (401|403|404|405|412)/
 const ORIGIN = 'http://dav.test', PAGE = ORIGIN + '/notes.html'
 const SECURE = 'https://dav.test' // 파일 쓰기(File System Access)는 보안 출처에서만 열린다
@@ -343,6 +344,61 @@ async function session(D, { cookie = false, secure = false } = {}) {
     eq('login cancelled: the server is asked once (no second login prompt)', D.log.filter((l) => l.m === 'OPTIONS').slice(before).length, 2)
     await page.keyboard.press('Escape')
     ok(!T.errs.length, 'https: no console errors', T.errs.slice(0, 8))
+    await T.ctx.close()
+  }
+
+  // Address entry from a standalone file uses cross-origin Basic auth and never retries a stale write without If-Match.
+  {
+    const D = fakeDav(SHELL, { putEtag: true })
+    const T = await session(D), { page } = T
+    const address = 'https://remote-dav.test/notes.html'
+    const auth = 'Basic ' + Buffer.from('fixture:temporary').toString('base64')
+    const cors = {
+      'access-control-allow-origin': 'null',
+      'access-control-allow-methods': 'GET, HEAD, PUT',
+      'access-control-allow-headers': 'Authorization, Content-Type, If-Match',
+      'access-control-expose-headers': 'ETag',
+    }
+    await T.ctx.route(address, async route => {
+      const req = route.request()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      if ((await req.allHeaders()).authorization !== auth) return route.fulfill({ status: 401, headers: cors })
+      return D.handle({
+        request: () => req,
+        fulfill: opts => route.fulfill({ ...opts, headers: { ...cors, ...opts.headers } }),
+      })
+    })
+    await page.goto(pathToFileURL(H.copy('direct-dav.html', 'full+hook')).href)
+    const openAddress = async () => {
+      await page.click('.ws-name')
+      await page.getByRole('menuitem', { name: /클라우드 \/ 파일 \/ WebDAV에 연결/ }).click()
+      await page.getByRole('menuitem', { name: 'WebDAV 주소로 연결' }).click()
+    }
+    await openAddress()
+    await page.getByLabel('WebDAV 문서 주소').fill(address)
+    await page.getByLabel('사용자 이름 (선택)').fill('fixture')
+    await page.getByLabel('비밀번호 (선택)').fill('temporary')
+    await page.getByRole('button', { name: '연결', exact: true }).click()
+    ok(await until(async () => (await T.status()).dav), 'direct: file:// opens the authenticated remote document')
+    await T.addText('MARK-DIRECT')
+    ok(await until(() => D.content.includes('MARK-DIRECT')), 'direct: writes to the entered URL')
+    await T.idle()
+    eq('direct: uses the exact remote ETag', D.puts().map(p => p.ifMatch), ['"t1"'])
+    D.beforePut = () => D.change(retitle(D.content, 'Remote conflict'))
+    await T.addText('MARK-DIRECT-CONFLICT')
+    ok(await until(async () => (await T.status()).conflict === 'both'), 'direct: surfaces concurrent modification')
+    ok(!D.content.includes('MARK-DIRECT-CONFLICT') && D.puts().length === 2, 'direct: no unconditional retry')
+    await T.x('disconnect(true)')
+    await openAddress()
+    eq('direct: remembers the URL', await page.getByLabel('WebDAV 문서 주소').inputValue(), address)
+    eq('direct: does not remember the password', await page.getByLabel('비밀번호 (선택)').inputValue(), '')
+    D.opt.noEtag = true
+    await page.getByLabel('사용자 이름 (선택)').fill('fixture')
+    await page.getByLabel('비밀번호 (선택)').fill('temporary')
+    await page.getByRole('button', { name: '연결', exact: true }).click()
+    await page.getByText('문서를 읽었지만 안전하게 저장하려면', { exact: false }).waitFor()
+    ok(!(await T.status()).connected && D.puts().length === 2, 'direct: readable files without strong ETags are not attached for writing')
+    await T.x('S.reloading = true')
     await T.ctx.close()
   }
 

@@ -48,6 +48,7 @@ function noteVisit() {
   if (!id || !pageById(id) || (id === NAV.last && NAV.doc === S.doc.docId)) return
   NAV.last = id
   NAV.doc = S.doc.docId
+  window.offidiaMobile?.visit(id)
   if (!NAV.moving) {
     NAV.stack.length = NAV.idx + 1
     NAV.stack.push(id)

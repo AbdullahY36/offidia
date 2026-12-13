@@ -31,14 +31,20 @@ const pace = () => {
   return F.size < BIG_PACE.at ? p : { ...p, write: Math.max(p.write, BIG_PACE.write), max: Math.max(p.max, BIG_PACE.max), again: Math.max(p.again, BIG_PACE.again) }
 }
 /** 상태 · 알림에 보일 저장 대상 이름: 로컬은 파일 이름, 클라우드는 "Dropbox · 파일 이름", 서버는 "호스트 · 파일 이름" */
-const handleLabel = (hd) => (!hd ? '' : hd.cloud ? CLOUD[hd.cloud].name + ' · ' + hd.name : hd.dav ? location.host + ' · ' + hd.name : hd.name)
+const handleLabel = (hd) => (!hd ? '' : hd.cloud ? CLOUD[hd.cloud].name + ' · ' + hd.name
+  : hd.dav ? (hd.davTarget ? new URL(hd.davTarget).host : location.host) + ' · ' + hd.name : hd.name)
 /** 저장 대상의 종류에 맞는 글을 고른다: 클라우드 · 서버(WebDAV) · 로컬 파일 */
 const byKind = (hd, cloud, dav, disk) => (hd.cloud ? cloud : hd.dav ? dav : disk)
 
 function renderStatus() {
   if (!ui.status) return
   let cls = '', text
-  if (!F.handle) {
+  if (!F.handle && window.offidiaMobile) {
+    const linked = window.offidiaMobile.storageStatus()
+    cls = dirty() || linked === 'pending' ? 'busy' : 'ok'
+    text = dirty() ? tt('저장 중…') : linked === 'pending'
+      ? tt('기기에 저장됨 · 동기화 대기') : tt('저장됨')
+  } else if (!F.handle) {
     text = DAV.state === 'yes' ? tt('서버에 연결 안 됨') : hasFsa ? tt('파일에 연결 안 됨') : tt('연결 안 됨')
     if (dirty()) { cls = 'warn'; text += ' · ' + tt('저장 안 된 변경 (Ctrl+S)') }
   } else if (F.conflict) {
@@ -51,6 +57,7 @@ function renderStatus() {
   else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_LOCALE) }) : tt('저장됨') }
   ui.status.className = 'status edit-only ' + cls
   ui.status.title = F.handle ? tt('편집 내용이 {name}에 실시간으로 저장됩니다', { name: handleLabel(F.handle) })
+    : window.offidiaMobile ? tt('문서 설정')
     : DAV.state === 'yes' ? tt('눌러서 이 페이지를 내준 서버나 클라우드에 연결') : hasFsa ? tt('눌러서 이 HTML 파일이나 클라우드에 연결') : tt('눌러서 클라우드(Dropbox · Google Drive)에 연결')
   ui.status.style.cursor = 'pointer'
   if (F.handle) ui.status.setAttribute('aria-haspopup', 'menu')
@@ -61,6 +68,7 @@ function renderStatus() {
 function onStatusClick() {
   if (F.handle && docTooBigErr(F.error)) { void splitFlow(); return } // 크기 때문에 저장하지 못했다: 나누기(doc-split.js)
   if (F.handle) { openConnMenu(); return }
+  if (window.offidiaMobile) { openDocumentMenu(ui.status); return }
   if (hasFsa || davMaybe()) connectFlow()
   else cloudConnectFlow(cloudLink())
 }

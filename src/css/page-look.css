@@ -1,4 +1,15 @@
 /* ---- 페이지 모양: 커버 · 이미지 아이콘 · 글꼴 · 작은 텍스트 · 전체 너비 · 잠금 ---- */
+@media screen{.main .scroller > .page,.main .scroller > .page-cover{zoom:var(--viewer-zoom,1)}}
+.menu .viewer-zoom-control{display:grid;grid-template-columns:22px auto minmax(42px,1fr) 4ch;align-items:center;gap:8px;box-sizing:border-box;block-size:var(--menu-row-size);margin:0 6px;padding:4px 12px;border-radius:7px}
+.viewer-zoom-control.active{background:var(--hover)}
+.viewer-zoom-control label{white-space:nowrap}
+.viewer-zoom-control .viewer-zoom-icon{width:18px;height:18px;justify-self:center;color:var(--muted)}
+.viewer-zoom-control output{text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.viewer-zoom-control input{appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer}
+.viewer-zoom-control input::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:var(--press)}
+.viewer-zoom-control input::-moz-range-track{height:3px;border-radius:3px;background:var(--press)}
+.viewer-zoom-control input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;margin-top:-4.5px;border:0;border-radius:50%;background:var(--muted)}
+.viewer-zoom-control input::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--muted)}
 .icon-img{display:inline-block;width:1em;height:1em;object-fit:cover;border-radius:.16em;vertical-align:-.14em}
 .page-icon .icon-img{display:block;border-radius:6px}
 .tnode .ti .icon-img,.menu .item .ic .icon-img{width:18px;height:18px;vertical-align:middle}

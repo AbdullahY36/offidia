@@ -34,7 +34,11 @@ function bindEvents() {
   window.addEventListener('hashchange', onHashChange)
   window.addEventListener('popstate', onHashChange)
   window.addEventListener('resize', () => { closeMenu(); hideGutter() })
-  ui.scroller.addEventListener('scroll', () => { closeMenu(); if (!BD) hideGutter(); if (fmtEl && !fmtLink) updateFmt() }, { passive: true })
+  ui.scroller.addEventListener('scroll', () => {
+    if (!document.activeElement?.matches('.viewer-zoom-control input')) closeMenu()
+    if (!BD) hideGutter()
+    if (fmtEl && !fmtLink) updateFmt()
+  }, { passive: true })
   let fmtFrame = 0
   document.addEventListener('selectionchange', () => { cancelAnimationFrame(fmtFrame); fmtFrame = requestAnimationFrame(updateFmt) })
   document.addEventListener('mousedown', (e) => {

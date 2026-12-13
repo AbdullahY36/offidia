@@ -7,11 +7,12 @@ function setMode(m) {
   endRun(); closeMenu(); closePop(); hideFmt(); clearBlockSel(); hideGutter()
   S.mode = m
   // 파일에 연결된 편집만 기억한다: 다음에 열 때 권한이 살아 있으면 바로 편집 모드로 이어진다
-  lsSet(modeKey(), m === 'edit' && F.handle ? 'edit' : null)
+  lsSet(modeKey(), m === 'edit' && (F.handle || window.offidiaMobile) ? 'edit' : null)
   renderAll()
 }
 async function enterEdit() {
   if (S.mode === 'edit') return
+  if (window.offidiaMobile && !F.handle) { await window.offidiaMobile.enterEdit(); return }
   if (F.handle) { setMode('edit'); return }
   if (cloudLink()) { // 클라우드에 이어 둔 파일: 다시 잇는다(로그인이 풀렸으면 다시 로그인). 못 이어도 편집은 임시본으로 이어간다
     if (cloudDraftPending()) toast(tt('위의 임시본을 복구하거나 버리면 클라우드에 다시 연결합니다'), 5000)
@@ -41,6 +42,7 @@ async function enterEdit() {
 async function exitEdit() {
   setMode('view')
   if (F.handle && dirty()) await flush()
+  else if (window.offidiaMobile) await window.offidiaMobile.finishSave()
   else if (!F.handle && dirty()) toast(tt('저장되지 않은 변경이 있습니다. Ctrl+S로 저장하세요.'), 4000)
 }
 /**
@@ -79,6 +81,7 @@ async function discardCarried() {
  * 새 문서는 저장할 때 새 HTML 파일이나 클라우드에 처음 저장한다(connectFlow → newDocSaveFlow).
  */
 async function startNewDocument() {
+  if (window.offidiaMobile) return window.offidiaMobile.newDocument()
   const target = F.handle ? handleLabel(F.handle) : ''
   const keep = target ? tt('지금 문서는 {target}에 저장된 채 그대로 남습니다.', { target })
     : dirty() ? tt('지금 문서의 저장되지 않은 변경은 이 브라우저에 임시본으로 남아, 이 HTML 파일을 다시 열면 복구할 수 있습니다.')
@@ -114,6 +117,7 @@ async function startNewDocument() {
 async function saveNow() {
   endRun()
   if (F.handle) { await flush(); if (!dirty() && !F.conflict) toast(tt('저장했습니다')); return }
+  if (window.offidiaMobile) return window.offidiaMobile.finishSave(true)
   if (hasFsa || davMaybe()) {
     // 연결 안내에서 고른다: 파일에 연결(실시간 저장) · 사본 다운로드 · 취소(아무것도 하지 않는다)
     const r = await connectFlow('save')
@@ -124,6 +128,10 @@ async function saveNow() {
 }
 const fileSafe = (s) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'offidia'
 async function downloadCopy() {
+  if (window.offidiaMobile && !F.shell) {
+    void window.offidiaMobile.downloadCopy().catch(error => toast(error.message, 5000))
+    return
+  }
   let o, data
   try { o = docOut(F.shell || pristineShell(), S.doc); data = await docOutData(o) } catch (err) {
     if (docTooBigErr(err)) { void docTooBig('save'); return } // 문서 하나에 담을 수 있는 크기를 넘었다(doc-split.js)
@@ -137,7 +145,7 @@ function downloadHtml(data) {
   const a = h('a', { href: URL.createObjectURL(new Blob([data], { type: 'text/html' })), download: (!S.detached && FILE_NAME) || fileSafe(S.doc.title) + '.html' })
   document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-  if (!F.handle) { S.savedRev = S.rev; clearDraft(); renderStatus() }
+  if (!F.handle && !window.offidiaMobile) { S.savedRev = S.rev; clearDraft(); renderStatus() }
 }
 
 // ---- 임시본: 파일에 쓸 수 없는 동안의 안전망 ------------------------------------------
@@ -174,6 +182,7 @@ function checkDraft() {
   return true
 }
 function onDocChanged() {
+  if (window.offidiaMobile && !F.handle) { window.offidiaMobile.changed(); return }
   if (F.handle) scheduleWrite()
   if (draftWanted()) scheduleDraft()
   renderStatus()

@@ -160,13 +160,18 @@ If both sides changed, it asks which version to keep.
 - **Templates**: meeting notes, to-do list, journal, project plan, reading list and weekly plan, plus your own pages saved as templates.
 - **Mentions**: link pages with `[[` or `@`, insert dates with `@today` or `@tomorrow` and set reminders
   that show up in the sidebar **Inbox**, add emoji with `:name:`.
-- **Cloud saving**: choose **Connect to cloud / file…** in the document menu to save to Dropbox or Google Drive
+- **Cloud saving**: choose **Connect to cloud / file / WebDAV…** in the document menu to save to Dropbox or Google Drive
   as you type, straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
 - **WebDAV server saving**: put `offidia.html` on a WebDAV server (for example Apache `mod_dav`, rclone `serve webdav`
   or WsgiDAV) and open it from there. offidia sends an `OPTIONS` request for the file, and if the server answers with a
   `DAV` header, every edit is written back to the same address with `PUT`, guarded by `If-Match` so a save made
   elsewhere is never overwritten silently. Sign-in is left to the browser's own HTTP authentication; offidia never
   sees or stores your password. This works in any browser, including Firefox and Safari.
+- **Connect by WebDAV URL**: use the same document menu to enter the direct HTTPS URL of an existing Offidia HTML file.
+  For a cross-origin connection, the server must allow CORS requests for `GET`, `HEAD`, and `PUT`, allow
+  `Authorization`, `If-Match`, and `Content-Type` request headers, and expose a strong `ETag`.
+  The last address without a query string is remembered for the next connection. Optional basic-auth credentials
+  stay in memory for the current connection.
 - **Undo and redo**, including imports and version restores.
 
 ## Getting started

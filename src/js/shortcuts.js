@@ -1,6 +1,13 @@
 // ---- 단축키: 전역 분기와 도움말 ---------------------------------------------------
 // 물리 키(e.code)로 가린다: Shift와 함께 누른 숫자·기호, 한글 입력 상태에서도 같은 키로 잡힌다.
 const TURN_KEYS_SHIFT = { ...TURN_KEYS, 9: 'page' } // Ctrl+Shift+숫자 (노션 Windows)
+function shortcutLabel(text) {
+  if (window.Capacitor?.getPlatform?.() === 'android' || /Android/i.test(navigator.userAgent)) return text
+  const platform = navigator.userAgentData?.platform || navigator.platform || ''
+  return typeof text === 'string' && /Mac|iPhone|iPad/i.test(platform)
+    ? text.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥').replace(/Shift\+/g, '⇧')
+    : text
+}
 function globalShortcut(e) {
   if (!(e.ctrlKey || e.metaKey)) return false
   const c = e.code, plain = !e.altKey && !e.shiftKey, shift = e.shiftKey && !e.altKey, alt = e.altKey && !e.shiftKey
@@ -53,7 +60,7 @@ const SHORTCUTS = [
     [tt('창에서 이전 / 다음 행'), 'Ctrl+Shift+K / Ctrl+Shift+J'],
   ]],
   [tt('글자', null, 'keys'), [
-    [tt('굵게 · 기울임 · 밑줄'), 'Ctrl+B · I · U'], [tt('취소선'), 'Ctrl+Shift+S · Ctrl+Shift+X'], [tt('코드'), 'Ctrl+E'], [tt('형광펜'), 'Ctrl+Shift+H'], [tt('링크'), 'Ctrl+K'],
+    [tt('굵게 · 기울임 · 밑줄'), 'Ctrl+B · Ctrl+I · Ctrl+U'], [tt('취소선'), 'Ctrl+Shift+S · Ctrl+Shift+X'], [tt('코드'), 'Ctrl+E'], [tt('형광펜'), 'Ctrl+Shift+H'], [tt('링크'), 'Ctrl+K'],
     [tt('수식(고른 글자를 TeX 수식으로 · 수식 편집)'), tt('Ctrl+Shift+E · $$식$$')],
     [tt('실행 취소 / 다시 실행'), 'Ctrl+Z / Ctrl+Shift+Z · Ctrl+Y'],
     [tt('자동 바꿈 (→ ← ↔ ⇒ —)'), '->  <-  <->  =>  --'], [tt('자동 바꿈 되돌리기'), tt('바로 Backspace 또는 Ctrl+Z')],
@@ -62,12 +69,13 @@ const SHORTCUTS = [
 function openShortcutHelp() {
   if ($('.modal-back')) return
   closePop()
-  // Mac에서는 ⌘ · ⌥로 적는다(동작은 같은 물리 키)
-  const mac = /Mac|iPhone|iPad/i.test(navigator.platform || '')
-  const show = (keys) => (mac ? keys.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥').replace(/Shift\+/g, '⇧') : keys)
-  modal({ title: tt('단축키'), body: h('div', { class: 'keys' }, SHORTCUTS.flatMap(([name, rows]) => [h('h3', null, name),
-    ...rows.map(([what, keys]) => h('div', { class: 'kr' }, h('span', null, what), h('span', null, show(keys))))]),
-  mac ? null : h('p', { class: 'keys-note' }, tt('Windows 입력기가 Ctrl+Shift+0을, Edge가 Ctrl+Shift+L · Ctrl+Shift+S를 먼저 가져가면 함께 적힌 다른 키(Ctrl+Alt+0 · Ctrl+Alt+L · Ctrl+Shift+X)를 쓰세요.'))),
+  const mobile = window.offidiaMobile || /Android|iPhone|iPad/i.test(navigator.userAgent)
+  const windows = /Win/i.test(navigator.userAgentData?.platform || navigator.platform || '')
+  modal({ title: tt('단축키'), body: h('div', { class: 'keys' },
+    mobile && h('p', { class: 'keys-note' }, tt('사이드바의 검색과 상단 편집 버튼은 터치로 사용할 수 있습니다. 아래 조합 키는 외장 키보드용이며, / 명령과 @ 멘션은 화면 키보드에서도 입력할 수 있습니다.')),
+    SHORTCUTS.flatMap(([name, rows]) => [h('h3', null, name),
+      ...rows.map(([what, keys]) => h('div', { class: 'kr' }, h('span', null, what), h('span', null, shortcutLabel(keys))))]),
+    windows && h('p', { class: 'keys-note' }, tt('Windows 입력기가 Ctrl+Shift+0을, Edge가 Ctrl+Shift+L · Ctrl+Shift+S를 먼저 가져가면 함께 적힌 다른 키(Ctrl+Alt+0 · Ctrl+Alt+L · Ctrl+Shift+X)를 쓰세요.'))),
   actions: [{ label: tt('닫기'), value: true, primary: true }] })
 }
 /** ⋯ 메뉴에 덧붙는 항목: 즐겨찾기(페이지 묶음) / 테마, 단축키, 언어, AI 프로바이더(설정 묶음). */

@@ -165,7 +165,7 @@ function syncRender(el, b, edit) {
       svgIcon('refresh-cw'), b.orig ? tt('원본 편집 중') : tt('사본 편집 중'), n > 1 && h('span', { class: 'n' }, tt('· {n}곳', { n })), svgIcon('chevron-down', 'dd')),
     !b.orig && orig && h('button', { title: tt('{page} 페이지의 원본으로', { page: orig.page.title || tt('제목 없음') }), onclick: () => syncGoTo(orig) }, tt('원본으로 이동'), svgIcon('arrow-up-right')),
     h('span', { class: 'sep' }),
-    h('button', { title: tt('복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다'), onclick: () => syncCopy(b) }, svgIcon('copy'), tt('복사해서 동기화')),
+    h('button', { title: shortcutLabel(tt('복사한 뒤 다른 곳에 붙여 넣으면(Ctrl+V) 함께 바뀌는 사본이 생깁니다')), onclick: () => syncCopy(b) }, svgIcon('copy'), tt('복사해서 동기화')),
     edit && h('button', { class: 'more', title: tt('더 보기'), 'aria-label': tt('더 보기'), onclick: (e) => syncMoreMenu(e.currentTarget, b) }, svgIcon('ellipsis'))))
 }
 /** 막대에서 여는 메뉴: 열려 있는 동안은 캐럿이 빠져도 막대를 띄워 둔다 */

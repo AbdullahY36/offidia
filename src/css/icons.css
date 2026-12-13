@@ -21,7 +21,6 @@
 .menu-slash .item .ic .icn{width:18px;height:18px}
 /* 고르기 칸(ui-select.js)을 펼친 목록 · 닫힌 칸의 아이콘 */
 .menu-sel{z-index:125}
-.menu-sel .item{padding-top:4px;padding-bottom:4px}
 select.has-ic{background-image:var(--sel-ic)!important;background-repeat:no-repeat!important;background-position:8px 50%!important;background-size:16px 16px!important;padding-left:30px!important}
 
 /* 사이드바 */

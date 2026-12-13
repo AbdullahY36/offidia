@@ -315,6 +315,10 @@ function disconnect(forget) {
   if (old && F.own && F.lastBody != null) ownBody = F.lastBody // 이 페이지 자신의 파일: 끊은 뒤 다시 이을 때 알아보게
   Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, lastAssets: null, size: 0, conflict: null, error: null, firstPending: 0, own: false })
   hideBanner()
-  if (forget && old) { if (old.cloud) cloudForget(); else if (old.dav) davSetOff(true); else void forgetHandle(old.name) }
+  if (forget && old) {
+    if (old.cloud) cloudForget()
+    else if (old.dav && !old.davTarget) davSetOff(true)
+    else if (!old.dav) void forgetHandle(old.name)
+  }
   renderStatus()
 }

@@ -38,13 +38,16 @@ const davEligible = () => DAV_PAGE && !!FILE_NAME && !S.detached
 const davMaybe = () => davEligible() && (DAV.state === 'yes' || DAV.state === 'auth')
 
 /** 이 페이지 주소로 요청한다. 브라우저의 인증 정보는 기본으로 싣는다(same-origin). 본문까지 읽어 돌려준다. 연결 실패는 NetworkError */
-async function davFetch(method, opt = {}) {
+async function davFetch(method, opt = {}, target) {
   const { timeout = DAV_TIMEOUT, credentials = 'same-origin', headers, body, as } = opt
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
   try {
     // GET은 다시 확인만 하고(no-cache) 브라우저 캐시의 같은 버전을 쓴다: 방금 연 페이지라면 304로 내려받지 않고 끝난다
-    const r = await fetch(davUrl(), { method, headers, body, credentials, cache: method === 'GET' ? 'no-cache' : 'no-store', signal: ctl.signal })
-    return { status: r.status, ok: r.ok, headers: r.headers, body: as === 'blob' && r.ok ? await r.blob() : await r.text() } // as: cloudFetch와 같다
+    const requestHeaders = target?.authorization ? { ...headers, Authorization: target.authorization } : headers
+    const r = await fetch(target?.url || davUrl(), { method, headers: requestHeaders, body,
+      credentials: target ? 'omit' : credentials, redirect: target ? 'error' : 'follow',
+      cache: method === 'GET' ? 'no-cache' : 'no-store', signal: ctl.signal })
+    return { status: r.status, ok: r.ok, headers: r.headers, body: as === 'blob' && r.ok ? await r.blob() : await r.text() }
   } catch (e) {
     throw cloudError('NetworkError', e && e.name === 'AbortError' ? tt('서버가 응답하지 않습니다(시간 초과)') : tt('서버에 연결할 수 없습니다(네트워크를 확인하세요)'))
   } finally { clearTimeout(timer) }
@@ -55,8 +58,10 @@ function davTag(v) {
   return /^".*"$/.test(s) ? s.replace(/[-;](gzip|br|deflate|zstd)"$/, '"') : ''
 }
 /** 응답 머리글 → 파일 정보. rev: ETag, 없으면 Last-Modified(초 단위). size는 압축되지 않은 응답의 길이만 믿는다 */
-function davMeta(hd) {
-  const tag = davTag(hd.get('etag')), modified = Date.parse(hd.get('last-modified') || '') || 0
+function davMeta(hd, target) {
+  const raw = hd.get('etag')?.trim() || ''
+  const tag = target ? (/^"[^"]*"$/.test(raw) ? raw : '') : davTag(raw)
+  const modified = Date.parse(hd.get('last-modified') || '') || 0
   return { rev: tag || (modified ? 'm' + modified : ''), size: hd.get('content-encoding') ? 0 : +hd.get('content-length') || 0, modified }
 }
 const davConflict = () => cloudError('ConflictError', tt('서버의 파일이 그 사이 다른 곳에서 바뀌었습니다'))
@@ -73,16 +78,36 @@ function davCheck(res, what) {
   if (s === 408 || s === 429 || s >= 500) throw cloudError('NetworkError', tt('서버가 잠시 응답하지 않습니다'))
   throw new Error(tt('서버 {what} 실패: HTTP {status}', { what, status: s }))
 }
-async function davStat() { return davMeta(davCheck(await davFetch('HEAD'), tt('파일 정보', null, 'op')).headers) }
-async function davRead(as) {
-  const res = davCheck(await davFetch('GET', { timeout: DAV_UPLOAD_TIMEOUT, as }), tt('내려받기', null, 'op'))
-  return { text: res.body, ...davMeta(res.headers), size: utf8Len(res.body) }
+async function davStat(target) { return davMeta(davCheck(await davFetch('HEAD', {}, target), tt('파일 정보', null, 'op')).headers, target) }
+async function davRead(target, as) {
+  const res = davCheck(await davFetch('GET', { timeout: DAV_UPLOAD_TIMEOUT, as }, target), tt('내려받기', null, 'op'))
+  return { text: res.body, ...davMeta(res.headers, target), size: utf8Len(res.body) }
 }
 /** 마지막으로 본 버전(rev)일 때만 쓴다. 그 사이 바뀌었으면 ConflictError. 돌려주는 값: 새 파일 정보 */
-async function davWrite(data, rev) {
+async function davWrite(data, rev, target) {
   const len = utf8Len(data)
   const put = (match) => davFetch('PUT', { timeout: DAV_UPLOAD_TIMEOUT, body: data,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', ...(match ? { 'If-Match': match } : null) } })
+    headers: { 'Content-Type': 'text/html; charset=utf-8', ...(match ? { 'If-Match': match } : null) } }, target)
+  if (target) {
+    if (!rev?.startsWith('"')) throw new Error(tt('안전하게 저장하려면 서버가 강한 ETag를 제공해야 합니다.'))
+    const res = davCheck(await put(rev), tt('저장', null, 'op'))
+    const meta = davMeta(res.headers, target)
+    if (meta.rev.startsWith('"')) return { ...meta, size: len }
+    const current = await davRead(target, typeof data === 'string' ? undefined : 'blob')
+    if (typeof data === 'string') {
+      if (current.text !== data) throw davConflict()
+    } else {
+      if (current.size !== len) throw davConflict()
+      const chunk = 1 << 20
+      for (let offset = 0; offset < len; offset += chunk) {
+        const [sent, received] = await Promise.all([data, current.text].map(
+          (blob) => blob.slice(offset, offset + chunk).arrayBuffer()))
+        const bytes = new Uint8Array(received)
+        if (new Uint8Array(sent).some((byte, i) => byte !== bytes[i])) throw davConflict()
+      }
+    }
+    return current
+  }
   // 쓰기 직전에 확인하는 길: ETag가 없거나(Last-Modified), 버전을 모르거나(?…), 서버가 If-Match를 맞추지 못한다
   const precheck = async () => { if ((await davStat()).rev !== rev) throw davConflict() }
   let res
@@ -106,24 +131,76 @@ async function davWrite(data, rev) {
 }
 
 // ---- 서버 파일 = 파일 핸들처럼 생긴 것(sync-file.js · sync-connect.js가 쓰는 모양은 cloud-core.js의 cloudHandle과 같다) ----
-function davHandle() {
+function davHandle(target, initial) {
   const hd = {
-    kind: 'file', dav: true, name: FILE_NAME, pace: DAV_PACE,
+    kind: 'file', dav: true, davTarget: target?.url, name: target?.name || FILE_NAME, pace: DAV_PACE,
     async queryPermission() { return 'granted' }, // 권한은 서버가 쓰기 요청마다 정한다(HTTP 인증)
     async requestPermission() { return 'granted' },
     async getFile() {
-      const m = await davStat()
-      // 내려받은 응답의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다). blob(): 큰 파일(readDocFile)
-      const read = async (as) => { const r = await davRead(as); file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text }
-      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev, text: () => read(), blob: () => read('blob') }
+      const cached = initial
+      initial = null
+      const m = cached || await davStat(target)
+      const read = async (as) => {
+        const r = cached || await davRead(target, as)
+        file.rev = r.rev; file.size = r.size; file.lastModified = r.modified
+        if (!cached) return r.text
+        return as === 'blob' ? cached.text : cached.text.text()
+      }
+      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev,
+        // 내려받은 응답의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다)
+        text: () => read(), blob: () => read('blob') }
       return file
     },
     async save(data, stamp) {
-      const m = await davWrite(data, stamp && stamp.r)
+      const m = await davWrite(data, stamp && stamp.r, target)
       return { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev }
     },
   }
   return hd
+}
+
+const davAddressKey = () => 'offidia:dav-address:' + (cloudHome || S.doc.docId)
+
+async function davConnectAddress() {
+  const address = h('input', { type: 'url', value: lsGet(davAddressKey(), ''), placeholder: 'https://server.example/offidia.html' })
+  const user = h('input', { autocomplete: 'username' })
+  const password = h('input', { type: 'password', autocomplete: 'current-password' })
+  const row = (label, input) => h('label', { class: 'cl-field' }, h('span', null, label), input)
+  const body = h('div', { class: 'x-form cl-form' },
+    row(tt('WebDAV 문서 주소'), address), row(tt('사용자 이름 (선택)'), user), row(tt('비밀번호 (선택)'), password),
+    h('p', { class: 'x-note' }, tt('다른 출처에 연결하려면 서버에서 CORS를 허용해야 합니다. 로그인 정보는 이 연결에만 사용합니다.')))
+  if (!await modal({ title: tt('WebDAV 주소로 연결'), body,
+    actions: [{ label: tt('취소') }, { label: tt('연결'), value: true, primary: true }],
+    onOpen: () => address.focus() })) return false
+  try {
+    let url
+    try { url = new URL(address.value.trim()) } catch { /* 아래에서 주소 오류 안내 */ }
+    if (!url || url.protocol !== 'https:' || url.username || url.password || url.hash || url.pathname.endsWith('/')) {
+      throw new Error(tt('사용자 정보나 앵커가 없는 HTTPS 문서 주소를 입력하세요.'))
+    }
+    const username = user.value
+    const secret = password.value
+    if (username.includes(':') || (!username && secret)) throw new Error(tt('WebDAV 사용자 이름과 비밀번호를 확인하세요.'))
+    const authorization = username
+      ? 'Basic ' + btoa(Array.from(new TextEncoder().encode(username + ':' + secret), byte => String.fromCharCode(byte)).join(''))
+      : ''
+    const target = { url: url.href, name: decodeURIComponent(url.pathname.split('/').pop()), authorization }
+    const initial = await davRead(target, 'blob')
+    if (!initial.rev.startsWith('"')) throw new Error(tt('문서를 읽었지만 안전하게 저장하려면 서버가 강한 ETag를 제공하고 CORS에서 노출해야 합니다.'))
+    const parsed = await readDocFile(initial.text, { assets: false })
+    if (!parseDocText(parsed.body || '')) throw new Error(tt('주소에 올바른 Offidia HTML 문서가 없습니다.'))
+    if (F.handle && dirty()) {
+      await flush()
+      if (dirty()) throw new Error(tt('현재 문서의 변경을 먼저 저장하세요.'))
+    }
+    if (!(await adopt(davHandle(target, initial), true))) return false
+    if (!url.search) lsSet(davAddressKey(), url.href)
+    return true
+  } catch (error) {
+    const message = error.name === 'NetworkError' ? tt('WebDAV 주소에 연결할 수 없습니다. HTTPS 주소와 서버의 CORS 설정을 확인하세요.') : error.message
+    await modal({ title: tt('WebDAV 연결 실패'), body: message })
+    return false
+  } finally { password.value = '' }
 }
 
 // ---- 알아보기 · 잇기 ----------------------------------------------------------------

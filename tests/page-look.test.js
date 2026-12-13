@@ -13,11 +13,56 @@ const ok = H.check
   const errors = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
-  await page.addInitScript(() => { delete window.showOpenFilePicker; try { localStorage.clear() } catch {} })
+  await page.addInitScript(() => {
+    delete window.showOpenFilePicker
+    try {
+      if (!sessionStorage.getItem('page-look-started')) {
+        localStorage.clear()
+        sessionStorage.setItem('page-look-started', 'true')
+      }
+    } catch {}
+  })
   await page.goto('file:///' + copy.replace(/\\/g, '/'))
   await page.waitForSelector('.page-title')
+  const more = '.topbar .tb-btn[title="더 보기"]'
+  const displayedZoom = () => page.locator('.page').evaluate(el => Number(getComputedStyle(el).zoom))
+  const beforeZoom = await page.evaluate(() => offidia.docText())
+  await page.click(more)
+  const slider = page.locator('.more-menu').getByRole('slider', { name: '뷰어 배율' })
+  await slider.press('Home')
+  ok('보기 모드에서 슬라이더 최소 배율 적용', await displayedZoom() === 0.25)
+  await slider.press('End')
+  ok('보기 모드에서 슬라이더 최대 배율 적용', await displayedZoom() === 1.5)
+  await slider.evaluate(el => {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    el.valueAsNumber = 98
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  ok('100% 근처 드래그는 100%로 미리 보기', await displayedZoom() === 1)
+  await slider.dispatchEvent('change')
+  ok('손을 떼면 슬라이더 값도 100%로 맞춤', await slider.inputValue() === '100')
+  await slider.press('ArrowRight')
+  ok('키보드는 100% 근처에서도 1%씩 조정', await displayedZoom() === 1.01)
+  await slider.fill('127')
+  ok('보기 모드에서 중간 배율 즉시 적용', await displayedZoom() === 1.27)
+  ok('배율 조절 후 메뉴가 유지되고 별도 대화 상자가 없음', await slider.isVisible() && !await page.locator('.modal-back').count())
+  await page.keyboard.press('Escape')
+  ok('배율은 문서와 저장 상태를 바꾸지 않음', await page.evaluate(body => offidia.docText() === body && !offidia.status().dirty, beforeZoom))
+  await page.reload()
+  await page.waitForSelector('.page-title')
+  ok('다시 열어도 뷰어 배율 유지', await displayedZoom() === 1.27)
   await page.evaluate(() => window.offidia.setMode('edit'))
   await page.waitForSelector('body.editing')
+  await page.click(more)
+  const menuRows = await page.locator('.more-menu').evaluate(el => [...el.querySelectorAll(':scope > .item, :scope > .viewer-zoom-control')]
+    .map(row => ({ height: row.offsetHeight, hint: !!row.querySelector('small'), slider: row.classList.contains('viewer-zoom-control') })))
+  ok('설명이 있거나 없는 메뉴 항목과 슬라이더가 같은 높이', menuRows.some(row => row.hint)
+    && menuRows.some(row => !row.hint && !row.slider) && menuRows.some(row => row.slider)
+    && new Set(menuRows.map(row => row.height)).size === 1, menuRows)
+  ok('편집 모드에서 뷰어 배율은 작은 텍스트 바로 위', await page.getByRole('menuitem', { name: /작은 텍스트/ })
+    .evaluate(el => el.previousElementSibling.textContent.includes('뷰어 배율')))
+  await slider.fill('100')
+  await page.keyboard.press('Escape')
   const shot = (n) => page.screenshot({ path: path.join(dir, n + '.png') })
   const doc = () => page.evaluate(() => window.offidia.doc())
   const cur = async () => { const d = await doc(); const id = await page.evaluate(() => decodeURIComponent(location.hash.slice(3))); return d.pages.find((p) => p.id === id) }
@@ -135,7 +180,6 @@ const ok = H.check
   p = await cur(); ok('콜아웃 아이콘 바꾸기', p.blocks.find((b) => b.type === 'callout').icon === '⚠️')
 
   // ---- ⋯ 메뉴: 글꼴·작은 텍스트·전체 너비 ----
-  const more = '.topbar .tb-btn[title="더 보기"]'
   await page.click(more)
   await page.waitForSelector('.menu.more-menu .pl-fonts')
   await shot('more-menu')

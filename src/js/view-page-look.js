@@ -339,12 +339,63 @@ function applyCoverPreview(prev, row) {
   prev.replaceChildren(img)
 }
 
-// ⋯ 메뉴: 스타일(글꼴·작은 텍스트·전체 너비), 잠금, 단어 수
+const VIEWER_ZOOM_KEY = 'offidia:viewer-zoom'
+const VIEWER_ZOOM_MIN = 25, VIEWER_ZOOM_MAX = 150
+const VIEWER_ZOOM_SNAP = 3
+const viewerZoomFormat = new Intl.NumberFormat(UI_LOCALE, { style: 'percent' })
+function getViewerZoom() {
+  const value = lsGet(VIEWER_ZOOM_KEY, 100)
+  return Number.isInteger(value) && value >= VIEWER_ZOOM_MIN && value <= VIEWER_ZOOM_MAX ? value : 100
+}
+function applyViewerZoom(value = getViewerZoom()) {
+  ui.main.style.setProperty('--viewer-zoom', value / 100)
+}
+function viewerZoomControl() {
+  const current = getViewerZoom()
+  const format = (value) => viewerZoomFormat.format(value / 100)
+  const output = h('output', { for: 'viewer-zoom-range' }, format(current))
+  let pointer = false
+  const selectedZoom = () => {
+    const value = slider.valueAsNumber
+    return pointer && Math.abs(value - 100) <= VIEWER_ZOOM_SNAP ? 100 : value
+  }
+  const preview = () => {
+    const value = selectedZoom()
+    output.value = format(value)
+    slider.setAttribute('aria-valuetext', output.value)
+    hideGutter()
+    applyViewerZoom(value)
+  }
+  const persist = () => {
+    const value = selectedZoom()
+    if (value !== slider.valueAsNumber) slider.valueAsNumber = value
+    preview()
+    if (value !== getViewerZoom()) lsSet(VIEWER_ZOOM_KEY, value)
+  }
+  const slider = h('input', { id: 'viewer-zoom-range', type: 'range', min: VIEWER_ZOOM_MIN, max: VIEWER_ZOOM_MAX,
+    step: 1, value: current, 'aria-label': tt('뷰어 배율'), 'aria-valuetext': format(current),
+    oninput: preview,
+    onchange: persist,
+    onpointerdown: () => { pointer = true; slider.focus({ preventScroll: true }) },
+    onkeydown: (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+        pointer = false
+        e.stopPropagation()
+      }
+    },
+  })
+  return h('div', { class: 'viewer-zoom-control' },
+    svgIcon('search', 'viewer-zoom-icon'), h('label', { for: slider.id }, tt('뷰어 배율')), slider, output)
+}
+
+// ⋯ 메뉴: 뷰어 배율과 문서에 저장되는 페이지 모양
 function pageLookItems(anchor) {
   const p = curPage()
-  if (S.mode !== 'edit' || !p) return []
+  const zoom = { control: viewerZoomControl() }
+  if (S.mode !== 'edit' || !p) return [zoom]
   const tog = (label, icon, key, hint) => ({ label, icon, hint, toggle: !!p[key], action: () => { setPageLook(p.id, key, !p[key]); openMoreMenu(anchor) } })
   return [
+    zoom,
     !p.db && !p.locked && tog(tt('작은 텍스트'), 'ᴀ', 'smallText'),
     !p.db && !p.locked && tog(tt('전체 너비'), '↔', 'fullWidth'),
     tog(p.db ? tt('데이터베이스 잠금') : tt('페이지 잠금'), p.locked ? '🔒' : '🔓', 'locked', p.db ? tt('보기와 속성 구조를 바꾸지 못하게') : tt('실수로 고치지 못하게')),

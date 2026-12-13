@@ -1,4 +1,4 @@
-// 클라우드 저장(Dropbox · Google Drive): 문서 메뉴 › 클라우드 / 파일에 연결… › 클라우드…. 공급자 주소를 가로채 가짜 서버로 돌린다(네트워크를 쓰지 않는다).
+// 클라우드 저장(Dropbox · Google Drive): 문서 메뉴의 통합 연결 메뉴에서 클라우드를 고른다. 공급자 주소는 가짜 서버로 가로챈다.
 // 가짜 서버는 실제 API의 모양을 따른다: Dropbox는 PKCE 코드 교환 · rev 조건부 업로드(409 path/conflict) · Dropbox-API-Arg 머리글,
 // Google은 기기 코드(authorization_pending → 허용) · headRevisionId · media/multipart 업로드.
 // 확인하는 것: 로그인, 새로 올리기, 편집 → 실시간 업로드, 다른 기기의 수정 반영, 충돌(두 갈래), 토큰 갱신,
@@ -200,10 +200,11 @@ function fakeGoogle() {
 
   // ---- 메뉴 → 대화상자(드롭다운) ----
   await openMore()
-  const item = await page.evaluate(() => { const its = [...document.querySelectorAll('.menu .item')]; const it = its.find((e) => e.textContent.includes('클라우드 / 파일에 연결')); return it && { text: it.textContent, icon: (it.querySelector('svg') || {}).dataset?.icon, others: its.filter((e) => /클라우드에 연결|HTML 파일에 연결|문서 JSON 복사/.test(e.textContent)).length } })
-  ok(item && /실시간 저장/.test(item.text), 'menu: one 클라우드 / 파일에 연결… item', item)
+  const item = await page.evaluate(() => { const its = [...document.querySelectorAll('.menu .item')]; const it = its.find((e) => e.textContent.includes('클라우드 / 파일 / WebDAV에 연결')); return it && { text: it.textContent, icon: (it.querySelector('svg') || {}).dataset?.icon, others: its.filter((e) => /클라우드에 연결|HTML 파일에 연결|문서 JSON 복사/.test(e.textContent)).length } })
+  ok(item && /실시간 저장/.test(item.text), 'menu: one combined connection item', item)
   eq('menu: item uses the cloud icon', item && item.icon, 'cloud')
   eq('menu: no separate cloud / HTML file / JSON items', item && item.others, 0)
+  await page.click('.menu .item:has-text("클라우드 / 파일 / WebDAV에 연결")')
   await page.click('.menu .item:has-text("클라우드 / 파일에 연결")')
   await page.waitForSelector('.modal')
   if (!(await page.$('.modal.cl-modal'))) await page.click('.modal .acts button:has-text("클라우드…")') // 연결 안내(파일 쓰기가 되는 브라우저) → 클라우드
@@ -479,6 +480,7 @@ function fakeGoogle() {
   const gf = G.put('Drive 문서.html', withDoc(H.targetHtml({ empty: true }), seedDoc))
 
   await gp.click('.ws-name'); await gp.waitForSelector('.menu')
+  await gp.click('.menu .item:has-text("클라우드 / 파일 / WebDAV에 연결")')
   await gp.click('.menu .item:has-text("클라우드 / 파일에 연결")')
   await gp.waitForSelector('.modal')
   if (!(await gp.$('.modal.cl-modal'))) await gp.click('.modal .acts button:has-text("클라우드…")')

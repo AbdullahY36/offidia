@@ -263,7 +263,7 @@ async function updInstall(html, version) {
     const handle = F.handle
     await updWrite(html)
     // 이 페이지 자신의 파일에 썼으면 다시 열어 새 앱을 띄운다(서버의 파일은 언제나 이 페이지의 주소다). 새 문서가 쓰는 파일은 이 페이지의 파일이 아니다
-    if (!S.detached && (handle.dav || (handle.name === FILE_NAME && location.protocol === 'file:'))) {
+    if (!S.detached && !handle.davTarget && (handle.dav || (handle.name === FILE_NAME && location.protocol === 'file:'))) {
       toast(tt('새 버전({version})으로 다시 엽니다…', { version }), 10000)
       if (dirty()) draftPut() // 쓰는 사이 들어온 변경: 다시 열면 복구를 묻는다
       S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다

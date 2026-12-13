@@ -167,6 +167,7 @@ I18N.en = {
   '이미지 주소 붙여넣기…': 'Paste an image URL…',
   '링크한 이미지는 이 파일에 담기지 않습니다. 인터넷에 연결되어 있을 때만 보입니다.': "Linked images aren't stored in this file. They only show when you're online.",
   '작은 텍스트': 'Small text',
+  '뷰어 배율': 'Viewer zoom',
   '전체 너비': 'Full width',
   '데이터베이스 잠금': 'Lock database',
   '페이지 잠금': 'Lock page',
@@ -661,6 +662,7 @@ I18N.en = {
   '토글을 모두 접었습니다': 'Collapsed all toggles.',
 
   // shortcuts.js
+  '사이드바의 검색과 상단 편집 버튼은 터치로 사용할 수 있습니다. 아래 조합 키는 외장 키보드용이며, / 명령과 @ 멘션은 화면 키보드에서도 입력할 수 있습니다.': 'Use the sidebar to search and the top bar to enter edit mode. Modifier shortcuts below use an external keyboard. Type / commands and @ mentions with the on-screen keyboard.',
   '이동 · 보기': 'Navigation · View',
   'Ctrl+P · Ctrl+K(고른 글자가 없을 때)': 'Ctrl+P · Ctrl+K (when no text is selected)',
   '뒤로 / 앞으로': 'Back / Forward',
@@ -2052,6 +2054,7 @@ I18N.en = {
   '글 안에 넣는 수식 · $$식$$ 로도 만들 수 있어요': 'An equation inside text · you can also type $$math$$',
 
   // sync-file.js
+  '기기에 저장됨 · 동기화 대기': 'Saved on device · sync pending',
   '파일에 연결 안 됨': 'Not connected to a file',
   '연결 안 됨': 'Not connected',
   '저장 안 된 변경 (Ctrl+S)': 'Unsaved changes (Ctrl+S)',
@@ -2160,6 +2163,19 @@ I18N.en = {
   '파일 선택…': 'Choose file…',
 
   // sync-dav.js
+  '안전하게 저장하려면 서버가 강한 ETag를 제공해야 합니다.': 'The server must provide a strong ETag for safe saving.',
+  'WebDAV 문서 주소': 'WebDAV document URL',
+  '사용자 이름 (선택)': 'Username (optional)',
+  '비밀번호 (선택)': 'Password (optional)',
+  '다른 출처에 연결하려면 서버에서 CORS를 허용해야 합니다. 로그인 정보는 이 연결에만 사용합니다.': 'The server must allow CORS for cross-origin connections. Credentials are used only for this connection.',
+  'WebDAV 주소로 연결': 'Connect by WebDAV URL',
+  '사용자 정보나 앵커가 없는 HTTPS 문서 주소를 입력하세요.': 'Enter an HTTPS document URL without user credentials or a fragment.',
+  'WebDAV 사용자 이름과 비밀번호를 확인하세요.': 'Check the WebDAV username and password.',
+  '문서를 읽었지만 안전하게 저장하려면 서버가 강한 ETag를 제공하고 CORS에서 노출해야 합니다.': 'The document is readable, but safe saving requires a strong ETag that the server exposes through CORS.',
+  '주소에 올바른 Offidia HTML 문서가 없습니다.': 'The URL does not contain a valid Offidia HTML document.',
+  '현재 문서의 변경을 먼저 저장하세요.': 'Save the changes to the current document first.',
+  'WebDAV 주소에 연결할 수 없습니다. HTTPS 주소와 서버의 CORS 설정을 확인하세요.': "Can't connect to WebDAV. Check the HTTPS address and the server's CORS settings.",
+  'WebDAV 연결 실패': 'WebDAV connection failed',
   '서버가 응답하지 않습니다(시간 초과)': "The server isn't responding (timed out)",
   '서버에 연결할 수 없습니다(네트워크를 확인하세요)': "Can't reach the server (check your network)",
   '서버의 파일이 그 사이 다른 곳에서 바뀌었습니다': 'The file on the server was changed elsewhere in the meantime',
@@ -2438,6 +2454,7 @@ I18N.en = {
   '가져오기…': 'Import…',
   'Markdown · 노션(zip · API) · Word · Evernote · offidia 문서': 'Markdown · Notion (zip · API) · Word · Evernote · offidia document',
   '클라우드 / 파일에 연결…': 'Connect to cloud / file…',
+  '클라우드 / 파일 / WebDAV에 연결…': 'Connect to cloud / file / WebDAV…',
   '실시간 저장': 'Saves in real time',
 
   // zip.js

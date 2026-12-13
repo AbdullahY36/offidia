@@ -127,7 +127,7 @@ function hiddenDocumentMenuItem(anchor) {
 }
 function openDocumentMenu(anchor) {
   const rect = (anchor === ui.wsName ? anchor.closest('.ws') : anchor).getBoundingClientRect()
-  const opened = openMenu(rect, [
+  const items = [
     { section: tt('문서') },
     { label: tt('이름 바꾸기'), icon: '✎', action: beginDocRename },
     S.mode === 'edit' && { label: tt('아이콘 바꾸기'), icon: 'smile', action: () => pickDocIcon(anchor === ui.wsName ? ui.wsIcon : anchor) },
@@ -143,8 +143,20 @@ function openDocumentMenu(anchor) {
     ...moreMenuDocX(),
     // 잇기만 여기에. 파일을 쓸 수 있는 브라우저나 WebDAV 서버가 내준 페이지는 연결 안내(파일 선택 · 서버 · 클라우드…), 아니면 바로 클라우드.
     // 이은 뒤의 메뉴(끊기 · 열 때 바로 연결)는 오른쪽 위 상태 표시를 눌러 연다(sync-file.js의 openConnMenu).
-    !F.handle && { label: tt('클라우드 / 파일에 연결…'), icon: 'cloud', hint: tt('실시간 저장'), action: async () => { if (await (hasFsa || davMaybe() ? connectFlow() : cloudConnectFlow(cloudLink()))) setMode('edit') } },
-  ].filter(Boolean), { keyboard: true, cls: 'doc-menu', minWidth: ui.sidebar.offsetWidth - 16,
+    (!F.handle || window.offidiaMobile) && { label: tt('클라우드 / 파일 / WebDAV에 연결…'), icon: 'cloud', hint: tt('실시간 저장'), action: () => {
+      const connections = window.offidiaMobile?.connectionMenu() ?? [
+        { label: tt('클라우드 / 파일에 연결…'), icon: 'cloud', action: async () => {
+          if (await (hasFsa || davMaybe() ? connectFlow() : cloudConnectFlow(cloudLink()))) setMode('edit')
+        } },
+        { label: tt('WebDAV 주소로 연결'), icon: 'cloud', action: async () => {
+          if (await davConnectAddress()) setMode('edit')
+        } },
+      ]
+      openMenu(rect, connections.filter(Boolean), { keyboard: true, cls: 'doc-menu' })
+    } },
+  ]
+  if (window.offidiaMobile) items.push(...window.offidiaMobile.documentMenu())
+  const opened = openMenu(rect, items.filter(Boolean), { keyboard: true, cls: 'doc-menu', minWidth: ui.sidebar.offsetWidth - 16,
     onClose: () => anchor.setAttribute('aria-expanded', 'false') })
   if (opened) anchor.setAttribute('aria-expanded', 'true')
 }

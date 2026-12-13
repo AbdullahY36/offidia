@@ -203,7 +203,7 @@ function openHistory(pageId = S.pageId) {
     const item = (id, top, sub) => h('div', { class: 'hist-item' + (sel === id ? ' on' : ''), dataset: { snap: id || '' }, onclick: () => { sel = id; paint() } }, top, h('small', null, sub))
     listEl.textContent = ''
     listEl.append(
-      h('button', { class: 'xb primary', style: 'width:100%;margin-bottom:8px', disabled: !edit(), title: edit() ? 'Ctrl+Alt+S' : tt('편집 모드에서만 할 수 있습니다'),
+      h('button', { class: 'xb primary', style: 'width:100%;margin-bottom:8px', disabled: !edit(), title: edit() ? shortcutLabel('Ctrl+Alt+S') : tt('편집 모드에서만 할 수 있습니다'),
         onclick: () => { const s = saveVersionNow(p.id); if (s) sel = s.id; paint() } }, ico(tt('📌 지금 버전 저장'))),
       item(null, tt('현재'), tt('지금 페이지의 모습')),
       ...mine.map((s) => item(s.id, fmtWhen(s.at), `${HIST_KINDS[s.kind] || HIST_KINDS.auto} · ` + tt('블록 {n}개', { n: s.blocks.length }))))

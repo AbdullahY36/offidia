@@ -90,13 +90,20 @@ function fillMenu(items) {
   for (const it of items) {
     if (it.section) { m.el.append(h('div', { class: 'sec' }, it.section)); continue }
     const idx = m.items.length
+    if (it.control) {
+      it.control.addEventListener('focusin', () => setActive(idx))
+      m.items.push({ ...it, row: it.control })
+      m.el.append(it.control)
+      continue
+    }
     // 고른 상태는 오른쪽 ✓ 아이콘으로: it.checked, 또는 글 끝의 '  ✓'(예전 표기)
     let label = it.label, checked = !!it.checked
     if (typeof label === 'string' && /\s+✓$/.test(label)) { label = label.replace(/\s+✓$/, ''); checked = true }
+    const hint = it.hint && shortcutLabel(it.hint)
     const row = h('div', { class: 'item' + (it.danger ? ' danger' : '') + (it.off ? ' off' : ''), role: 'menuitem', 'aria-checked': checked ? 'true' : null,
       onmousedown: (e) => e.preventDefault(), onclick: () => { if (!it.off) pickMenu(idx) }, onmousemove: () => { if (m.active !== idx) setActive(idx) } },
     it.icon != null ? h('span', { class: 'ic' }, uiIcon(it.icon)) : null,
-    h('span', { class: 'lb' }, label, it.hint ? h('small', null, it.hint) : null),
+    h('span', { class: 'lb' }, label, hint ? h('small', { title: typeof hint === 'string' ? hint : null }, hint) : null),
     checked ? h('span', { class: 'mk' }, svgIcon('check')) : null)
     m.items.push({ ...it, row })
     m.el.append(row)
@@ -114,6 +121,7 @@ function setActive(i) {
 function pickMenu(i) {
   const it = menu && menu.items[i]
   if (!it || it.off) return
+  if (it.control) { it.control.querySelector('input').focus(); return }
   closeMenu()
   if (it.action) it.action()
 }
@@ -126,6 +134,12 @@ function closeMenu() {
 }
 function menuKeydown(e) {
   if (!menu || !menu.keyboard) return false
+  if (e.key === 'Tab' && menu.items[menu.active]?.control?.contains(e.target)) {
+    e.preventDefault()
+    e.target.blur()
+    setActive((menu.active + (e.shiftKey ? menu.items.length - 1 : 1)) % menu.items.length)
+    return true
+  }
   const n = menu.items.length
   if (e.key === 'ArrowDown') { e.preventDefault(); if (n) setActive((menu.active + 1) % n); return true }
   if (e.key === 'ArrowUp') { e.preventDefault(); if (n) setActive((menu.active - 1 + n) % n); return true }

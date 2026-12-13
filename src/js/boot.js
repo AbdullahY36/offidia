@@ -21,10 +21,10 @@ async function resumeConnection(wantEdit, drafted = false) {
     else toast(tt('편집을 이어가려면 ✏️ 편집을 누르세요'), 4000)
   }
 }
-function boot() {
+function boot(mobile) {
   let doc = null
-  const broken = !!BOOT_BLOCK && !(doc = bootDoc())
-  S.doc = doc || starterDoc(broken ? uuid() : 'new-' + cyrb53(location.origin + location.pathname).toString(36))
+  const broken = !mobile?.doc && !!BOOT_BLOCK && !(doc = bootDoc())
+  S.doc = mobile?.doc || doc || starterDoc(broken ? uuid() : 'new-' + cyrb53(location.origin + location.pathname).toString(36))
   cloudHome = S.doc.docId // 이 HTML 파일이 이어 붙을 클라우드 파일을 찾는 열쇠
   S.expanded = new Set(lsGet(expandKey(), [S.doc.home]))
   applyTheme()
@@ -34,13 +34,14 @@ function boot() {
   popInit() // 펼친 팝업의 여는 단추를 다시 누르면 닫기만
   selInit() // 고르기 칸을 앱 메뉴로 펼치기
   dtInit() // 날짜·시간 칸을 앱 달력·시간 목록으로 펼치기
-  S.pageId = pageFromHash() || S.doc.home
+  S.pageId = (mobile ? pageById(mobile.page)?.id : pageFromHash()) || S.doc.home
   expandAncestors(S.pageId)
   setHash(S.pageId, true)
   renderAll()
   flushBlockJump()
   changeHooks.push(onDocChanged)
   initInputExtras()
+  if (mobile) return
   if (broken) {
     showBanner('broken', [h('span', null, svgIcon('triangle-alert')), h('span', { class: 'grow' },
       tt('이 파일의 문서 블록(#{id})을 읽을 수 없어 시작 문서를 보여 줍니다. 텍스트 편집기로 JSON을 확인하세요. 이 상태에서는 파일에 연결해도 덮어쓰지 않습니다.', { id: DOC_BLOCK_ID }))])

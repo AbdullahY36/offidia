@@ -5,7 +5,10 @@ const ui = {}
 const PH = { p: tt("'/'를 입력해 명령어 사용"), h1: tt('제목 1'), h2: tt('제목 2'), h3: tt('제목 3'), bullet: tt('목록'), number: tt('목록'),
   todo: tt('할 일'), toggle: tt('토글'), quote: tt('인용'), callout: tt('내용을 입력하세요') }
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch { return d } }
-const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch { /* 용량 초과 등 */ } }
+const lsSet = (k, v) => {
+  try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch { /* 용량 초과 등 */ }
+  window.offidiaMobile?.rememberSetting(k, v)
+}
 
 function buildShell() {
   ui.wsName = h('div', { class: 'ws-name', spellcheck: 'false', role: 'button', tabindex: '0', 'aria-haspopup': 'menu', 'aria-expanded': 'false' })
@@ -20,7 +23,7 @@ function buildShell() {
     h('div', { class: 'side-header' }, ui.remindBtn,
       h('button', { class: 'tb-btn side-new', type: 'button', title: tt('신규'), 'aria-haspopup': 'menu',
         onclick: (e) => openSideNewMenu(e.currentTarget) }, svgIcon('square-pen'))),
-    h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), tt('검색'), h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, 'Ctrl+P')),
+    h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), tt('검색'), h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, shortcutLabel('Ctrl+P'))),
     ui.sideTop,
     h('div', { class: 'side-label' }, tt('페이지')),
     ui.tree,
@@ -41,7 +44,7 @@ function buildShell() {
   ui.scroller = h('div', { class: 'scroller' }, ui.page, ui.gutter)
   ui.main = h('main', { class: 'main' },
     h('div', { class: 'topbar' },
-      h('button', { class: 'tb-btn side-toggle', title: tt('사이드바 (Ctrl+\\)'), onclick: toggleSidebar }, svgIcon('panel-left')),
+      h('button', { class: 'tb-btn side-toggle', title: shortcutLabel(tt('사이드바 (Ctrl+\\)')), onclick: toggleSidebar }, svgIcon('panel-left')),
       ui.crumbs,
       (ui.updBadge = h('button', { class: 'upd-badge', type: 'button', hidden: true, onclick: () => openUpdateDialog() })), // 새 버전 알림(app-update.js)
       ui.status,
@@ -50,6 +53,7 @@ function buildShell() {
       ui.discardBtn,
       ui.modeBtn),
     ui.banner, ui.scroller)
+  applyViewerZoom()
   $('#app').append(ui.sidebar, ui.main)
   ui.banner.after((ui.remindBanner = h('div', { class: 'banner remind-banner', hidden: true })))
   if (lsGet('offidia:side-hidden', false)) document.body.classList.add('side-hidden')
