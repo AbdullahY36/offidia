@@ -56,6 +56,7 @@ function refreshDb(dbId, bodyOnly = false) {
       return next
     })
   }
+  if (!bodyOnly) markTreeViews() // 탭을 바꿨으면 사이드바의 보기 줄 표시도
 }
 function renderDbBar(dbp, view, edit, lk = '', inline = false) {
   const tabs = h('div', { class: 'db-tabs' })

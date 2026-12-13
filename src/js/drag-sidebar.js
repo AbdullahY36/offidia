@@ -4,7 +4,7 @@
 let treeDragEnd = 0
 function onTreePointerDown(e) {
   if (S.mode !== 'edit' || e.button !== 0) return
-  const node = e.target.closest('.tnode')
+  const node = e.target.closest('.tnode[data-id]') // 보기 줄(.tview)은 페이지가 아니라 끌지 않는다
   if (!node || e.target.closest('.ta, .tw')) return
   const st = { id: node.dataset.id, x0: e.clientX, y0: e.clientY, started: false, target: null }
   const move = (ev) => {
@@ -48,7 +48,7 @@ function treeDragUpdate(st, x, y) {
   st.target = null
   st.line.hidden = true
   setTreeDrop(null)
-  const hit = document.elementFromPoint(x, y), node = hit && hit.closest ? hit.closest('.tnode') : null
+  const hit = document.elementFromPoint(x, y), node = hit && hit.closest ? hit.closest('.tnode[data-id]') : null
   if (!node) { treeBodyDragUpdate(st, x, y, hit); return }
   stopAutoScroll()
   const tid = node.dataset.id

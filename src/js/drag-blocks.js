@@ -69,7 +69,7 @@ function setTreeDrop(node) {
 function dragUpdate(st) {
   st.ghost.style.transform = `translate(${st.x + 12}px, ${st.y + 8}px)`
   const hit = document.elementFromPoint(st.x, st.y)
-  const node = hit && hit.closest ? hit.closest('.tnode') : null
+  const node = hit && hit.closest ? hit.closest('.tnode[data-id]') : null
   clearBlockDbDrop()
   if (node && node.dataset.id !== S.pageId) { // 사이드바의 다른 페이지로
     st.target = { page: node.dataset.id }

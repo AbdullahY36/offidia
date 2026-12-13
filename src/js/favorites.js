@@ -35,9 +35,9 @@ function renderSideTop() {
   } }, text, h('span', { class: 'fold' + (fold[key] ? ' shut' : '') }, svgIcon('chevron-down')))
   const cur = curPage()
   const node = (p, depth, top) => {
-    const kids = p.db ? [] : childPages(p.id) // 데이터베이스의 행은 데이터베이스 안에서 보인다
-    const has = top !== null && kids.length > 0, open = has && favOpen.has(p.id)
-    out.push(h('div', { class: 'tnode' + (p.id === S.pageId ? ' on' : ''), style: `--d:${depth}`, dataset: top ? { id: p.id, fav: '1' } : { id: p.id },
+    const views = p.db ? p.db.views : null, kids = p.db ? [] : childPages(p.id) // 데이터베이스는 행 대신 보기를 펼친다(트리와 같게)
+    const has = top !== null && (views ? views.length : kids.length) > 0, open = has && favOpen.has(p.id)
+    out.push(h('div', { class: 'tnode' + (p.id === S.pageId && !(views && open) ? ' on' : ''), style: `--d:${depth}`, dataset: top ? { id: p.id, fav: '1' } : { id: p.id },
       onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
       h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => {
         if (!has) return
@@ -50,7 +50,8 @@ function renderSideTop() {
       h('span', { class: 'tt' }, p.title || tt('제목 없음')),
       h('span', { class: 'ta' },
         h('button', { title: tt('페이지 메뉴'), onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
-    if (open && depth < 12) for (const k of kids) node(k, depth + 1, false)
+    if (open && views) out.push(...treeViewRows(p, depth + 1))
+    else if (open && depth < 12) for (const k of kids) node(k, depth + 1, false)
   }
   const favs = favPages()
   if (favs.length) {

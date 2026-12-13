@@ -26,8 +26,10 @@ function renderTree(animate = true) {
   }
   const walk = (key, depth) => {
     for (const p of kids.get(key) || []) {
-      const has = kids.has(p.id), open = S.expanded.has(p.id)
-      ui.tree.append(h('div', { class: 'tnode' + (p.id === S.pageId || p.id === curDb ? ' on' : ''), style: `--d:${depth}`, dataset: { id: p.id },
+      // 데이터베이스는 행 대신 보기를 펼친다(노션 사이드바처럼). 보기가 보이면 지금 표시는 데이터베이스 줄이 아니라 지금 보기 줄에
+      const views = p.db ? p.db.views : null, has = views ? views.length > 0 : kids.has(p.id), open = S.expanded.has(p.id)
+      const on = (p.id === S.pageId && !(views && has && open)) || p.id === curDb
+      ui.tree.append(h('div', { class: 'tnode' + (on ? ' on' : ''), style: `--d:${depth}`, dataset: { id: p.id },
         onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
         h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => { e.stopPropagation(); if (has) toggleExpand(p.id, e.currentTarget.parentElement) } }, has ? svgIcon('chevron-right') : ''),
         h('span', { class: p.icon ? 'ti' : 'ti default-icon' }, pageIcon(p)),
@@ -35,13 +37,37 @@ function renderTree(animate = true) {
         h('span', { class: 'ta' },
           h('button', { class: 'edit-only', title: tt('하위 페이지 추가'), onclick: (e) => { e.stopPropagation(); addPage(p.id) } }, svgIcon('plus')),
           h('button', { title: tt('페이지 메뉴'), onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
-      if (has && open) walk(p.id, depth + 1)
+      if (has && open) { if (views) ui.tree.append(...treeViewRows(p, depth + 1)); else walk(p.id, depth + 1) }
     }
   }
   walk('', 0)
   renderSideTop()
   markReminderTree()
   moTreeAfter(mo)
+}
+/** 데이터베이스 p의 보기 줄들. 누르면 그 데이터베이스를 그 보기로 연다. 그 데이터베이스를 보고 있으면 지금 보기 줄이 켜진다.
+ *  페이지가 아니므로 data-id가 없다(끌기 · 페이지 메뉴 · 알림 점의 대상이 아니다) */
+function treeViewRows(p, depth) {
+  const cur = p.id === S.pageId ? activeView(p) : null
+  return p.db.views.map((v) => h('div', { class: 'tnode tview' + (v === cur ? ' on' : ''), style: `--d:${depth}`, dataset: { db: p.id, view: v.id },
+    onclick: () => openDbView(p.id, v.id) },
+    h('span', { class: 'tw' }),
+    h('span', { class: 'ti' }, h('span', { class: 'tv-dot' })),
+    h('span', { class: 'tt' }, v.name || (VIEW_TYPES[v.type] || VIEW_TYPES.table).label)))
+}
+/** 데이터베이스를 그 보기로 연다(사이드바의 보기 줄). 이미 보고 있으면 탭만 바꾼다 */
+function openDbView(dbId, viewId) {
+  if (!dbPageOf(dbId)) return
+  DBUI.view.set(dbId, viewId)
+  if (S.pageId !== dbId) go(dbId)
+  else refreshDb(dbId) // 표시는 refreshDb가 markTreeViews로 맞춘다
+}
+/** 데이터베이스 화면에서 탭을 바꾸면 사이드바의 보기 줄 표시도 따라간다(다시 그리지 않고 표시만) */
+function markTreeViews() {
+  for (const row of $$('.tnode.tview', ui.sidebar)) {
+    const d = row.dataset.db === S.pageId ? dbPageOf(row.dataset.db) : null
+    row.classList.toggle('on', !!d && activeView(d).id === row.dataset.view)
+  }
 }
 const pageIcon = (p) => iconNode(p.icon || defaultPageIcon(p))
 function renderCrumbs() {
