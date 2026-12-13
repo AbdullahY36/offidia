@@ -35,7 +35,10 @@ const NOTION_VERSION = '2026-03-11'
 const NOTION_KEY = 'offidia:notion' // { token } — "이 브라우저에 기억"을 켰을 때만
 const NOTION_OPT_KEY = 'offidia:notion-opt' // { bodies, comments, img } — 고르기 화면의 선택
 const NOTION_HELP = 'https://www.notion.so/profile/integrations'
-const NOTION_PACE = { gap: 340, retries: 6, timeout: 30000, fileTimeout: 120000, par: 3 } // par: 행을 함께 읽는 수(요청 간격은 그대로 지킨다)
+// par: 행을 함께 읽는 수(요청 간격은 그대로 지킨다). ahead: 곧 읽을 블록 목록 · 보기 · 댓글을 앞서 함께 요청하는 수 — 하나씩 기다려 읽으면 응답이 오는 동안
+// (0.3~0.6초) 차례가 비어 노션 한도(초당 약 3번)를 다 쓰지 못한다. files: 파일을 함께 받는 수(브라우저가 한 서버에 여는 연결은 6개), fileQueue: 받을
+// 차례를 기다리는 파일이 이만큼이면 블록 읽기가 잠깐 기다린다(노션 파일 주소는 약 1시간 뒤 만료된다 — 너무 뒤처지지 않게)
+const NOTION_PACE = { gap: 340, retries: 6, timeout: 30000, fileTimeout: 120000, par: 3, ahead: 6, files: 4, fileQueue: 32 }
 const NOTION_FILE_MAX = 20 * 1024 * 1024
 const NOTION_MEM_MIN = 256 * 1024 // 이보다 큰 파일은 읽는 동안 메모리에 두지 않는다(notionAsset)
 const NOTION_NUM = { number: 'number', number_with_commas: 'comma', percent: 'percent', won: 'won', dollar: 'dollar' }
@@ -368,8 +371,62 @@ function notionTitleById(C, nid) {
 async function notionFetchAsset(C, url, kind, label, quiet = false) {
   if (!/^https:\/\//i.test(url)) return ''
   const key0 = url.split('?')[0]
-  if (!C.files.has(key0)) C.files.set(key0, notionFetchAsset1(C, url, key0, kind, label, quiet)) // 받는 중인 것도 함께 기다린다
+  if (!C.files.has(key0)) C.files.set(key0, notionFileTurn(C, () => notionFetchAsset1(C, url, key0, kind, label, quiet))) // 받는 중인 것도 함께 기다린다
   return C.files.get(key0)
+}
+/** 파일은 NOTION_PACE.files개씩 받는다(차례가 오면 fn) */
+async function notionFileTurn(C, fn) {
+  if (C.fileN >= NOTION_PACE.files) await new Promise((r) => C.fileQ.push(r)) // 끝난 것이 자리를 넘겨준다
+  else C.fileN++
+  try { return await fn() } finally { const next = C.fileQ.shift(); if (next) next(); else C.fileN-- }
+}
+// 블록을 읽다 만난 파일(그림 · 첨부 · 아이콘 · 커버 · 파일 속성)은 뒤에서 받는다: 파일 받기 · 그림 굽기는 노션 요청 한도와 상관없으니,
+// 그동안 블록 읽기를 멈추지 않는다. 그 자리에는 자리 표시(NOTION_LATER + 주소)를 두고, 다 읽은 뒤 notionSettle이 결과로 바꾼다.
+const NOTION_LATER = '\u0001nf:'
+/** 파일 하나를 뒤에서 받게 맡긴다 → 자리 표시(주소가 아니면 ''). 받을 차례를 기다리는 파일이 많으면 줄어들 때까지 기다린다 */
+async function notionFileLater(C, url, kind, label) {
+  if (!/^https:\/\//i.test(url)) return ''
+  const tok = NOTION_LATER + url.split('?')[0]
+  if (C.later.has(tok)) return tok
+  while (C.fileQ.length >= NOTION_PACE.fileQueue) await notionSleep(200, C.signal)
+  const p = notionFetchAsset(C, url, kind, label).then((v) => { C.got.set(tok, v); return v })
+  p.catch((e) => { if (e && e.name !== 'AbortError' && !C.fileErr) { C.fileErr = e; C.ctl.abort() } }) // 담을 곳이 없다(NotionTooBig) 등: 읽기도 멈춘다
+  C.later.set(tok, p)
+  return tok
+}
+/** 자리 표시면 지금까지 받은 결과(아직이면 ''), 아니면 그대로 */
+const notionNow = (C, s) => (typeof s === 'string' && s.startsWith(NOTION_LATER) ? C.got.get(s) || '' : s)
+/** 다 읽은 뒤: 뒤에서 받던 파일을 모두 기다려 자리 표시를 결과로 바꾼다. 못 받은 그림 · 첨부 블록과 파일 속성 값은 뺀다(건너뛴 항목에 적혀 있다) */
+async function notionSettle(C) {
+  if (C.later.size) {
+    C.settling = true
+    let end = false
+    const all = Promise.all(C.later.values()).finally(() => { end = true })
+    all.catch(() => {})
+    while (!end) {
+      await C.prog.set(tt('파일을 받는 중… {n} / {total}', { n: C.got.size.toLocaleString(UI_LOCALE), total: C.later.size.toLocaleString(UI_LOCALE) }),
+        0.95 + 0.02 * (C.got.size / C.later.size), C.frameNote) // 보조 줄: 굽는 중인 움직이는 그림
+      await Promise.race([all, notionSleep(500, C.signal)]).catch(() => {})
+      if (C.signal.aborted) break
+    }
+    C.settling = false
+    if (C.fileErr) throw C.fileErr
+    await all
+  }
+  for (const nd of C.order) {
+    if (nd.icon) nd.icon = notionNow(C, nd.icon)
+    if (nd.cover) nd.cover = notionNow(C, nd.cover)
+    if (nd.blocks && nd.blocks.length) {
+      const gone = new Set()
+      nd.blocks = nd.blocks.filter((b) => {
+        if (b.type === 'callout' && b.icon) b.icon = notionNow(C, b.icon) || '💡'
+        if (typeof b.src === 'string' && b.src.startsWith(NOTION_LATER)) { b.src = notionNow(C, b.src); if (!b.src) { gone.add(b.id); return false } }
+        return true
+      })
+      if (gone.size && nd.cms) for (const t of nd.cms) if (gone.has(t.block)) t.block = '' // 그 블록의 댓글은 페이지 댓글로
+    }
+    if (nd.files) for (const k of Object.keys(nd.files)) nd.files[k] = nd.files[k].map((f) => ({ ...f, src: notionNow(C, f.src) })).filter((f) => f.src)
+  }
 }
 async function notionFetchAsset1(C, url, key0, kind, label, quiet) {
   const c = C.cache, fk = c ? c.scope + '\u001f' + key0 : '', lv = IMPORT_WEBP[C.o.img] ? C.o.img : ''
@@ -463,7 +520,7 @@ async function notionShrink(C, src, label) {
       const raw = typeof src === 'string' ? src : await readAsDataURL(blob), out = await shrink(raw, blob.type).catch(() => raw)
       return out !== raw && out.length < raw.length ? out : ''
     }
-    const onFrame = (i, n) => (n >= 30 && (i % 15 === 0 || i === n) ? notionTick(C, '', 0, 'page', tt('{label} — 움직이는 그림을 WebP로 바꾸는 중 {i} / {n}', { label, i, n })) : null)
+    const onFrame = (i, n) => { if (n >= 30 && (i % 15 === 0 || i === n)) C.frameNote = i === n ? '' : tt('{label} — 움직이는 그림을 WebP로 바꾸는 중 {i} / {n}', { label, i, n }) } // notionSettle이 보인다
     const out = await importImageBlob(blob, C.o.img, { signal: C.signal, onFrame })
     return out ? await readAsDataURL(out) : ''
   } catch {
@@ -475,7 +532,7 @@ async function notionShrink(C, src, label) {
 async function notionFileSrc(C, f, kind, label) {
   if (!isObj(f)) return ''
   if (f.type === 'external') return httpUrl(isObj(f.external) ? f.external.url : '')
-  if (f.type === 'file') return notionFetchAsset(C, str(isObj(f.file) ? f.file.url : ''), kind, label)
+  if (f.type === 'file') return notionFileLater(C, str(isObj(f.file) ? f.file.url : ''), kind, label) // 자리 표시(notionSettle)
   return ''
 }
 // 노션 기본 아이콘(노션 아이콘 고르기의 "아이콘" 탭)은 그림 파일이 아니라 이름 · 색이다({type:'icon', icon:{name, color}}, 예전에는
@@ -516,7 +573,7 @@ async function notionIcon(C, ic, label) {
   if (ic.type === 'icon') return isObj(ic.icon) ? notionNativeIcon(C, ic.icon.name, ic.icon.color, label) : ''
   const nat = ic.type === 'external' && NOTION_ICON_URL.exec(str(isObj(ic.external) ? ic.external.url : ''))
   if (nat) return notionNativeIcon(C, nat[1], nat[2], label)
-  if (ic.type === 'custom_emoji') return notionFetchAsset(C, str(isObj(ic.custom_emoji) ? ic.custom_emoji.url : ''), 'image', tt('{label}의 아이콘', { label }))
+  if (ic.type === 'custom_emoji') return notionFileLater(C, str(isObj(ic.custom_emoji) ? ic.custom_emoji.url : ''), 'image', tt('{label}의 아이콘', { label }))
   return notionFileSrc(C, ic, 'image', tt('{label}의 아이콘', { label }))
 }
 /** 아이콘 · 커버 · 만든/고친 시각 · 만든/고친 사람 */
@@ -539,6 +596,8 @@ function notionCtx(token) {
     nodes: new Map(), dbs: new Map(), order: [], assets: {}, alen: new Map(), afk: new Map(), files: new Map(), skipped: [], // 자산: notionAsset
     stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0, comments: 0 }, est: 1, n: 0, size: 0, budget: Infinity, // size: 담은 파일(data URL)의 글자 수
     up: new Map(), dsDb: new Map(), // 검색으로 안 부모(항목 → 부모 페이지 · 데이터 소스), 데이터 소스 → 데이터베이스: 남은 양 어림에 쓴다
+    pre: new Map(), preQ: [], preN: 0, // 미리 읽는 블록 목록(notionAhead)
+    later: new Map(), got: new Map(), fileN: 0, fileQ: [], fileErr: null, settling: false, frameNote: '', // 뒤에서 받는 파일(notionFileLater)
     cache: null, replayed: 0, live: false, lastTick: 0, // 이어서 가져오기, 남은 시간 재기:
     estK: { page: 1, row: 0 }, nK: { page: 0, row: 0 }, rate: { page: [0, 0], row: [0, 0] }, lastKind: 'page', eta: { end: 0, at: 0, shown: 0, text: '' } }
 }
@@ -706,15 +765,18 @@ async function notionPage(C, nid, parentNid, title0 = '', obj = null) {
  *  노션은 페이지 id로 물으면 페이지 댓글만 주므로 블록마다 한 번씩 묻는다. 통합에 댓글 읽기 권한이 없으면(403) 한 번 적고 그만 묻는다 */
 async function notionComments(C, nd) {
   if (!C.o.comments || C.noComments) return
-  const targets = [[nd.nid, ''], ...(nd.bmap || [])], disc = new Map()
+  const targets = [[nd.nid, ''], ...(nd.bmap || [])], disc = new Map(), lists = new Array(targets.length)
   if (targets.length > 1) await notionTick(C, tt('{title} — 댓글', { title: nd.title || tt('제목 없음') }), 0)
-  for (const [bid, ob] of targets) {
-    let list
-    try { list = await notionAll(C, 'GET', '/comments?block_id=' + bid) } catch (e) {
+  await notionPool(C, targets.map((_, i) => i), NOTION_PACE.ahead, async (i) => {
+    if (C.noComments) return
+    try { lists[i] = await notionAll(C, 'GET', '/comments?block_id=' + targets[i][0]) } catch (e) {
       if (!notionSkippable(e)) throw e
-      if (e.status === 403) { C.noComments = true; C.skipped.push(tt('댓글 — 통합에 댓글 읽기 권한이 없어 가져오지 않았습니다. 노션 통합 설정의 기능에서 “댓글 읽기”를 켜세요')); return }
-      continue
+      if (e.status === 403 && !C.noComments) { C.noComments = true; C.skipped.push(tt('댓글 — 통합에 댓글 읽기 권한이 없어 가져오지 않았습니다. 노션 통합 설정의 기능에서 “댓글 읽기”를 켜세요')) }
     }
+  })
+  if (C.noComments) return
+  for (let i = 0; i < targets.length; i++) {
+    const ob = targets[i][1], list = lists[i] || []
     for (const c of list) {
       if (!isObj(c) || c.object !== 'comment') continue
       const did = str(c.discussion_id) || str(c.id)
@@ -746,8 +808,38 @@ async function notionBody(C, nd) {
   try { await notionBlocks(C, nd.nid, 0, nd) } catch (e) { if (!notionSkippable(e)) throw e; C.skipped.push(tt('{title} — 본문을 다 읽지 못했습니다 ({error})', { title: nd.title || tt('제목 없음'), error: e.message })) }
 }
 async function notionBlocks(C, parentId, ind, nd) {
-  const list = await notionAll(C, 'GET', `/blocks/${parentId}/children`)
-  for (const b of list) if (notionLive(b)) await notionBlock(C, b, ind, nd)
+  const list = (await notionKids(C, parentId)).filter(notionLive)
+  notionAhead(C, list.map((b) => notionKidsOf(C, b)))
+  for (const b of list) await notionBlock(C, b, ind, nd)
+}
+// ---- 미리 읽기 ----
+// 블록 목록을 읽으면 그 안에서 곧 읽을 하위 목록(자식이 있는 블록 · 하위 페이지의 본문 · 행의 본문)을 차례에 올려 NOTION_PACE.ahead개씩 앞서 요청한다.
+// 옮기는 순서(C.order · 블록 순서)는 그대로다: 읽는 쪽은 차례대로 notionKids로 가져갈 뿐이다. 요청 간격은 notionReq가 지킨다.
+// 요청 주소는 미리 읽지 않을 때와 같다(쌓아 둔 응답 — 이어서 가져오기 — 을 그대로 쓰게): 블록은 받은 id 그대로, 페이지 · 행의 본문은 하이픈 없는 id
+/** 블록 b를 옮길 때 읽을 하위 목록의 id. 없으면 '' */
+function notionKidsOf(C, b) {
+  const t = str(b.type)
+  if (t === 'child_page') { const nid = notionId(b.id); return nid && !C.nodes.has(nid) ? nid : '' } // 본문(notionBody)
+  if (!b.has_children || t === 'child_database' || t === 'template') return ''
+  if (t === 'synced_block') { const v = isObj(b.synced_block) ? b.synced_block : {}; return notionId(isObj(v.synced_from) ? v.synced_from.block_id : '') || str(b.id) }
+  return str(b.id)
+}
+function notionAhead(C, ids) {
+  for (const id of ids) if (id && !C.pre.has(id)) { C.pre.set(id, 1); C.preQ.push(id) } // 1: 차례를 기다린다
+  while (C.preN < NOTION_PACE.ahead && C.preQ.length && !C.signal.aborted) {
+    const id = C.preQ.shift()
+    if (C.pre.get(id) !== 1) continue // 읽는 쪽이 먼저 가져갔다
+    C.preN++
+    const p = notionAll(C, 'GET', `/blocks/${id}/children`)
+    C.pre.set(id, p)
+    p.catch(() => {}).finally(() => { C.preN--; notionAhead(C, []) })
+  }
+}
+/** 블록(페이지)의 하위 목록: 앞서 요청해 둔 것이 있으면 그것을(실패도 그대로 받는다), 없으면 지금 묻는다 */
+function notionKids(C, id) {
+  const p = C.pre.get(id)
+  C.pre.set(id, 0) // 0: 가져갔다(같은 목록을 다시 읽으면 — 동기화 블록 사본 — 그때 묻는다)
+  return p && p !== 1 ? p : notionAll(C, 'GET', `/blocks/${id}/children`)
 }
 /** 블록 하나(와 그 자식) → nd.blocks에 offidia 블록들 */
 async function notionBlock(C, b, ind, nd) {
@@ -800,7 +892,7 @@ async function notionBlock(C, b, ind, nd) {
     case 'bookmark': case 'link_preview': { const url = httpUrl(v.url); if (url) add('bookmark', { url, caption: rich('caption') }); return }
     case 'embed': { const url = httpUrl(v.url); if (url) add('embed', { url, caption: rich('caption') }); return }
     case 'table': {
-      const rows = (await notionAll(C, 'GET', `/blocks/${b.id}/children`)).filter((r) => isObj(r) && r.type === 'table_row')
+      const rows = (await notionKids(C, b.id)).filter((r) => isObj(r) && r.type === 'table_row')
         .map((r) => (isObj(r.table_row) && Array.isArray(r.table_row.cells) ? r.table_row.cells : []).map((c) => notionRich(c)))
       if (rows.length) add('table', { rows, ...(v.has_column_header ? { hrow: true } : null), ...(v.has_row_header ? { hcol: true } : null) })
       return
@@ -841,7 +933,8 @@ async function notionBlock(C, b, ind, nd) {
 }
 /** 다단: 열이 2~5개이고 너무 깊지 않을 때만 다단 블록으로(아니면 열의 내용을 차례로 편다). 너비 비율(합 1) → 열의 w(기본 1) */
 async function notionColumns(C, b, ind, nd) {
-  const cols = (await notionAll(C, 'GET', `/blocks/${b.id}/children`)).filter((c) => isObj(c) && c.type === 'column')
+  const cols = (await notionKids(C, b.id)).filter((c) => isObj(c) && c.type === 'column')
+  notionAhead(C, cols.map((c) => (c.has_children ? str(c.id) : '')))
   if (cols.length < 2 || cols.length > 5 || ind > 4) { for (const c of cols) if (c.has_children) await notionBlocks(C, c.id, ind, nd); return }
   const at = (type, i, extra) => { const nb = newBlock(type, extra); setIndent(nb, i); nd.blocks.push(nb); return nb }
   at('columns', ind)
@@ -894,13 +987,11 @@ async function notionDatabase(C, dbId, parentNid, title0 = '') {
 async function notionViewsOf(C, dbId) {
   let items
   try { items = await notionAll(C, 'GET', '/views?database_id=' + dbId) } catch (e) { if (!notionSkippable(e)) throw e; return null }
-  const out = []
-  for (const it of items) {
-    const id = notionId(isObj(it) ? it.id : '')
-    if (!id) continue
-    try { const v = await notionReq(C, 'GET', '/views/' + id); if (isObj(v) && v.object === 'view') out.push(v) } catch (e) { if (!notionSkippable(e)) throw e }
-  }
-  return out
+  const ids = items.map((it) => notionId(isObj(it) ? it.id : '')).filter(Boolean), out = new Array(ids.length)
+  await notionPool(C, ids.map((_, i) => i), NOTION_PACE.ahead, async (i) => { // 보기는 함께 묻는다(순서는 그대로)
+    try { const v = await notionReq(C, 'GET', '/views/' + ids[i]); if (isObj(v) && v.object === 'view') out[i] = v } catch (e) { if (!notionSkippable(e)) throw e }
+  })
+  return out.filter(Boolean)
 }
 /** 링크된 보기가 가리키는 원본 중 아직 읽지 않은 것: 그 데이터베이스를 맨 위 항목으로 읽는다(원본을 통합에 연결해 두었을 때) */
 async function notionLinkSources(C) {
@@ -946,6 +1037,7 @@ async function notionSource(C, dsId, parentNid, db, name) {
     rn.raw = r
     nd.rows.push(rn)
   }
+  if (C.o.bodies) notionAhead(C, nd.rows.map((rn) => (rn.fresh ? rn.nid : ''))) // 행의 본문(notionBody)
   await notionPool(C, nd.rows, NOTION_PACE.par, async (rn) => {
     rn.files = {}; rn.rels = {}
     if (rn.fresh) { await notionTick(C, rn.title, 1, 'row'); await notionLook(C, rn, rn.raw) }
@@ -1401,6 +1493,7 @@ async function notionRun(C, pick) {
       else await notionPage(C, r.nid, null, r.title, r.obj)
     }
     await notionLinkSources(C)
+    await notionSettle(C) // 뒤에서 받던 파일
     await notionAvatars(C)
     const total = C.size + notionTextLen(C)
     if (total > C.budget) first = await notionSplit(C, run, total) // 이 문서에 다 담을 수 없다: 새 문서로 나눠 저장하고 남은 것을 넣는다
@@ -1411,6 +1504,8 @@ async function notionRun(C, pick) {
       first = notionApply(C, C.o)
     }
   } catch (err) {
+    if (C.fileErr && (!err || err.name === 'AbortError')) err = C.fileErr // 뒤에서 받던 파일 쪽의 실패가 읽기를 멈췄다
+    if (!C.signal.aborted) C.ctl.abort() // 뒤에서 받던 파일도 멈춘다
     importStop(run)
     const kept = !!C.cache // 읽은 것은 남겨 둔다: 다시 가져오면 거기서부터
     if (kept) await notionRunSave(C, pick)
@@ -1479,7 +1574,7 @@ async function notionSplit(C, run, total) {
 function notionPreviewSource(C) {
   return {
     assets: C.assets,
-    list: () => C.order.map((nd) => ({ id: nd.nid, up: nd.parentNid && C.nodes.has(nd.parentNid) ? nd.parentNid : '', title: nd.title, icon: nd.icon, kind: nd.kind,
+    list: () => C.order.map((nd) => ({ id: nd.nid, up: nd.parentNid && C.nodes.has(nd.parentNid) ? nd.parentNid : '', title: nd.title, icon: notionNow(C, nd.icon), kind: nd.kind,
       done: !!nd.done, n: nd.blocks ? nd.blocks.length : 0 })),
     view: (it) => {
       const nd = C.nodes.get(it.id)
@@ -1491,6 +1586,8 @@ function notionPreviewSource(C) {
           const t = b.nlink ? b.nlink.map((x) => C.nodes.get(x)).find(Boolean) : byId.get(b.db)
           return ipvLine(b, '🗃️ ' + (t ? (t.title || tt('제목 없음')) + (b.nlink ? ' · ' + tt('링크된 보기') : '') : b.nlabel || tt('데이터베이스')), t && t.nid)
         }
+        if (typeof b.src === 'string' && b.src.startsWith(NOTION_LATER)) return { ...b, src: notionNow(C, b.src) } // 뒤에서 받는 중인 파일(아직이면 빈 자리)
+        if (b.type === 'callout' && b.icon && b.icon.startsWith(NOTION_LATER)) return { ...b, icon: notionNow(C, b.icon) || '💡' }
         return b
       })
     },

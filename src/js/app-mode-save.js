@@ -61,7 +61,7 @@ async function discardCarried() {
   if (cloud) cloudForget()
   clearDraft()
   closeMenu(); hideFmt()
-  S.doc = (BOOT_BLOCK && parseDocText(BOOT_BLOCK)) || starterDoc('new-' + cyrb53(location.origin + location.pathname).toString(36))
+  S.doc = bootDoc() || starterDoc('new-' + cyrb53(location.origin + location.pathname).toString(36))
   S.undo = []; S.redo = [] // 실행 취소로 버린 문서가 되살아나 이 파일에 저장되지 않게
   S.rev++
   S.savedRev = S.rev
@@ -90,7 +90,7 @@ async function startNewDocument() {
   if (!yes) return
   endRun()
   if (F.handle && dirty() && !F.conflict) { try { await flush() } catch { /* 못 쓴 변경은 아래 임시본으로 남긴다 */ } }
-  if (dirty()) { clearTimeout(draftTimer); lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) } // 이 파일을 다시 열면 복구 띠가 뜬다
+  if (dirty()) { clearTimeout(draftTimer); draftPut() } // 이 파일을 다시 열면 복구 띠가 뜬다
   const job = cloudResuming
   if (job) { job.ctl.abort(); job.stop() } // 클라우드에 다시 잇던 중이면 멈춘다(이 파일의 연결은 기억한 채)
   cloudWantEdit = false
@@ -117,24 +117,24 @@ async function saveNow() {
   if (hasFsa || davMaybe()) {
     // 연결 안내에서 고른다: 파일에 연결(실시간 저장) · 사본 다운로드 · 취소(아무것도 하지 않는다)
     const r = await connectFlow('save')
-    if (r) { if (S.mode !== 'edit') setMode('edit') } else if (r === false) downloadCopy()
+    if (r) { if (S.mode !== 'edit') setMode('edit') } else if (r === false) await downloadCopy()
     return
   }
-  downloadCopy()
+  await downloadCopy()
 }
 const fileSafe = (s) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'offidia'
-function downloadCopy() {
-  let html
-  try { html = F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc) } catch (err) {
+async function downloadCopy() {
+  let o, data
+  try { o = docOut(F.shell || pristineShell(), S.doc); data = await docOutData(o) } catch (err) {
     if (docTooBigErr(err)) { void docTooBig('save'); return } // 문서 하나에 담을 수 있는 크기를 넘었다(doc-split.js)
     throw err
   }
-  docSizeSeen(html.length)
-  downloadHtml(html)
+  docSizeSeen(o.size)
+  downloadHtml(data)
 }
-/** 지금 문서가 담긴 HTML 전체를 이 파일 이름으로 내려받는다. 연결된 곳이 없으면 그 파일이 곧 저장본이다. */
-function downloadHtml(html) {
-  const a = h('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: (!S.detached && FILE_NAME) || fileSafe(S.doc.title) + '.html' })
+/** 지금 문서가 담긴 HTML 전체(글 · Blob)를 이 파일 이름으로 내려받는다. 연결된 곳이 없으면 그 파일이 곧 저장본이다. */
+function downloadHtml(data) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([data], { type: 'text/html' })), download: (!S.detached && FILE_NAME) || fileSafe(S.doc.title) + '.html' })
   document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   if (!F.handle) { S.savedRev = S.rev; clearDraft(); renderStatus() }
@@ -145,9 +145,12 @@ function downloadHtml(html) {
 const draftWanted = () => !F.handle || !!F.handle.save
 const draftKey = () => 'offidia:draft:' + S.doc.docId
 let draftTimer = 0
+/** 임시본을 남긴다. 큰 문서(자산을 자산 블록에 담는 문서 — core-fileformat.js)는 자산을 빼고 글만: 이 브라우저의 저장소에 들어가지 않는다.
+ *  그 임시본을 복구하면 자산은 파일에서 온다(저장하지 못한 새 그림 · 파일은 잃는다). 글도 저장소보다 크면 남지 않는다(lsSet이 조용히 실패) */
+function draftPut() { lsSet(draftKey(), { at: Date.now(), body: docText(S.doc, docAssetTotal(S.doc) > DOC_LIMIT.inline) }) }
 function scheduleDraft() {
   clearTimeout(draftTimer)
-  draftTimer = setTimeout(() => { if (draftWanted() && dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) }, 800)
+  draftTimer = setTimeout(() => { if (draftWanted() && dirty()) draftPut() }, 800)
 }
 function clearDraft() { clearTimeout(draftTimer); lsSet(draftKey(), null) }
 /** 남은 임시본이 있으면 복구할지 묻는 띠를 띄운다. 띄웠으면 true */
@@ -155,7 +158,7 @@ function checkDraft() {
   const d = lsGet(draftKey(), null)
   if (!d || typeof d.body !== 'string') return false
   const doc = parseDocText(d.body)
-  if (!doc || docText(doc) === docText(S.doc)) { clearDraft(); return false }
+  if (!doc || docText(doc, true) === docText(S.doc, true)) { clearDraft(); return false } // 자산의 키는 글에 있다: 자산을 빼고 견준다
   showBanner('draft', [h('span', null, svgIcon('save')),
     h('span', { class: 'grow' }, tt('저장되지 않은 변경이 이 브라우저에 남아 있습니다 ({time}).', { time: new Date(d.at).toLocaleString(UI_LOCALE) })),
     h('button', { onclick: () => { clearDraft(); hideBanner(); cloudAfterDraft(false) } }, tt('버리기')),

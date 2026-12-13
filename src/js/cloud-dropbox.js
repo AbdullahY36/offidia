@@ -31,10 +31,20 @@ async function dbxRpc(path, arg, what) {
     headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(arg) }))
   return dbxCheck(res, what)
 }
-async function dbxUpload(arg, text, what) {
-  const res = await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/upload', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT,
-    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': dbxArg(arg) }, body: text }))
-  return dbxMeta(dbxCheck(res, what).json())
+// 한 번에 올릴 수 있는 크기는 150MB다(files/upload). 그보다 큰 문서(자산 블록이 든 큰 문서 — core-fileformat.js)는 이만큼씩 나눠 올린다(upload session)
+const DBX_UP = { chunk: 128 << 20 }
+/** 올리기. data: 글이나 Blob. arg: files/upload의 인자(path · mode …) — 나눠 올릴 때는 마지막 finish의 commit이 된다 */
+async function dbxUpload(arg, data, what) {
+  const send = (ep, a, body) => cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/' + ep, { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT,
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': dbxArg(a) }, body }))
+  const size = utf8Len(data), C = DBX_UP.chunk
+  if (size <= C) return dbxMeta(dbxCheck(await send('upload', arg, data), what).json())
+  const b = typeof data === 'string' ? new Blob([data]) : data
+  const id = str((dbxCheck(await send('upload_session/start', { close: false }, b.slice(0, C)), what).json() || {}).session_id)
+  if (!id) throw new Error(tt('Dropbox {what} 실패: HTTP {status}', { what, status: 200 }) + ' · session_id')
+  let off = C
+  for (; off + C < size; off += C) dbxCheck(await send('upload_session/append_v2', { cursor: { session_id: id, offset: off }, close: false }, b.slice(off, off + C)), what)
+  return dbxMeta(dbxCheck(await send('upload_session/finish', { cursor: { session_id: id, offset: off }, commit: arg }, b.slice(off)), what).json())
 }
 async function dbxStat(ref, signal) {
   const m = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_API + '/2/files/get_metadata', { method: 'POST', signal,
@@ -103,18 +113,18 @@ CLOUD.dropbox = {
     return all.filter((e) => isObj(e) && e['.tag'] === 'file' && /\.html?$/i.test(str(e.name))).map(dbxMeta).sort((a, b) => b.modified - a.modified)
   },
   stat: dbxStat,
-  async read(ref, known, signal) {
-    const res = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/download', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT, signal,
+  async read(ref, known, signal, as) {
+    const res = dbxCheck(await cloudCall('dropbox', (tok) => cloudFetch(DBX_CONTENT + '/2/files/download', { method: 'POST', timeout: CLOUD_UPLOAD_TIMEOUT, signal, as,
       headers: { Authorization: 'Bearer ' + tok, 'Dropbox-API-Arg': dbxArg({ path: ref.id }) } })), tt('내려받기', null, 'op'))
     let m = null
     try { m = JSON.parse(res.headers.get('dropbox-api-result')) } catch { /* 머리글이 없으면 정보를 따로 묻는다 */ }
     return { text: res.body, ...(isObj(m) && m.rev ? dbxMeta(m) : await dbxStat(ref, signal)) }
   },
   /** 마지막으로 본 버전(rev)일 때만 쓴다. 그 사이 바뀌었으면 ConflictError */
-  write(ref, text, rev) {
+  write(ref, data, rev) {
     const mode = rev ? { '.tag': 'update', update: rev } : { '.tag': 'overwrite' }
-    return dbxUpload({ path: ref.path || ref.id, mode, autorename: false, mute: true, strict_conflict: true }, text, tt('저장', null, 'op'))
+    return dbxUpload({ path: ref.path || ref.id, mode, autorename: false, mute: true, strict_conflict: true }, data, tt('저장', null, 'op'))
   },
   /** 앱 폴더에 새 파일(같은 이름이 있으면 Dropbox가 이름 뒤에 번호를 붙인다) */
-  create(name, text) { return dbxUpload({ path: '/' + name, mode: { '.tag': 'add' }, autorename: true, mute: true }, text, tt('새 파일 올리기', null, 'op')) },
+  create(name, data) { return dbxUpload({ path: '/' + name, mode: { '.tag': 'add' }, autorename: true, mute: true }, data, tt('새 파일 올리기', null, 'op')) },
 }

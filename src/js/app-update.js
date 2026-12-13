@@ -10,7 +10,7 @@
 // · 받기: 릴리즈 첨부 파일(release-assets.githubusercontent.com)은 CORS 헤더가 없어 페이지에서 읽을 수 없다.
 //   그래서 Publish(tools/release.mjs)는 빌드한 offidia.html 을 넣은 릴리즈 커밋에 태그를 달고, 앱은 그 태그의 파일을
 //   raw.githubusercontent.com(CORS 열림)에서 받는다. 받은 글이 offidia 앱인지, APP_VERSION 이 릴리즈 버전과 같은지 확인한다.
-// · 바꾸기: 받은 새 앱(시작 문서가 든 배포본)의 문서 블록과 <title>만 지금 문서로 바꿔(spliceDoc) 파일 전체를 쓴다.
+// · 바꾸기: 받은 새 앱(시작 문서가 든 배포본)의 문서 블록과 <title>만 지금 문서로 바꿔(docOut — 큰 문서는 자산 블록도) 파일 전체를 쓴다.
 //   - 로컬 파일에 연결돼 있으면 그 파일에 쓴다. 그 파일이 이 페이지면 다시 열어 새 앱으로 띄운다.
 //   - 연결이 없고 이 페이지가 file:// 이며 파일에 쓸 수 있는 브라우저면 먼저 연결한다(기억한 핸들 → 파일 선택).
 //   - 그 밖(Firefox · Safari, 클라우드에 연결, 웹 주소로 연 페이지)은 새 파일을 내려받고, 지금 파일 대신 쓰라고 안내한다.
@@ -254,7 +254,7 @@ async function updInstall(html, version) {
   try {
     if (updMode() !== 'file') {
       hideToast()
-      downloadHtml(spliceDoc(html, docText(S.doc), S.doc.title))
+      downloadHtml(await docOutData(docOut(html, S.doc)))
       await modal({ title: tt('새 버전을 내려받았습니다'), body: h('div', null,
         h('p', null, tt('내려받은 파일에 지금 문서와 새 버전({version}) 앱이 함께 들어 있습니다.', { version })),
         h('p', null, S.detached ? tt('내려받은 파일을 열어 새 문서를 이어서 쓰세요.') : tt('지금 열려 있는 파일을 내려받은 파일로 바꾼 뒤 그 파일을 여세요.'))) })
@@ -265,7 +265,7 @@ async function updInstall(html, version) {
     // 이 페이지 자신의 파일에 썼으면 다시 열어 새 앱을 띄운다(서버의 파일은 언제나 이 페이지의 주소다). 새 문서가 쓰는 파일은 이 페이지의 파일이 아니다
     if (!S.detached && (handle.dav || (handle.name === FILE_NAME && location.protocol === 'file:'))) {
       toast(tt('새 버전({version})으로 다시 엽니다…', { version }), 10000)
-      if (dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) // 쓰는 사이 들어온 변경: 다시 열면 복구를 묻는다
+      if (dirty()) draftPut() // 쓰는 사이 들어온 변경: 다시 열면 복구를 묻는다
       S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다
       location.reload()
     } else {
@@ -286,7 +286,7 @@ async function updWrite(html) {
     if (!handle || handle.cloud) throw updError('NotConnected', tt('연결된 파일이 없습니다'))
     if (F.conflict) throw updError('Conflict', tt('파일과의 충돌을 먼저 해결하세요'))
     const changed = () => updError('Changed', tt('파일이 다른 곳에서 바뀌었습니다. 바뀐 내용을 불러온 뒤 다시 시도하세요.'))
-    const rev = S.rev, body = docText(S.doc), out = spliceDoc(html, body, S.doc.title)
+    const rev = S.rev, o = docOut(html, S.doc), out = await docOutData(o) // 큰 문서는 Blob(core-fileformat.js)
     let after
     if (handle.save) { // 서버: "마지막으로 본 버전일 때만" 쓴다(sync-dav.js)
       try { after = await handle.save(out, F.stamp) } catch (err) { throw err && err.name === 'ConflictError' ? changed() : err }
@@ -298,9 +298,11 @@ async function updWrite(html) {
       after = await handle.getFile()
     }
     if (F.handle !== handle) return
-    F.shell = out
+    F.shell = o.shell
     F.stamp = F.seen = stampOf(after)
-    F.lastBody = body
+    F.lastBody = o.body
+    F.lastAssets = o.lastAssets
+    F.size = o.size
     F.error = null
     F.savedAt = new Date()
     if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() }

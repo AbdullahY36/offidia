@@ -203,8 +203,10 @@ async function cloudChooseFile(id) {
   if (pick.id) return cloudHandle(id, files.find((f) => f.id === pick.id))
   const fname = fileSafe(pick.name.replace(/\.html?$/i, '')) + '.html'
   toast(tt('{service}에 올리는 중…', { service: P.name }), 10000)
-  const html = F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc)
-  try { return cloudHandle(id, await P.create(fname, html)) } catch (e) { toast(cloudErrMsg(e), 5000); return null }
+  try {
+    const data = await docOutData(docOut(F.shell || pristineShell(), S.doc)) // 큰 문서는 Blob(core-fileformat.js)
+    return cloudHandle(id, await P.create(fname, data))
+  } catch (e) { toast(cloudErrMsg(e), 5000); return null }
 }
 
 // ---- 다시 잇기 띠: 묻기 · 진행 · 실패 (cloud-core.js의 cloudStartup · cloudResume이 띄운다) ----------

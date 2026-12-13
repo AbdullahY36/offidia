@@ -1,5 +1,6 @@
 // ---- 문서 나누기: 문서 하나에 담을 수 있는 크기(DOC_LIMIT)에 닿으면 페이지 일부를 새 문서(HTML 파일)로 옮긴다 ------------------------
-// 문서는 저장할 때 앱과 함께 문자열 하나가 되고, 브라우저의 문자열은 약 5억 3천만 자까지다. 그림 · 파일이 많은 문서는 여기에 닿아 저장하지 못하게 된다.
+// 큰 문서는 그림 · 파일을 자산 블록에 따로 담아 조각으로 저장하므로(core-fileformat.js) 문자열 하나의 상한에는 묶이지 않는다. 남는 한계는 메모리다:
+// 문서 전체가 탭의 메모리에 올라와 있어야 한다(DOC_LIMIT.max). 거기에 닿기 전에, 또는 문서가 너무 커서 다루기 느릴 때 고를 수 있게 나누기를 둔다.
 // 들어오는 길은 여럿이고, 고르는 화면(splitPick)과 저장(splitWrite)은 하나다.
 //  - 편집 중: 저장할 때 잰 크기가 DOC_LIMIT.warn을 넘으면 한 번 알린다(docSizeSeen — sync-file.js · app-mode-save.js).
 //    그림 · 파일을 넣다 상한을 넘게 되면 넣지 않고 묻는다(docRoom). 크기 때문에 저장이 실패하면 묻는다(docTooBig — 상태 표시를 눌러도 열린다).
@@ -12,12 +13,12 @@
 //   (제목 · 아이콘, 데이터베이스면 속성 · 보기)를 함께 둔다. 이 문서에는 옮긴 맨 위 페이지 자리에 같은 id의 안내 페이지를 남긴다(데이터베이스의 행은 빼기만).
 const SPLIT = { doc: '', len: -1, pending: 0, warned: '', asking: false } // 편집 중 크기: 잰 문서(docId) · 글자 수(-1: 아직) · 그 뒤 넣은 자산 · 알린 문서
 
-/** 문서가 너무 커서 생긴 오류인가(문자열 길이 상한) */
+/** 문서가 너무 커서 생긴 오류인가(문자열 길이 상한 — 문서 JSON의 글 자체가 상한을 넘었다) */
 function docTooBigErr(e) { return !!e && e.name === 'RangeError' && /string length/i.test(str(e.message)) }
-/** 지금 문서의 크기(문서 JSON 글자 수)를 잰다. 글로 만들 수조차 없으면 Infinity */
+/** 지금 문서의 크기(문서 JSON의 글 + 쓰는 자산의 글자 수)를 잰다. 자산을 글 하나로 합치지 않는다. 글로 만들 수조차 없으면 Infinity */
 function docSizeExact() {
   SPLIT.doc = S.doc.docId
-  try { SPLIT.len = docText(S.doc).length } catch (e) { if (!docTooBigErr(e)) throw e; SPLIT.len = Infinity }
+  try { SPLIT.len = docText(S.doc, true).length + docAssetTotal(S.doc) } catch (e) { if (!docTooBigErr(e)) throw e; SPLIT.len = Infinity }
   SPLIT.pending = 0
   return SPLIT.len
 }
@@ -287,7 +288,7 @@ async function splitWrite(M, plan, o) {
   for (let i = 0; i < parts.length; i++) {
     await o.prog.set(tt('새 문서 {i} / {n} 저장하는 중… · {name}', { i: i + 1, n: parts.length, name: files[i] }), Math.min(0.95, 0.05 + (0.9 * i) / parts.length))
     const away = (id) => { const f = where.get(id); return f ? (f === files[i] ? null : splitHref(f, id)) : o.from && M.items.has(id) ? splitHref(o.from, id) : null }
-    const html = serializeFromPristine(await splitPartDoc(M, parts[i], { doc: o.doc, name: names[i], asset: o.asset, away }))
+    const html = await docOutData(docOut(pristineShell(), await splitPartDoc(M, parts[i], { doc: o.doc, name: names[i], asset: o.asset, away }))) // 큰 문서는 Blob
     if (dir) {
       const fh = await dir.getFileHandle(files[i], { create: true }), w = await fh.createWritable()
       try { await w.write(html) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }

@@ -136,10 +136,17 @@ function normalizeDoc(raw) {
   normalizeDbRows(doc)
   return doc
 }
-/** 문서 JSON 글 → 문서. 배포본의 시작 문서 그대로면 지금 언어로 옮긴다(demoLocalize): 부팅 · 파일 연결 · 외부 변경 어디서 읽어도 같은 문서가 된다. */
-function parseDocText(text) {
-  try { return normalizeDoc(demoLocalize(text, JSON.parse(text))) } catch { return null }
+/** 문서 JSON 글 → 문서. 배포본의 시작 문서 그대로면 지금 언어로 옮긴다(demoLocalize): 부팅 · 파일 연결 · 외부 변경 어디서 읽어도 같은 문서가 된다.
+ *  assets: 문서 블록 밖의 자산 블록에서 읽은 자산(큰 문서 — core-fileformat.js). 문서 JSON에 같은 키가 있으면 그쪽이 앞선다. */
+function parseDocText(text, assets) {
+  try {
+    const raw = JSON.parse(text)
+    if (assets && isObj(raw) && Object.keys(assets).length) raw.assets = { ...assets, ...(isObj(raw.assets) ? raw.assets : null) }
+    return normalizeDoc(demoLocalize(text, raw))
+  } catch { return null }
 }
+/** 이 HTML 파일이 열릴 때 담고 있던 문서(문서 블록 + 자산 블록). 블록이 비었거나 읽을 수 없으면 null */
+const bootDoc = () => (BOOT_BLOCK ? parseDocText(BOOT_BLOCK, BOOT_ASSETS) : null)
 
 /** docId를 주지 않으면 새로 만든다. 빈 셸은 파일 위치에서 얻은 id를 줘서, 저장 전 새로고침해도
  *  같은 문서로 인식되게 한다(임시본, 기억한 파일 핸들이 docId로 찾아지므로). */

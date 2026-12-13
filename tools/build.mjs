@@ -42,7 +42,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { MARK, VERSION_RE, assemble, appVersion, revisionCount, extractDoc } from './assemble.mjs'
+import { MARK, VERSION_RE, DOC_OPEN, DOC_CLOSE, assemble, appVersion, revisionCount } from './assemble.mjs'
 import { missingIcons } from './icons.mjs'
 import { missingEmoji } from './twemoji.mjs'
 import { i18nReport } from './i18n.mjs'
@@ -160,15 +160,43 @@ for (const [name, where] of missingIcons(path.join(opt.src, 'js'))) errors.push(
 if (errors.length) die('\n- ' + errors.join('\n- '))
 
 const summary = `버전 ${version}, css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(built.html)}바이트, sha256 ${sha(built.html)}`
-const existing = fs.existsSync(opt.out) ? fs.readFileSync(opt.out, 'utf8') : null
-const existingDoc = existing == null ? null : extractDoc(existing)
+// 지금 결과물은 바이트로 읽는다: 큰 문서는 그림 · 파일을 문서 블록 뒤의 자산 블록에 따로 담아(src/js/core-fileformat.js) 글 하나의 상한
+// (약 5억 3천만 자)보다 클 수 있다. 문서 블록의 글만 글로 꺼내고, 자산 블록은 바이트 그대로 옮긴다.
+const ASSET_TAG = Buffer.from('<script type="application/offidia' + '+asset"')
+/** 결과물(Buffer) → { doc: 문서 블록의 글(여는 태그 다음 줄부터 닫는 태그 앞까지), assets: 문서 블록 바로 뒤에 이어진 자산 블록들의 바이트 }. 블록이 없으면 null */
+function splitOut(buf) {
+  const open = Buffer.from(DOC_OPEN), close = Buffer.from(DOC_CLOSE)
+  const i = buf.indexOf(open)
+  if (i < 0) return null
+  const a = i + open.length, j = buf.indexOf(close, a)
+  if (j < 0) return null
+  const after = j + close.length
+  let k = after
+  for (;;) {
+    let p = k
+    while (p < buf.length && buf[p] <= 32) p++
+    if (!buf.subarray(p, p + ASSET_TAG.length).equals(ASSET_TAG)) break
+    const e = buf.indexOf(close, p)
+    if (e < 0) break
+    k = e + close.length
+  }
+  return { doc: buf.toString('utf8', a, j), assets: buf.subarray(after, k), head: buf.toString('utf8', 0, i) }
+}
+const existingBuf = fs.existsSync(opt.out) ? fs.readFileSync(opt.out) : null
+const existingOut = existingBuf && splitOut(existingBuf)
+const existingDoc = existingOut ? existingOut.doc : null
+const existingAssets = existingOut ? existingOut.assets : Buffer.alloc(0)
+/** 지금 결과물을 글로(--check가 견주고 다른 곳을 보일 때). 글 하나의 상한을 넘는 큰 문서면 null */
+const existingText = () => { try { return existingBuf.toString('utf8') } catch { return null } }
 /** 지금 결과물이 "문서만 다른" 같은 빌드인가 */
-const sameButDoc = () => existingDoc != null && assemble(opt.src, existingDoc, { version }).html === existing
+const sameButDoc = () => existingDoc != null && !existingAssets.length && Buffer.from(assemble(opt.src, existingDoc, { version }).html).equals(existingBuf)
 
 // ---- --check ----
 if (opt.check) {
-  if (existing == null) die(`${rel(opt.out)} 이(가) 없습니다.`)
-  if (existing === built.html) { console.log(`일치: ${rel(opt.out)} = src (${summary})`); process.exit(0) }
+  if (existingBuf == null) die(`${rel(opt.out)} 이(가) 없습니다.`)
+  if (existingBuf.equals(Buffer.from(built.html))) { console.log(`일치: ${rel(opt.out)} = src (${summary})`); process.exit(0) }
+  const existing = existingText()
+  if (existing == null || existingAssets.length) die(`${rel(opt.out)} 에 큰 문서(자산 블록)가 들어 있어 src와 다릅니다. 배포본으로 되돌리려면 --reset-doc 으로 빌드하세요.`)
   if (sameButDoc()) die(`${rel(opt.out)} 의 문서(#offidia-doc)가 src/doc.json 과 다릅니다(앱 부분은 같음). 배포본으로 되돌리려면 --reset-doc 으로 빌드하세요.`)
   const unversion = (s) => s.replace(VERSION_RE, '')
   if (unversion(existing) === unversion(built.html)) die(`${rel(opt.out)} 의 앱 버전만 다릅니다(빌드한 뒤 커밋이 늘었음 → 지금은 ${version}). node tools/build.mjs 로 다시 묶으세요.`)
@@ -179,25 +207,31 @@ if (opt.check) {
 }
 
 // ---- 쓰기 ----
-let html = built.html
-if (existing != null && existingDoc != null && existingDoc !== built.doc) {
+let html = built.html, assets = Buffer.alloc(0) // assets: 보존한 자산 블록들(문서 블록 바로 뒤에 다시 넣는다)
+if (existingBuf != null && existingDoc != null && (existingDoc !== built.doc || existingAssets.length)) {
   if (opt.keepDoc) {
     html = assemble(opt.src, existingDoc, { version }).html
+    assets = existingAssets
     // 앱은 문서 블록과 함께 <title>(문서 제목, 이미 이스케이프됨)도 다시 쓴다. 문서만 살리면 제목이 뼈대의 것으로 돌아가므로 같이 옮긴다.
     // 첫 <title> 이 head 의 것이다(JS 안의 내보내기용 <title> 은 그 뒤에 온다).
-    const title = /<title>([^<]*)<\/title>/.exec(existing)
+    const title = /<title>([^<]*)<\/title>/.exec(existingOut.head)
     if (title) html = html.replace(/<title>[^<]*<\/title>/, () => title[0])
     if (existingDoc.trim()) { try { JSON.parse(existingDoc) } catch (e) { console.warn('경고: 보존한 문서가 JSON으로 읽히지 않습니다: ' + e.message) } }
-    console.log('문서 보존: 기존 파일의 #offidia-doc 과 <title> 을 그대로 두었습니다(배포본과 다르므로 --check 는 통과하지 않습니다).')
+    console.log('문서 보존: 기존 파일의 #offidia-doc' + (assets.length ? '과 자산 블록' : '') + ' 과 <title> 을 그대로 두었습니다(배포본과 다르므로 --check 는 통과하지 않습니다).')
   } else if (!opt.resetDoc) {
     die(`${rel(opt.out)} 에 src/doc.json 과 다른 문서가 들어 있어 덮어쓰지 않았습니다.\n` +
       '  문서를 그대로 두고 앱만 새로 묶으려면:  node tools/build.mjs --keep-doc\n' +
       '  문서를 버리고 시작 문서로 묶으려면:    node tools/build.mjs --reset-doc', 3)
   }
-} else if (existing != null && existingDoc == null && opt.keepDoc) die(`${rel(opt.out)} 에서 문서 블록을 찾지 못해 --keep-doc 을 할 수 없습니다.`)
+} else if (existingBuf != null && existingDoc == null && opt.keepDoc) die(`${rel(opt.out)} 에서 문서 블록을 찾지 못해 --keep-doc 을 할 수 없습니다.`)
 
-if (existing === html) console.log(`변경 없음: ${rel(opt.out)} (${summary})`)
+let out = Buffer.from(html)
+if (assets.length) { // 문서 블록의 닫는 태그 바로 뒤에
+  const at = html.indexOf(DOC_OPEN), end = Buffer.byteLength(html.slice(0, html.indexOf(DOC_CLOSE, at + DOC_OPEN.length) + DOC_CLOSE.length))
+  out = Buffer.concat([out.subarray(0, end), assets, out.subarray(end)])
+}
+if (existingBuf && existingBuf.equals(out)) console.log(`변경 없음: ${rel(opt.out)} (${summary})`)
 else {
-  fs.writeFileSync(opt.out, html)
-  console.log(`빌드: ${rel(opt.out)} (${html === built.html ? summary : `버전 ${version}, css ${built.css.length}개, js ${built.js.length}개, ${Buffer.byteLength(html)}바이트, 문서 보존`})`)
+  fs.writeFileSync(opt.out, out)
+  console.log(`빌드: ${rel(opt.out)} (${html === built.html ? summary : `버전 ${version}, css ${built.css.length}개, js ${built.js.length}개, ${out.length}바이트, 문서 보존`})`)
 }

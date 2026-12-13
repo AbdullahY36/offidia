@@ -91,16 +91,17 @@ const cloudAborted = () => cloudError('AbortError', tt('클라우드 연결을 �
 /**
  * 시간 제한이 있는 fetch. 본문까지 읽어 { status, ok, headers, body, json() }를 돌려준다. 연결 실패는 NetworkError.
  * signal: 사용자가 [중단]을 누르면 끊는다(AbortError). 내려받는 중이어도 바로 멈춘다.
+ * as: 'blob'이면 성공한 응답의 본문을 Blob으로(큰 문서 — 글 하나의 상한을 넘을 수 있다). 실패한 응답은 언제나 글이다.
  */
 async function cloudFetch(url, opt = {}) {
-  const { timeout = CLOUD_TIMEOUT, signal, ...rest } = opt
+  const { timeout = CLOUD_TIMEOUT, signal, as, ...rest } = opt
   if (signal && signal.aborted) throw cloudAborted()
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout), stop = () => ctl.abort()
   if (signal) signal.addEventListener('abort', stop)
   try {
     const r = await fetch(url, { ...rest, signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' })
-    const body = await r.text()
-    return { status: r.status, ok: r.ok, headers: r.headers, body, json() { try { return JSON.parse(body) } catch { return null } } }
+    const body = as === 'blob' && r.ok ? await r.blob() : await r.text()
+    return { status: r.status, ok: r.ok, headers: r.headers, body, json() { try { return typeof body === 'string' ? JSON.parse(body) : null } catch { return null } } }
   } catch (e) {
     if (signal && signal.aborted) throw cloudAborted()
     throw cloudError('NetworkError', e && e.name === 'AbortError' ? tt('클라우드가 응답하지 않습니다(시간 초과)') : tt('클라우드에 연결할 수 없습니다(네트워크를 확인하세요)'))
@@ -110,11 +111,11 @@ async function cloudFetch(url, opt = {}) {
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 function pkceVerifier() { const a = new Uint8Array(32); crypto.getRandomValues(a); return b64url(a) }
 async function pkceChallenge(v) { return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))) }
-const utf8Len = (s) => new TextEncoder().encode(s).length
+const utf8Len = (s) => (typeof s === 'string' ? new TextEncoder().encode(s).length : s.size) // 글이면 UTF-8 바이트 수, Blob이면 크기
 
 // ---- 클라우드 파일 = 파일 핸들처럼 생긴 것 ------------------------------------------------
-// sync-file.js · sync-connect.js가 쓰는 모양: name, getFile() → { name, size, lastModified, rev, text() },
-// queryPermission/requestPermission, 그리고 클라우드만의 save(text, stamp) → 새 파일 정보.
+// sync-file.js · sync-connect.js가 쓰는 모양: name, getFile() → { name, size, lastModified, rev, text(), blob() },
+// queryPermission/requestPermission, 그리고 클라우드만의 save(data, stamp) → 새 파일 정보. data는 글이나 Blob(큰 문서 — core-fileformat.js의 docOutData).
 // ref: { id, name, path? } — 공급자가 파일을 가리키는 값. 정보를 받을 때마다 이름 · 경로를 새로 고친다(다른 곳에서 바꿨을 수 있다).
 // signal: 다시 잇는 동안의 [중단](cloudResume). 끊기면 읽기가 AbortError로 멈춘다. 이은 뒤에는 null로 둔다(저장 · 감시와는 상관없다).
 // onStep('stat' | 'read'): 지금 하는 일(띠의 진행 표시)
@@ -130,17 +131,17 @@ function cloudHandle(id, ref, signal = null) {
     async getFile() {
       live(); if (hd.onStep) hd.onStep('stat')
       const m = hd.note(await P.stat(hd.ref, hd.signal)); live()
-      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev,
-        // 내려받은 내용의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다)
-        async text() {
-          live(); if (hd.onStep) hd.onStep('read', m.size)
-          const r = hd.note(await P.read(hd.ref, m, hd.signal)); live()
-          file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text
-        } }
+      // 내려받은 내용의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다). as: 'blob'이면 Blob으로(readDocFile이 큰 파일을 조각으로 읽는다)
+      const read = async (as) => {
+        live(); if (hd.onStep) hd.onStep('read', m.size)
+        const r = hd.note(await P.read(hd.ref, m, hd.signal, as)); live()
+        file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text
+      }
+      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev, text: () => read(), blob: () => read('blob') }
       return file
     },
-    async save(text, stamp) {
-      const m = hd.note(await P.write(hd.ref, text, stamp && stamp.r))
+    async save(data, stamp) {
+      const m = hd.note(await P.write(hd.ref, data, stamp && stamp.r))
       return { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev }
     },
   }
@@ -225,7 +226,7 @@ async function cloudResumeRun(job) {
   }
   if (sig.aborted) return null
   if (F.handle) return quiet(false) // 기다리는 동안 다른 연결이 생겼다
-  const before = docText(S.doc)
+  const before = S.doc // 클라우드의 내용을 불러오면 문서가 바뀐다(adopt → applyDisk)
   const ok = await adopt(hd, interactive, true)
   hd.signal = null; hd.onStep = null // 여기부터는 저장 · 감시: [중단]과 상관없다
   if (!ok) {
@@ -235,7 +236,7 @@ async function cloudResumeRun(job) {
   }
   quiet() // 대개 adopt가 이미 걷었다(disconnect)
   cloudRemember(hd)
-  const changed = docText(S.doc) !== before
+  const changed = S.doc !== before
   toast(changed ? tt('{target}의 최신 내용을 불러왔습니다', { target: handleLabel(hd) }) : tt('{target}에 연결했습니다', { target: handleLabel(hd) }), 3500)
   cloudResumed(job)
   if (S.doc.docId !== cloudHome && !bannerKind()) checkDraft() // 다른 문서를 불러왔다: 그 문서의 임시본도 살핀다

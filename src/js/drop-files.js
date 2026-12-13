@@ -14,9 +14,8 @@ function hideDropCover() { clearTimeout(coverTimer); if (dropCover) { dropCover.
  *  다른 문서가 든 offidia 파일이나 보통 HTML이면 false(가져온다) */
 async function dropConnects(handle) {
   if (F.handle && F.handle.isSameEntry && (await F.handle.isSameEntry(handle).catch(() => false))) return true
-  let text
-  try { text = await (await handle.getFile()).text() } catch { return true }
-  const block = extractDocBlock(text)
+  let block
+  try { block = (await readDocFile(await handle.getFile(), { assets: false })).body } catch { return true } // 어느 문서인지만 본다: 자산은 건너뛴다
   if (block === null) return false
   const disk = block ? parseDocText(block) : null
   return !block || !disk || disk.docId === S.doc.docId

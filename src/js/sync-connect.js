@@ -60,20 +60,20 @@ const isOwnBlock = (b) => b != null && (normBlock(b) === normBlock(BOOT_BLOCK) |
  */
 async function adopt(handle, interactive, trusted = false, own = false) {
   if (!(await ensureWrite(handle, interactive))) { if (interactive) toast(tt('쓰기 권한이 없어 연결하지 못했습니다')); return false }
-  let file, text
-  try { file = await handle.getFile(); text = await file.text() } catch (err) {
+  let file, r
+  try { file = await handle.getFile(); r = await readDocFile(file) } catch (err) { // 큰 파일은 조각으로 읽는다
     if (interactive) toast(tt('파일을 읽을 수 없습니다: {error}', { error: err.message || err.name }))
     return false
   }
-  const block = extractDocBlock(text)
+  const block = r.body
   if (own && !isOwnBlock(block)) return false
   const say = (title, body) => interactive && modal({ title, body, actions: [{ label: tt('확인'), value: true, primary: true }] })
   if (block === null) { await say(tt('offidia 문서가 아닙니다'), tt('{name}에는 문서 블록(#{id})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.', { name: handle.name, id: DOC_BLOCK_ID })); return false }
-  const disk = block ? parseDocText(block) : null
+  const disk = block ? parseDocText(block, r.assets) : null
   if (block && !disk) { await say(tt('문서를 읽을 수 없습니다'), tt('{name}의 문서 JSON이 손상되어 있어 연결하지 않았습니다. 파일을 고친 뒤 다시 시도하세요.', { name: handle.name })); return false }
   // how: 무엇을 했는지(알림 글) — same 내용이 같음 · empty 빈 파일에 씀 · mine 화면의 변경을 씀 · sync 파일을 따라감 · load/overwrite 사용자가 고름
   let action = disk ? 'keep' : 'overwrite', how = disk ? 'same' : 'empty'
-  if (disk && docText(disk) !== docText(S.doc)) {
+  if (disk && !docSame(disk, S.doc)) {
     const sameDoc = disk.docId === S.doc.docId, mine = dirty(), known = isOwnBlock(block)
     if (sameDoc && known && mine) { action = 'overwrite'; how = 'mine' }
     else if ((sameDoc || trusted) && !mine && (trusted || own || !interactive)) { action = 'load'; how = 'sync' }
@@ -87,12 +87,14 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   disconnect(false)
   if (!handle.cloud) cloudForget() // 저장 대상은 하나: 로컬 파일을 고르면 다음에 열 때도 클라우드가 아니라 이 파일에 잇는다
   F.handle = handle
-  F.shell = text
+  F.shell = r.shell
   F.stamp = F.seen = stampOf(file)
   F.lastBody = block
+  F.lastAssets = r.assets
+  F.size = file.size || 0
   F.own = !handle.cloud && isOwnBlock(block)
   if (action === 'load') {
-    applyDisk(disk, text, file)
+    applyDisk(disk, r, file)
     // 서버(sync-dav.js)의 파일은 이 페이지 자신의 파일이다: 서버 쪽이 더 새로웠을 뿐 다른 곳에서 이어 온 문서가 아니다
     S.carried = !interactive && !handle.dav && !isOwnBlock(block) ? { from: handle.cloud ? CLOUD[handle.cloud].name : handle.name, cloud: !!handle.cloud } : null
   }
@@ -121,7 +123,7 @@ const syncWhen = (ms) => { if (!ms) return ''; try { return new Date(ms).toLocal
 const docEdited = (doc) => { const t = Date.parse(doc && doc.modified); return Number.isFinite(t) ? t : 0 }
 /** 두 문서의 페이지 차이(파일에 저장되는 모양 기준): 파일에만 · 화면에만 있는 페이지, 양쪽에 있지만 내용이 다른 페이지 */
 function pageDiff(fileDoc, screenDoc) {
-  const pages = (d) => { try { return new Map(JSON.parse(docText(d)).pages.map((p) => [p.id, p])) } catch { return new Map() } }
+  const pages = (d) => { try { return new Map(JSON.parse(docText(d, true)).pages.map((p) => [p.id, p])) } catch { return new Map() } }
   const a = pages(fileDoc), b = pages(screenDoc), out = { onlyFile: [], onlyScreen: [], changed: [] }
   for (const [id, p] of a) { const q = b.get(id); if (!q) out.onlyFile.push(p); else if (JSON.stringify(p) !== JSON.stringify(q)) out.changed.push(q) }
   for (const [id, q] of b) if (!a.has(id)) out.onlyScreen.push(q)
@@ -287,7 +289,7 @@ async function newDocSaveFlow(why = 'connect') {
 }
 /** 지금 문서를 담은 새 HTML 파일을 만들고(저장 위치를 고른다) 그 파일에 잇는다. 이후 편집은 그 파일에 실시간으로 저장된다. */
 async function saveAsNewFile() {
-  if (typeof window.showSaveFilePicker !== 'function') { downloadCopy(); return false }
+  if (typeof window.showSaveFilePicker !== 'function') { await downloadCopy(); return false }
   let handle
   try {
     handle = await window.showSaveFilePicker({ id: PICKER_ID, suggestedName: fileSafe(S.doc.title) + '.html',
@@ -297,8 +299,9 @@ async function saveAsNewFile() {
     return false
   }
   try {
+    const data = await docOutData(docOut(pristineShell(), S.doc)) // 큰 문서는 Blob(core-fileformat.js)
     const w = await handle.createWritable()
-    await w.write(serializeFromPristine(S.doc))
+    await w.write(data)
     await w.close()
   } catch (err) { toast(tt('파일을 저장할 수 없습니다: {error}', { error: err.message || err.name })); return false }
   if (!(await adopt(handle, true))) return false
@@ -310,7 +313,7 @@ function disconnect(forget) {
   clearTimeout(F.timer)
   const old = F.handle
   if (old && F.own && F.lastBody != null) ownBody = F.lastBody // 이 페이지 자신의 파일: 끊은 뒤 다시 이을 때 알아보게
-  Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0, own: false })
+  Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, lastAssets: null, size: 0, conflict: null, error: null, firstPending: 0, own: false })
   hideBanner()
   if (forget && old) { if (old.cloud) cloudForget(); else if (old.dav) davSetOff(true); else void forgetHandle(old.name) }
   renderStatus()

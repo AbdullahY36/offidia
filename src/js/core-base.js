@@ -10,6 +10,21 @@ const APP_NAME = 'offidia'
 // 릴리즈 태그는 v<버전>이고, 업데이트(app-update.js)는 받은 파일의 이 줄로 버전을 확인한다. 주 · 부 번호만 손으로 고친다.
 const APP_VERSION = '1.4.x'
 
+// 큰 문서는 그림 · 파일을 문서 블록 바로 뒤의 자산 블록에 하나씩 담는다(core-fileformat.js의 머리 주석). 셸을 복제하기 전에 읽고 DOM에서 뗀다:
+// 복제한 셸(PRISTINE)과 화면의 DOM이 자산을 한 벌씩 더 붙잡지 않게. 읽는 자리는 파일에서 읽을 때(splitDocHtml)와 같다: 문서 블록 바로 뒤에 이어진 것만.
+const ASSET_TYPE = 'application/offidia' + '+asset' // 이 코드 안에 블록의 첫머리가 그대로 적히지 않게 나눠 쓴다
+const assetTrim = (v) => (v.charCodeAt(0) <= 32 || v.charCodeAt(v.length - 1) <= 32 ? v.trim() : v) // 빈칸이 없으면 그대로(큰 글을 베끼지 않는다)
+const BOOT_ASSETS = (() => {
+  const out = {}, block = document.getElementById(DOC_BLOCK_ID)
+  for (let el = block && block.nextElementSibling; el && el.localName === 'script' && el.getAttribute('type') === ASSET_TYPE;) {
+    const next = el.nextElementSibling, k = el.getAttribute('data-key'), v = el.textContent, gap = el.previousSibling
+    if (k && v) out[k] = assetTrim(v)
+    if (gap && gap.nodeType === 3 && !gap.data.trim()) gap.remove() // 블록 앞의 줄바꿈도: 셸에 남으면 저장할 때마다 빈 줄이 는다
+    el.remove()
+    el = next
+  }
+  return out
+})()
 // 부팅 직후, 런타임이 DOM을 바꾸기 전에 셸을 복제해 둔다.
 // 파일 핸들이 없을 때(다운로드 저장)만 쓰는 대체 경로다. 핸들이 있으면 디스크의 실제 바이트에 splice한다.
 const PRISTINE = document.cloneNode(true)

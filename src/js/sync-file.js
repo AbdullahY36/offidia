@@ -1,8 +1,8 @@
 // ===================================================================
 // F. 편집 모드의 핵심: 이 HTML 파일과 실시간 동기화 (File System Access API)
 // ===================================================================
-// · 쓰기: 변경 → 400ms 디바운스(연속 입력 중에도 최대 2초) → 디스크의 실제 바이트(F.shell)에서
-//   문서 블록만 splice해서 다시 쓴다. 앱 코드는 바이트 그대로 남는다.
+// · 쓰기: 변경 → 400ms 디바운스(연속 입력 중에도 최대 2초) → 디스크의 실제 바이트에서 문서를 뺀 셸(F.shell)에
+//   문서 블록(큰 문서는 + 자산 블록 — core-fileformat.js)만 다시 넣어 쓴다. 앱 코드는 바이트 그대로 남는다.
 // · 스탬프: 파일 시스템이 알려 주는 lastModified+size. 쓰기 직전에 다시 읽어 우리가 마지막으로 본 것과
 //   다르면 쓰지 않는다 — 다른 프로그램(편집기, AI 에이전트)의 수정을 덮어쓰지 않기 위해서.
 // · 감시: 1초마다 스탬프를 확인. 바뀌었고 여기 변경이 없으면 자동으로 다시 불러오고,
@@ -12,7 +12,8 @@
 //   "마지막으로 본 버전일 때만" 한다(어긋나면 ConflictError → 아래 외부 변경 처리). 간격은 handle.pace를 따른다.
 const hasFsa = typeof window.showOpenFilePicker === 'function'
 const F = {
-  handle: null, shell: null, stamp: null, seen: null, lastBody: null, chain: Promise.resolve(),
+  // shell: 파일에서 문서를 뺀 셸(문서 블록이 비고 자산 블록이 없다) · lastBody · lastAssets: 파일에 마지막으로 있던 문서 블록의 글과 자산 블록들 · size: 그 문서의 크기
+  handle: null, shell: null, stamp: null, seen: null, lastBody: null, lastAssets: null, size: 0, chain: Promise.resolve(),
   timer: 0, firstPending: 0, flushQueued: false, pollQueued: false, writing: false,
   conflict: null, error: null, savedAt: null, poll: 0,
   own: false, // 이은 곳이 이 페이지 자신의 파일인가(sync-connect.js의 isOwnBlock)
@@ -23,7 +24,12 @@ const normBlock = (s) => (s || '').replace(/\r\n/g, '\n').trim()
 function diskTask(fn) { const t = F.chain.then(fn); F.chain = t.catch(() => {}); return t }
 // 저장 · 감시 간격(ms): write 디바운스, max 연속 입력 중 최대 대기, again 쓰는 동안 들어온 변경, retry 실패 뒤, poll 감시
 const LOCAL_PACE = { write: 400, max: 2000, again: 250, retry: 3000, poll: 1000 }
-const pace = () => (F.handle && F.handle.pace) || LOCAL_PACE
+// 큰 문서(at 글자 이상)는 저장 한 번에 파일 전체(수백 MB)를 다시 쓴다: 그보다 자주 쓰지 않는다
+const BIG_PACE = { at: 256e6, write: 3000, max: 15000, again: 3000 }
+const pace = () => {
+  const p = (F.handle && F.handle.pace) || LOCAL_PACE
+  return F.size < BIG_PACE.at ? p : { ...p, write: Math.max(p.write, BIG_PACE.write), max: Math.max(p.max, BIG_PACE.max), again: Math.max(p.again, BIG_PACE.again) }
+}
 /** 상태 · 알림에 보일 저장 대상 이름: 로컬은 파일 이름, 클라우드는 "Dropbox · 파일 이름", 서버는 "호스트 · 파일 이름" */
 const handleLabel = (hd) => (!hd ? '' : hd.cloud ? CLOUD[hd.cloud].name + ' · ' + hd.name : hd.dav ? location.host + ' · ' + hd.name : hd.name)
 /** 저장 대상의 종류에 맞는 글을 고른다: 클라우드 · 서버(WebDAV) · 로컬 파일 */
@@ -92,30 +98,30 @@ async function writeNow() {
   F.writing = true
   renderStatus()
   try {
-    let body, html, after
+    // 저장할 데이터: 작은 문서는 HTML 글 하나, 큰 문서는 Blob(문서 블록 + 자산 블록들 — 문자열 하나로 합치지 않는다)
+    const o = docOut(F.shell, S.doc), data = await docOutData(o)
+    let after
     if (handle.save) {
       // 클라우드 · 서버: 미리 확인하지 않고 "마지막으로 본 버전일 때만" 쓴다. 그 사이 바뀌었으면 ConflictError(아래 catch)
-      body = docText(S.doc)
-      html = spliceDoc(F.shell, body, S.doc.title)
-      after = await handle.save(html, F.stamp)
+      after = await handle.save(data, F.stamp)
     } else {
       const file = await handle.getFile()
       if (!sameStamp(F.stamp, file)) { F.seen = stampOf(file); await diskChanged(handle, file); return }
-      body = docText(S.doc)
-      html = spliceDoc(F.shell, body, S.doc.title)
       const w = await handle.createWritable()
-      try { await w.write(html) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
+      try { await w.write(data) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
       await w.close()
       after = await handle.getFile()
     }
     if (F.handle !== handle) return
     F.stamp = F.seen = stampOf(after)
-    F.shell = html
-    F.lastBody = body
+    F.shell = o.shell
+    F.lastBody = o.body
+    F.lastAssets = o.lastAssets
+    F.size = o.size
     F.error = null
     F.savedAt = new Date()
     if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() } // 쓰는 동안 들어온 변경은 다음 쓰기로(임시본도 그때 지운다)
-    docSizeSeen(body.length) // 문서 하나에 담을 수 있는 크기에 가까우면 알린다(doc-split.js)
+    docSizeSeen(o.size) // 문서 하나에 담을 수 있는 크기에 가까우면 알린다(doc-split.js)
   } catch (err) {
     if (F.handle !== handle) return
     if (err && err.name === 'ConflictError') { // 클라우드 · 서버: 다른 곳에서 먼저 저장했다 → 외부 변경과 같은 처리
@@ -126,6 +132,8 @@ async function writeNow() {
       return
     }
     F.error = err
+    // 큰 문서의 자산 Blob을 다시 쓰다 실패했을 수 있다: 다음 쓰기는 새로 만든다(오프라인 · 권한은 Blob과 상관없다)
+    if (!err || !/^(NetworkError|NotAllowedError|SecurityError)$/.test(err.name)) ASSET_BLOBS.clear()
     if (docTooBigErr(err)) { console.warn('[offidia] 저장 실패: 문서가 너무 큼', err.message); void docTooBig('save'); return } // 다시 시도해도 같다: 나눌 때까지 멈춘다
     // 예상되는 실패(오프라인, 클라우드 로그인 만료 · 서버 권한 · 파일 없음)는 알림으로 다루므로 경고로만 남긴다
     if (err && (err.name === 'NetworkError' || (handle.save && (err.name === 'NotAllowedError' || err.name === 'NotFoundError')))) console.warn('[offidia] 저장 실패', err.message)
@@ -149,28 +157,26 @@ async function writeNow() {
 }
 
 // ---- 외부 변경 감지 -------------------------------------------------------------
-const shellPart = (html) => { const l = html && locateDocBlock(html); return l ? html.slice(0, l.start) + html.slice(l.end) : html }
 async function diskChanged(handle, file) {
-  const text = await file.text()
+  const r = await readDocFile(file) // 큰 파일은 조각으로 읽는다
   if (F.handle !== handle) return
-  const block = extractDocBlock(text)
-  if (block !== null && normBlock(block) === normBlock(F.lastBody)) {
+  if (r.body !== null && normBlock(r.body) === normBlock(F.lastBody) && sameAssets(r.assets, F.lastAssets)) {
     // 문서는 그대로 — 앱 코드나 시각만 바뀌었다. 새 셸을 받아들이고 계속 쓴다.
-    const codeChanged = shellPart(text) !== shellPart(F.shell)
-    F.shell = text
+    const codeChanged = r.shell !== F.shell
+    F.shell = r.shell
     F.stamp = stampOf(file)
     if (codeChanged) toast(tt('파일의 앱 코드가 바뀌었습니다. 새로고침하면 새 코드가 적용됩니다.'), 5000)
     return
   }
-  const incoming = block ? parseDocText(block) : null
+  const incoming = r.body ? parseDocText(r.body, r.assets) : null
   if (!incoming) { F.conflict = { kind: 'invalid' }; showConflict(); renderStatus(); return }
-  if (!dirty()) { applyDisk(incoming, text, file); toast(byKind(handle, tt('클라우드에서 바뀐 내용을 불러왔습니다'), tt('서버에서 바뀐 내용을 불러왔습니다'), tt('파일에서 바뀐 내용을 불러왔습니다'))); return }
+  if (!dirty()) { applyDisk(incoming, r, file); toast(byKind(handle, tt('클라우드에서 바뀐 내용을 불러왔습니다'), tt('서버에서 바뀐 내용을 불러왔습니다'), tt('파일에서 바뀐 내용을 불러왔습니다'))); return }
   F.conflict = { kind: 'both' }
   showConflict()
   renderStatus()
 }
-/** 디스크의 문서를 화면에 반영. 실행 취소로 이전 상태로 돌아갈 수 있다. */
-function applyDisk(incoming, text, file) {
+/** 디스크의 문서를 화면에 반영. 실행 취소로 이전 상태로 돌아갈 수 있다. r: 그 파일을 읽은 것(readDocFile) */
+function applyDisk(incoming, r, file) {
   const caret = captureCaret(), scroll = ui.scroller.scrollTop
   endRun()
   checkpoint()
@@ -178,9 +184,11 @@ function applyDisk(incoming, text, file) {
   S.doc = incoming
   S.rev++
   S.savedRev = S.rev
-  F.shell = text
+  F.shell = r.shell
   F.stamp = F.seen = stampOf(file)
-  F.lastBody = extractDocBlock(text)
+  F.lastBody = r.body
+  F.lastAssets = r.assets
+  F.size = (file && file.size) || 0
   F.conflict = null
   F.error = null
   F.savedAt = new Date()
@@ -246,14 +254,14 @@ function resolveConflict(which) {
   return diskTask(async () => {
     const handle = F.handle
     if (!handle) return
-    const file = await handle.getFile(), text = await file.text()
+    const file = await handle.getFile(), r = await readDocFile(file)
     if (which === 'disk') {
-      const block = extractDocBlock(text), incoming = block ? parseDocText(block) : null
+      const incoming = r.body ? parseDocText(r.body, r.assets) : null
       if (!incoming) { toast(tt('파일의 문서를 읽을 수 없습니다')); return }
-      applyDisk(incoming, text, file)
+      applyDisk(incoming, r, file)
       toast(tt('파일 내용을 불러왔습니다. Ctrl+Z로 내 버전으로 돌아갈 수 있습니다.'), 4000)
     } else {
-      if (locateDocBlock(text)) F.shell = text // 셸이 망가졌으면 마지막으로 알던 셸로 파일 전체를 복구한다
+      if (r.body !== null) F.shell = r.shell // 셸이 망가졌으면 마지막으로 알던 셸로 파일 전체를 복구한다
       F.stamp = F.seen = stampOf(file)
       F.conflict = null
       hideBanner()

@@ -8,16 +8,18 @@
 const OFFIDIA_IMPORT_KEY = 'offidia:import-offidia' // { templates, emojis } — 고르기 화면의 선택
 const OFFIDIA_ACCEPT = '.html,.htm,.json'
 
-/** 파일 글 → 문서. offidia HTML이면 그 안의 문서 블록, .json이면 문서 JSON. 아니면 오류 */
-function offidiaParse(name, text) {
-  let body = text
-  if (extOf(name) !== 'json') {
-    const block = extractDocBlock(text)
-    if (block === null) throw new Error(tt('offidia 문서가 아닙니다'))
-    if (!block) throw new Error(tt('문서 블록이 비었습니다'))
-    body = block
+/** 파일 → 문서. offidia HTML이면 그 안의 문서 블록(큰 문서는 + 자산 블록 — core-fileformat.js), .json이면 문서 JSON. 아니면 오류.
+ *  src: File · Blob(큰 파일은 조각으로 읽는다 — readDocFile) 또는 글 */
+async function offidiaParse(name, src) {
+  let body, assets = null
+  if (extOf(name) === 'json') body = typeof src === 'string' ? src : decodeText(new Uint8Array(await src.arrayBuffer()))
+  else {
+    const r = await readDocFile(src)
+    if (r.body === null) throw new Error(tt('offidia 문서가 아닙니다'))
+    if (!r.body) throw new Error(tt('문서 블록이 비었습니다'))
+    body = r.body; assets = r.assets
   }
-  const doc = parseDocText(body)
+  const doc = parseDocText(body, assets)
   if (!doc) throw new Error(tt('문서를 읽을 수 없습니다'))
   return doc
 }
@@ -236,7 +238,7 @@ function offidiaPickFile(opt = {}) {
 async function offidiaImportFile(file, opt = {}) {
   if (importBusy()) return null
   let doc
-  try { doc = offidiaParse(file.name, decodeText(new Uint8Array(await file.arrayBuffer()))) } catch (err) {
+  try { doc = await offidiaParse(file.name, file) } catch (err) {
     toast(tt('{name}을 열지 못했습니다: {error}', { name: file.name, error: err && err.message ? err.message : err }), 6000)
     return null
   }
@@ -259,7 +261,7 @@ async function offidiaRouteFiles(files, opt = {}) {
   for (const f of files) {
     let doc = null
     if (/^(html?|json)$/.test(extOf(f.name)) && !(f.relPath || f.webkitRelativePath)) {
-      try { doc = offidiaParse(f.name, decodeText(new Uint8Array(await f.arrayBuffer()))) } catch { /* offidia 문서가 아니다 */ }
+      try { doc = await offidiaParse(f.name, f) } catch { /* offidia 문서가 아니다 */ }
     }
     if (doc) docs.push([f.name, doc]); else rest.push(f)
   }
@@ -272,8 +274,8 @@ async function offidiaImportApi(src, opt = {}) {
   if (importBusy()) return null
   if (S.mode !== 'edit') { await enterEdit(); if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return null } }
   let doc
-  if (src && typeof src.arrayBuffer === 'function') doc = offidiaParse(str(src.name), decodeText(new Uint8Array(await src.arrayBuffer())))
-  else if (typeof src === 'string') doc = offidiaParse(/^\s*[{[]/.test(src) ? 'doc.json' : 'doc.html', src)
+  if (src && typeof src.arrayBuffer === 'function') doc = await offidiaParse(str(src.name), src)
+  else if (typeof src === 'string') doc = await offidiaParse(/^\s*[{[]/.test(src) ? 'doc.json' : 'doc.html', src)
   else { doc = normalizeDoc(cloneJson(src)); if (!doc) throw new Error(tt('문서를 읽을 수 없습니다')) }
   const nodes = offidiaTree(doc)
   let picked = nodes

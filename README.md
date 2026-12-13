@@ -244,6 +244,10 @@ Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead o
 ```
 
 - Every `<` inside the JSON is written as `\u003c`, so the block can never close itself early.
+- A large document (more than 64 MB of images and files) keeps each image or file in its own block right
+  after the document block, and its JSON has no `"assets"`:
+  `<script type="application/offidia+asset" data-key="img-…">data:image/webp;base64,…</script>`.
+  Each block holds one asset, so one file can hold gigabytes without hitting the browser's string limit.
 - A page is `{ "id", "title", "icon", "parent", "blocks": [...] }`. A database is a page with a `db` field
   (`{ "props", "views" }`); its child pages are the rows, with their values in `props`.
 - Blocks look like `{ "type": "p", "html": "…" }`, `{ "type": "code", "text": "…", "lang": "js" }` or

@@ -520,14 +520,16 @@ async function importFiles(files, opt = {}) {
       await prog.set(tt('{name} 여는 중…', { name: f.name }), 0.15 * i / files.length)
       const ext = extOf(f.name)
       try {
+        if (ext === 'html' || ext === 'htm') {
+          const r = await readDocFile(f) // offidia 문서: 큰 파일은 조각으로 읽고 자산 블록도 함께(core-fileformat.js)
+          if (r.body === null) entries.push({ name: f.name, bytes: async () => new Uint8Array(await f.arrayBuffer()) }) // 보통 HTML 페이지
+          else { const d = r.body ? parseDocText(r.body, r.assets) : null; if (d) addDoc(d); else R.skipped.push(tt('{name} — 문서 블록이 비었거나 읽을 수 없습니다', { name: f.name })) }
+          continue
+        }
         const u8 = new Uint8Array(await f.arrayBuffer())
         if (ext === 'zip') entries.push(...await zipReadDeep(u8))
         else if (ext === 'json') { const d = parseDocText(decodeText(u8)); if (d) addDoc(d); else R.skipped.push(tt('{name} — offidia 문서(JSON)가 아닙니다', { name: f.name })) }
-        else if (ext === 'html' || ext === 'htm') {
-          const block = extractDocBlock(decodeText(u8))
-          if (block === null) entries.push({ name: f.name, bytes: async () => u8 }) // 보통 HTML 페이지
-          else { const d = block ? parseDocText(block) : null; if (d) addDoc(d); else R.skipped.push(tt('{name} — 문서 블록이 비었거나 읽을 수 없습니다', { name: f.name })) }
-        } else if (ext === 'docx' || ext === 'enex') entries.push(...await officeEntries(f.name, u8, R))
+        else if (ext === 'docx' || ext === 'enex') entries.push(...await officeEntries(f.name, u8, R))
         else entries.push({ name: f.name, mtime: f.lastModified || 0, bytes: async () => u8 })
       } catch (err) { R.skipped.push(`${f.name} — ${err && err.message ? err.message : err}`) }
     }

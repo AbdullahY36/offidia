@@ -13,6 +13,9 @@
   - 형식: {"format":"offidia/notes","version":1,"docId":…,"title":…,"home":…,"pages":[…],"assets":{…}}
   - JSON 안의 모든 "<" 는 < 로 이스케이프되어 있어 블록이 스스로 닫힐 수 없다.
   - 블록이 비어 있으면 시작 문서로 부팅한다.
+  - 큰 문서(쓰는 그림 · 파일이 64MB를 넘는 문서)는 그림 · 파일을 문서 블록 바로 뒤의 자산 블록에 하나씩 담고, 문서 JSON에는 "assets"를 두지 않는다.
+    자산 블록은 type이 application/offidia+asset인 script 요소로, data-key 속성이 자산 키, 내용이 데이터 URL이다(그 안의 "<"는 %3C).
+    문서 블록 바로 뒤에 이어 둬야(사이에는 빈칸 · 줄바꿈만) 읽힌다. 블록 하나가 자산 하나라 파일 하나에 수 GB까지 담을 수 있다.
   - 데이터베이스는 "db" 필드({props, views})가 있는 페이지이고, 그 하위 페이지가 행이다(값은 행의 "props").
     인라인 데이터베이스는 {"type":"database","db":페이지 id} 블록이 같은 페이지를 보여 준다.
     속성 유형별 덧필드: 수식 {expr}, 관계형 {db, pair?}(값 = 행 id 배열), 롤업 {rel, target, calc}, 버튼 {label, action}, ID {prefix, next}(값 = 번호),

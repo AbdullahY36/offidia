@@ -23,7 +23,7 @@ async function resumeConnection(wantEdit, drafted = false) {
 }
 function boot() {
   let doc = null
-  const broken = !!BOOT_BLOCK && !(doc = parseDocText(BOOT_BLOCK))
+  const broken = !!BOOT_BLOCK && !(doc = bootDoc())
   S.doc = doc || starterDoc(broken ? uuid() : 'new-' + cyrb53(location.origin + location.pathname).toString(36))
   cloudHome = S.doc.docId // 이 HTML 파일이 이어 붙을 클라우드 파일을 찾는 열쇠
   S.expanded = new Set(lsGet(expandKey(), [S.doc.home]))

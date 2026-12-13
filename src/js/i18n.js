@@ -129,7 +129,7 @@ async function setUiLang(lang) {
   try {
     endRun()
     if (F.handle && dirty()) await flush()
-    if (dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) // 파일에 못 쓴 변경은 임시본으로: 다시 열면 복구를 묻는다
+    if (dirty()) draftPut() // 파일에 못 쓴 변경은 임시본으로: 다시 열면 복구를 묻는다
   } catch { /* 저장은 다시 연 뒤 임시본·파일 감시가 맡는다 */ }
   S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다: 변경은 위에서 파일이나 임시본에 남겼다
   location.reload()

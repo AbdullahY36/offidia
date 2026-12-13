@@ -39,12 +39,12 @@ const davMaybe = () => davEligible() && (DAV.state === 'yes' || DAV.state === 'a
 
 /** 이 페이지 주소로 요청한다. 브라우저의 인증 정보는 기본으로 싣는다(same-origin). 본문까지 읽어 돌려준다. 연결 실패는 NetworkError */
 async function davFetch(method, opt = {}) {
-  const { timeout = DAV_TIMEOUT, credentials = 'same-origin', headers, body } = opt
+  const { timeout = DAV_TIMEOUT, credentials = 'same-origin', headers, body, as } = opt
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout)
   try {
     // GET은 다시 확인만 하고(no-cache) 브라우저 캐시의 같은 버전을 쓴다: 방금 연 페이지라면 304로 내려받지 않고 끝난다
     const r = await fetch(davUrl(), { method, headers, body, credentials, cache: method === 'GET' ? 'no-cache' : 'no-store', signal: ctl.signal })
-    return { status: r.status, ok: r.ok, headers: r.headers, body: await r.text() }
+    return { status: r.status, ok: r.ok, headers: r.headers, body: as === 'blob' && r.ok ? await r.blob() : await r.text() } // as: cloudFetch와 같다
   } catch (e) {
     throw cloudError('NetworkError', e && e.name === 'AbortError' ? tt('서버가 응답하지 않습니다(시간 초과)') : tt('서버에 연결할 수 없습니다(네트워크를 확인하세요)'))
   } finally { clearTimeout(timer) }
@@ -74,14 +74,14 @@ function davCheck(res, what) {
   throw new Error(tt('서버 {what} 실패: HTTP {status}', { what, status: s }))
 }
 async function davStat() { return davMeta(davCheck(await davFetch('HEAD'), tt('파일 정보', null, 'op')).headers) }
-async function davRead() {
-  const res = davCheck(await davFetch('GET', { timeout: DAV_UPLOAD_TIMEOUT }), tt('내려받기', null, 'op'))
+async function davRead(as) {
+  const res = davCheck(await davFetch('GET', { timeout: DAV_UPLOAD_TIMEOUT, as }), tt('내려받기', null, 'op'))
   return { text: res.body, ...davMeta(res.headers), size: utf8Len(res.body) }
 }
 /** 마지막으로 본 버전(rev)일 때만 쓴다. 그 사이 바뀌었으면 ConflictError. 돌려주는 값: 새 파일 정보 */
-async function davWrite(text, rev) {
-  const len = utf8Len(text)
-  const put = (match) => davFetch('PUT', { timeout: DAV_UPLOAD_TIMEOUT, body: text,
+async function davWrite(data, rev) {
+  const len = utf8Len(data)
+  const put = (match) => davFetch('PUT', { timeout: DAV_UPLOAD_TIMEOUT, body: data,
     headers: { 'Content-Type': 'text/html; charset=utf-8', ...(match ? { 'If-Match': match } : null) } })
   // 쓰기 직전에 확인하는 길: ETag가 없거나(Last-Modified), 버전을 모르거나(?…), 서버가 If-Match를 맞추지 못한다
   const precheck = async () => { if ((await davStat()).rev !== rev) throw davConflict() }
@@ -113,13 +113,13 @@ function davHandle() {
     async requestPermission() { return 'granted' },
     async getFile() {
       const m = await davStat()
-      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev,
-        // 내려받은 응답의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다)
-        async text() { const r = await davRead(); file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text } }
+      // 내려받은 응답의 버전으로 스탬프를 맞춘다(정보를 본 뒤 내려받기 전에 또 바뀌었을 수 있다). blob(): 큰 파일(readDocFile)
+      const read = async (as) => { const r = await davRead(as); file.rev = r.rev; file.size = r.size; file.lastModified = r.modified; return r.text }
+      const file = { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev, text: () => read(), blob: () => read('blob') }
       return file
     },
-    async save(text, stamp) {
-      const m = await davWrite(text, stamp && stamp.r)
+    async save(data, stamp) {
+      const m = await davWrite(data, stamp && stamp.r)
       return { name: hd.name, size: m.size, lastModified: m.modified, rev: m.rev }
     },
   }

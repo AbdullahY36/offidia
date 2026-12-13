@@ -252,7 +252,7 @@ function fakeNotion() {
       createWritable: async () => { let buf = ''; window.__writes++; return { write: async (s) => { buf += s }, abort: async () => {}, close: async () => { disks['mine.html'].text = buf; disks['mine.html'].mod += 1000 } } } }
   })
   ok(await pg.evaluate(() => window.offidia.attachHandle(window.__fh)), 'save: connected to a fake file')
-  await ev(`window.__dt = docText; docText = () => { throw new RangeError('Invalid string length') }`)
+  await ev(`window.__dt = docTextOf; docTextOf = () => { throw new RangeError('Invalid string length') }`) // 저장(docOut)이 문서 JSON을 만드는 곳
   await ev(`commit(() => { pageById(S.doc.home).blocks.push(newBlock('p', { html: 'more' })) })`)
   await modalTitle('문서가 가득 찼습니다')
   ok(/저장하지 못했습니다/.test(await pg.textContent('.modal')), 'save: a save that fails for size asks to split')
@@ -263,7 +263,7 @@ function fakeNotion() {
   await pg.click('.status')
   await modalTitle('문서 나누기')
   await btn('취소').click()
-  await ev(`docText = window.__dt`)
+  await ev(`docTextOf = window.__dt`)
   await ev(`disconnect(true)`)
 
   // ---- 노션: 나눠서 가져오기 ----
