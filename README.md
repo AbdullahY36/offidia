@@ -150,6 +150,11 @@ If both sides changed, it asks which version to keep.
   API key; the key and the chat history stay in your browser and are never written into the file.
 - **Cloud saving**: choose **Connect to cloud / file…** in the document menu to save to Dropbox or Google Drive
   as you type, straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
+- **WebDAV server saving**: put `offidia.html` on a WebDAV server (for example Apache `mod_dav`, rclone `serve webdav`
+  or WsgiDAV) and open it from there. offidia sends an `OPTIONS` request for the file, and if the server answers with a
+  `DAV` header, every edit is written back to the same address with `PUT`, guarded by `If-Match` so a save made
+  elsewhere is never overwritten silently. Sign-in is left to the browser's own HTTP authentication; offidia never
+  sees or stores your password. This works in any browser, including Firefox and Safari.
 - **Undo and redo**, including imports and version restores.
 
 ## Getting started
@@ -162,6 +167,7 @@ If both sides changed, it asks which version to keep.
 
 Firefox and Safari do not have the File System Access API, so they cannot write back into the file.
 Edit as usual and press **Ctrl+S** to download an updated copy; until then, unsaved changes are kept in the browser.
+If you open the file from a WebDAV server instead, any browser saves straight back to the server (see **WebDAV server saving** above).
 
 To keep separate notebooks, copy the file. Each copy carries its own document.
 
@@ -180,6 +186,8 @@ Click it to read the release notes, then press **Update**:
   your notes come along as they are, including edits that were not saved yet.
 - If the page is not connected yet, the browser first asks for write access to the file, the same way
   **✏️ Edit** does.
+- If the page was opened from a WebDAV server and is connected to it, the new version is written back to the same
+  address on the server and the page reloads.
 - In Firefox and Safari, or when the page was opened from a web address, you get a new `offidia.html`
   with your document inside. Replace your old file with it.
 

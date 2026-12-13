@@ -108,6 +108,7 @@ tex-mathml.js
 block-equation.js
 sync-file.js
 sync-connect.js
+sync-dav.js
 app-mode-save.js
 cloud-core.js
 cloud-dropbox.js

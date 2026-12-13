@@ -93,7 +93,8 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   F.own = !handle.cloud && isOwnBlock(block)
   if (action === 'load') {
     applyDisk(disk, text, file)
-    S.carried = !interactive && !isOwnBlock(block) ? { from: handle.cloud ? CLOUD[handle.cloud].name : handle.name, cloud: !!handle.cloud } : null
+    // 서버(sync-dav.js)의 파일은 이 페이지 자신의 파일이다: 서버 쪽이 더 새로웠을 뿐 다른 곳에서 이어 온 문서가 아니다
+    S.carried = !interactive && !handle.dav && !isOwnBlock(block) ? { from: handle.cloud ? CLOUD[handle.cloud].name : handle.name, cloud: !!handle.cloud } : null
   }
   if (action === 'overwrite') S.savedRev = -1
   void persistHandle(handle)
@@ -102,7 +103,7 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   if (dirty()) flush()
   // 무엇을 했는지 알린다. 클라우드는 부르는 쪽(cloud-ui.js · cloud-core.js)이 알리고, 기억한 이 파일에 말없이 다시 이은 것은 알리지 않는다
   if (interactive && !handle.cloud && !(own && how === 'same')) {
-    const name = handle.name
+    const name = handleLabel(handle)
     toast(how === 'same' ? tt('{name}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다', { name })
       : how === 'empty' ? tt('{name}에 지금 문서를 저장하고 연결했습니다', { name })
         : how === 'mine' ? tt('저장 안 된 변경을 {name}에 저장하고 연결했습니다', { name })
@@ -229,11 +230,17 @@ function connectAlt(why) {
  * 연결 안내: 편집 내용을 저장할 파일을 정한다. 파일을 고른 뒤 무슨 일이 일어나는지(내용 확인 → 다르면 묻기 → 실시간 저장)를
  * 순서대로 보여, 저장할 곳을 정하는 일과 내용을 맞추는 일이 섞여 보이지 않게 한다. 내용 맞추기는 adopt가 한다.
  * 새 문서(S.detached)는 이 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(newDocSaveFlow).
+ * http(s)로 연 페이지는 그 서버가 WebDAV 쓰기를 받으면 서버판 안내(davConnectFlow), 아니고 파일에도 쓸 수 없는 브라우저면 바로 클라우드로 간다.
  * why: 어디서 열었나 — 'edit' 편집 모드로(연결 없이 편집) · 'save' Ctrl+S(사본 다운로드) · 'connect' 메뉴 · 상태 표시(다른 길 없음)
+ * davAsked: 부르는 쪽이 방금 서버에 물었다(enterEdit). 로그인 창을 취소했으면 다시 묻지 않는다(창이 두 번 뜨지 않게)
  * 돌려주는 값: true 연결됨 · false 다른 길을 골랐다(연결 없이 편집 · 사본 다운로드) · null 취소
  */
-async function connectFlow(why = 'connect') {
+async function connectFlow(why = 'connect', davAsked = false) {
   if (S.detached) return newDocSaveFlow(why)
+  // http(s)로 연 페이지: 그 서버가 WebDAV 쓰기를 받으면 이 파일 대신 서버의 이 파일에 잇는다(sync-dav.js)
+  if (davAsked ? DAV.state === 'yes' : await davDetect(true)) return davConnectFlow(why)
+  // 서버가 쓰기를 받지 않거나 로그인하지 않았고, 파일에도 쓸 수 없는 브라우저: 서버판 안내로 온 길이 원래 가던 곳으로(Ctrl+S는 사본 다운로드)
+  if (!hasFsa && davEligible()) return why === 'save' ? false : (await cloudConnectFlow(cloudLink())) ? true : null
   const name = FILE_NAME || tt('이 HTML 파일')
   const startHandle = await rememberedHandle()
   const copyPath = !startHandle && IS_WINDOWS_PATH
@@ -305,6 +312,6 @@ function disconnect(forget) {
   if (old && F.own && F.lastBody != null) ownBody = F.lastBody // 이 페이지 자신의 파일: 끊은 뒤 다시 이을 때 알아보게
   Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, conflict: null, error: null, firstPending: 0, own: false })
   hideBanner()
-  if (forget && old) { if (old.cloud) cloudForget(); else void forgetHandle(old.name) }
+  if (forget && old) { if (old.cloud) cloudForget(); else if (old.dav) davSetOff(true); else void forgetHandle(old.name) }
   renderStatus()
 }

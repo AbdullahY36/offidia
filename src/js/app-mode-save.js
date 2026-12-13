@@ -23,6 +23,12 @@ async function enterEdit() {
     setMode('edit')
     return
   }
+  // http(s)로 연 페이지: 그 서버가 WebDAV 쓰기를 받으면 서버의 이 파일에 잇는다(sync-dav.js). 로그인이 필요하면 이때 브라우저가 묻는다
+  if (await davDetect(true)) {
+    if (!davOff() && (await davConnect(true))) { setMode('edit'); return }
+    if ((await connectFlow('edit', true)) !== null) setMode('edit') // 연결을 끊어 두었거나 잇지 못했다: 연결 안내에서 고른다
+    return
+  }
   if (!hasFsa) {
     setMode('edit')
     toast(tt('이 브라우저는 파일에 직접 쓸 수 없습니다. 문서 메뉴에서 클라우드에 연결하거나, 편집한 뒤 Ctrl+S로 새 파일을 내려받으세요.'), 6000)
@@ -30,7 +36,7 @@ async function enterEdit() {
   }
   const re = await rememberedHandle()
   if (re && (await adopt(re, true, false, true))) { setMode('edit'); return } // 다른 폴더의 같은 이름 파일이면 파일 선택으로
-  if ((await connectFlow('edit')) !== null) setMode('edit') // 연결했거나 연결 없이 편집을 골랐다
+  if ((await connectFlow('edit', true)) !== null) setMode('edit') // 연결했거나 연결 없이 편집을 골랐다(서버에는 위에서 물었다)
 }
 async function exitEdit() {
   setMode('view')
@@ -108,7 +114,7 @@ async function startNewDocument() {
 async function saveNow() {
   endRun()
   if (F.handle) { await flush(); if (!dirty() && !F.conflict) toast(tt('저장했습니다')); return }
-  if (hasFsa) {
+  if (hasFsa || davMaybe()) {
     // 연결 안내에서 고른다: 파일에 연결(실시간 저장) · 사본 다운로드 · 취소(아무것도 하지 않는다)
     const r = await connectFlow('save')
     if (r) { if (S.mode !== 'edit') setMode('edit') } else if (r === false) downloadCopy()
@@ -129,8 +135,8 @@ function downloadHtml(html) {
 }
 
 // ---- 임시본: 파일에 쓸 수 없는 동안의 안전망 ------------------------------------------
-// 클라우드에 연결된 동안에도 남긴다: 오프라인 · 로그인 만료로 올리지 못한 채 창을 닫아도 잃지 않게(올리면 지운다).
-const draftWanted = () => !F.handle || !!F.handle.cloud
+// 클라우드 · 서버(WebDAV)에 연결된 동안에도 남긴다: 오프라인 · 로그인 만료로 올리지 못한 채 창을 닫아도 잃지 않게(올리면 지운다).
+const draftWanted = () => !F.handle || !!F.handle.save
 const draftKey = () => 'offidia:draft:' + S.doc.docId
 let draftTimer = 0
 function scheduleDraft() {

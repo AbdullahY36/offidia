@@ -127,7 +127,7 @@ function updMenuItem() {
   return i ? { label: tt('새 버전으로 업데이트…'), icon: 'arrow-up', hint: APP_VERSION + ' → ' + i.version, action: () => openUpdateDialog() }
     : { label: tt('업데이트 확인'), icon: 'refresh-cw', hint: 'v' + APP_VERSION, action: updManualCheck }
 }
-/** 새 앱을 어디에 쓰는가: 'file' 연결된 로컬 파일 · 'connect' 이 파일에 먼저 연결 · 'download' 새 파일 내려받기 */
+/** 새 앱을 어디에 쓰는가: 'file' 연결된 로컬 파일 · 서버(WebDAV)의 이 파일 · 'connect' 이 파일에 먼저 연결 · 'download' 새 파일 내려받기 */
 function updMode() {
   if (F.handle && !F.handle.cloud) return 'file'
   if (!F.handle && hasFsa && location.protocol === 'file:' && !S.detached) return 'connect' // 새 문서는 이 파일의 문서가 아니다: 이 파일에 잇지 않고 내려받는다
@@ -262,7 +262,8 @@ async function updInstall(html, version) {
     }
     const handle = F.handle
     await updWrite(html)
-    if (!S.detached && handle.name === FILE_NAME && location.protocol === 'file:') { // 새 문서가 쓰는 파일은 이 페이지의 파일이 아니다
+    // 이 페이지 자신의 파일에 썼으면 다시 열어 새 앱을 띄운다(서버의 파일은 언제나 이 페이지의 주소다). 새 문서가 쓰는 파일은 이 페이지의 파일이 아니다
+    if (!S.detached && (handle.dav || (handle.name === FILE_NAME && location.protocol === 'file:'))) {
       toast(tt('새 버전({version})으로 다시 엽니다…', { version }), 10000)
       if (dirty()) lsSet(draftKey(), { at: Date.now(), body: docText(S.doc) }) // 쓰는 사이 들어온 변경: 다시 열면 복구를 묻는다
       S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다
@@ -276,7 +277,7 @@ async function updInstall(html, version) {
     void updFailed(err)
   } finally { UPD.busy = false }
 }
-/** 연결된 로컬 파일 전체를 새 앱 + 지금 문서로 쓴다. 저장 엔진(sync-file.js)과 같은 줄(diskTask)에 서서 같은 규칙을 따른다 */
+/** 연결된 로컬 파일(또는 서버의 이 파일) 전체를 새 앱 + 지금 문서로 쓴다. 저장 엔진(sync-file.js)과 같은 줄(diskTask)에 서서 같은 규칙을 따른다 */
 async function updWrite(html) {
   endRun()
   if (dirty()) await flush()
@@ -284,13 +285,18 @@ async function updWrite(html) {
     const handle = F.handle
     if (!handle || handle.cloud) throw updError('NotConnected', tt('연결된 파일이 없습니다'))
     if (F.conflict) throw updError('Conflict', tt('파일과의 충돌을 먼저 해결하세요'))
-    const file = await handle.getFile()
-    if (!sameStamp(F.stamp, file)) throw updError('Changed', tt('파일이 다른 곳에서 바뀌었습니다. 바뀐 내용을 불러온 뒤 다시 시도하세요.'))
+    const changed = () => updError('Changed', tt('파일이 다른 곳에서 바뀌었습니다. 바뀐 내용을 불러온 뒤 다시 시도하세요.'))
     const rev = S.rev, body = docText(S.doc), out = spliceDoc(html, body, S.doc.title)
-    const w = await handle.createWritable()
-    try { await w.write(out) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
-    await w.close()
-    const after = await handle.getFile()
+    let after
+    if (handle.save) { // 서버: "마지막으로 본 버전일 때만" 쓴다(sync-dav.js)
+      try { after = await handle.save(out, F.stamp) } catch (err) { throw err && err.name === 'ConflictError' ? changed() : err }
+    } else {
+      if (!sameStamp(F.stamp, await handle.getFile())) throw changed()
+      const w = await handle.createWritable()
+      try { await w.write(out) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
+      await w.close()
+      after = await handle.getFile()
+    }
     if (F.handle !== handle) return
     F.shell = out
     F.stamp = F.seen = stampOf(after)

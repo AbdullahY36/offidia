@@ -2078,6 +2078,17 @@ I18N.en = {
   '파일의 문서를 읽을 수 없습니다': 'Can’t read the document in the file',
   '파일 내용을 불러왔습니다. Ctrl+Z로 내 버전으로 돌아갈 수 있습니다.': 'Loaded the file contents. Press Ctrl+Z to go back to your version.',
   '파일을 읽지 못했습니다: {error}': "Couldn't read the file: {error}",
+  '서버에 연결 안 됨': 'Not connected to the server',
+  '서버 문서를 읽을 수 없음': "Can't read the server document",
+  '서버와 충돌': 'Conflict with server',
+  '눌러서 이 페이지를 내준 서버나 클라우드에 연결': 'Click to connect to the server this page came from, or the cloud',
+  '서버 연결 끊기': 'Disconnect from server',
+  '서버 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관되고, 다음에 열 때도 서버에 저절로 잇지 않습니다': "Disconnected from the server. From now on, edits are kept temporarily in this browser, and the page won't reconnect to the server automatically next time.",
+  '서버에 저장할 권한이 없습니다. 상태 표시를 눌러 다시 연결하세요. {detail}': "You don't have permission to save to the server. Click the status indicator to reconnect. {detail}",
+  '서버에서 파일을 찾을 수 없습니다(이동 · 삭제?). 다시 연결하거나 사본을 내려받으세요.': "Couldn't find the file on the server (moved or deleted?). Reconnect or download a copy.",
+  '서버에서 바뀐 내용을 불러왔습니다': 'Loaded changes from the server',
+  '서버가 파일 읽기를 허락하지 않습니다. 상태 표시를 눌러 다시 연결하세요. {detail}': "The server won't let you read the file. Click the status indicator to reconnect. {detail}",
+  '서버의 파일을 읽을 수 없습니다: {error}': "Can't read the file on the server: {error}",
 
   // sync-connect.js
   '쓰기 권한 허용': 'Allow write access',
@@ -2139,6 +2150,22 @@ I18N.en = {
   '연결 없이 편집': 'Edit without connecting',
   '클라우드…': 'Cloud…',
   '파일 선택…': 'Choose file…',
+
+  // sync-dav.js
+  '서버가 응답하지 않습니다(시간 초과)': "The server isn't responding (timed out)",
+  '서버에 연결할 수 없습니다(네트워크를 확인하세요)': "Can't reach the server (check your network)",
+  '서버의 파일이 그 사이 다른 곳에서 바뀌었습니다': 'The file on the server was changed elsewhere in the meantime',
+  '서버에 로그인해야 합니다 (HTTP 401)': 'You need to sign in to the server (HTTP 401)',
+  '서버가 이 요청을 허락하지 않습니다 (HTTP {status})': "The server doesn't allow this request (HTTP {status})",
+  '서버에서 파일을 찾을 수 없습니다': "Couldn't find the file on the server",
+  '서버의 저장 공간이 부족합니다': 'Not enough storage on the server',
+  '서버에서 파일이 잠겨 있습니다. 잠시 뒤 다시 시도합니다': 'The file is locked on the server. Trying again shortly',
+  '서버가 잠시 응답하지 않습니다': 'The server is temporarily not responding',
+  '서버 {what} 실패: HTTP {status}': 'Server: {what} failed: HTTP {status}',
+  '서버에 실시간 저장': 'Save to the server in real time',
+  '이 페이지를 내준 서버(<b>{host}</b>)가 WebDAV로 파일 쓰기를 받습니다. 연결하면 편집 내용이 서버의 <b>{name}</b>에 바로 저장되고, 다른 곳에서 이 파일을 고치면 몇 초 안에 화면에 반영됩니다.': 'The server this page came from (<b>{host}</b>) accepts file writes over WebDAV. Once connected, edits are saved straight to <b>{name}</b> on the server, and changes made to this file elsewhere show up here within seconds.',
+  '서버가 로그인을 요구하면 브라우저가 아이디와 비밀번호를 묻습니다. offidia는 로그인 정보를 받거나 저장하지 않습니다.': 'If the server requires a sign-in, your browser will ask for a username and password. offidia never receives or stores your sign-in details.',
+  '서버에 연결': 'Connect to server',
 
   // app-mode-save.js
   '위의 임시본을 복구하거나 버리면 클라우드에 다시 연결합니다': 'Restore or discard the draft above to reconnect to the cloud',
