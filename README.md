@@ -7,7 +7,9 @@
 
 **A complete note-taking app in a single HTML file.**<br>
 Your notes, the viewer and the editor travel together. Open the file in a browser and start writing:
-no server, no install, no account.
+
+
+no server, no install, no account, no subscription.
 
 **[Try Offidia in your browser](https://cr545l.github.io/offidia/)**
 
