@@ -1,0 +1,18 @@
+/* ---- 라이브러리 (library.js): 사이드바 구획의 전체 목록 ---- */
+.modal.xp.lib{height:min(640px,86vh)}
+.lib-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+.lib-tabs button{flex:none;display:flex;align-items:baseline;gap:5px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;padding:6px 10px 7px;font:inherit;font-size:13.5px;color:var(--muted);cursor:pointer;border-radius:6px 6px 0 0}
+.lib-tabs button:hover{background:var(--hover);color:var(--fg)}
+.lib-tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--fg);font-weight:500}
+.lib-tabs button small{font-size:12px;color:var(--faint);font-weight:400}
+.lib-note{font-size:12.5px;color:var(--faint);padding:0 2px}
+.lib-row{cursor:pointer}
+.lib-row.active{background:var(--hover)}
+.lib-row .main b mark{background:var(--mark);color:inherit;border-radius:2px}
+.lib-row .lib-star{flex:none;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:5px;background:none;color:var(--faint);cursor:pointer;padding:0;opacity:0}
+.lib-row:hover .lib-star,.lib-row.active .lib-star,.lib-row .lib-star.on,.lib-row .lib-star:focus-visible{opacity:1}
+.lib-row .lib-star:hover{background:var(--press);color:var(--fg)}
+.lib-row .lib-star.on{color:#e0a100}
+.lib-row .lib-star.on .icn{fill:currentColor}
+.lib-row .lib-star .icn{width:16px;height:16px}
+@media (hover:none){.lib-row .lib-star{opacity:1}}

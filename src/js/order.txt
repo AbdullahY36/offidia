@@ -23,6 +23,7 @@ view-page.js
 view-page-look.js
 nav.js
 favorites.js
+sidebar-sections.js
 theme.js
 edit-block-ops.js
 block-button.js
@@ -118,6 +119,7 @@ cloud-ui.js
 app-update.js
 ui-dialog.js
 search.js
+library.js
 ui-more-menu.js
 zip.js
 export.js

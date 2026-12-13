@@ -1,10 +1,4 @@
-/* ---- 즐겨찾기 · 최근 (사이드바 위쪽), 이름 바꾸기 · 옮기기 팝오버 ---- */
-.side-top{flex:none;max-height:45%;overflow:auto;padding:0 6px;user-select:none}
-.side-top:empty{display:none}
-.side-top .side-label{display:flex;align-items:center;gap:5px;padding:14px 8px 4px;cursor:pointer}
-.side-top .side-label:hover{color:var(--muted)}
-.side-top .side-label .fold{font-size:9px;opacity:0}
-.side-top .side-label:hover .fold{opacity:1}
+/* ---- 즐겨찾기 단추, 이름 바꾸기 · 옮기기 팝오버 (즐겨찾기 · 최근 구획은 sidebar.css의 구획) ---- */
 .fav-btn{color:var(--muted)}
 .fav-btn.on{color:#e3a008}
 .dbpop .rn{display:flex;gap:6px;align-items:center}

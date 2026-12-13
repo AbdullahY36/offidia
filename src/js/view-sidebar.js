@@ -11,11 +11,9 @@ function toggleExpand(id, anchor) {
   if (anchor) moTreeFold(anchor, () => renderTree(false))
   else renderTree()
 }
-function renderTree(animate = true) {
-  const mo = animate ? moTreeBefore() : null // 움직임: 줄들의 이전 자리
-  ui.tree.textContent = ''
+/** 사이드바 트리에 서는 페이지들: 부모 id(최상위는 '') → 자식 목록(문서 차례). 데이터베이스의 행과 템플릿 편집용 페이지는 빠진다. */
+function treeKids() {
   const dbIds = new Set(S.doc.pages.filter((p) => p.db).map((p) => p.id))
-  const cur = curPage(), curDb = cur && dbIds.has(cur.parent) ? cur.parent : null
   const kids = new Map()
   for (const p of S.doc.pages) {
     if (dbIds.has(p.parent)) continue // 데이터베이스의 행은 데이터베이스 안에서 보인다
@@ -24,8 +22,29 @@ function renderTree(animate = true) {
     if (!kids.has(k)) kids.set(k, [])
     kids.get(k).push(p)
   }
+  return kids
+}
+/** 트리의 페이지를 위에서 아래로 모두 펼친 차례(접힘과 상관없이). 라이브러리의 페이지 탭이 쓴다 */
+function treePages() {
+  const kids = treeKids(), out = [], seen = new Set()
+  const walk = (key) => { for (const p of kids.get(key) || []) { if (seen.has(p.id)) continue; seen.add(p.id); out.push(p); walk(p.id) } }
+  walk('')
+  return out
+}
+const pageStamp = (p) => Date.parse(p.updated || p.created) || 0
+function renderTree(animate = true) {
+  const mo = animate ? moTreeBefore() : null // 움직임: 줄들의 이전 자리
+  ui.tree.textContent = ''
+  const kids = treeKids()
+  const cur = curPage(), curDb = cur && cur.parent && dbPageOf(cur.parent) ? cur.parent : null
+  // 페이지 구획의 정렬(수동 · 최근 편집)과 표시 개수는 최상위 줄에만 든다(노션처럼). 넘치는 것은 "더 보기"로 라이브러리에서
+  const secs = sideSecs(), limit = sideShow('pages', secs)
+  let top = kids.get('') || []
+  if (sideSort(secs) === 'edited') top = [...top].sort((a, b) => pageStamp(b) - pageStamp(a))
+  const more = limit && top.length > limit ? top.length - limit : 0
+  if (more) top = top.slice(0, limit)
   const walk = (key, depth) => {
-    for (const p of kids.get(key) || []) {
+    for (const p of key ? kids.get(key) || [] : top) {
       // 데이터베이스는 행 대신 보기를 펼친다(노션 사이드바처럼). 보기가 보이면 지금 표시는 데이터베이스 줄이 아니라 지금 보기 줄에
       const views = p.db ? p.db.views : null, has = views ? views.length > 0 : kids.has(p.id), open = S.expanded.has(p.id)
       const on = (p.id === S.pageId && !(views && has && open)) || p.id === curDb
@@ -41,7 +60,8 @@ function renderTree(animate = true) {
     }
   }
   walk('', 0)
-  renderSideTop()
+  if (more) ui.tree.append(sideMore('pages', more))
+  renderSideSecs()
   markReminderTree()
   moTreeAfter(mo)
 }

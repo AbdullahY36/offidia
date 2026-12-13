@@ -176,6 +176,12 @@ const DOC = {
   const recentToggle = '.side-top .side-label:has-text("최근")'
   await treeFold('.side-top', recentToggle, { closing: true })
   await treeFold('.side-top', recentToggle)
+  // 페이지 구획: 머리를 누르면 트리 전체가 접히고 펴진다
+  const pagesSec = '.side-sec[data-sec="pages"]', pagesToggle = '.side-label[data-sec="pages"]'
+  await treeFold(pagesSec, pagesToggle, { closing: true })
+  ok(!(await page.$(pagesSec + ' .tree')), '페이지 구획을 접으면 트리가 빠진다')
+  await treeFold(pagesSec, pagesToggle)
+  ok(!!(await page.$(pagesSec + ' > .tree .tnode[data-id="a"]')), '페이지 구획을 펴면 트리가 제자리에 돌아온다')
 
   // --- 사이드바 닫고 열기: 사이드바가 미끄러지고, 본문은 남은 너비를 따라 이어서 움직인다
   // (가운데 정렬 본문은 사이드바 너비의 절반만 움직인다 — 첫 프레임에 튀면 안 된다)

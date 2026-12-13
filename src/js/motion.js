@@ -428,13 +428,13 @@ function moTreeAfter(from) { if (from) moFlipTo(from, [ui.tree], '.tnode[data-id
 const MO_TREE_FOLD = new WeakMap()
 function moTreeFold(anchor, redraw) {
   if (!moOn() || !anchor) return redraw()
-  const root = anchor.closest('.tree, .side-top')
+  const root = anchor.closest('.tree, .side-sec') // 페이지 트리, 또는 구획 상자(머리 줄 + 줄들 · 페이지 구획은 머리 줄 + 트리)
   if (!root) return redraw()
   const section = anchor.classList.contains('side-label')
   const level = (row) => Number(row.style.getPropertyValue('--d'))
   const branch = (head) => {
     const rows = []
-    for (let row = head.nextElementSibling; row?.matches('.tnode') && (section || level(row) > level(head)); row = row.nextElementSibling) rows.push(row)
+    for (let row = head.nextElementSibling; row?.matches(section ? '.tnode, .tree, .side-more' : '.tnode') && (section || level(row) > level(head)); row = row.nextElementSibling) rows.push(row)
     return rows
   }
   const arrow = (head) => head.querySelector(section ? '.fold .icn' : '.tw .icn')
@@ -444,7 +444,7 @@ function moTreeFold(anchor, redraw) {
   const reversing = pending?.anchor === anchor
   const height = reversing ? pending.box.getBoundingClientRect().height : null
   const opacity = reversing ? Number(getComputedStyle(pending.box).opacity) : null
-  const scroll = root.scrollTop
+  const scroller = root.closest('.side-scroll') || root, scroll = scroller.scrollTop
   pending?.finish()
   const index = Array.from(root.children).indexOf(anchor)
   const old = branch(anchor)
@@ -482,7 +482,7 @@ function moTreeFold(anchor, redraw) {
   MO_TREE_FOLD.set(root, { anchor: head, box, finish })
   if (animation) animation.onfinish = animation.oncancel = finish
   else finish()
-  root.scrollTop = scroll
+  scroller.scrollTop = scroll
 }
 
 // ---- 사이드바 열고 닫기 ---------------------------------------------------------------------------

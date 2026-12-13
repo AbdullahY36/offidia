@@ -31,7 +31,7 @@ const pageUrl = (id) => location.href.split('#')[0] + '#p/' + encodeURIComponent
 /** 팝오버를 붙일 자리: 사이드바에 그 페이지의 줄이 보이면 그 줄, 아니면 메뉴를 연 자리. */
 function pageAnchor(id, anchor) {
   const row = $$('.tnode', ui.sidebar).find((n) => n.dataset.id === id && n.contains(anchor instanceof Node ? anchor : null))
-    || $$('.tnode', ui.tree).find((n) => n.dataset.id === id)
+    || $$('.tnode', ui.tree).find((n) => n.dataset.id === id && n.getClientRects().length > 0) // 접거나 숨긴 페이지 구획의 줄은 자리가 없다
   return row || anchor
 }
 function pageMenuExtra(id, anchor) {

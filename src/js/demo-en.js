@@ -6,7 +6,7 @@
 // - 'id::원문': 같은 원문을 그 id(블록 · 속성 · 보기 …) 안에서만 다르게 옮긴다.
 // - assets: 글자가 든 그림 · 파일(svg · csv)의 영어판 data URL. 에셋 원본을 고치면 여기도 다시 만든다.
 DEMO_I18N.en = {
-  src: '144684:ibdf82aw01',
+  src: '144939:1xqw84fyv4n',
   t: {
     // 문서
     'offidia 데모': 'offidia demo',
@@ -305,6 +305,7 @@ DEMO_I18N.en = {
     '이 페이지에도 댓글이 달려 있습니다: 맨 위 문단의 밑줄 친 글, 바로 위 줄의 블록 댓글, 제목 아래의 페이지 토론, 그리고 해결된 댓글 하나.': 'This page has comments too: the underlined text in the top paragraph, a block comment on the line just above, the page discussion below the title, and one resolved comment.',
     '즐겨찾기 · 최근 · 검색': 'Favorites · recent · search',
     '위쪽의 ☆ 로 즐겨찾기에 넣으면 사이드바 맨 위에 모입니다. 최근에 본 페이지도 사이드바에 나옵니다.': 'Add a page to favorites with ☆ at the top and it’s gathered at the top of the sidebar. Recently viewed pages appear in the sidebar too.',
+    '사이드바의 즐겨찾기 · 최근 · 페이지 구획은 머리를 눌러 접고 폅니다. 머리에 마우스를 올리면 나오는 <b>⋯</b> 로 정렬 · 표시 개수 · 순서를 바꾸거나 구획을 숨기고, <b>↗</b> 나 사이드바의 <b>라이브러리</b> 로 구획의 전체 목록을 엽니다. 숨긴 구획은 라이브러리에서 다시 추가합니다.': 'Click a sidebar section header (Favorites · Recent · Pages) to collapse or expand it. Hover over the header and use <b>⋯</b> to change the sort, how many items show, or the section order, or to hide the section. <b>↗</b> or <b>Library</b> in the sidebar opens the full list for a section, and you can add hidden sections back from there.',
     '<code>Ctrl+P</code> 검색은 제목 · 내용 · 댓글 · 데이터베이스 값을 찾고, 범위 · 위치 · 종류 · 날짜 · 정렬로 좁힐 수 있습니다.': '<code>Ctrl+P</code> search looks through titles · content · comments · database values, and can be narrowed by scope · location · type · date · sort.',
     '<code>Ctrl+[</code> · <code>Ctrl+]</code> 뒤로 · 앞으로, <code>Ctrl+Shift+U</code> 상위 페이지로. 이 페이지를 링크한 페이지는 제목 위 <b>백링크</b> 를 눌러 펼칩니다.': '<code>Ctrl+[</code> · <code>Ctrl+]</code> back · forward, <code>Ctrl+Shift+U</code> go to the parent page. To see pages that link here, click <b>Backlinks</b> above the title.',
     '날짜에 알림을 걸면 기한이 되었을 때 사이드바의 🔔 알림 과 위쪽 띠로 알려 줍니다.': 'Set a reminder on a date and you’re notified when it’s due, in 🔔 Reminders in the sidebar and in a bar at the top.',

@@ -14,7 +14,9 @@ function buildShell() {
   ui.wsName = h('div', { class: 'ws-name', spellcheck: 'false', role: 'button', tabindex: '0', 'aria-haspopup': 'menu', 'aria-expanded': 'false' })
   ui.wsIcon = h('button', { class: 'ws-icon', type: 'button', onclick: (e) => pickDocIcon(e.currentTarget) })
   ui.tree = h('div', { class: 'tree' })
-  ui.sideTop = h('div', { class: 'side-top' }) // 즐겨찾기 · 최근
+  // 구획(즐겨찾기 · 최근 · 페이지)은 한 스크롤 안에 사용자가 정한 차례로 선다(sidebar-sections.js renderSideSecs)
+  ui.sideSec = { fav: sideSecBox('fav'), recent: sideSecBox('recent'), pages: sideSecBox('pages') }
+  ui.sideScroll = h('div', { class: 'side-scroll' })
   ui.favBtn = h('button', { class: 'tb-btn fav-btn', onclick: () => toggleFav(S.pageId) }, svgIcon('star'))
   ui.remindBadge = h('span', { class: 'remind-count', hidden: true, 'aria-hidden': 'true' })
   ui.remindBtn = h('button', { class: 'tb-btn remind-btn', type: 'button', title: tt('수신함'), 'aria-haspopup': 'menu',
@@ -24,9 +26,8 @@ function buildShell() {
       h('button', { class: 'tb-btn side-new', type: 'button', title: tt('신규'), 'aria-haspopup': 'menu',
         onclick: (e) => openSideNewMenu(e.currentTarget) }, svgIcon('square-pen'))),
     h('button', { class: 'side-btn', onclick: openSearch }, sideIcon('🔍'), tt('검색'), h('span', { style: 'margin-left:auto;font-size:12px;color:var(--faint)' }, shortcutLabel('Ctrl+P'))),
-    ui.sideTop,
-    h('div', { class: 'side-label' }, tt('페이지')),
-    ui.tree,
+    h('button', { class: 'side-btn side-lib', onclick: () => openLibrary() }, h('span', { class: 'si' }, svgIcon('library')), tt('라이브러리')),
+    ui.sideScroll,
     h('div', { class: 'ws' }, ui.wsIcon,
       h('div', { class: 'ws-title', onclick: () => { if (!ui.wsName.isContentEditable) openDocumentMenu(ui.wsName) } }, ui.wsName, svgIcon('chevron-down', 'ws-caret')),
       h('div', { class: 'ws-actions' },

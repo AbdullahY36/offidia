@@ -19,60 +19,6 @@ function reorderFav(id, k) {
   ids.splice(k > from ? k - 1 : k, 0, id)
   commit(() => ids.forEach((pid, i) => { pageById(pid).fav = i + 1 }))
 }
-const SIDE_FOLD_KEY = 'offidia:side-fold' // { fav: true, recent: true } = 접힘
-const favOpenKey = () => 'offidia:fav-open:' + S.doc.docId
-let favOpen = null // 즐겨찾기 구획 안에서 펼친 페이지
-function renderSideTop() {
-  if (!ui.sideTop) return
-  if (!favOpen || favOpen.doc !== S.doc.docId) { favOpen = new Set(lsGet(favOpenKey(), [])); favOpen.doc = S.doc.docId }
-  const fold = lsGet(SIDE_FOLD_KEY, {}) || {}
-  const out = []
-  const label = (key, text) => h('div', { class: 'side-label', title: fold[key] ? tt('펼치기') : tt('접기'), onclick: (e) => {
-    const f = lsGet(SIDE_FOLD_KEY, {}) || {}
-    if (f[key]) delete f[key]; else f[key] = true
-    lsSet(SIDE_FOLD_KEY, Object.keys(f).length ? f : null)
-    moTreeFold(e.currentTarget, renderSideTop)
-  } }, text, h('span', { class: 'fold' + (fold[key] ? ' shut' : '') }, svgIcon('chevron-down')))
-  const cur = curPage()
-  const node = (p, depth, top) => {
-    const views = p.db ? p.db.views : null, kids = p.db ? [] : childPages(p.id) // 데이터베이스는 행 대신 보기를 펼친다(트리와 같게)
-    const has = top !== null && (views ? views.length : kids.length) > 0, open = has && favOpen.has(p.id)
-    out.push(h('div', { class: 'tnode' + (p.id === S.pageId && !(views && open) ? ' on' : ''), style: `--d:${depth}`, dataset: top ? { id: p.id, fav: '1' } : { id: p.id },
-      onclick: () => { if (Date.now() - treeDragEnd > 300) go(p.id) } },
-      h('span', { class: 'tw' + (open ? ' open' : ''), onclick: (e) => {
-        if (!has) return
-        e.stopPropagation()
-        if (favOpen.has(p.id)) favOpen.delete(p.id); else favOpen.add(p.id)
-        lsSet(favOpenKey(), favOpen.size ? [...favOpen] : null)
-        moTreeFold(e.currentTarget.parentElement, renderSideTop)
-      } }, has ? svgIcon('chevron-right') : ''),
-      h('span', { class: 'ti' }, pageIcon(p)),
-      h('span', { class: 'tt' }, p.title || tt('제목 없음')),
-      h('span', { class: 'ta' },
-        h('button', { title: tt('페이지 메뉴'), onclick: (e) => { e.stopPropagation(); openPageMenu(p.id, e.currentTarget) } }, svgIcon('ellipsis')))))
-    if (open && views) out.push(...treeViewRows(p, depth + 1))
-    else if (open && depth < 12) for (const k of kids) node(k, depth + 1, false)
-  }
-  const favs = favPages()
-  if (favs.length) {
-    out.push(label('fav', tt('즐겨찾기')))
-    if (!fold.fav) for (const p of favs) node(p, 0, true)
-  }
-  const tplEd = tplEditIds()
-  const rec = recentIds().filter((id) => id !== S.pageId && !(pageById(id) || {}).tpl && !tplEd.has(id)).slice(0, 5).map(pageById)
-  if (rec.length) {
-    out.push(label('recent', tt('최근')))
-    if (!fold.recent) for (const p of rec) node(p, 0, null)
-  }
-  const top = ui.sideTop.scrollTop
-  ui.sideTop.replaceChildren(...out)
-  ui.sideTop.scrollTop = top
-  if (ui.favBtn) {
-    const on = isFav(cur)
-    ui.favBtn.classList.toggle('on', on)
-    ui.favBtn.title = on ? tt('즐겨찾기에서 제거') : tt('즐겨찾기에 추가')
-  }
-}
 /** 즐겨찾기 줄을 위아래로 끌어 순서를 바꾼다. */
 function onFavPointerDown(e) {
   if (S.mode !== 'edit' || e.button !== 0) return
@@ -88,7 +34,7 @@ function onFavPointerDown(e) {
       document.body.classList.add('block-dragging')
       closeMenu()
     }
-    const rows = $$('.tnode[data-fav]', ui.sideTop)
+    const rows = $$('.tnode[data-fav]', ui.sideScroll)
     let k = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2 })
     if (k < 0) k = rows.length
     st.to = k
@@ -124,7 +70,7 @@ function onSideContext(e) {
   openPageMenu(id, at)
 }
 function bindSideEvents() {
-  ui.sideTop.addEventListener('pointerdown', onFavPointerDown)
+  ui.sideScroll.addEventListener('pointerdown', onFavPointerDown)
   ui.sidebar.addEventListener('contextmenu', onSideContext)
   window.addEventListener('storage', (e) => { if (e.key === THEME_KEY) applyTheme() })
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme)

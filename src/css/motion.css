@@ -125,7 +125,7 @@ body.side-hidden .sidebar.mo-side-leaving{display:flex;pointer-events:none}
 @media (prefers-reduced-motion:reduce){
   .menu,.dbpop,.texpop,.menu-filter,.fmtbar,.modal-back,.modal,.peek.center,.peek.side,.toast:not([hidden]),.lightbox,.db-lightbox,.fm-full,.drop-cover,.ch-tip,.banner:not([hidden]),.ai-fab{animation:mo-fade .15s ease-out backwards}
   .mo-ch{animation:none}
-  .tnode .tw .icn,.side-top .side-label .fold .icn{transition:none}
+  .tnode .tw .icn,.side-label .fold .icn{transition:none}
 }
 /* 테마 바꾸기: 누른 자리에서 새 테마가 원으로 번진다(View Transitions) */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
