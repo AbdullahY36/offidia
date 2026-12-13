@@ -155,6 +155,21 @@ const DOC = {
     [true, '이름 없는 사용자 2', '마지막으로 고친 페이지 1 · 멘션 1', '최근: “Weekly notes”'],
     [false, 'Cho', '이 문서에서 가리키는 곳이 없습니다', '']])
   ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('pd-name')), 'dialog: focus starts on the first nameless member')
+  // 창 안에 맞는다: 넓은 창 · 좁은 창 모두 입력 칸 · 안내 글 · 목록이 창의 안쪽 여백 안에 있다(창 밖으로 나가지 않는다)
+  const fits = () => page.evaluate(() => {
+    const m = document.querySelector('.modal.pd-modal'), r = m.getBoundingClientRect(), cs = getComputedStyle(m)
+    const inL = r.left + parseFloat(cs.paddingLeft) - 1, inR = r.right - parseFloat(cs.paddingRight) + 1
+    const out = [...m.querySelectorAll('.pd-name, .pd > .x-note, .pd-facts, .acts')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < inL || b.right > inR }).map((e) => e.className)
+    return { out, width: Math.round(r.width), vw: innerWidth, inView: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, scrollW: m.scrollWidth <= m.clientWidth }
+  })
+  const wide = await fits()
+  ok(wide.out.length === 0 && wide.inView && wide.scrollW, 'dialog: fits inside the modal (wide window)', wide)
+  const vp = page.viewportSize()
+  await page.setViewportSize({ width: 700, height: 600 })
+  await page.waitForTimeout(100)
+  const narrow = await fits()
+  ok(narrow.out.length === 0 && narrow.inView && narrow.scrollW, 'dialog: fits inside the modal (narrow window)', narrow)
+  await page.setViewportSize(vp)
   const stamps = (await D()).pages.map((p) => [p.id, p.updated])
   await page.locator('.modal .pd-name').nth(0).fill('Alice')
   await page.locator('.modal .acts button', { hasText: '저장' }).click()

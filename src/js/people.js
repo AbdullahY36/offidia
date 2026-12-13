@@ -274,7 +274,7 @@ async function openPeopleDialog() {
       : tt('이름을 고칠 수 있습니다. 노션이 이름을 알려 주지 않는 사람은 노션에서 다시 가져와도 고친 이름이 남습니다.')),
     h('div', { class: 'pd-list' }, rows.map((r) => r.el)))
   const yes = await modal({ title: tt('구성원'), body, actions: [{ label: tt('취소') }, { label: tt('저장'), value: true, primary: true }],
-    onOpen: ({ el }) => { const first = el.querySelector('.pd-row.nameless .pd-name') || el.querySelector('.pd-name'); if (first) first.focus() } })
+    onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('pd-modal'); const first = el.querySelector('.pd-row.nameless .pd-name') || el.querySelector('.pd-name'); if (first) first.focus() } })
   if (!yes) return
   const put = []
   for (const r of rows) { const name = r.input.value.trim().slice(0, 200); if (name !== (r.p.name || '')) put.push({ ...r.p, name }) }
