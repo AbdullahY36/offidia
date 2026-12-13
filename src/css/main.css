@@ -30,7 +30,10 @@ body.side-hidden .topbar{padding-left:46px}
 .banner .grow{flex:1;min-width:200px}
 .banner button{border:1px solid var(--line);background:var(--bg);border-radius:5px;padding:3px 10px;cursor:pointer}
 .banner button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-.scroller{flex:1;overflow:auto;position:relative}
+/* 본문 스크롤 상자는 쌓임 맥락(isolation)이다. 블록마다 isolation이라 이것이 없으면 블록들이 문서 맨 위 쌓임 맥락에 놓이고,
+   따로 합성되는 동영상 · iframe이 브라우저(특히 모바일 Safari)에 따라 서랍 · 엿보기 사이드바나 그 덮개 위로 그려질 수 있다.
+   떠 있는 창(메뉴 · 팝업 · 라이트박스 등)은 모두 body에 붙으므로 여기에 갇히지 않는다 */
+.scroller{flex:1;overflow:auto;position:relative;isolation:isolate}
 .page{max-width:780px;margin:0 auto;padding:64px 72px 40vh}
 .page-icon{font-size:64px;line-height:1.1;width:fit-content;border-radius:6px;cursor:default;margin-bottom:6px}
 .editing .page-icon{cursor:pointer}

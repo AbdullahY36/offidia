@@ -22,5 +22,7 @@ button{font:inherit;color:inherit}
   -webkit-user-select:text;user-select:text;
 }
 ::selection{background:var(--sel)}
-#app{display:flex;height:100vh;overflow:hidden}
+/* 높이는 지금 보이는 화면(dvh). 모바일에서 100vh는 주소창이 숨었을 때의 높이라 화면보다 길어 문서 전체가 스크롤되고,
+   좁은 화면의 서랍(사이드바)이 그만큼 위로 밀려 머리 줄이 잘리고 아래에 빈 띠가 생긴다. dvh를 모르는 브라우저는 100vh */
+#app{display:flex;height:100vh;height:100dvh;overflow:hidden}
 
