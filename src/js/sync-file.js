@@ -40,7 +40,7 @@ function renderStatus() {
     text = F.conflict.kind === 'invalid' ? byKind(F.handle, tt('클라우드 문서를 읽을 수 없음'), tt('서버 문서를 읽을 수 없음'), tt('디스크 문서를 읽을 수 없음'))
       : byKind(F.handle, tt('클라우드와 충돌'), tt('서버와 충돌'), tt('디스크와 충돌'))
   }
-  else if (F.error) { cls = 'bad'; text = F.error.name === 'NetworkError' ? tt('연결 끊김 · 다시 시도 중') : tt('저장 실패 · 다시 시도 중') }
+  else if (F.error) { cls = 'bad'; text = F.error.name === 'NetworkError' ? tt('연결 끊김 · 다시 시도 중') : docTooBigErr(F.error) ? tt('문서가 너무 커서 저장하지 못함 · 눌러서 나누기') : tt('저장 실패 · 다시 시도 중') }
   else if (F.writing || dirty()) { cls = 'busy'; text = tt('저장 중…') }
   else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_LOCALE) }) : tt('저장됨') }
   ui.status.className = 'status edit-only ' + cls
@@ -53,6 +53,7 @@ function renderStatus() {
     F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + handleLabel(F.handle))].filter(Boolean))
 }
 function onStatusClick() {
+  if (F.handle && docTooBigErr(F.error)) { void splitFlow(); return } // 크기 때문에 저장하지 못했다: 나누기(doc-split.js)
   if (F.handle) { openConnMenu(); return }
   if (hasFsa || davMaybe()) connectFlow()
   else cloudConnectFlow(cloudLink())
@@ -114,6 +115,7 @@ async function writeNow() {
     F.error = null
     F.savedAt = new Date()
     if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() } // 쓰는 동안 들어온 변경은 다음 쓰기로(임시본도 그때 지운다)
+    docSizeSeen(body.length) // 문서 하나에 담을 수 있는 크기에 가까우면 알린다(doc-split.js)
   } catch (err) {
     if (F.handle !== handle) return
     if (err && err.name === 'ConflictError') { // 클라우드 · 서버: 다른 곳에서 먼저 저장했다 → 외부 변경과 같은 처리
@@ -124,6 +126,7 @@ async function writeNow() {
       return
     }
     F.error = err
+    if (docTooBigErr(err)) { console.warn('[offidia] 저장 실패: 문서가 너무 큼', err.message); void docTooBig('save'); return } // 다시 시도해도 같다: 나눌 때까지 멈춘다
     // 예상되는 실패(오프라인, 클라우드 로그인 만료 · 서버 권한 · 파일 없음)는 알림으로 다루므로 경고로만 남긴다
     if (err && (err.name === 'NetworkError' || (handle.save && (err.name === 'NotAllowedError' || err.name === 'NotFoundError')))) console.warn('[offidia] 저장 실패', err.message)
     else console.error('[offidia] 저장 실패', err)
@@ -141,7 +144,7 @@ async function writeNow() {
   } finally {
     F.writing = false
     renderStatus()
-    if (F.handle === handle && !F.conflict && dirty()) scheduleWrite(F.error ? pace().retry : pace().again)
+    if (F.handle === handle && !F.conflict && dirty() && !docTooBigErr(F.error)) scheduleWrite(F.error ? pace().retry : pace().again)
   }
 }
 

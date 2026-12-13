@@ -78,7 +78,8 @@ async function readFileEntries(files) {
     try {
       let src
       if (/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(f.type)) src = await fileToAsset(f)
-      else { const data = await readAsDataURL(f), key = 'file-' + cyrb53(data).toString(36); S.doc.assets[key] = data; src = 'asset:' + key }
+      else { const data = await readAsDataURL(f), key = 'file-' + cyrb53(data).toString(36); if (S.doc.assets[key] || docRoom(data.length)) { S.doc.assets[key] = data; src = 'asset:' + key } }
+      if (!src) break // 문서 하나에 담을 수 있는 크기를 넘는다(doc-split.js가 나누기를 묻는다)
       add.push({ name: f.name, src, type: f.type || '', size: f.size })
     } catch { toast(tt('“{name}”을 읽지 못했습니다', { name: f.name })) }
   }

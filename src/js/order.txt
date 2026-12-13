@@ -122,12 +122,14 @@ ui-more-menu.js
 zip.js
 export.js
 import-run.js
+import-image.js
 import.js
 import-obsidian.js
 import-obsidian-base.js
 import-office.js
 import-notion.js
 import-offidia.js
+doc-split.js
 drop-files.js
 events.js
 motion.js

@@ -9,7 +9,9 @@
 // · 속도: 통합당 평균 초당 3회(요금제마다 다름). 요청 시작 사이를 NOTION_PACE.gap만큼 띄우고, 429 · 529 · 5xx는 Retry-After(없으면 점점 길게)만큼
 //   쉬고 다시 보낸다. 요청은 차례로 하나씩 보낸다.
 // · 노션에 올린 파일(그림 · 첨부 · 아이콘 · 커버 · 파일 속성)의 주소는 1시간 뒤 만료된다 → 만나는 즉시 내려받아 자산으로 담는다
-//   (NOTION_FILE_MAX보다 크면 건너뛴다). 바깥 주소(external)는 링크 그대로 둔다.
+//   (NOTION_FILE_MAX보다 크면 건너뛴다). 바깥 주소(external)는 링크 그대로 둔다. 그림은 고른 수준(C.o.img)으로 WebP로 다시 굽는다
+//   (움직이는 GIF는 장면을 모두 살린 움직이는 WebP — import-image.js). 큰 파일은 읽는 동안 메모리에 두지 않고 IndexedDB에 둔다(notionAsset).
+// · 다 읽은 것이 이 문서에 더 넣을 수 있는 크기(DOC_LIMIT)보다 크면, 넣기 전에 새 문서로 옮길 것을 고르게 해 폴더에 나눠 저장하고 남은 것만 넣는다(notionSplit · doc-split.js).
 // 흐름: 토큰 → 검색(통합이 볼 수 있는 페이지 · 데이터 소스) → 맨 위 항목 고르기 → 읽기(네트워크는 여기까지. 문서는 그대로라 취소해도 남는 것이 없다)
 //   → 넣기(실행 취소 한 번).
 // 변환
@@ -31,10 +33,11 @@
 const NOTION_API = 'https://api.notion.com/v1'
 const NOTION_VERSION = '2026-03-11'
 const NOTION_KEY = 'offidia:notion' // { token } — "이 브라우저에 기억"을 켰을 때만
-const NOTION_OPT_KEY = 'offidia:notion-opt' // { bodies, comments } — 고르기 화면의 선택
+const NOTION_OPT_KEY = 'offidia:notion-opt' // { bodies, comments, img } — 고르기 화면의 선택
 const NOTION_HELP = 'https://www.notion.so/profile/integrations'
 const NOTION_PACE = { gap: 340, retries: 6, timeout: 30000, fileTimeout: 120000, par: 3 } // par: 행을 함께 읽는 수(요청 간격은 그대로 지킨다)
 const NOTION_FILE_MAX = 20 * 1024 * 1024
+const NOTION_MEM_MIN = 256 * 1024 // 이보다 큰 파일은 읽는 동안 메모리에 두지 않는다(notionAsset)
 const NOTION_NUM = { number: 'number', number_with_commas: 'comma', percent: 'percent', won: 'won', dollar: 'dollar' }
 const NOTION_ROLLUP = { show_original: 'show', show_unique: 'show_unique', count: 'count', count_all: 'count', count_values: 'count_values',
   unique: 'unique', count_unique_values: 'unique', empty: 'empty', count_empty: 'empty', not_empty: 'not_empty', count_not_empty: 'not_empty',
@@ -189,7 +192,7 @@ function notionCachePut(C, key, val) {
 async function notionRunSave(C, pick) {
   const c = C.cache
   if (!c) return
-  const rec = { at: c.run && c.run.at ? c.run.at : Date.now(), upd: Date.now(), roots: pick.roots.map(notionRootKey), parent: pick.parent || null, bodies: pick.bodies !== false, comments: pick.comments !== false,
+  const rec = { at: c.run && c.run.at ? c.run.at : Date.now(), upd: Date.now(), roots: pick.roots.map(notionRootKey), parent: pick.parent || null, bodies: pick.bodies !== false, comments: pick.comments !== false, img: pick.img || 'small',
     n: Math.max(C.n, c.run && c.run.est === C.est ? Number(c.run.n) || 0 : 0), est: C.est } // 다시 쓰는 중에는 지난번 진행을 줄이지 않는다
   c.run = rec
   try { await notionIdb(c.db, 'run', 'put', c.scope, rec) } catch { /* 무시 */ }
@@ -369,16 +372,28 @@ async function notionFetchAsset(C, url, kind, label, quiet = false) {
   return C.files.get(key0)
 }
 async function notionFetchAsset1(C, url, key0, kind, label, quiet) {
-  const c = C.cache, fk = c ? c.scope + '\u001f' + key0 : ''
+  const c = C.cache, fk = c ? c.scope + '\u001f' + key0 : '', lv = IMPORT_WEBP[C.o.img] ? C.o.img : ''
   if (c && c.files.has(key0)) {
-    try {
-      const hit = await notionIdb(c.db, 'file', 'get', fk)
-      if (isObj(hit) && hit.msg) { if (!quiet) C.skipped.push(hit.msg); return '' }
-      if (isObj(hit) && hit.key && validAssetData(hit.data)) { C.assets[hit.key] = hit.data; if (!quiet) C.stats.files++; C.replayed++; return 'asset:' + hit.key }
-    } catch { /* 새로 받는다 */ }
+    let hit = null
+    try { hit = await notionIdb(c.db, 'file', 'get', fk) } catch { /* 새로 받는다 */ }
+    if (isObj(hit) && hit.msg) { if (!quiet) C.skipped.push(hit.msg); return '' }
+    if (isObj(hit) && hit.key && validAssetData(hit.data)) {
+      let { key, data } = hit
+      // 줄이기 전에 받아 둔 그림인데 이번에는 줄이기를 골랐다: 지금 줄이고, 쌓아 둔 것도 바꿔 둔다(다음에 다시 줄이지 않게. lv = 줄인 수준)
+      let stored = true // IndexedDB의 것이 지금 데이터와 같은가(같으면 메모리에서 내려놓고 넣을 때 다시 읽는다)
+      if (kind === 'image' && lv && !hit.lv) {
+        const sm = await notionShrink(C, data, label)
+        if (sm) { data = sm; key = 'img-' + cyrb53(data).toString(36) }
+        stored = await notionIdb(c.db, 'file', 'put', fk, { key, data, lv }).then(() => true, () => !sm) // 못 썼으면 다음에 다시 줄인다
+      }
+      notionAsset(C, key, data, stored ? fk : '')
+      if (!quiet) C.stats.files++
+      C.replayed++
+      return 'asset:' + key
+    }
   }
-  const keep = (rec) => { if (c) notionIdb(c.db, 'file', 'put', fk, rec).then(() => c.files.add(key0), () => {}) }
-  let out = ''
+  const keep = (rec) => (c ? notionIdb(c.db, 'file', 'put', fk, rec).then(() => { c.files.add(key0); return true }, () => false) : Promise.resolve(false))
+  let out = '', got = null
   const ctl = new AbortController(), stop = () => ctl.abort(), timer = setTimeout(stop, NOTION_PACE.fileTimeout)
   C.signal.addEventListener('abort', stop, { once: true })
   try {
@@ -395,19 +410,66 @@ async function notionFetchAsset1(C, url, key0, kind, label, quiet) {
     }
     const type = IMG_EXT[extOf(nameOfUrl(url))]
     if (kind === 'image' && !/^image\//.test(blob.type) && type) blob = new Blob([blob], { type }) // 형식을 밝히지 않은 그림
-    const raw = await readAsDataURL(blob)
-    const data = kind === 'image' ? await shrink(raw, blob.type).catch(() => raw) : raw
+    // 그림: 고른 수준으로 WebP로 다시 굽는다. 줄이지 않는 것(작은 그림 · 움직이는 PNG · '줄이지 않기')은 원본 그대로
+    const sm = kind === 'image' ? await notionShrink(C, blob, label) : ''
+    const data = sm || await readAsDataURL(blob)
     if (!validAssetData(data) || (kind === 'image' && !/^data:image\//i.test(data))) throw new Error('형식') // i18n-ignore — 바로 아래 catch가 삼켜 화면에 나오지 않는다
     const key = (kind === 'image' ? 'img-' : 'file-') + cyrb53(data).toString(36)
-    C.assets[key] = data
-    if (!quiet) C.stats.files++
-    keep({ key, data })
-    out = 'asset:' + key
+    const stored = await keep({ key, data, ...(kind === 'image' && lv ? { lv } : null) })
+    got = [key, data, stored ? fk : '']
   } catch {
     if (C.signal.aborted) throw notionAbort()
     if (!quiet) C.skipped.push(tt('{label} — 노션에 올린 파일을 내려받지 못했습니다', { label }))
-  } finally { clearTimeout(timer); C.signal.removeEventListener('abort', stop) }
+  } finally {
+    clearTimeout(timer); C.signal.removeEventListener('abort', stop)
+    // 읽지 않은 본문(커서 건너뛴 파일 · 실패한 응답)을 끊는다: 그대로 두면 연결을 붙잡아, 브라우저가 한 서버에 여는 연결(6개)이 다 차면
+    // 그 뒤의 파일 받기는 모두 줄만 서다가 시간 제한으로 실패한다. 다 읽은 뒤에 끊는 것은 아무 일도 하지 않는다
+    ctl.abort()
+  }
+  if (got) { notionAsset(C, got[0], got[1], got[2]); if (!quiet) C.stats.files++; out = 'asset:' + got[0] } // 쌓아 둘 곳이 없으면 크기를 넘을 때 여기서 멈춘다
   return out
+}
+/** 자산 하나를 담는다(같은 키는 한 번). fk: 이 데이터가 IndexedDB(이어서 가져오기 저장소)에 그대로 있는 열쇠.
+ *  큰 파일(NOTION_MEM_MIN 이상)은 메모리에 들고 있지 않는다: 노션 작업 공간의 파일은 수 GB까지 되어 탭의 메모리(약 3.5GB)를 넘기고 조용히 멈춘다.
+ *  크기(C.alen)만 적어 두었다가 넣을 때 IndexedDB에서 읽는다(notionLoad). 작은 것은 미리 보기에 보이도록 메모리에 둔다.
+ *  쌓아 둘 곳이 없으면(IndexedDB를 못 씀) 다 메모리에 들고 있어야 하므로, 문서 하나의 상한(C.budget)에서 멈춘다(NotionTooBig) */
+function notionAsset(C, key, data, fk) {
+  if (C.alen.has(key)) return
+  if (!fk && C.size + data.length > C.budget) { const e = new Error('NotionTooBig'); e.name = 'NotionTooBig'; throw e }
+  C.alen.set(key, data.length)
+  C.size += data.length
+  if (fk && data.length >= NOTION_MEM_MIN) C.afk.set(key, fk)
+  else C.assets[key] = data
+}
+/** 넣을 자산(keys)을 모은다: 메모리의 것, IndexedDB에 내려놓은 것 → { 키: 데이터 } */
+async function notionLoad(C, keys) {
+  const out = {}
+  for (const k of keys) {
+    if (Object.hasOwn(C.assets, k)) { out[k] = C.assets[k]; continue }
+    const fk = C.afk.get(k)
+    const rec = fk && C.cache ? await notionIdb(C.cache.db, 'file', 'get', fk).catch(() => null) : null
+    if (isObj(rec) && validAssetData(str(rec.data))) out[k] = rec.data
+  }
+  return out
+}
+/** 그림을 고른 수준(C.o.img)으로 줄인다(import-image.js) → data URL | ''(그대로 둔다). src: Blob 또는 data URL.
+ *  움직이는 그림은 오래 걸릴 수 있어(장면이 수천 개) 장면을 구울 때마다 진행 창에 알린다 */
+async function notionShrink(C, src, label) {
+  if (!IMPORT_WEBP[C.o.img]) return ''
+  try {
+    const blob = typeof src === 'string' ? await (await fetch(src)).blob() : src
+    if (!(await importCanWebp())) { // WebP로 굽지 못하는 브라우저(Safari): 예전처럼 큰 사진의 크기만 줄인다. 움직이는 그림은 한 장이 되므로 그대로
+      if (await importAnimated(blob)) return ''
+      const raw = typeof src === 'string' ? src : await readAsDataURL(blob), out = await shrink(raw, blob.type).catch(() => raw)
+      return out !== raw && out.length < raw.length ? out : ''
+    }
+    const onFrame = (i, n) => (n >= 30 && (i % 15 === 0 || i === n) ? notionTick(C, '', 0, 'page', tt('{label} — 움직이는 그림을 WebP로 바꾸는 중 {i} / {n}', { label, i, n })) : null)
+    const out = await importImageBlob(blob, C.o.img, { signal: C.signal, onFrame })
+    return out ? await readAsDataURL(out) : ''
+  } catch {
+    if (C.signal.aborted) throw notionAbort()
+    return ''
+  }
 }
 /** 파일 객체({ type: 'file' | 'external' | 'file_upload', … }) → src. 노션에 올린 것은 자산, 바깥 주소는 그대로 */
 async function notionFileSrc(C, f, kind, label) {
@@ -474,8 +536,8 @@ function notionCtx(token) {
   return { token, ctl, signal: ctl.signal, calls: 0, waits: 0, salt: Math.random().toString(36).slice(2, 6), prog: null, o: { bodies: true, comments: true },
     users: new Map(), seen: new Set(), avatars: new Map(), noUsers: false, noComments: false, cmAttach: 0, // 구성원(노션 사용자 id → 이름 · 얼굴 · 이메일), 댓글
     known: new Map(), sources: new Map(), dbIds: new Set(), blockPage: new Map(), roots: [],
-    nodes: new Map(), dbs: new Map(), order: [], assets: {}, files: new Map(), skipped: [],
-    stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0, comments: 0 }, est: 1, n: 0,
+    nodes: new Map(), dbs: new Map(), order: [], assets: {}, alen: new Map(), afk: new Map(), files: new Map(), skipped: [], // 자산: notionAsset
+    stats: { pages: 0, dbs: 0, rows: 0, files: 0, icons: 0, comments: 0 }, est: 1, n: 0, size: 0, budget: Infinity, // size: 담은 파일(data URL)의 글자 수
     up: new Map(), dsDb: new Map(), // 검색으로 안 부모(항목 → 부모 페이지 · 데이터 소스), 데이터 소스 → 데이터베이스: 남은 양 어림에 쓴다
     cache: null, replayed: 0, live: false, lastTick: 0, // 이어서 가져오기, 남은 시간 재기:
     estK: { page: 1, row: 0 }, nK: { page: 0, row: 0 }, rate: { page: [0, 0], row: [0, 0] }, lastKind: 'page', eta: { end: 0, at: 0, shown: 0, text: '' } }
@@ -532,7 +594,7 @@ async function notionScan(C) {
 
 // ---- 읽기: 페이지 · 블록 · 데이터베이스 ----
 /** 진행 표시. step: 읽은 항목 수(페이지 · 데이터 소스 · 행 하나가 1). 0이면 글만 바꾼다. kind: 'page'(데이터 소스 포함) | 'row' */
-async function notionTick(C, what, step = 1, kind = 'page') {
+async function notionTick(C, what, step = 1, kind = 'page', head = '') { // head: 앞부분('… 읽는 중…') 대신 쓸 글
   if (step) {
     C.n += step
     C.nK[kind] += step
@@ -546,7 +608,11 @@ async function notionTick(C, what, step = 1, kind = 'page') {
     if (C.pick && C.n % 50 === 0) notionRunSave(C, C.pick) // 창을 그냥 닫아도 어디까지 읽었는지 남게
   }
   const s = C.stats
-  await C.prog.set(tt('{what} 읽는 중… · 페이지 {pages} · 데이터베이스 {dbs} · 행 {rows}', { what: what || tt('제목 없음'), pages: s.pages, dbs: s.dbs, rows: s.rows }) + (s.files ? ' · ' + tt('파일 {files}', { files: s.files }) : ''),
+  // 담은 파일의 크기: 이 문서에 더 넣을 수 있는 크기의 1/4을 넘으면 그것도 함께 보인다(넘으면 끝날 때 나눈다 — notionSplit)
+  const files = !s.files ? '' : C.size > C.budget ? tt('파일 {files}개 · {size} — 이 문서보다 커서 넣을 때 나눠 저장합니다', { files: s.files, size: fmtBytes(C.size) })
+    : C.size > C.budget / 4 ? tt('파일 {files}개 · {size} / {max}', { files: s.files, size: fmtBytes(C.size), max: fmtBytes(C.budget) })
+      : tt('파일 {files}개 · {size}', { files: s.files, size: fmtBytes(C.size) })
+  await C.prog.set((head || tt('{what} 읽는 중…', { what: what || tt('제목 없음') })) + ' · ' + tt('페이지 {pages} · 데이터베이스 {dbs} · 행 {rows}', { pages: s.pages, dbs: s.dbs, rows: s.rows }) + (files ? ' · ' + files : ''),
     Math.min(0.95, 0.03 + 0.92 * Math.min(1, C.n / C.est)), notionEta(C))
 }
 /** 진행 창의 보조 줄: '120 / 900개 · 남은 시간 약 6분 · 오후 3:42쯤 끝남'.
@@ -1190,7 +1256,8 @@ function notionViewOf(C, nd, nv) {
   return v
 }
 /** 읽어 둔 노드를 문서에 넣는다 — 실행 취소 한 번. 돌려주는 값: 처음 열 페이지 id */
-function notionApply(C, o) {
+/** 읽은 노드 → 페이지들(문서에는 아직 넣지 않는다). 맨 위 항목의 부모는 o.parent */
+function notionBuild(C, o) {
   const nodes = C.order
   if (!nodes.length) return null
   const dbs = nodes.filter((nd) => nd.kind === 'db')
@@ -1276,9 +1343,13 @@ function notionApply(C, o) {
       return true
     })
   }
-  const roots = nodes.filter((nd) => nd.page.parent === o.parent && nd.kind !== 'row')
-  // 구성원: 이름 · 얼굴 · 이메일은 이번에 안 것으로(모르면 예전 값). 이름을 모르는 사람은 이름 없는 구성원 — 권한을 켜고 다시 가져오면 채워진다
-  const people = [...mem].map(([nid, id]) => {
+  C.mem = mem // 이번에 가리킨 노션 사용자 → 구성원 id(notionPeople)
+  return pages
+}
+/** 이번 가져오기가 가리킨 구성원들(notionBuild 뒤에): 이름 · 얼굴 · 이메일은 이번에 안 것으로(모르면 예전 값).
+ *  이름을 모르는 사람은 이름 없는 구성원 — 권한을 켜고 다시 가져오면 채워진다 */
+function notionPeople(C) {
+  const people = [...C.mem].map(([nid, id]) => {
     const u = C.users.get(nid) || {}, old = personById(id) || {}, q = { ...old, id, notion: nid, name: u.name || old.name || '' }
     const av = C.avatars.get(nid) || old.avatar
     if (av) q.avatar = av
@@ -1288,6 +1359,14 @@ function notionApply(C, o) {
   C.stats.people = people.length
   if (people.length && C.noUsers && people.some((q) => !q.name)) C.skipped.push(tt('구성원 — 통합에 사용자 정보 읽기 권한이 없어 이름을 모르는 사람이 있습니다. 노션 통합 설정의 기능에서 “사용자 정보 읽기”를 켜고 다시 가져오면 같은 구성원에 이름이 채워집니다'))
   if (C.cmAttach) C.skipped.push(tt('댓글 첨부 파일 {n}개는 가져오지 않았습니다', { n: C.cmAttach }))
+  return people
+}
+/** 읽은 것을 이 문서의 o.parent 아래에 넣는다 — 실행 취소 한 번. 넣은 첫 페이지 id */
+function notionApply(C, o) {
+  const pages = notionBuild(C, o)
+  if (!pages) return null
+  const roots = C.order.filter((nd) => nd.page.parent === o.parent && nd.kind !== 'row')
+  const people = notionPeople(C)
   endRun()
   checkpoint()
   putPeople(people)
@@ -1304,7 +1383,8 @@ function notionApply(C, o) {
 /** 고른 맨 위 항목부터 읽고 넣는다. pick: { roots, parent, bodies } → 요약 또는 null(취소 · 실패) */
 async function notionRun(C, pick) {
   const target = pageById(pick.parent)
-  C.o = { parent: target && !target.db ? target.id : null, bodies: pick.bodies !== false, comments: pick.comments !== false }
+  C.o = { parent: target && !target.db ? target.id : null, bodies: pick.bodies !== false, comments: pick.comments !== false, img: IMPORT_WEBP_LEVELS.includes(pick.img) ? pick.img : 'small' }
+  C.budget = DOC_LIMIT.max - docSizeExact() // 이 문서에 더 넣을 수 있는 크기(doc-split.js)
   if (pick.fresh && C.cache) { try { await notionCacheDrop(C.cache) } catch { C.cache = null } } // 처음부터
   C.estK = notionEstimate(C, pick.roots, C.o.bodies)
   C.est = Math.max(1, C.estK.page + C.estK.row)
@@ -1322,15 +1402,26 @@ async function notionRun(C, pick) {
     }
     await notionLinkSources(C)
     await notionAvatars(C)
-    await prog.set(tt('문서에 넣는 중…'), 0.97)
-    C.o.parent = await importReady(run, C.o.parent)
-    first = notionApply(C, C.o)
+    const total = C.size + notionTextLen(C)
+    if (total > C.budget) first = await notionSplit(C, run, total) // 이 문서에 다 담을 수 없다: 새 문서로 나눠 저장하고 남은 것을 넣는다
+    else {
+      await prog.set(tt('문서에 넣는 중…'), 0.97)
+      Object.assign(C.assets, await notionLoad(C, [...C.afk.keys()]))
+      C.o.parent = await importReady(run, C.o.parent)
+      first = notionApply(C, C.o)
+    }
   } catch (err) {
     importStop(run)
     const kept = !!C.cache // 읽은 것은 남겨 둔다: 다시 가져오면 거기서부터
     if (kept) await notionRunSave(C, pick)
     if (err && err.name === 'AbortError') {
       toast(kept ? tt('노션 가져오기를 중단했습니다. 문서는 바뀌지 않았습니다. 다시 가져오면 중단한 곳부터 이어서 읽습니다') : tt('노션 가져오기를 취소했습니다. 문서는 바뀌지 않았습니다'), 6000)
+      return null
+    }
+    if (err && err.name === 'NotionTooBig') {
+      await modal({ title: tt('문서 하나에 담기에는 너무 큽니다'), body: h('div', null,
+        h('p', null, tt('가져온 파일이 {size}에 이르러, 문서 하나에 담을 수 있는 크기(약 {max})를 넘기 전에 멈췄습니다. 문서는 바뀌지 않았습니다.', { size: fmtBytes(C.size), max: fmtBytes(C.budget) })),
+        h('p', { class: 'x-note' }, tt('그림을 더 줄이도록 고르거나, 맨 위 항목을 나눠 새 문서로 가져오세요.') + (kept ? ' ' + tt('읽은 것은 이 브라우저에 남아 있어 다시 가져오면 이어서 읽습니다.') : ''))) })
       return null
     }
     if (!(err && err.quiet)) console.error(err)
@@ -1342,10 +1433,13 @@ async function notionRun(C, pick) {
   const s = { pages: kinds('page'), dbs: kinds('db'), rows: kinds('row'), files: C.stats.files, people: C.stats.people || 0, comments: C.stats.comments }
   const got = [s.pages ? tt('페이지 {n}개', { n: s.pages }) : '', s.dbs ? tt('데이터베이스 {n}개({rows})', { n: s.dbs, rows: tt('행 {n}개', { n: s.rows }) }) : '', s.files ? tt('파일 {n}개', { n: s.files }) : '',
     s.people ? tt('구성원 {n}명', { n: s.people }) : '', s.comments ? tt('댓글 {n}개', { n: s.comments }) : ''].filter(Boolean)
-  const out = { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, people: s.people, comments: s.comments, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls }
+  const out = { pages: s.pages, databases: s.dbs, rows: s.rows, files: s.files, people: s.people, comments: s.comments, icons: C.stats.icons, skipped: C.skipped.slice(), requests: C.calls, ...(C.split ? { split: C.split.files.slice() } : {}) }
   const title = got.length ? tt('노션 가져오기 완료') : tt('가져온 것이 없습니다')
   const summary = (folded) => importSummary(title, h('div', null,
     h('p', null, got.length ? tt('{items}를 가져왔습니다. 실행 취소(Ctrl+Z) 한 번으로 되돌릴 수 있습니다.', { items: got.join(' · ') }) : tt('가져올 수 있는 페이지를 찾지 못했습니다.')),
+    C.split && C.split.files.length ? h('div', { class: 'x-msg' }, h('p', null, (C.split.dir ? tt('문서 하나에 담기에는 커서 새 문서 {n}개로 나눠 ‘{dir}’ 폴더에 저장했습니다.', { n: C.split.files.length, dir: C.split.dir })
+      : tt('문서 하나에 담기에는 커서 새 문서 {n}개로 나눠 내려받았습니다.', { n: C.split.files.length })) + ' ' + tt('이 문서에는 옮긴 항목 자리에 그 파일로 가는 링크를 남겼습니다.')),
+      h('ul', null, C.split.files.map((x, i) => h('li', null, `${x} · ${fmtBytes(C.split.sizes[i])}`)))) : null,
     C.stats.icons ? h('p', { class: 'x-msg' }, tt('노션 기본 아이콘 {n}개는 비슷한 선 아이콘으로 바꿨습니다. 아이콘을 누르면 다른 아이콘으로 바꿀 수 있습니다.', { n: C.stats.icons })) : null,
     C.skipped.length ? h('details', { class: 'x-skip', open: C.skipped.length <= 8 }, h('summary', null, tt('건너뛴 항목 {n}개', { n: C.skipped.length })),
       h('ul', null, C.skipped.slice(0, 300).map((x) => h('li', null, x)))) : null), first, folded)
@@ -1353,6 +1447,34 @@ async function notionRun(C, pick) {
   return out
 }
 
+/** 넣을 글(블록 · 속성)의 크기 어림: 자산은 뺀다 */
+function notionTextLen(C) {
+  let n = 0
+  for (const nd of C.order) n += 300 + JSON.stringify(nd.blocks || []).length + (nd.raw && isObj(nd.raw.properties) ? JSON.stringify(nd.raw.properties).length : 0)
+  return n
+}
+/** 다 읽은 것이 이 문서에 다 들어가지 않는다: 새 문서로 옮길 것을 고르게 하고(doc-split.js), 폴더에 나눠 저장한 뒤 남은 것을 넣는다. 넣은 첫 페이지 id.
+ *  고르지 않고 닫으면 중단과 같다(읽은 것은 남아 다시 가져오면 바로 여기로 온다) */
+async function notionSplit(C, run, total) {
+  await run.prog.set(tt('문서 하나에 담기에는 커서 나눌 곳을 고르는 중…'), 0.97)
+  run.prog.unfold()
+  const pages = notionBuild(C, { parent: null })
+  const src = { pages, home: pages[0].id, people: notionPeople(C) } // 구성원: 나눈 문서마다 그 문서가 가리키는 사람만(offidiaSubset)
+  const M = splitModel(src, (k) => C.alen.get(k) || 0)
+  const plan = await splitPick(M, { mode: 'import', room: C.budget, fixed: 0, size: total, target: Math.max(0, C.budget - DOC_LIMIT.max * (1 - DOC_LIMIT.part)) })
+  if (!plan) throw notionAbort()
+  const out = await splitWrite(M, plan, { doc: src, from: splitHere(), prog: run.prog, asset: (keys) => notionLoad(C, keys) })
+  if (!out) throw notionAbort()
+  C.split = out
+  await run.prog.set(tt('문서에 넣는 중…'), 0.97)
+  const { keep, stubs, away } = splitRest(M, plan, out)
+  const list = pages.filter((p) => keep.has(p.id)).map((p) => stubs.get(p.id) || p)
+  const sub = splitSubset({ pages: list, home: list[0].id, people: src.people, assets: await notionLoad(C, splitKeys([list, src.people])) }, keep, away, { skipped: [] })
+  C.o.parent = await importReady(run, C.o.parent)
+  const R = { pages: 0, dbs: 0, rows: 0, templates: 0, emojis: 0, skipped: [], first: null }
+  offidiaApply(sub, C.o, R)
+  return R.first
+}
 /** 가져오는 중 미리 보기(importPreview)의 원본: 읽은 노드(C.order) — 하위 페이지 · 데이터베이스 블록은 그 노드로 가는 줄로 */
 function notionPreviewSource(C) {
   return {
@@ -1406,8 +1528,9 @@ async function notionImportFlow(opt = {}) {
     return notionRun(C, pick)
   }
 }
-/** 스크립트 API: offidia.importNotion({ token, parent?, bodies?, comments?, only?, resume? }) — 대화상자 없이(진행 창 · 요약은 띄운다).
+/** 스크립트 API: offidia.importNotion({ token, parent?, bodies?, comments?, images?, only?, resume? }) — 대화상자 없이(진행 창 · 요약은 띄운다).
  *  only: 가져올 노션 페이지 · 데이터베이스 id 목록(없으면 통합이 볼 수 있는 맨 위 항목 전부).
+ *  images: 그림 줄이기 'small'(기본) | 'normal' | 'keep'(import-image.js).
  *  resume: false면 지난번에 중단하며 쌓아 둔 응답을 버리고 처음부터(기본은 이어서) */
 async function notionImportApi(opt = {}) {
   if (!isObj(opt) || !str(opt.token).trim()) throw new Error(tt('importNotion: token이 필요합니다'))
@@ -1434,7 +1557,7 @@ async function notionImportApi(opt = {}) {
       else roots.push({ kind: 'page', nid: id, title: notionTitleById(C, id), obj: C.known.get(id) })
     }
   }
-  return notionRun(C, { roots, parent: opt.parent || null, bodies: opt.bodies !== false, comments: opt.comments !== false, fresh: opt.resume === false })
+  return notionRun(C, { roots, parent: opt.parent || null, bodies: opt.bodies !== false, comments: opt.comments !== false, img: IMPORT_WEBP_LEVELS.includes(opt.images) ? opt.images : 'small', fresh: opt.resume === false })
 }
 
 // ---- 대화상자 ----
@@ -1489,6 +1612,8 @@ function notionPickDialog(C, me, opt) {
   const bodies = h('input', { type: 'checkbox' }), comments = h('input', { type: 'checkbox' })
   bodies.checked = run ? run.bodies !== false : saved.bodies !== false
   comments.checked = run ? run.comments !== false : saved.comments !== false
+  const img = h('select', { class: 'ni-img' }, h('option', { value: 'small' }, tt('WebP로 줄이기(권장)')), h('option', { value: 'normal' }, tt('WebP로 조금 줄이기')), h('option', { value: 'keep' }, tt('줄이지 않기')))
+  img.value = run && IMPORT_WEBP_LEVELS.includes(run.img) ? run.img : IMPORT_WEBP_LEVELS.includes(saved.img) ? saved.img : 'small'
   const resume = h('input', { type: 'checkbox', class: 'ni-resume', checked: true })
   const when = run ? new Date(Number(run.upd)).toLocaleString(UI_LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
   const body = h('div', { class: 'x-form cl-form ni-form' },
@@ -1502,12 +1627,13 @@ function notionPickDialog(C, me, opt) {
     h('label', { class: 'x-row' }, h('span', null, tt('넣을 곳')), where),
     h('label', { class: 'x-row' }, h('span', null, tt('데이터베이스 행의 본문도 가져오기')), bodies),
     h('label', { class: 'x-row' }, h('span', null, tt('댓글도 가져오기'), h('small', { class: 'ni-sub' }, tt('노션은 블록마다 따로 물어야 댓글을 주므로 오래 걸립니다'))), comments),
+    h('label', { class: 'x-row' }, h('span', null, tt('그림'), h('small', { class: 'ni-sub' }, tt('문서에 담기 전에 WebP로 다시 굽습니다. 움직이는 GIF도 모든 장면을 살립니다'))), img),
     h('p', { class: 'x-note' }, C.cache ? tt('노션은 통합마다 초당 요청 수를 제한합니다. 페이지가 많으면 오래 걸릴 수 있습니다. 중간에 중단해도 문서는 바뀌지 않고, 읽은 내용은 이 브라우저에 남아 다음에 이어서 가져올 수 있습니다.')
       : tt('노션은 통합마다 초당 요청 수를 제한합니다. 페이지가 많으면 몇 분 걸릴 수 있고, 중간에 취소하면 문서는 바뀌지 않습니다.')))
   return modal({ title: tt('노션에서 가져올 항목'), body, actions: [{ label: tt('취소') }, { label: tt('가져오기'), primary: true, run: () => {
     const roots = C.roots.filter((_, i) => boxes[i].checked)
     if (!roots.length) { toast(tt('가져올 항목을 고르세요')); return null }
-    lsSet(NOTION_OPT_KEY, { bodies: bodies.checked, comments: comments.checked })
-    return { roots, parent: where.value || null, bodies: bodies.checked, comments: comments.checked, fresh: !!run && !resume.checked }
+    lsSet(NOTION_OPT_KEY, { bodies: bodies.checked, comments: comments.checked, img: img.value })
+    return { roots, parent: where.value || null, bodies: bodies.checked, comments: comments.checked, img: img.value, fresh: !!run && !resume.checked }
   } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal', 'ni-modal') } })
 }

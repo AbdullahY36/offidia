@@ -124,7 +124,13 @@ async function saveNow() {
 }
 const fileSafe = (s) => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'offidia'
 function downloadCopy() {
-  downloadHtml(F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc))
+  let html
+  try { html = F.shell ? spliceDoc(F.shell, docText(S.doc), S.doc.title) : serializeFromPristine(S.doc) } catch (err) {
+    if (docTooBigErr(err)) { void docTooBig('save'); return } // 문서 하나에 담을 수 있는 크기를 넘었다(doc-split.js)
+    throw err
+  }
+  docSizeSeen(html.length)
+  downloadHtml(html)
 }
 /** 지금 문서가 담긴 HTML 전체를 이 파일 이름으로 내려받는다. 연결된 곳이 없으면 그 파일이 곧 저장본이다. */
 function downloadHtml(html) {

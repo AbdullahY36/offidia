@@ -26,13 +26,15 @@ async function fileToAsset(file) {
   const raw = await readAsDataURL(file)
   const data = await shrink(raw, file.type).catch(() => raw)
   const key = 'img-' + cyrb53(data).toString(36)
+  if (!S.doc.assets[key] && !docRoom(data.length)) return '' // 문서 하나에 담을 수 있는 크기를 넘는다: 넣지 않고 나누기를 묻는다(doc-split.js)
   S.doc.assets[key] = data
   return 'asset:' + key
 }
 async function insertImages(files, afterId) {
   if (isTrashView()) return
   const srcs = []
-  for (const f of files) srcs.push(await fileToAsset(f))
+  for (const f of files) { const src = await fileToAsset(f); if (!src) break; srcs.push(src) }
+  if (!srcs.length) return
   const nbs = srcs.map((src) => newBlock('image', { src }))
   commit(() => {
     const blocks = curPage().blocks
@@ -47,7 +49,7 @@ async function insertImages(files, afterId) {
 async function setImage(id, file) {
   const src = await fileToAsset(file)
   const b = blockById(id)
-  if (b) commit(() => { b.src = src })
+  if (b && src) commit(() => { b.src = src })
 }
 // 다른 사이트의 이미지(노션에서 붙여 넣은 이미지 등)를 이 파일 안으로 가져온다.
 // 브라우저 보안상 그 사이트가 다른 출처의 읽기를 허용(CORS)할 때만 된다. 안 되면 링크로 남기고 알린다.

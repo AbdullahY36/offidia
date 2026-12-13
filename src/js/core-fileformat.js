@@ -34,6 +34,10 @@ function serializeFromPristine(doc) {
   return '<!DOCTYPE html>\n' + clone.documentElement.outerHTML + '\n'
 }
 
+// 문서 하나에 담을 수 있는 크기(문서 JSON의 글자 수). 저장할 때 문서는 앱(약 4MB)과 함께 문자열 하나가 되는데, 브라우저(V8)의 문자열은
+// 536,870,888자를 넘을 수 없다. 넘으면 docText부터 RangeError로 실패해 저장하지 못한다. 앱과 여유를 남긴 값이고, 넘기 전에 나누기로 이끈다(doc-split.js).
+// part: 나눠 만든 새 문서를 이만큼까지만 채운다(뒤에 더 쓸 자리). warn: 편집 중 이만큼이 되면 알린다
+const DOC_LIMIT = { max: 470e6, part: 0.8, warn: 0.85 }
 /** 문서 JSON 텍스트. 페이지 하나가 한 덩어리, 블록 하나가 한 줄 — 사람과 AI가 읽고 diff하기 쉽게. */
 function docText(doc) {
   doc = syncStripped(doc) // 동기화 블록의 내용은 원본 한 곳에만 쓴다

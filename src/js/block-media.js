@@ -133,6 +133,7 @@ async function fileToMedia(file) {
   try { data = await readAsDataURL(file) } catch { toast(tt('‘{name}’을(를) 읽지 못했습니다', { name })); return null }
   if (!validAssetData(data)) data = 'data:application/octet-stream;base64,' + data.slice(data.indexOf(',') + 1)
   const key = 'file-' + cyrb53(data).toString(36)
+  if (!S.doc.assets[key] && !docRoom(data.length)) return null // 문서 하나에 담을 수 있는 크기를 넘는다(doc-split.js)
   S.doc.assets[key] = data
   return { src: 'asset:' + key, name, size }
 }
@@ -167,7 +168,7 @@ async function setMediaFile(id, file) {
 async function addMediaFiles(files, afterId) {
   const nbs = []
   for (const f of files) {
-    if (f.type.startsWith('image/')) { nbs.push(newBlock('image', { src: await fileToAsset(f) })); continue }
+    if (f.type.startsWith('image/')) { const src = await fileToAsset(f); if (!src) break; nbs.push(newBlock('image', { src })); continue }
     const got = await fileToMedia(f)
     if (got) nbs.push(newBlock(mediaTypeOfFile(f), got))
   }
@@ -199,6 +200,7 @@ async function embedRemoteMedia(id) {
       let data = await readAsDataURL(blob)
       if (!validAssetData(data)) data = 'data:application/octet-stream;base64,' + data.slice(data.indexOf(',') + 1)
       const key = 'file-' + cyrb53(data).toString(36)
+      if (!S.doc.assets[key] && !docRoom(data.length)) return
       S.doc.assets[key] = data
       got = { src: 'asset:' + key, size: blob.size }
     }

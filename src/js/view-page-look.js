@@ -320,7 +320,7 @@ function openCoverPicker(anchor, pageId) {
       h('div', { class: 'ep-sec' }, tt('색상')), h('div', { class: 'cv-grid' }, COVER_SOLIDS.map(sw)),
       h('div', { class: 'ep-sec' }, tt('그라데이션')), h('div', { class: 'cv-grid' }, Object.keys(COVER_PRESETS).filter((k) => !COVER_SOLIDS.includes(k)).map(sw))) },
     { label: tt('업로드'), build: () => h('div', { class: 'ep-up' },
-      h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { if (f[0]) setCover(pageId, await fileToAsset(f[0])) }) } }, tt('이미지 올리기')),
+      h('button', { class: 'primary', onclick: () => { closeMenu(); pickImages(async (f) => { const src = f[0] ? await fileToAsset(f[0]) : ''; if (src) setCover(pageId, src) }) } }, tt('이미지 올리기')),
       h('small', null, tt('이미지는 이 HTML 파일 안에 담깁니다. 큰 사진은 줄여서 넣습니다. 가로로 긴 이미지(1500px 이상)가 잘 어울려요.'))) },
     { label: tt('링크'), focus: 'input', build: () => h('div', { class: 'ep-up' },
       urlRow(tt('이미지 주소 붙여넣기…'), (v) => setCover(pageId, v)),

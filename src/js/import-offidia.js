@@ -46,7 +46,9 @@ function offidiaIds(nodes) {
 }
 
 /** 고른 페이지(ids)만 남긴 문서. 고르지 않은 페이지를 가리키던 것은 정리하고 R.skipped에 적는다.
- *  opt: { templates: 페이지 템플릿도, emojis: 사용자 이모지도 }. 돌려주는 문서는 다시 정규화한 것(자산은 쓰는 것만) */
+ *  opt: { templates: 페이지 템플릿도, emojis: 사용자 이모지도, away(id): 고르지 않은 페이지가 있는 다른 파일의 주소('파일.html#p/id') | null }.
+ *  away를 주면(문서 나누기 — doc-split.js) 그 페이지를 가리키던 링크 · 하위 페이지 줄은 글자로 남기지 않고 그 파일로 가는 링크가 된다.
+ *  돌려주는 문서는 다시 정규화한 것(자산은 쓰는 것만) */
 function offidiaSubset(doc, ids, opt, R) {
   const byId = new Map(doc.pages.map((p) => [p.id, p]))
   const name = (id) => { const p = byId.get(id); return p ? p.title || tt('제목 없음') : '' }
@@ -59,7 +61,13 @@ function offidiaSubset(doc, ids, opt, R) {
     const d = INERT.createElement('div')
     d.innerHTML = html
     let hit = false
-    for (const a of d.querySelectorAll('a[data-page], a[href^="#p/"]')) { const id = pageOf(a); if (id && !known.has(id)) { a.replaceWith(...a.childNodes); hit = true } }
+    for (const a of d.querySelectorAll('a[data-page], a[href^="#p/"]')) {
+      const id = pageOf(a)
+      if (!id || known.has(id)) continue
+      const to = opt.away && opt.away(id), blk = a.getAttribute('data-block')
+      if (to) { a.setAttribute('href', blk ? `${to}/b/${blk}` : to); a.removeAttribute('data-page'); a.removeAttribute('data-block') } else a.replaceWith(...a.childNodes)
+      hit = true
+    }
     return hit ? d.innerHTML : html
   }
   // 관계형: 대상 데이터베이스를 고르지 않았으면 이어진 행의 제목을 적은 텍스트 속성(새 id — 보기의 필터 · 정렬 · 묶기는 정규화가 걷는다)
@@ -82,12 +90,19 @@ function offidiaSubset(doc, ids, opt, R) {
     }
     if (m.size) conv.set(p.id, m)
   }
+  // 다른 파일에 있는 페이지를 가리키던 하위 페이지 줄 · 데이터베이스 블록 → 그 파일로 가는 링크 한 줄
+  const awayLine = (b, id) => {
+    const to = opt.away && opt.away(id)
+    return to ? normalizeBlock({ type: 'p', html: `<a href="${escapeHtml(to)}">${escapeHtml(name(id) || tt('제목 없음'))} ↗</a>`, ...(b.indent ? { indent: b.indent } : {}) }, b.id) : null
+  }
   const block = (b, page) => {
-    if (b.type === 'page') return known.has(b.page) ? b : null // 고르지 않은 하위 페이지
+    if (b.type === 'page') return known.has(b.page) ? b : awayLine(b, b.page) // 고르지 않은 하위 페이지
     if (b.type === 'database') {
       const src = (v) => (isObj(v) && v.db ? v.db : b.db)
       const views = Array.isArray(b.views) ? b.views.filter((v) => known.has(src(v))) : null
       if (!known.has(b.db) && !(views && views.length)) {
+        const line = awayLine(b, b.db)
+        if (line) return line
         const d = byId.get(b.db)
         if (d && d.parent !== page.id) R.skipped.push(tt('“{page}”의 링크된 보기 — 원본 데이터베이스 “{db}”를 고르지 않아 뺐습니다', { page: page.title || tt('제목 없음'), db: name(b.db) }))
         return null
