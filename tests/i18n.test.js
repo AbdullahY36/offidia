@@ -212,6 +212,15 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'Workspace', home: 'h'
       await J.page.click('.ws-name'); await J.w(300)
       t = await J.ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
       ok(/Language/.test(t) && /言語/.test(t) && !hangulLines(t).length, 'ja: more menu has no Hangul', hangulLines(t).slice(0, 12))
+      // 글꼴: 노션처럼 가나를 전각으로 그리는 글꼴만(가나를 좁힌 UI용 Yu Gothic UI · Meiryo UI는 반각처럼 보인다).
+      // 메뉴 · 단추 · 입력칸도 본문과 같은 글꼴 목록을 쓴다(브라우저 기본 단추 글꼴로 빠지지 않게)
+      const font = await J.ev(() => {
+        const base = getComputedStyle(document.body).fontFamily
+        const els = [...document.querySelectorAll('.menu *, .mode-btn, .side-btn, .ws-name, .crumbs, input:not([type=checkbox]):not([type=radio]), textarea, select, button')].filter((e) => e.getClientRects().length)
+        return { narrow: /Yu Gothic UI|Meiryo UI/.test(base), yu: /"Yu Gothic"/.test(base), checked: els.length,
+          other: [...new Set(els.filter((e) => getComputedStyle(e).fontFamily !== base).map((e) => e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]))] }
+      })
+      ok(!font.narrow && font.yu && font.checked > 10 && !font.other.length, 'ja: full-width Japanese font, menus/buttons/inputs use the body font', font)
       await J.page.keyboard.press('Escape'); await J.w(150)
       for (const v of ['Board', 'Calendar']) {
         await J.ev((name) => { const e = [...document.querySelectorAll('.db .db-tab')].find((x) => x.textContent.trim() === name); e.click() }, v); await J.w(400)
