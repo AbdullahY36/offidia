@@ -12,6 +12,12 @@ function withDoc(name, doc) {
   fs.writeFileSync(H.tmp(name), s.slice(0, i) + '\n' + doc + s.slice(j))
 }
 withDoc('demo.html', DOC)
+// 호스팅 데모(GitHub Pages): 빌드 뒤 <html lang="en">으로 바꾼다. 예전 배포본은 data-default-ui-lang="en"도 달았다 — 어느 쪽이든 화면 언어는 브라우저를 따른다
+for (const [name, tag] of [['hosted.html', '<html lang="en">'], ['hosted-old.html', '<html lang="en" data-default-ui-lang="en">']]) {
+  const t = fs.readFileSync(H.tmp('demo.html'), 'utf8')
+  if (!t.includes('<html lang="ko">')) throw new Error('built page has no <html lang="ko">')
+  fs.writeFileSync(H.tmp(name), t.replace('<html lang="ko">', tag))
+}
 withDoc('demo-edited.html', DOC.replace('단순한 것이 오래 간다.', '단순한 것이 오래 간다!'))
 
 ;(async () => {
@@ -123,6 +129,28 @@ withDoc('demo-edited.html', DOC.replace('단순한 것이 오래 간다.', '단�
       }
       ok(!bad.length, 'ja: 데모 페이지 화면에 한글이 없다', bad)
       ok(!T.errs.length, 'ja: no console errors', T.errs)
+      await T.ctx.close()
+    }
+    // ---- 호스팅 데모도 브라우저 언어로 열린다(“브라우저 설정 따르기”) ----
+    for (const file of ['hosted.html', 'hosted-old.html']) {
+      const got = []
+      for (const locale of ['ko-KR', 'ja-JP', 'zh-CN', 'fr-FR']) {
+        const T = await open(file, locale)
+        got.push([locale, ...(await T.ev('[UI_LANG, S.doc.pages[0].title]'))])
+        await T.ctx.close()
+      }
+      eq(`${file}: 호스팅 데모는 브라우저 언어로(모르는 언어는 영어)`, got,
+        [['ko-KR', 'ko', '시작하기'], ['ja-JP', 'ja', 'はじめに'], ['zh-CN', 'zh', '快速上手'], ['fr-FR', 'en', 'Getting started']])
+    }
+    {
+      // 언어를 영어로 골랐다가 “브라우저 설정 따르기”를 고르면 한국어 브라우저에서는 한국어로 돌아온다
+      const T = await open('hosted-old.html', 'ko-KR', () => { if (!sessionStorage.getItem('once')) { sessionStorage.setItem('once', '1'); localStorage.setItem('offidia:lang', '"en"') } })
+      eq('hosted: saved English first', await T.ev('[UI_LANG, S.doc.pages[0].title]'), ['en', 'Getting started'])
+      await T.ev("openUiLangMenu({ left: 100, top: 100, right: 100, bottom: 100, width: 0, height: 0 })"); await T.page.waitForTimeout(300)
+      await Promise.all([T.page.waitForNavigation(), T.page.evaluate(() => { const it = [...document.querySelectorAll('.menu *')].find((e) => e.children.length === 0 && /^Use browser setting/.test(e.textContent.trim())); it.closest('[class*=mi], button, [role=menuitem]').click() })])
+      await T.page.waitForFunction(() => !!window.offidia)
+      eq('hosted: “Use browser setting” → Korean browser → Korean', await T.ev("[UI_LANG, S.doc.pages[0].title, localStorage.getItem('offidia:lang')]"), ['ko', '시작하기', null])
+      ok(!T.errs.length, 'hosted: no console errors', T.errs)
       await T.ctx.close()
     }
     {

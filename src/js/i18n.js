@@ -16,8 +16,7 @@ const UI_LANG = (() => {
   let saved = null
   try { saved = JSON.parse(localStorage.getItem(UI_LANG_KEY) || 'null') } catch { /* 저장소를 못 쓰는 환경 */ }
   if (saved && UI_LANGS[saved]) return saved
-  const pageDefault = document.documentElement.dataset.defaultUiLang
-  if (pageDefault && Object.hasOwn(UI_LANGS, pageDefault)) return pageDefault
+  // 고르지 않았으면(“브라우저 설정 따르기”) 늘 브라우저 언어를 따른다. 호스팅 데모도 같다(페이지가 정한 기본 언어로 덮지 않는다)
   const prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).map((l) => String(l).toLowerCase())
   for (const l of prefs) { const base = l.split('-')[0]; if (UI_LANGS[base]) return base }
   return 'en'
