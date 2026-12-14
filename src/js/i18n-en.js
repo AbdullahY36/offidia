@@ -2172,6 +2172,9 @@ I18N.en = {
   '다른 문서가 들어 있는 파일입니다': 'This file contains a different document',
   'offidia 문서 (HTML)': 'offidia document (HTML)',
   '파일을 열 수 없습니다: {error}': 'Can’t open the file: {error}',
+  '{name}은(는) 편집 내용을 저장할 offidia 문서가 아닙니다. 이 파일의 내용은 이 문서에 페이지로 가져올 수 있습니다.': "{name} isn't an offidia document, so edits can't be saved to it. You can import its contents into this document as pages.",
+  '실시간으로 저장하려면 지금 열려 있는 이 HTML 파일을 고르세요. 가져오기는 문서 메뉴의 “가져오기…”에서도 할 수 있습니다.': "To save in real time, choose the HTML file that's open right now. You can also import from “Import…” in the document menu.",
+  '페이지로 가져오기': 'Import as pages',
   '연결 없이 편집': 'Edit without connecting',
   '연결 없이 편집하면 변경은 이 브라우저에 임시로 보관됩니다. 나중에 연결하거나 Ctrl+S로 새 파일을 내려받아 저장하세요.': 'If you edit without connecting, changes are kept in this browser for now. Connect later, or press Ctrl+S to download a new file.',
   '사본 다운로드': 'Download a copy',
@@ -2793,7 +2796,7 @@ I18N.en = {
 
   // drop-files.js
   '이미지·파일을 놓으면 추가 · 이 HTML 파일을 놓으면 연결': 'Drop images or files to add · Drop this HTML file to connect',
-  '이 HTML 파일을 놓으면 연결': 'Drop this HTML file to connect',
+  '파일·폴더를 놓으면 가져오기 · 이 HTML 파일을 놓으면 연결': 'Drop files or folders to import · Drop this HTML file to connect',
   '이미지를 넣으려면 편집 모드로 바꾸세요': 'Switch to edit mode to add images',
   '잠긴 페이지입니다. 이미지를 넣으려면 잠금을 해제하세요': 'This page is locked. Unlock it to add images',
 

@@ -8,6 +8,8 @@
   --mono:ui-monospace,SFMono-Regular,Consolas,"D2Coding","Liberation Mono",monospace;
   color-scheme:light;
 }
+/* 중국어(간체) 화면: 한자는 중국어 글꼴로 그린다(한국어 글꼴의 한자 모양이 아니게). 한글은 뒤의 한국어 글꼴이 맡는다 */
+html:lang(zh){--font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 @media (prefers-color-scheme:dark){:root{
   --bg:#191919;--fg:#e3e2e0;--muted:#9b9a97;--faint:#6f6e69;--line:#2f2f2f;--side:#202020;
   --hover:rgba(255,255,255,.06);--press:rgba(255,255,255,.12);--accent:#529cca;--sel:rgba(82,156,202,.28);

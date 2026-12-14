@@ -59,8 +59,9 @@ function decorateDates(root, edit = S.mode === 'edit') {
   }
 }
 /** '@' 뒤에 친 글자 → 날짜. 2026-12-25 · 2026.12.25 · 2026년 12월 25일 · 12/25 · 12월 25일 · 오늘/내일/어제/모레,
- *  영어 today/tomorrow/yesterday · Dec 25 · December 25 · Dec 25, 2026 — 화면 언어와 상관없이 모두 알아듣는다. 뒤에 " 15:00"을 붙일 수 있다. */
-const DAY_WORDS = [['오늘', 0, 'today'], ['내일', 1, 'tomorrow'], ['어제', -1, 'yesterday'], ['모레', 2, ''], ['그저께', -2, '']] // i18n-ignore — 입력을 알아듣는 낱말
+ *  영어 today/tomorrow/yesterday · Dec 25 · December 25 · Dec 25, 2026, 중국어 今天/明天/昨天/后天/前天 · 12月25日 · 2026年12月25日
+ *  — 화면 언어와 상관없이 모두 알아듣는다. 뒤에 " 15:00"을 붙일 수 있다. */
+const DAY_WORDS = [['오늘', 0, 'today', '今天'], ['내일', 1, 'tomorrow', '明天'], ['어제', -1, 'yesterday', '昨天'], ['모레', 2, '', '后天'], ['그저께', -2, '', '前天']] // i18n-ignore — 입력을 알아듣는 낱말
 /** 메뉴에 보일 이름(DAY_WORDS의 날 수 → 화면 언어) */
 const dayWordLabel = (d) => (d === 0 ? tt('오늘') : d === 1 ? tt('내일') : d === -1 ? tt('어제') : d === 2 ? tt('모레') : tt('그저께'))
 const EN_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
@@ -72,11 +73,11 @@ function parseMentionDate(s, now = new Date()) {
   const tm = s.match(/\s+(\d{1,2}):(\d{2})$/)
   if (tm) { time = `T${pad2(tm[1])}:${tm[2]}`; s = s.slice(0, tm.index) }
   let day = ''
-  const word = DAY_WORDS.find(([k, , en]) => s === k || (en && s === en))
+  const word = DAY_WORDS.find(([k, , en, zh]) => s === k || (en && s === en) || s === zh)
   let m
   if (word) day = ymd(plusDays(now, word[1]))
-  else if ((m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/) || s.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?$/))) day = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`
-  else if ((m = s.match(/^(\d{1,2})[-./](\d{1,2})$/) || s.match(/^(\d{1,2})월\s*(\d{1,2})일?$/))) day = `${now.getFullYear()}-${pad2(m[1])}-${pad2(m[2])}`
+  else if ((m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/) || s.match(/^(\d{4})[년年]\s*(\d{1,2})[월月]\s*(\d{1,2})[일日号]?$/))) day = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`
+  else if ((m = s.match(/^(\d{1,2})[-./](\d{1,2})$/) || s.match(/^(\d{1,2})[월月]\s*(\d{1,2})[일日号]?$/))) day = `${now.getFullYear()}-${pad2(m[1])}-${pad2(m[2])}`
   else if ((m = s.match(/^([a-z]+\.?)\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?$/)) && enMonthOf(m[1])) day = `${m[3] || now.getFullYear()}-${pad2(enMonthOf(m[1]))}-${pad2(m[2])}` // Dec 25 · December 25 · Dec 25, 2026
   return day ? validDateAttr(day + time) : null
 }
@@ -86,9 +87,9 @@ function mentionDateItems(q, ctx) {
   const item = (label, iso) => ({ date: true, label, icon: '📅', hint: fmtDate(iso), action: () => insertDateChip(ctx, iso) })
   const exact = ql && parseMentionDate(ql, now)
   if (exact) return [item(dateLabel(exact, now), exact)]
-  const out = DAY_WORDS.filter(([k, d, en]) => (ql ? k.includes(ql) || (en && en.startsWith(ql)) : Math.abs(d) <= 1)).map(([, d]) => item(dayWordLabel(d), ymd(plusDays(now, d))))
+  const out = DAY_WORDS.filter(([k, d, en, zh]) => (ql ? k.includes(ql) || (en && en.startsWith(ql)) || zh.includes(ql) : Math.abs(d) <= 1)).map(([, d]) => item(dayWordLabel(d), ymd(plusDays(now, d))))
   const typingEn = /^[a-z]{3,}\.?(\s[\d,: ]*)?$/.test(ql) && !!enMonthOf(ql.match(/^[a-z]+/)[0])
-  if (!out.length && (/^\d[\d\-./년월일 :]*$/.test(ql) || typingEn)) out.push({ date: true, label: tt('날짜 입력 중…'), icon: '📅', hint: tt('예: 2026-12-25 · 12/25 · 12월 25일 · 내일 15:00'), action: () => {} })
+  if (!out.length && (/^\d[\d\-./년월일年月日号 :]*$/.test(ql) || typingEn)) out.push({ date: true, label: tt('날짜 입력 중…'), icon: '📅', hint: tt('예: 2026-12-25 · 12/25 · 12월 25일 · 내일 15:00'), action: () => {} })
   return out
 }
 function dateChipClick(e) {

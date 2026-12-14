@@ -222,7 +222,40 @@ async function pickAndAdopt(startHandle) {
       return false
     }
   }
+  const other = await pickedNotDoc(handle)
+  if (other) return notDocPicked(other)
   return adopt(handle, true)
+}
+/** 선택 창에서 고른 파일이 offidia 문서가 아니면(Markdown · 보통 HTML · Word …) 그 File, 문서(빈 셸 포함)거나 읽지 못하면 null(adopt가 맡는다).
+ *  쓰기 권한을 묻기 전에 선택 창이 준 읽기 권한으로 본다: 문서가 아닌 파일에 쓰기 권한을 묻지 않게. HTML이 아니면 열어 보지 않는다 */
+async function pickedNotDoc(handle) {
+  try {
+    const file = await handle.getFile(), ext = extOf(file.name)
+    if ((ext === 'html' || ext === 'htm') && (await readDocFile(file, { assets: false })).body !== null) return null
+    return file
+  } catch { return null }
+}
+/** 연결 선택 창에서 offidia 문서가 아닌 파일을 골랐다(편집 단추를 "파일 열기"로 알고 Markdown을 고르는 일이 흔하다).
+ *  가져올 수 있는 파일이면 가져올지 묻는다: { file } 가져오기 · false 취소. 아니면 이 HTML 파일을 고르라고만 알린다 */
+async function notDocPicked(file) {
+  if (!IMPORT_KINDS.test(extOf(file.name))) {
+    await modal({ title: tt('offidia 문서가 아닙니다'), body: tt('{name}에는 문서 블록(#{id})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.', { name: file.name, id: DOC_BLOCK_ID }),
+      actions: [{ label: tt('확인'), value: true, primary: true }] })
+    return false
+  }
+  const v = await modal({ title: tt('offidia 문서가 아닙니다'), body: h('div', { class: 'x-form sc-form' },
+    h('p', { class: 'sc-lead' }, ttParts('{name}은(는) 편집 내용을 저장할 offidia 문서가 아닙니다. 이 파일의 내용은 이 문서에 페이지로 가져올 수 있습니다.', { name: h('b', null, file.name) })),
+    h('p', { class: 'x-note' }, tt('실시간으로 저장하려면 지금 열려 있는 이 HTML 파일을 고르세요. 가져오기는 문서 메뉴의 “가져오기…”에서도 할 수 있습니다.'))),
+  actions: [{ label: tt('취소'), value: null }, { label: tt('페이지로 가져오기'), value: 'import', primary: true }],
+  onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
+  return v === 'import' ? { file } : false
+}
+/** 연결 안내에서 고른 파일을 가져오기로 넘긴다. 저장할 곳은 아직 정하지 않았으므로 연결 없이 편집으로 들어간다(나중에 연결하거나 Ctrl+S).
+ *  돌려주는 값은 connectFlow의 것: 편집 단추로 왔으면 false(연결 없이 편집), 아니면 null(Ctrl+S가 사본을 내려받지 않게) */
+function importInstead(file, why) {
+  if (S.mode !== 'edit') setMode('edit')
+  void offidiaRouteFiles([file], { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }) // offidia JSON 문서는 고르기 창으로, 나머지는 importFiles
+  return why === 'edit' ? false : null
 }
 /** 연결 안내의 다른 길: 어디서 열었는지에 따라 하나(편집 → 연결 없이 편집 · Ctrl+S → 사본 다운로드), 메뉴 · 상태 표시면 없다. 고르면 false를 돌려준다 */
 function connectAlt(why) {
@@ -288,7 +321,9 @@ async function connectFlow(why = 'connect', davAsked = false) {
   if (v === 'pick') {
     // 처음(기억한 핸들이 없을 때)에는 이 파일의 경로를 클립보드에 넣어, 선택 창의 파일 이름 칸에 붙여 넣고 Enter로 바로 열게 한다. 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
     if (copyPath && (await copyQuiet(FILE_PATH))) toast(tt('이 파일의 경로를 복사했습니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르세요.'), 8000)
-    return (await pickAndAdopt(startHandle)) ? true : null
+    const r = await pickAndAdopt(startHandle)
+    if (r && r.file) return importInstead(r.file, why) // 문서가 아닌 파일(Markdown …)을 골랐고 가져오기를 골랐다
+    return r ? true : null
   }
   if (v === 'cloud') return connectCloud()
   return v === 'alt' ? false : null

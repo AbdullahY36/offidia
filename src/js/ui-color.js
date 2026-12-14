@@ -78,11 +78,11 @@ function turnIntoToggleHeading(ids, t, { focusText = false } = {}) {
 }
 
 // ---- 슬래시 색 명령 ------------------------------------------------------------
-// /빨강 · /파랑 배경 · /red · /red background · /기본 — 지금 블록의 글자 색·배경 색을 바꾼다.
+// /빨강 · /파랑 배경 · /red · /red background · /기본 · /红色 · /蓝色背景 · /默认 — 지금 블록의 글자 색·배경 색을 바꾼다.
 // 항목은 블록 메뉴·블록 명령(Ctrl+/)과 같은 colorItems()에서 얻고, 여기서는 이름으로 찾는 법만 더한다.
 // 입력을 알아듣는 낱말(번역하지 않는다). 영어 색 이름은 키(red…)로 받는다
-const COLOR_ALIAS = { gray: '회색 그레이 grey', brown: '갈색 브라운', orange: '주황 주황색 오렌지', yellow: '노랑 노란색 노란 옐로', green: '초록 초록색 녹색 그린', // i18n-ignore
-  blue: '파랑 파란색 파란 블루', purple: '보라 보라색 퍼플', pink: '분홍 분홍색 핑크', red: '빨강 빨간색 빨간 레드' } // i18n-ignore
+const COLOR_ALIAS = { gray: '회색 그레이 grey 灰色', brown: '갈색 브라운 棕色 褐色', orange: '주황 주황색 오렌지 橙色', yellow: '노랑 노란색 노란 옐로 黄色', green: '초록 초록색 녹색 그린 绿色', // i18n-ignore
+  blue: '파랑 파란색 파란 블루 蓝色', purple: '보라 보라색 퍼플 紫色', pink: '분홍 분홍색 핑크 粉色 粉红色', red: '빨강 빨간색 빨간 레드 红色' } // i18n-ignore
 /** 슬래시 메뉴 항목에 색 명령을 붙인다. 색 이름을 정확히 쳤으면(/빨강, /red) 색을 맨 위에 둔다. */
 function withColorSlash(q, ctx, base) {
   q = q.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -90,10 +90,10 @@ function withColorSlash(q, ctx, base) {
   colorItems((c) => applyColorSlash(c, ctx)).filter((it) => !it.section).forEach((it, i) => {
     // colorItems의 순서: 기본, 글자 색 9개, 배경 색 9개
     const name = i ? COLOR_NAMES[(i - 1) % COLOR_NAMES.length] : '', bg = i > COLOR_NAMES.length
-    const own = name ? [name, ...COLOR_ALIAS[name].split(' ')] : ['기본', '기본 색', 'default', 'none', '색 지우기', '색 없음'] // i18n-ignore — 입력 낱말
-    const names = bg ? [...own.flatMap((n) => [n + ' 배경', n + '배경', n + ' background', n + ' bg']), name + '_bg'] : own // i18n-ignore — 입력 낱말
+    const own = name ? [name, ...COLOR_ALIAS[name].split(' ')] : ['기본', '기본 색', 'default', 'none', '색 지우기', '색 없음', '默认', '默认颜色', '清除颜色', '无颜色'] // i18n-ignore — 입력 낱말
+    const names = bg ? [...own.flatMap((n) => [n + ' 배경', n + '배경', n + ' background', n + ' bg', n + '背景', n + ' 背景']), name + '_bg'] : own // i18n-ignore — 입력 낱말
     const hint = name ? (bg ? tt('배경 색') : tt('글자 색')) : tt('글자 색 · 배경 색 지우기')
-    const generic = bg ? ['색', 'color', '배경', 'background', 'bg'] : ['색', 'color', '글자 색'] // i18n-ignore — 입력 낱말
+    const generic = bg ? ['색', 'color', '배경', 'background', 'bg', '颜色', '背景', '背景色'] : ['색', 'color', '글자 색', '颜色', '文字颜色'] // i18n-ignore — 입력 낱말
     all.push({ item: { ...it, hint }, names, generic })
   })
   const hit = q ? all.filter((x) => x.names.some((n) => n.includes(q)) || x.generic.some((g) => g.startsWith(q))) : all

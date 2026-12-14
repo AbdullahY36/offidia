@@ -3,6 +3,8 @@ core-base.js
 i18n.js
 i18n-en.js
 demo-en.js
+i18n-zh.js
+demo-zh.js
 icons-data.js
 icons.js
 logo.js

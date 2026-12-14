@@ -47,6 +47,7 @@
 .scroller .page.has-cover.has-icon{padding-top:0}
 .page.has-cover .page-icon{margin-top:-38px;position:relative;z-index:1}
 .page.f-serif{font-family:Lyon-Text,Georgia,"Noto Serif KR","Nanum Myeongjo",AppleMyungjo,Batang,"바탕",serif}
+html:lang(zh) .page.f-serif{font-family:Lyon-Text,Georgia,"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,"Noto Serif KR","Nanum Myeongjo",AppleMyungjo,Batang,serif}
 .page.f-mono{font-family:var(--mono)}
 .page.small-text .blocks,.page.small-text .db-props,.page.small-text .backlinks{font-size:14px}
 .scroller .page.full-width{max-width:none;padding-left:96px;padding-right:96px}

@@ -136,6 +136,53 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'Workspace', home: 'h'
     eq('back to browser language', await ev(() => [document.documentElement.lang, localStorage.getItem('offidia:lang')]), ['en', null])
     ok(!T.errs.length, 'en: no console errors', T.errs)
     await T.ctx.close()
+
+    // ---- 중국어(간체): 브라우저 언어 · 날짜 표기 · 화면에 한글이 없다 · 중국어로 친 날짜 ----
+    {
+      const Z = await open('zh-CN')
+      eq('zh-CN → zh', await Z.ev(() => [document.documentElement.lang, window.__ev('UI_LANG'), window.__ev('UI_LOCALE')]), ['zh', 'zh', 'zh-CN'])
+      eq('zh: 날짜 표기', await Z.ev(() => window.__ev("[fmtYM(2026, 12), fmtMD(12, 25), fmtYMD(2027, 1, 3), fmtHM(15, 5), fmtHM(0, 0), fmtDow(0), fmtDow(1, 'long'), fmtMonth(3), fmtYear(2026)]")),
+        ['2026年12月', '12月25日', '2027年1月3日', '下午3:05', '上午12:00', '周日', '星期一', '3月', '2026年'])
+      eq('zh: 시작 문서는 중국어', await Z.ev(() => window.offidia.doc().pages[0].title), '快速上手')
+      let t = await Z.ev(() => document.body.innerText)
+      ok(!hangulLines(t).length, 'zh: starter doc + shell has no Hangul', hangulLines(t).slice(0, 12))
+      eq('zh: 편집 단추', await Z.ev(() => document.querySelector('.mode-btn').textContent), '✏️ 编辑')
+      ok(await Z.ev((d) => window.offidia.loadDoc(JSON.stringify(d)), DOC), 'zh: loadDoc')
+      await Z.ev(() => window.offidia.setMode('edit')); await Z.w(300)
+      t = await Z.ev(() => document.querySelector('#app').innerText)
+      ok(!hangulLines(t).length, 'zh: page with database (table) has no Hangul', hangulLines(t).slice(0, 12))
+      await Z.page.click('[data-edit="b1"]'); await Z.page.keyboard.press('End'); await Z.page.keyboard.press('Enter'); await Z.page.keyboard.type('/'); await Z.w(300)
+      t = await Z.ev(() => (document.querySelector('.slash, .menu') || {}).innerText || '')
+      ok(t.length > 20 && !hangulLines(t).length, 'zh: slash menu has no Hangul', hangulLines(t).slice(0, 12))
+      await Z.page.keyboard.insertText('表格'); await Z.w(200)
+      t = await Z.ev(() => (document.querySelector('.slash, .menu') || {}).innerText || '')
+      ok(/表格/.test(t), 'zh: slash menu finds “表格”', t.slice(0, 200))
+      await Z.page.keyboard.press('Escape'); await Z.w(150)
+      eq('zh: 색 명령을 중국어 이름으로 찾는다', await Z.ev(() => window.__ev(`['红色', '蓝色背景', '默认'].map((q) => (withColorSlash(q, {}, [])[0] || {}).hint || '')`)), ['文字颜色', '背景颜色', '清除文字颜色和背景颜色'])
+      await Z.page.click('.ws-name'); await Z.w(300)
+      t = await Z.ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
+      ok(/Language/.test(t) && /语言/.test(t) && !hangulLines(t).length, 'zh: more menu has no Hangul', hangulLines(t).slice(0, 12))
+      await Z.page.keyboard.press('Escape'); await Z.w(150)
+      for (const v of ['Board', 'Calendar']) {
+        await Z.ev((name) => { const e = [...document.querySelectorAll('.db .db-tab')].find((x) => x.textContent.trim() === name); e.click() }, v); await Z.w(400)
+        t = await Z.ev(() => (document.querySelector('.db') || {}).innerText || '')
+        ok(!hangulLines(t).length, `zh: ${v} view has no Hangul`, hangulLines(t).slice(0, 12))
+      }
+      // 날짜 멘션: 중국어로 친 날짜(明天 · 12月25日)를 알아듣는다
+      eq('zh: 중국어 날짜 낱말 · 형식', await Z.ev(() => window.__ev(`(() => { const now = new Date(2026, 11, 14)
+        return [parseMentionDate('明天', now), parseMentionDate('前天', now), parseMentionDate('12月25日', now), parseMentionDate('2027年1月3日 15:00', now), parseMentionDate('12月25号', now)] })()`)),
+      ['2026-12-15', '2026-12-12', '2026-12-25', '2027-01-03T15:00', '2026-12-25'])
+      await Z.page.click('[data-edit="b1"]'); await Z.page.keyboard.press('End'); await Z.page.keyboard.type(' @'); await Z.w(150); await Z.page.keyboard.insertText('明天'); await Z.w(250) // 입력기가 낱말을 한 번에 넣는다
+      await Z.page.keyboard.press('Enter'); await Z.w(250)
+      eq('zh: @明天 → 明天 chip', await Z.ev(() => { const e = document.querySelector('[data-edit="b1"] time'); return e ? e.textContent : null }), '明天')
+      ok(!Z.errs.length, 'zh: no console errors', Z.errs)
+      await Z.ctx.close()
+    }
+    {
+      const Z = await open('zh-TW')
+      eq('zh-TW → zh (간체)', await Z.ev(() => window.__ev('UI_LANG')), 'zh')
+      await Z.ctx.close()
+    }
   } finally {
     await br.close()
   }

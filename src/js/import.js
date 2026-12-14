@@ -677,7 +677,8 @@ async function importDirFiles(roots, handles = []) {
   for (const en of roots) await walk(en, en.name)
   return { files: out, vault, error: out.length ? '' : error }
 }
-/** 창에 끌어다 놓은 파일 중 가져올 수 있는 것이 있으면 가져온다(이미지만 있으면 기존처럼 블록으로 넣는다). */
+/** 창에 끌어다 놓은 파일 중 가져올 수 있는 것이 있으면 가져온다(이미지만 있으면 기존처럼 블록으로 넣는다).
+ *  보기 모드에서 놓아도 가져온다: 가져오기가 편집 모드로 들어가고(연결 안내), 넣기 전에 미리 보기에서 확인한다 */
 function importDrop(e) {
   const files = Array.from(e.dataTransfer.files || [])
   // 폴더(옵시디언 볼트 · Markdown 폴더): 항목과 핸들은 drop 처리 중에 동기로 받아 두어야 한다
@@ -686,7 +687,7 @@ function importDrop(e) {
   const dirs = ens.filter((en) => en && en.isDirectory)
   if (dirs.length) {
     const handles = items.filter((_, i) => ens[i] && ens[i].isDirectory).map((it) => (it.getAsFileSystemHandle ? it.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null)))
-    if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return true }
+    // 보기 모드면 importFiles가 편집 모드로 들어간다(연결 안내)
     importDirFiles(dirs, handles).then(({ files: list, vault, error }) => {
       if (!list.length) { toast(error ? tt('폴더를 읽지 못했습니다: {error}', { error }) : tt('폴더에 가져올 파일이 없습니다'), error ? 6000 : 2800); return }
       importFiles(list, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter, obsidian: vault })
@@ -694,7 +695,6 @@ function importDrop(e) {
     return true
   }
   if (!files.some((f) => IMPORT_KINDS.test(extOf(f.name)))) return false
-  if (S.mode !== 'edit') { toast(tt('가져오려면 편집 모드로 바꾸세요')); return true }
   void offidiaRouteFiles(files, { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }) // offidia 문서는 고르기 창으로, 나머지는 importFiles
   return true
 }
