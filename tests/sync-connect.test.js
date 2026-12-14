@@ -118,13 +118,13 @@ window.__dirtyScreen = (title) => { checkpoint(); S.doc.pages.find((p) => p.id =
     return r
   }
   const g = await guide('edit')
-  eq('guide: body is one line naming this file', g.body, ['P:지금 연 offidia.html을(를) 고르면 편집 내용이 그 파일에 실시간으로 저장됩니다.'])
+  eq('guide: body is one line naming this file, then the way to import other files', g.body, ['P:지금 연 offidia.html을(를) 고르면 편집 내용이 그 파일에 실시간으로 저장됩니다.', 'P:Markdown · Word 같은 다른 파일을 열려면 가져오기…를 쓰세요. 이 문서에 페이지로 들어옵니다.'])
   eq('guide from edit: 연결 없이 편집', g.buttons, ['취소', '연결 없이 편집', '클라우드…', '파일 선택…*'])
   eq('guide: cancel returns null', g.result, null)
   eq('guide from Ctrl+S: 사본 다운로드 instead', (await guide('save')).buttons, ['취소', '사본 다운로드', '클라우드…', '파일 선택…*'])
   eq('guide from menu/status: no other way', (await guide('connect')).buttons, ['취소', '클라우드…', '파일 선택…*'])
   await ev(`__dirtyScreen('MARK-G')`)
-  eq('guide: still one line when the screen is dirty', (await guide('connect')).body.length, 1)
+  eq('guide: still one line (+ import line) when the screen is dirty', (await guide('connect')).body.length, 2)
   await start(`connectFlow('save')`)
   await page.waitForSelector('.modal .acts button:has-text("사본 다운로드")')
   await page.click('.modal .acts button:has-text("사본 다운로드")')

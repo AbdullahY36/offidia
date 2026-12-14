@@ -5,12 +5,12 @@
 // - 같은 원문이 자리마다 다르게 옮겨져야 하면 셋째 인자로 맥락을 준다: tt('제목', null, 'heading') → 사전 키 'heading::제목'.
 // - 문장 가운데에 요소(굵은 글씨 · 링크)를 끼우려면 ttParts('… {kind} …', { kind: h('b', null, …) }) — 같은 규칙의 사전 키를 쓴다.
 // - 첫 인자는 늘 글자 그대로(문자열 리터럴)여야 한다. node tools/i18n.mjs 가 소스에서 키를 모아 빠진 번역을 찾는다.
-// - 사전: I18N[언어] = { 원문: 번역 }. 영어는 i18n-en.js, 중국어(간체)는 i18n-zh.js. 새 문구를 쓰면 node tools/i18n.mjs --sync 로 자리를 만든다.
+// - 사전: I18N[언어] = { 원문: 번역 }. 영어는 i18n-en.js, 중국어(간체)는 i18n-zh.js, 일본어는 i18n-ja.js. 새 문구를 쓰면 node tools/i18n.mjs --sync 로 자리를 만든다.
 // - 언어는 이 브라우저(localStorage)에 두고, 없으면 브라우저 언어를 따른다(모르는 언어면 영어. zh-TW · zh-HK도 간체 중국어로).
 //   부팅할 때 한 번 정하므로 모듈 최상위의 표·상수도 tt()로 만들 수 있다. 바꾸면 저장을 마친 뒤 다시 연다.
 // - 번역하지 않는 한글(입력을 알아듣는 패턴, 검색 키워드 등)은 그 줄 끝에 // i18n-ignore 를 단다.
 const UI_LANG_KEY = 'offidia:lang'
-const UI_LANGS = { ko: '한국어', en: 'English', zh: '简体中文' } // i18n-ignore — 언어 이름은 늘 그 언어로 적는다
+const UI_LANGS = { ko: '한국어', en: 'English', zh: '简体中文', ja: '日本語' } // i18n-ignore — 언어 이름은 늘 그 언어로 적는다
 const I18N = {}
 const UI_LANG = (() => {
   let saved = null
@@ -22,7 +22,7 @@ const UI_LANG = (() => {
   for (const l of prefs) { const base = l.split('-')[0]; if (UI_LANGS[base]) return base }
   return 'en'
 })()
-const UI_LOCALE = { ko: 'ko-KR', en: 'en-US', zh: 'zh-CN' }[UI_LANG]
+const UI_LOCALE = { ko: 'ko-KR', en: 'en-US', zh: 'zh-CN', ja: 'ja-JP' }[UI_LANG]
 document.documentElement.lang = UI_LANG
 
 let uiPlural = null
@@ -70,16 +70,18 @@ const fmtYMD = (y, m, d) => (UI_LANG === 'ko' ? `${y}년 ${m}월 ${d}일` : uiFm
 /** 12월 · Dec (짧은 달 이름) */
 const fmtMonth = (m) => (UI_LANG === 'ko' ? `${m}월` : uiFmt({ month: 'short' }, 2000, m)) // i18n-ignore
 /** 2026년 · 2026 · 2026年 */
-const fmtYear = (y) => (UI_LANG === 'ko' ? `${y}년` : UI_LANG === 'zh' ? `${y}年` : String(y)) // i18n-ignore
-/** 오후 3:00 · 3:00 PM · 下午3:00 */
+const fmtYear = (y) => (UI_LANG === 'ko' ? `${y}년` : UI_LANG === 'zh' || UI_LANG === 'ja' ? `${y}年` : String(y)) // i18n-ignore
+/** 오후 3:00 · 3:00 PM · 下午3:00 · 午後3:00 */
 const fmtHM = (hh, mm) => (UI_LANG === 'ko' ? `${hh < 12 ? '오전' : '오후'} ${hh % 12 || 12}:${uiPad2(mm)}` // i18n-ignore
   : UI_LANG === 'zh' ? `${hh < 12 ? '上午' : '下午'}${hh % 12 || 12}:${uiPad2(mm)}`
+  : UI_LANG === 'ja' ? `${hh < 12 ? '午前' : '午後'}${hh % 12 || 12}:${uiPad2(mm)}`
     : `${hh % 12 || 12}:${uiPad2(mm)} ${hh < 12 ? 'AM' : 'PM'}`)
-/** 요일 이름. i: 0(일)~6(토). form: 'short'(일 · Sun · 周日) | 'long'(일요일 · Sunday · 星期日) */
+/** 요일 이름. i: 0(일)~6(토). form: 'short'(일 · Sun · 周日 · 日) | 'long'(일요일 · Sunday · 星期日 · 日曜日) */
 const UI_DOW = {
   ko: { short: ['일', '월', '화', '수', '목', '금', '토'], long: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'] }, // i18n-ignore
   en: { short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], long: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] },
   zh: { short: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], long: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'] },
+  ja: { short: ['日', '月', '火', '水', '木', '金', '土'], long: ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'] },
 }
 const fmtDow = (i, form = 'short') => (UI_DOW[UI_LANG] || UI_DOW.en)[form][((i % 7) + 7) % 7]
 /** 글자 정렬: 지금 언어의 순서(숫자는 크기대로) */

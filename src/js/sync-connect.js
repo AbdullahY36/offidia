@@ -250,12 +250,24 @@ async function notDocPicked(file) {
   onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
   return v === 'import' ? { file } : false
 }
-/** 연결 안내에서 고른 파일을 가져오기로 넘긴다. 저장할 곳은 아직 정하지 않았으므로 연결 없이 편집으로 들어간다(나중에 연결하거나 Ctrl+S).
+/** 연결 안내에서 가져오기로 돌렸다(문서가 아닌 파일을 골랐거나 [가져오기…]를 눌렀다). 저장할 곳은 아직 정하지 않았으므로
+ *  연결 없이 편집으로 들어가 run을 부른다(나중에 연결하거나 Ctrl+S). 가져오기가 다시 편집 모드로 들어가며 이 안내를 또 띄우지 않게 먼저 들어간다.
  *  돌려주는 값은 connectFlow의 것: 편집 단추로 왔으면 false(연결 없이 편집), 아니면 null(Ctrl+S가 사본을 내려받지 않게) */
-function importInstead(file, why) {
+function importRoute(why, run) {
   if (S.mode !== 'edit') setMode('edit')
-  void offidiaRouteFiles([file], { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }) // offidia JSON 문서는 고르기 창으로, 나머지는 importFiles
+  run()
   return why === 'edit' ? false : null
+}
+/** 연결 안내의 끝줄: 편집 단추의 [파일 선택…]을 "파일 열기"로 알고 Markdown 등을 고르는 일이 흔하다(GitHub 이슈 #2).
+ *  다른 파일을 열려는 사람은 여기서 가져오기로 간다. 누르면 안내가 'import'로 닫힌다(connectModalOpen) */
+function connectImportNote() {
+  const link = h('button', { type: 'button', class: 'sc-link' }, tt('가져오기…'))
+  return h('p', { class: 'x-note sc-import' }, ttParts('Markdown · Word 같은 다른 파일을 열려면 {import}를 쓰세요. 이 문서에 페이지로 들어옵니다.', { import: link }))
+}
+/** 연결 안내(파일 · 서버)를 열 때: 넓은 모양으로 하고, 가져오기 줄을 누르면 'import'로 닫는다 */
+function connectModalOpen({ el, close }) {
+  const m = $('.modal', el); if (m) m.classList.add('sc-modal')
+  const a = $('.sc-import .sc-link', el); if (a) a.addEventListener('click', () => close('import'))
 }
 /** 연결 안내의 다른 길: 어디서 열었는지에 따라 하나(편집 → 연결 없이 편집 · Ctrl+S → 사본 다운로드), 메뉴 · 상태 표시면 없다. 고르면 false를 돌려준다 */
 function connectAlt(why) {
@@ -289,7 +301,8 @@ async function cloudLinkFlow(why) {
   return v === 'alt' ? false : null
 }
 /**
- * 연결 안내: 편집 내용을 저장할 파일을 정한다. 본문은 한 줄이고 고를 수 있는 것은 단추가 말한다.
+ * 연결 안내: 편집 내용을 저장할 파일을 정한다. 본문은 한 줄이고 고를 수 있는 것은 단추가 말한다. 끝에 "다른 파일을 열려면 [가져오기…]" 한 줄을 둔다
+ * ([파일 선택…]을 "파일 열기"로 알고 Markdown을 고르는 일이 흔하다 — 골라도 pickAndAdopt가 가져오기를 권하지만, 그 전에 길을 알린다).
  * 고른 파일과 화면의 내용 맞추기(다르면 묻기)는 adopt가 그때 한다.
  * 새 문서(S.detached)는 이 파일이 아니라 새 파일이나 클라우드에 처음 저장한다(newDocSaveFlow).
  * http(s)로 연 페이지는 그 서버가 WebDAV 쓰기를 받으면 서버판 안내(davConnectFlow), 아니고 파일에도 쓸 수 없는 브라우저면 바로 클라우드로 간다.
@@ -311,18 +324,22 @@ async function connectFlow(why = 'connect', davAsked = false) {
   const startHandle = await rememberedHandle()
   const copyPath = !startHandle && IS_WINDOWS_PATH
   const alt = connectAlt(why), linked = !!cloudLink()
-  // 본문은 한 줄: 이어 둔 클라우드 파일이 있으면 그것을, 없으면 이 파일을 고르라고만 한다(무엇을 고를 수 있는지는 단추가 말한다)
+  // 본문은 한 줄: 이어 둔 클라우드 파일이 있으면 그것을, 없으면 이 파일을 고르라고만 한다(무엇을 고를 수 있는지는 단추가 말한다).
+  // 끝줄은 다른 파일을 열려는 사람을 가져오기로 보낸다
   const v = await modal({ title: tt('이 파일에 실시간 저장'), body: h('div', { class: 'x-form sc-form' },
-    linked ? connectCloudNote() : h('p', { class: 'sc-lead', html: tt('지금 연 <b>{name}</b>을(를) 고르면 편집 내용이 그 파일에 실시간으로 저장됩니다.', { name: escapeHtml(name) }) })),
+    linked ? connectCloudNote() : h('p', { class: 'sc-lead', html: tt('지금 연 <b>{name}</b>을(를) 고르면 편집 내용이 그 파일에 실시간으로 저장됩니다.', { name: escapeHtml(name) }) }),
+    connectImportNote()),
   // 이어 둔 클라우드 파일이 있으면 그 파일에 다시 잇는 것이 기본(맨 끝 · 포커스), 없으면 파일 선택이 기본
   actions: [{ label: tt('취소'), value: null }, alt, ...(linked ? [{ label: tt('파일 선택…'), value: 'pick' }, connectCloudAction(true)]
     : [connectCloudAction(), { label: tt('파일 선택…'), value: 'pick', primary: true }])].filter(Boolean),
-  onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
+  onOpen: connectModalOpen })
+  if (v === 'import') return importRoute(why, openImportDialog)
   if (v === 'pick') {
     // 처음(기억한 핸들이 없을 때)에는 이 파일의 경로를 클립보드에 넣어, 선택 창의 파일 이름 칸에 붙여 넣고 Enter로 바로 열게 한다. 클릭(사용자 제스처) 안에서, 선택 창을 열기 전에
     if (copyPath && (await copyQuiet(FILE_PATH))) toast(tt('이 파일의 경로를 복사했습니다. 선택 창의 파일 이름 칸에 Ctrl+V를 누르고 Enter를 누르세요.'), 8000)
     const r = await pickAndAdopt(startHandle)
-    if (r && r.file) return importInstead(r.file, why) // 문서가 아닌 파일(Markdown …)을 골랐고 가져오기를 골랐다
+    // 문서가 아닌 파일(Markdown …)을 골랐고 가져오기를 골랐다. offidia JSON 문서는 고르기 창으로, 나머지는 importFiles
+    if (r && r.file) return importRoute(why, () => void offidiaRouteFiles([r.file], { frontmatter: !!lsGet(IMPORT_KEY, {}).frontmatter }))
     return r ? true : null
   }
   if (v === 'cloud') return connectCloud()

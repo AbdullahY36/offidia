@@ -184,8 +184,11 @@ function aiHelloEl() {
   const sug = (icon, label, run) => h('button', { type: 'button', class: 'ai-sug', onclick: run }, icon, h('span', null, label))
   const ask = (q) => () => aiSend(q)
   const fill = (q) => () => { AC.p.input.value = q; aiAutosize(); aiPaintSend(); AC.p.input.focus(); AC.p.input.setSelectionRange(q.length, q.length) }
-  // 페이지가 대부분 한국어면 영어로, 아니면 한국어로 옮기자고 한다(언어 이름과 요청 문장은 화면 언어로)
-  const lang = cur && aiMostlyKorean((cur.title || '') + ' ' + (cur.blocks || []).map(blockPlain).join(' ')) ? tt('영어') : tt('한국어')
+  // 한국어 · 영어 화면: 페이지가 대부분 한국어면 영어로, 아니면 한국어로 옮기자고 한다(언어 이름과 요청 문장은 화면 언어로).
+  // 중국어 · 일본어 화면: 페이지가 이미 그 글자로 쓰였으면 영어로, 아니면 화면 언어로
+  const text = cur ? (cur.title || '') + ' ' + (cur.blocks || []).map(blockPlain).join(' ') : ''
+  const own = { zh: [/[\u4e00-\u9fff]/g, tt('중국어')], ja: [/[\u3040-\u30ff\u4e00-\u9fff]/g, tt('일본어')] }[UI_LANG]
+  const lang = own ? (aiMostlyIn(text, own[0]) ? tt('영어') : own[1]) : cur && aiMostlyKorean(text) ? tt('영어') : tt('한국어')
   const list = hasText ? [
     sug(svgIcon('text'), tt('이 페이지 요약하기'), ask(tt('이 페이지를 요약해 줘.'))),
     sug(svgIcon('message-circle-question-mark'), tt('이 페이지에 대해 질문하기'), () => AC.p.input.focus()),
@@ -212,6 +215,8 @@ function aiHelloEl() {
     h('div', { class: 'ai-sugs' }, list))
 }
 const aiMostlyKorean = (t) => { const ko = (t.match(/[가-힯]/g) || []).length, en = (t.match(/[a-z]/gi) || []).length; return ko * 2 >= en }
+/** 글이 대부분 re의 글자(중국어 · 일본어)인가: 그 글자가 있고, 한글 · 로마자보다 많다(한 글자가 낱말 하나쯤이라 2배로 센다) */
+const aiMostlyIn = (t, re) => { const n = (t.match(re) || []).length, other = (t.match(/[a-z가-힯]/gi) || []).length; return n > 0 && n * 2 >= other }
 function aiUserEl(m) {
   const ctx = Array.isArray(m.ctx) && m.ctx.length ? h('div', { class: 'ai-uctx' }, m.ctx.map((c) => h('span', null, svgIcon('file-text'), c.title || tt('제목 없음')))) : null
   return h('div', { class: 'ai-u' }, h('div', { class: 'ai-bubble' }, m.content), ctx)

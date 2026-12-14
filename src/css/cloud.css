@@ -63,6 +63,9 @@
 .modal.sc-modal>h2,.modal.sc-modal>.acts{flex:none}
 .sc-form{gap:12px}
 .modal .sc-lead{margin:0;color:var(--fg)}
+.modal .sc-import{margin:0}
+.modal .sc-link{border:0;background:none;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.modal .sc-link:hover{text-decoration-thickness:2px}
 .sc-sides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sc-side{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .sc-head{display:flex;align-items:center;gap:6px;min-width:0}

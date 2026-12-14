@@ -3,6 +3,9 @@ const H = require('./lib/harness'), { chromium, ok, eq } = H
 H.prep({ 'i18n.html': 'empty+hook' })
 const HANGUL = /[가-힣]/
 // 한글이 든 줄만 모아 실패 때 보인다
+// 일본어 화면에서 기대하는 글(i18n-ja.js · demo-ja.js의 번역)
+const JA_START = 'はじめに'
+const JA_COLOR_HINTS = ['文字色', '背景色', '背景色', '文字色 · 背景色をクリア']
 const hangulLines = (text) => String(text).split('\n').map((l) => l.trim()).filter((l) => HANGUL.test(l))
 
 // docId를 주지 않는다: loadDoc이 시작 문서의 docId를 이어받아, 다시 열었을 때 임시본이 같은 문서로 찾아진다
@@ -50,8 +53,8 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'Workspace', home: 'h'
       await T.ctx.close()
     }
     {
-      const T = await open('ja-JP')
-      eq('지원하지 않는 언어 → en', await T.ev(() => window.__ev('UI_LANG')), 'en')
+      const T = await open('fr-FR')
+      eq('지원하지 않는 언어(프랑스어) → en', await T.ev(() => window.__ev('UI_LANG')), 'en')
       await T.ctx.close()
     }
     {
@@ -182,6 +185,50 @@ const DOC = { format: 'offidia/notes', version: 1, title: 'Workspace', home: 'h'
       const Z = await open('zh-TW')
       eq('zh-TW → zh (간체)', await Z.ev(() => window.__ev('UI_LANG')), 'zh')
       await Z.ctx.close()
+    }
+
+    // ---- 일본어: 브라우저 언어 · 날짜 표기 · 화면에 한글이 없다 · 일본어로 친 날짜 · 색 명령 ----
+    {
+      const J = await open('ja-JP')
+      eq('ja-JP → ja', await J.ev(() => [document.documentElement.lang, window.__ev('UI_LANG'), window.__ev('UI_LOCALE')]), ['ja', 'ja', 'ja-JP'])
+      eq('ja: 날짜 표기', await J.ev(() => window.__ev("[fmtYM(2026, 12), fmtMD(12, 25), fmtYMD(2027, 1, 3), fmtHM(15, 5), fmtHM(0, 0), fmtDow(0), fmtDow(1, 'long'), fmtMonth(3), fmtYear(2026)]")),
+        ['2026年12月', '12月25日', '2027年1月3日', '午後3:05', '午前12:00', '日', '月曜日', '3月', '2026年'])
+      eq('ja: 시작 문서는 일본어', await J.ev(() => window.offidia.doc().pages[0].title), JA_START)
+      let t = await J.ev(() => document.body.innerText)
+      ok(!hangulLines(t).length, 'ja: starter doc + shell has no Hangul', hangulLines(t).slice(0, 12))
+      eq('ja: 편집 단추', await J.ev(() => document.querySelector('.mode-btn').textContent), '✏️ 編集')
+      ok(await J.ev((d) => window.offidia.loadDoc(JSON.stringify(d)), DOC), 'ja: loadDoc')
+      await J.ev(() => window.offidia.setMode('edit')); await J.w(300)
+      t = await J.ev(() => document.querySelector('#app').innerText)
+      ok(!hangulLines(t).length, 'ja: page with database (table) has no Hangul', hangulLines(t).slice(0, 12))
+      await J.page.click('[data-edit="b1"]'); await J.page.keyboard.press('End'); await J.page.keyboard.press('Enter'); await J.page.keyboard.type('/'); await J.w(300)
+      t = await J.ev(() => (document.querySelector('.slash, .menu') || {}).innerText || '')
+      ok(t.length > 20 && !hangulLines(t).length, 'ja: slash menu has no Hangul', hangulLines(t).slice(0, 12))
+      await J.page.keyboard.insertText('テーブル'); await J.w(200)
+      t = await J.ev(() => (document.querySelector('.slash, .menu') || {}).innerText || '')
+      ok(/テーブル/.test(t), 'ja: slash menu finds “テーブル”', t.slice(0, 200))
+      await J.page.keyboard.press('Escape'); await J.w(150)
+      eq('ja: 색 명령을 일본어 이름으로 찾는다', await J.ev(() => window.__ev(`['赤', '青の背景', '緑の背景', 'デフォルト'].map((q) => (withColorSlash(q, {}, [])[0] || {}).hint || '')`)), JA_COLOR_HINTS)
+      await J.page.click('.ws-name'); await J.w(300)
+      t = await J.ev(() => [...document.querySelectorAll('.menu')].map((m) => m.innerText).join('\n'))
+      ok(/Language/.test(t) && /言語/.test(t) && !hangulLines(t).length, 'ja: more menu has no Hangul', hangulLines(t).slice(0, 12))
+      await J.page.keyboard.press('Escape'); await J.w(150)
+      for (const v of ['Board', 'Calendar']) {
+        await J.ev((name) => { const e = [...document.querySelectorAll('.db .db-tab')].find((x) => x.textContent.trim() === name); e.click() }, v); await J.w(400)
+        t = await J.ev(() => (document.querySelector('.db') || {}).innerText || '')
+        ok(!hangulLines(t).length, `ja: ${v} view has no Hangul`, hangulLines(t).slice(0, 12))
+      }
+      // 날짜 멘션: 일본어로 친 날짜(明日 · あさって · 12月25日)를 알아듣는다
+      eq('ja: 일본어 날짜 낱말 · 형식', await J.ev(() => window.__ev(`(() => { const now = new Date(2026, 11, 14)
+        return [parseMentionDate('明日', now), parseMentionDate('一昨日', now), parseMentionDate('あさって', now), parseMentionDate('12月25日', now), parseMentionDate('2027年1月3日 15:00', now), parseMentionDate('今日', now)] })()`)),
+      ['2026-12-15', '2026-12-12', '2026-12-16', '2026-12-25', '2027-01-03T15:00', '2026-12-14'])
+      eq('ja: 중국어 · 한국어 날짜 낱말도 그대로', await J.ev(() => window.__ev(`(() => { const now = new Date(2026, 11, 14); return [parseMentionDate('明天', now), parseMentionDate('내일', now), parseMentionDate('昨天', now)] })()`)),
+        ['2026-12-15', '2026-12-15', '2026-12-13'])
+      await J.page.click('[data-edit="b1"]'); await J.page.keyboard.press('End'); await J.page.keyboard.type(' @'); await J.w(150); await J.page.keyboard.insertText('明日'); await J.w(250) // 입력기가 낱말을 한 번에 넣는다
+      await J.page.keyboard.press('Enter'); await J.w(250)
+      eq('ja: @明日 → 明日 chip', await J.ev(() => { const e = document.querySelector('[data-edit="b1"] time'); return e ? e.textContent : null }), '明日')
+      ok(!J.errs.length, 'ja: no console errors', J.errs)
+      await J.ctx.close()
     }
   } finally {
     await br.close()

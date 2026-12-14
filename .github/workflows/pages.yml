@@ -37,9 +37,13 @@ jobs:
         with:
           path: _site
 
+  # 회귀 테스트(tests.yml): 파일 연결 · 가져오기 · 다국어. 통과해야 배포한다
+  test:
+    uses: ./.github/workflows/tests.yml
+
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     permissions:
       pages: write

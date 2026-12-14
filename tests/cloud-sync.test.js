@@ -655,9 +655,9 @@ function fakeGoogle() {
     await cctx.route(/^https:\/\/(api|content)\.dropboxapi\.com\//, (r) => { cloudCalls++; return r.abort() })
     await cp.click('.mode-btn')
     await cp.waitForSelector('.modal.sc-modal .sc-cloud')
-    const fd = await cp.evaluate(() => ({ title: document.querySelector('.modal h2').textContent, note: document.querySelector('.modal .sc-cloud').textContent, lines: document.querySelector('.modal .sc-form').children.length,
+    const fd = await cp.evaluate(() => ({ title: document.querySelector('.modal h2').textContent, note: document.querySelector('.modal .sc-cloud').textContent, lines: [...document.querySelector('.modal .sc-form').children].filter((e) => !e.classList.contains('sc-import')).length, imp: !!document.querySelector('.modal .sc-form .sc-import .sc-link'),
       btns: [...document.querySelectorAll('.modal .acts button')].map((b) => b.textContent), primary: document.querySelector('.modal .acts button.primary').textContent }))
-    ok(fd.title === '이 파일에 실시간 저장' && fd.lines === 1 && /Dropbox · 내 노트\.html에 이어져 있습니다/.test(fd.note), 'fsa linked: the usual connect dialog, one line naming the linked cloud file', fd)
+    ok(fd.title === '이 파일에 실시간 저장' && fd.lines === 1 && fd.imp && /Dropbox · 내 노트\.html에 이어져 있습니다/.test(fd.note), 'fsa linked: the usual connect dialog, one line naming the linked cloud file', fd)
     eq('fsa linked: reconnect is the default, file pick and edit without connecting stay', [fd.btns, fd.primary], [['취소', '연결 없이 편집', '파일 선택…', 'Dropbox에 다시 연결'], 'Dropbox에 다시 연결'])
     await cp.click('.modal .acts button:has-text("연결 없이 편집")')
     await cp.waitForSelector('body.editing')

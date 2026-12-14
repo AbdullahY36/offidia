@@ -5,6 +5,8 @@ i18n-en.js
 demo-en.js
 i18n-zh.js
 demo-zh.js
+i18n-ja.js
+demo-ja.js
 icons-data.js
 icons.js
 logo.js
