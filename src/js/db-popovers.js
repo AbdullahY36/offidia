@@ -110,8 +110,23 @@ function editCell(dbId, rowId, propId, cell) {
   const old = c.p.type === 'number' ? (propVal(c.row, c.p) ?? '') : str(propVal(c.row, c.p))
   const input = h('input', { type: 'text', class: 'db-cell-input', value: String(old), spellcheck: 'false', inputmode: c.p.type === 'number' ? 'decimal' : null })
   for (const t of ['pointerdown', 'mousedown', 'click', 'dblclick']) input.addEventListener(t, (e) => e.stopPropagation())
+  // 제목 칸(표 · 타임라인)의 [열기]: 고치는 동안에도 칸 오른쪽에 남긴다. 평소에는 숨었다가 마우스가 오른쪽 끝으로 오면 입력 칸 위에 뜬다.
+  // 누르면 입력 칸의 포커스를 지키고(mousedown 막기) 고친 제목을 먼저 반영한 뒤 연다 — 칸이 다시 그려져 클릭이 사라지지 않게.
+  const opener = cell.querySelector(':scope>.db-open') && h('button', { class: 'db-open', type: 'button', tabindex: '-1', title: tt('페이지로 열기'),
+    onmousedown: (e) => e.preventDefault(),
+    onclick: (e) => {
+      e.stopPropagation()
+      const root = cell.closest('.db'), src = root ? { dbId: root.dataset.db, viewId: root.dataset.view || '' } : null
+      finish(true)
+      openRow(rowId, src)
+    } }, tt('열기'))
   cell.classList.add('editing-cell')
   cell.replaceChildren(input)
+  if (opener) {
+    cell.append(opener)
+    cell.addEventListener('pointermove', (e) => { const b = opener.getBoundingClientRect(); cell.classList.toggle('open-near', e.clientX >= b.left - 32) })
+    cell.addEventListener('pointerleave', () => cell.classList.remove('open-near'))
+  }
   input.focus()
   input.setSelectionRange(input.value.length, input.value.length)
   let done = false
