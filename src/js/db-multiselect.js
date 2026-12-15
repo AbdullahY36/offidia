@@ -215,7 +215,9 @@ function rowClick(e, rowId, el) {
 /** 전역 키(다른 처리가 다 끝난 뒤): Esc — 행 선택 해제 → 열린 창 닫기, Delete — 고른 행 삭제. 처리했으면 true. */
 function dbKeydown(e) {
   const t = e.target
-  const typing = !!t && t !== sink && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))
+  // 행 체크박스를 누르면 포커스가 체크박스에 남는다. 체크박스·버튼처럼 글자를 넣지 않는 입력은 입력 중으로 치지 않는다
+  const textInput = t && t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(t.type || '')
+  const typing = !!t && t !== sink && (t.isContentEditable || textInput || /^(TEXTAREA|SELECT)$/.test(t.tagName || ''))
   if (e.key === 'Escape') {
     if (clearRowSel()) { e.preventDefault(); return true }
     if (PEEK) { e.preventDefault(); closePeek(); return true }
