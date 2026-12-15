@@ -106,7 +106,11 @@ function fitCol(e, dbId, viewId, propId, th) {
   cells.forEach((c, i) => { c.style.width = orig[i] })
   root.classList.remove('db-fitting')
   const w = Math.max(60, Math.min(800, Math.ceil(need)))
-  const v = viewOf(dbId, viewId)
-  if (v && v.widths[propId] !== w) dbCommit(() => { const x = viewOf(dbId, viewId); if (x) x.widths[propId] = w })
+  const v = viewOf(dbId, viewId), from = th.offsetWidth
+  if (!v || v.widths[propId] === w) return
+  moStill(() => dbCommit(() => { const x = viewOf(dbId, viewId); if (x) x.widths[propId] = w }))
+  // 다시 그린 표(같은 보기를 보여 주는 곳 모두)에서 그 열이 이전 너비에서 늘거나 준다. 줄바꿈 열이라 행 높이가 바뀌면 아래도 따라온다
+  const sel = `:is(.db-th, .db-td, .db-tf)[data-prop="${CSS.escape(propId)}"]`
+  for (const db of document.querySelectorAll(`.db[data-db="${CSS.escape(dbId)}"][data-view="${CSS.escape(viewId)}"]`)) moColWidth(db.querySelectorAll(sel), from, w, { onlyVisible: true })
 }
 

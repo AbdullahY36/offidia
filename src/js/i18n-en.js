@@ -2477,7 +2477,6 @@ I18N.en = {
   '최근 수정순': 'Last edited',
   '최근 생성순': 'Recently created',
   '이름순': 'Name',
-  '어느 페이지 아래에서 찾을까요? 페이지를 고르세요': 'Search under which page? Pick a page',
   '지금 페이지 안에서 찾기': 'Find in current page',
   '페이지 제목이나 내용으로 검색': 'Search page titles and content',
   '최근 페이지': 'Recent pages',
