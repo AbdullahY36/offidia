@@ -262,7 +262,15 @@ function moItemKey(el) {
   const db = el.closest('.db'), tab = db && db.querySelector('.db-tab.on')
   return 'r:' + (db ? moDbKey(db) : '') + ':' + (tab ? tab.dataset.view : '') + ':' + el.dataset.row
 }
-const moRel = (el, root, rr) => { const r = el.getBoundingClientRect(); return { x: r.left - rr.left + root.scrollLeft, y: r.top - rr.top + root.scrollTop, r } }
+/** 자리는 내용 기준으로 잰다: root와 그 사이 스크롤 상자(표 · 타임라인 · 보드의 가로 스크롤)의 스크롤 양을 더한다.
+ *  새로 그린 본문은 보던 가로 위치를 조금 늦게 되돌리므로(db-render.js keepBodyScroll · 타임라인), 화면 기준으로 재면
+ *  안 움직인 행이 스크롤한 만큼 옮겨진 것으로 보여 누를 때마다 미끄러져 들어온다. */
+const moRel = (el, root, rr) => {
+  const r = el.getBoundingClientRect()
+  let x = r.left - rr.left + root.scrollLeft, y = r.top - rr.top + root.scrollTop
+  for (let a = el.parentElement; a && a !== root; a = a.parentElement) { x += a.scrollLeft; y += a.scrollTop }
+  return { x, y, r }
+}
 function moFlipFrom(roots, sel, keyOf) {
   if (!moOn()) return null
   const m = new Map()
