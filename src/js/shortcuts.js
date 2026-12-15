@@ -56,7 +56,9 @@ const SHORTCUTS = [
     [tt('표: 다음 칸 / 이전 칸 · 아래 칸'), 'Tab / Shift+Tab · Enter'],
   ]],
   [tt('데이터베이스'), [
-    [tt('행 선택 / 범위 선택'), tt('Ctrl+클릭 / Shift+클릭')], [tt('고른 행 삭제'), 'Delete'], [tt('행 선택 해제 · 열린 창 닫기'), 'Esc'],
+    [tt('행 선택 / 범위 선택'), tt('Ctrl+클릭 / Shift+클릭')], [tt('여러 행 선택'), tt('표 왼쪽 빈 곳에서 끌기')], [tt('고른 행 삭제'), 'Delete'], [tt('행 선택 해제 · 열린 창 닫기'), 'Esc'],
+    [tt('표: 칸 범위 선택'), tt('칸에서 끌기 · Shift+클릭 · Shift+화살표')], [tt('고른 칸 한꺼번에 바꾸기'), tt('고른 칸 클릭 · Enter')],
+    [tt('고른 칸 비우기 · 복사 · 붙여넣기'), 'Delete · Ctrl+C · Ctrl+V'],
     [tt('창에서 이전 / 다음 행'), 'Ctrl+Shift+K / Ctrl+Shift+J'],
   ]],
   [tt('글자', null, 'keys'), [

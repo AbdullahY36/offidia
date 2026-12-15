@@ -96,8 +96,9 @@ function bindTextCommit(input, cur, apply) {
   input.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); run() } })
 }
 
-/** 칸 편집: 글자류는 칸 안 입력, 선택류·날짜는 팝오버, 체크박스는 바로 바꾸기 */
-function editCell(dbId, rowId, propId, cell) {
+/** 칸 편집: 글자류는 칸 안 입력, 선택류·날짜는 팝오버, 체크박스는 바로 바꾸기.
+ *  rows: 표에서 칸 여러 개를 골라 고친 것(db-cellsel.js) — 글자류 입력을 그 행들 모두에 넣는다. */
+function editCell(dbId, rowId, propId, cell, { rows = null } = {}) {
   const ctx = () => { const dbp = dbPageOf(dbId), row = pageById(rowId), p = dbp && propById(dbp, propId); return dbp && row && p ? { dbp, row, p } : null }
   const c = ctx()
   if (!c || !editableProp(c.p)) return
@@ -107,8 +108,13 @@ function editCell(dbId, rowId, propId, cell) {
   if (c.p.type === 'relation') return openRelationPop(dbId, rowId, propId, cell)
   if (c.p.type === 'files') return openFilesPop(dbId, rowId, propId, cell)
   if (c.p.type === 'checkbox') { dbCommit(() => { const x = ctx(); if (x) setPropVal(x.row, x.p, !propVal(x.row, x.p)) }); return }
-  const old = c.p.type === 'number' ? (propVal(c.row, c.p) ?? '') : str(propVal(c.row, c.p))
-  const input = h('input', { type: 'text', class: 'db-cell-input', value: String(old), spellcheck: 'false', inputmode: c.p.type === 'number' ? 'decimal' : null })
+  const textOf = (row) => String(c.p.type === 'number' ? (propVal(row, c.p) ?? '') : str(propVal(row, c.p)))
+  const bulk = rows && rows.length > 1 ? rows : null
+  // 여러 칸: 값이 모두 같으면 그 값, 다르면 빈칸에서 시작한다
+  const old = bulk && bulk.some((id) => { const r = pageById(id); return r && textOf(r) !== textOf(c.row) }) ? '' : textOf(c.row)
+  const input = h('input', { type: 'text', class: 'db-cell-input', value: old, spellcheck: 'false', inputmode: c.p.type === 'number' ? 'decimal' : null,
+    placeholder: bulk ? tt('{n}개 칸에 한꺼번에 입력', { n: bulk.length }) : null })
+  const tableKey = cell.closest('.db-table') && cell.closest('.db') ? cselKeyOf(cell.closest('.db')) : null
   for (const t of ['pointerdown', 'mousedown', 'click', 'dblclick']) input.addEventListener(t, (e) => e.stopPropagation())
   cell.classList.add('editing-cell')
   cell.replaceChildren(input)
@@ -123,20 +129,28 @@ function editCell(dbId, rowId, propId, cell) {
     finish(true, { row: other.dataset.row, prop: other.dataset.prop, props: !!other.closest('.db-props') })
   }
   document.addEventListener('mousedown', onDown, true)
-  const finish = (save, next) => {
+  const finish = (save, next, force = false) => {
     if (done) return
     done = true
     document.removeEventListener('mousedown', onDown, true)
     const val = input.value
-    if (save && val !== String(old)) {
-      dbCommit(() => { const x = ctx(); if (x) setPropVal(x.row, x.p, x.p.type === 'number' ? parseNum(val) : x.p.type === 'title' ? val : val.trim()) })
+    if (save && (val !== old || (force && bulk))) { // 여러 칸은 Enter로 넣으면 값이 같아도 모두에 넣는다
+      dbCommit(() => {
+        const x = ctx()
+        if (x) for (const id of bulk || [rowId]) { const row = pageById(id); if (row) setPropVal(row, x.p, x.p.type === 'number' ? parseNum(val) : x.p.type === 'title' ? val : val.trim()) }
+      })
     } else renderAll()
     if (next) startCellEdit(dbId, next.row, next.prop, next.props)
   }
   input.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return
-    if (e.key === 'Enter') { e.preventDefault(); finish(true) }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false) }
+    if (e.key === 'Enter') { e.preventDefault(); finish(true, null, true) }
+    else if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation()
+      finish(false)
+      // 노션처럼 편집을 그만두면 그 칸이 골라진 채로 남는다(화살표로 옮기고 Enter로 다시 편집)
+      if (tableKey) { if (bulk) { if (cselOn()) focusSink() } else cselSet(tableKey, { row: rowId, prop: propId }, { row: rowId, prop: propId }) }
+    }
     else if (e.key === 'Tab') { e.preventDefault(); finish(true, nextCell(cell, e.shiftKey)) }
   })
   input.addEventListener('blur', () => finish(true))
