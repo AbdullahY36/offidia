@@ -135,6 +135,7 @@ import-obsidian.js
 import-obsidian-base.js
 import-office.js
 import-notion.js
+paste-notion.js
 import-offidia.js
 doc-split.js
 drop-files.js
