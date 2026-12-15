@@ -92,6 +92,7 @@ db-drag.js
 db-csv.js
 db-colorder.js
 db-multiselect.js
+db-cellsel.js
 db-peek.js
 db-linked.js
 db-row-templates.js

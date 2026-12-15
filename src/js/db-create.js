@@ -79,4 +79,5 @@ function bindDbEvents() {
   ui.scroller.addEventListener('scroll', () => closePop(), { passive: true })
   window.addEventListener('resize', () => closePop())
   bindDbExtras()
+  bindCellSel()
 }
