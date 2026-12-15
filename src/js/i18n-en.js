@@ -1389,6 +1389,7 @@ I18N.en = {
   '이 행 열기': 'Open this row',
 
   // db-view-table.js
+  '끌어서 너비 조절\n더블클릭해서 내용에 맞추기': 'Drag to resize\nDouble-click to fit contents',
   '눌러서 속성 편집': 'Click to edit property',
   '속성 추가': 'Add property',
   '페이지로 열기': 'Open as page',
