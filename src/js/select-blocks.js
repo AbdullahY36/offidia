@@ -95,7 +95,7 @@ function blockSelKeydown(e) {
   if (!BS.ids.length || S.mode !== 'edit' || e.isComposing || e.keyCode === 229) return false
   const k = e.key, mod = (e.ctrlKey || e.metaKey) && !e.altKey, low = k.length === 1 ? k.toLowerCase() : k
   const ro = pageLocked() // 잠긴 페이지: 고르기·복사·이동만 되고, 블록을 바꾸는 키는 삼킨다
-  if ((e.ctrlKey || e.metaKey) && e.altKey && /^Digit\d$/.test(e.code)) {
+  if ((e.ctrlKey || e.metaKey) && e.altKey && /^Digit\d$/.test(e.code) && !altGrText(e)) {
     e.preventDefault()
     const t = TURN_KEYS[e.code.slice(5)]
     if (t && !ro) { turnInto(selHeads(), t); focusSink() }
@@ -138,7 +138,7 @@ function blockSelKeydown(e) {
       return true
     }
   }
-  if (k.length === 1 && !e.altKey) { e.preventDefault(); return true } // 글자 입력은 무시
+  if (k.length === 1 && (!e.altKey || altGrText(e))) { e.preventDefault(); return true } // 글자 입력은 무시(AltGr로 친 글자도)
   return false
 }
 function deleteSelection() {

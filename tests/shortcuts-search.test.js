@@ -195,6 +195,38 @@ const errs = []
   await page.keyboard.press('Control+z')
   d = await doc()
   ok(d.pages.length === pagesBefore && d.pages.find((p) => p.id === 'p-start').blocks.find((b) => b.id === tg.id).type === 'toggle', 'undo page turn')
+  // ---- AltGr(= Ctrl+Alt)로 치는 글자는 단축키가 아니다: Windows의 AltGr 키 이벤트를 CDP로 흉내 낸다
+  const cdp = await ctx.newCDPSession(page)
+  const altGr = async (key, code, vk, text) => {
+    const base = { modifiers: 3, key, code, windowsVirtualKeyCode: vk } // Alt(1) + Ctrl(2)
+    await cdp.send('Input.dispatchKeyEvent', text ? { type: 'keyDown', ...base, text, unmodifiedText: text } : { type: 'rawKeyDown', ...base })
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
+  }
+  await page.click(`.blk[data-id="${sb[0].id}"] .txt`); await page.keyboard.press('End')
+  const type0 = (await blocks())[0].type, pagesAltGr = (await doc()).pages.length
+  await altGr('ń', 'KeyN', 78, 'ń') // 폴란드어 AltGr+N
+  ok((await blocks())[0].html.endsWith('ń') && (await doc()).pages.length === pagesAltGr && await cur() === 'p-start', 'AltGr+N types ń (no new page)', (await blocks())[0].html.slice(-10))
+  await altGr('{', 'Digit7', 55, '{') // 독일어 AltGr+7
+  ok((await blocks())[0].type === type0 && (await blocks())[0].html.endsWith('ń{'), 'AltGr+7 types { (no turn into)', (await blocks())[0])
+  await page.keyboard.press('Escape'); await altGr('ś', 'KeyS', 83, 'ś') // 블록 선택 상태: 다른 글자처럼 무시, 버전 저장도 안 한다
+  ok(await ev(() => document.querySelectorAll('.blk.bsel').length) === 1 && !(await ev(() => !!document.querySelector('.modal-back'))), 'AltGr+S in block selection is ignored')
+  await page.click(`.blk[data-id="${sb[0].id}"] .txt`); await page.keyboard.press('End')
+  await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace')
+  ok(!(await blocks())[0].html.endsWith('ń') && !(await blocks())[0].html.endsWith('{'), 'AltGr chars removed')
+  // ---- Ctrl+Alt+N 새 페이지 · Ctrl+Alt+Shift+N 새 창
+  await altGr('т', 'KeyN', 78) // 러시아어 자판: Ctrl+Alt+N은 글자를 치지 않고 원래 글자 т가 온다 → 단축키
+  await page.waitForFunction((n) => offidia.doc().pages.length === n + 1, pagesAltGr)
+  await ev(() => location.hash = '#p/p-start'); await page.waitForTimeout(100)
+  await page.click(`.blk[data-id="${sb[0].id}"] .txt`)
+  await page.keyboard.press('Control+Alt+KeyN')
+  await page.waitForFunction((n) => offidia.doc().pages.length === n + 2, pagesAltGr)
+  const madeId = await cur(), made = (await doc()).pages.find((p) => p.id === madeId)
+  ok(made && !made.parent && madeId !== 'p-start' && await ev(() => document.activeElement?.dataset.edit === 'title'), 'Ctrl+Alt+N: new top-level page, title focused', made)
+  await ev(() => { window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null } })
+  await page.keyboard.press('Control+Alt+Shift+KeyN')
+  const opened = await ev(() => window.__opened)
+  ok(opened.length === 1 && opened[0][0].endsWith('#p/' + encodeURIComponent(madeId)) && opened[0][1] === '_blank' && /(^|,)popup(,|$)/.test(opened[0][2]) && /noopener/.test(opened[0][2]), 'Ctrl+Alt+Shift+N opens this page in a new window', opened)
+  await ev(() => location.hash = '#p/p-start'); await page.waitForTimeout(100)
   // ---- help
   await page.keyboard.press('Control+Shift+Slash')
   ok(await ev(() => document.querySelectorAll('.modal .keys .kr').length) > 20, 'shortcut help opens')
