@@ -21,6 +21,8 @@ body.db-resizing,body.db-resizing *{cursor:col-resize!important;user-select:none
 .db-td{white-space:nowrap;text-overflow:ellipsis;line-height:22px}
 .db-td .pills{flex-wrap:nowrap}
 .editing .db-td.ed:hover{background:var(--hover)}
+/* 편집 중에는 칸을 끌어도 제목 글자가 여러 행에 걸쳐 선택되지 않게 한다(칸을 누르면 입력칸이 열리고, 거기서는 글자를 고를 수 있다) */
+.editing .db-table .db-td{-webkit-user-select:none;user-select:none}
 .db-td.title{font-weight:500}
 /* 제목 칸의 [열기]: 글 위에 겹쳐 띄우지 않고 한 줄에 나란히 둔다(들여쓰기 · ▸ · 제목 · 열기). 단추가 보이면(행에 올렸을 때)
    제목이 그 앞에서 말줄임(…)으로 줄어든다. 편집 중에는 칸 전체가 입력 칸 하나로 바뀐다(editCell). */
