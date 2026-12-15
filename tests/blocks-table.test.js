@@ -120,7 +120,10 @@ const { open, check, fails } = require('./lib/blocks-env')
     // 열 경계 더블클릭(엑셀처럼): 가장 긴 줄에 맞춰 줄바꿈 없이 펴고, 빈 열은 저절로(colW 없음)로. 실행 취소 한 번.
     const long = '이 칸에는 꽤 긴 글이 들어 있어서 기본 너비로는 여러 줄로 접히지만 더블클릭하면 한 줄로 펴져야 한다'
     await load([{ id: 't', type: 'table', rows: [['짧음', '', 'x'], [long, '', 'y']], colW: [null, 300, null] }])
+    // 움직임을 켜고 돌리면(OFFIDIA_MOTION=full) 맞춘 열의 너비가 움직이는 중일 수 있다: 끝나고 잰다
+    const settle = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))))
     const rzAtCol = async (x) => {
+      await settle()
       const c = await (await page.$(`.tbl tr:first-child > :nth-child(${x + 1})`)).boundingBox()
       await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await page.mouse.move(c.x + c.width - 1, c.y + c.height / 2)
       const r = await (await page.$('.tbl-rz')).boundingBox(); return { x: r.x + r.width / 2, y: r.y + 10 }
@@ -131,7 +134,7 @@ const { open, check, fails } = require('./lib/blocks-env')
     let q = await rzAtCol(1); await page.mouse.dblclick(q.x, q.y)
     bl = await blocks(); check('dblclick on empty column border returns it to auto', !bl[0].colW, bl[0].colW)
     check('dblclick does not open a menu', !(await page.$('.menu')))
-    q = await rzAtCol(0); await page.mouse.dblclick(q.x, q.y)
+    q = await rzAtCol(0); await page.mouse.dblclick(q.x, q.y); await settle()
     bl = await blocks()
     const fit = await page.$eval('[data-edit="t:c:1:0"]', (e) => ({ w: e.getBoundingClientRect().width, sw: e.scrollWidth, cw: e.clientWidth }))
     check('dblclick fits the longest line', bl[0].colW && bl[0].colW[0] > 420 && bl[0].colW[0] <= 1200 && fit.sw <= fit.cw, { colW: bl[0].colW, fit })

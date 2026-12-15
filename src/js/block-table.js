@@ -159,8 +159,8 @@ function tblFitCol(id, x, table) {
   if (x < 0) return
   const boxes = Array.from(table.rows, (r) => r.cells[x] && r.cells[x].querySelector('.txt')).filter(Boolean)
   if (!boxes.length) return
-  const cell = boxes[0].parentElement
-  const frame = cell.getBoundingClientRect().width - boxes[0].getBoundingClientRect().width // 칸 테두리 몫
+  const cell = boxes[0].parentElement, from = cell.getBoundingClientRect().width
+  const frame = from - boxes[0].getBoundingClientRect().width // 칸 테두리 몫
   const orig = boxes.map((t) => t.style.width)
   for (const t of boxes) t.style.width = 'max-content'
   const need = boxes.reduce((m, t) => Math.max(m, t.getBoundingClientRect().width), 0)
@@ -169,7 +169,13 @@ function tblFitCol(id, x, table) {
   if (!b || !b.rows[0] || !(x < b.rows[0].length)) return
   const w = b.rows.every((r) => tblEmpty(r[x])) ? null : Math.round(Math.max(TBL_MIN_W, Math.min(TBL_MAX_W, Math.ceil(need + frame))))
   if (((b.colW && b.colW[x]) || null) === w) return
-  tblEdit(id, (t) => { const cw = t.colW || (t.colW = t.rows[0].map(() => null)); cw[x] = w })
+  moStill(() => tblEdit(id, (t) => { const cw = t.colW || (t.colW = t.rows[0].map(() => null)); cw[x] = w }))
+  // 다시 그린 표에서 그 열의 칸들이 이전 너비에서 새 너비로(저절로 돌아간 열은 그려진 너비로) 늘거나 준다.
+  // 줄이 펴지며 표가 낮아지는 만큼 아래 블록은 매 프레임 따라 올라온다(moStill로 자리 옮김을 겹치지 않는다)
+  for (const t of document.querySelectorAll(`.blk[data-id="${CSS.escape(id)}"] .tbl`)) {
+    const cells = Array.from(t.rows, (r) => r.cells[x]).filter(Boolean)
+    if (cells.length) moColWidth(cells, from, cells[0].getBoundingClientRect().width, { props: ['width', 'minWidth', 'maxWidth'] })
+  }
 }
 // ---- ＋ 막대(노션처럼): 누르면 하나 더하고, 끌면 끈 만큼 열 · 행을 더하거나 끝의 빈 열 · 행을 지운다 ------------------
 // 끄는 동안은 화면의 표만 늘리고 줄여 보여 주고(빈 칸을 붙이고, 지울 것은 숨긴다), 놓을 때 모델을 한 번에 고친다(실행 취소 한 번).
