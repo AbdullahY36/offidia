@@ -56,7 +56,8 @@ function renderStatus() {
   else if (F.writing || dirty()) { cls = 'busy'; text = tt('저장 중…') }
   else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_LOCALE) }) : tt('저장됨') }
   ui.status.className = 'status edit-only ' + cls
-  ui.status.title = F.handle ? tt('편집 내용이 {name}에 실시간으로 저장됩니다', { name: handleLabel(F.handle) })
+  ui.status.title = F.handle ? (F.handle.cloud && !window.offidiaMobile ? tt('편집 내용이 {name}에 실시간으로 저장됩니다. 이 HTML 파일에는 저장되지 않습니다.', { name: handleLabel(F.handle) })
+    : tt('편집 내용이 {name}에 실시간으로 저장됩니다', { name: handleLabel(F.handle) }))
     : window.offidiaMobile ? tt('문서 설정')
     : DAV.state === 'yes' ? tt('눌러서 이 페이지를 내준 서버나 클라우드에 연결') : hasFsa ? tt('눌러서 이 HTML 파일이나 클라우드에 연결') : tt('눌러서 클라우드(Dropbox · Google Drive)에 연결')
   ui.status.style.cursor = 'pointer'
@@ -72,7 +73,7 @@ function onStatusClick() {
   if (hasFsa || davMaybe()) connectFlow()
   else cloudConnectFlow(cloudLink())
 }
-/** 이어져 있을 때 상태 표시를 누르면: 연결 메뉴(끊기, 클라우드면 열 때 바로 연결) */
+/** 이어져 있을 때 상태 표시를 누르면: 연결 메뉴(끊기, 클라우드면 열 때 바로 연결 · 이 HTML 파일에는 저장되지 않는다는 머리와 사본 다운로드) */
 function openConnMenu() {
   const hd = F.handle
   openMenu(ui.status.getBoundingClientRect(), [
@@ -83,6 +84,7 @@ function openConnMenu() {
       } }
         : { label: tt('파일 연결 끊기'), icon: '⛓', hint: hd.name, action: () => { disconnect(true); toast(tt('파일 연결을 끊었습니다')) } },
     hd.cloud && cloudAutoMenuItem(),
+    ...cloudCopyMenuItems(),
   ].filter(Boolean), { keyboard: true, cls: 'conn-menu' })
 }
 

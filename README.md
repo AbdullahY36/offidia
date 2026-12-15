@@ -166,6 +166,9 @@ If both sides changed, it asks which version to keep.
   that show up in the sidebar **Inbox**, add emoji with `:name:`.
 - **Cloud saving**: choose **Connect to cloud / file / WebDAV…** in the document menu to save to Dropbox or Google Drive
   as you type, straight from the browser. You register your own Dropbox or Google app once and enter its credentials.
+  While connected, edits are saved **only to the cloud file**: the HTML file you opened keeps the content it had before
+  you connected. Open that file again in the same browser and it offers to reconnect and load the latest content;
+  to keep a local copy of the latest content, use **Download a copy**.
 - **WebDAV server saving**: put `offidia.html` on a WebDAV server (for example Apache `mod_dav`, rclone `serve webdav`
   or WsgiDAV) and open it from there. offidia sends an `OPTIONS` request for the file, and if the server answers with a
   `DAV` header, every edit is written back to the same address with `PUT`, guarded by `If-Match` so a save made
