@@ -697,6 +697,7 @@ I18N.en = {
   '사이드바 열기/닫기': 'Open/close sidebar',
   '다크 모드 전환': 'Toggle dark mode',
   '모든 토글 펼치기/접기': 'Expand/collapse all toggles',
+  '새 창에서 열기': 'Open in new window',
   '바로 저장': 'Save now',
   '단축키 도움말': 'Keyboard shortcuts',
   'AI 채팅 열기/닫기': 'Open/close AI chat',
