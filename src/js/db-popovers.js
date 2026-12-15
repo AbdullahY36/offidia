@@ -965,7 +965,7 @@ function openViewSettings(dbId, viewId, anchor, initialSection = '') {
           () => openGroupPop(dbId, viewId, origin)))
       }
       box.append(h('div', { class: 'sec vsettings-section' }, tt('데이터 소스 설정')),
-        S.pageId !== dbId ? entry('source', 'database', tt('데이터베이스'), dbp.title, () => { closePop(); go(dbId) }, false) : null,
+        ...(S.pageId !== dbId ? [entry('source', 'database', tt('데이터베이스'), dbp.title, () => { closePop(); go(dbId) }, false)] : []), // 기본 append는 null을 "null" 글자로 넣는다
         entry('properties', 'list', labels.properties, '', () => select('properties', '.vsettings-back')),
         entry('automation', 'zap', tt('자동화'), '', () => openAutomations(dbId, origin)))
       hierSettingsRows(box, dbId, viewId, at) // 하위 항목 · 종속성
