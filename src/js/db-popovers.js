@@ -57,12 +57,28 @@ function rebuildPop() {
   if (!pop) return
   const content = pop.build()
   if (!content) return closePop()
-  const scroll = pop.el.scrollTop
+  const scroll = pop.el.scrollTop, inner = popScrolls(pop.el)
   pop.el.replaceChildren(content)
   pop.el.scrollTop = scroll
+  if (inner.length) {
+    const now = popScrolls(pop.el, true)
+    for (const [key, top] of inner) { const el = now.get(key); if (el) el.scrollTop = top }
+  }
   const r = pop.el.getBoundingClientRect()
   if (r.bottom > innerHeight - 8) pop.el.style.top = Math.max(8, innerHeight - 8 - r.height) + 'px'
   focusPop()
+}
+/** 팝오버 안에서 따로 스크롤하는 칸(속성 메뉴의 패널·유형 목록): class와 그 class 안의 차례로 짝지어 다시 그린 뒤에도 자리를 지킨다.
+ *  all=false면 스크롤된 칸의 [열쇠, scrollTop] 목록, all=true면 열쇠 → 칸 Map. */
+function popScrolls(root, all = false) {
+  const seen = new Map(), out = all ? new Map() : []
+  for (const el of root.querySelectorAll('[class]')) {
+    const cls = el.getAttribute('class'), i = seen.get(cls) || 0
+    seen.set(cls, i + 1)
+    if (all) out.set(cls + '#' + i, el)
+    else if (el.scrollTop) out.push([cls + '#' + i, el.scrollTop])
+  }
+  return out
 }
 function focusPop() {
   const f = pop && pop.focus && pop.el.querySelector(pop.focus)
