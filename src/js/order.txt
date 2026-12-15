@@ -113,6 +113,7 @@ block-toc-breadcrumb.js
 tex-mathml.js
 block-equation.js
 sync-file.js
+sync-progress.js
 sync-connect.js
 sync-dav.js
 app-mode-save.js

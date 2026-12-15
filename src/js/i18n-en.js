@@ -2132,6 +2132,14 @@ I18N.en = {
   '파일 내용을 불러왔습니다. Ctrl+Z로 내 버전으로 돌아갈 수 있습니다.': 'Loaded the file contents. Press Ctrl+Z to go back to your version.',
   '파일을 읽지 못했습니다: {error}': "Couldn't read the file: {error}",
 
+  // sync-progress.js
+  '약 {left} 남음': 'about {left} left',
+  '저장 준비 중…': 'Preparing to save…',
+  '저장 마무리 중…': 'Finishing save…',
+  '{n}초': '{n} sec',
+  '{m}분 {s}초': '{m} min {s} sec',
+  '{n}분': '{n} min',
+
   // sync-connect.js
   '쓰기 권한 허용': 'Allow write access',
   '{name}에 편집 내용을 저장하려면 쓰기 권한이 필요합니다.': 'Write access is needed to save your edits to {name}.',
@@ -2654,7 +2662,6 @@ I18N.en = {
   '남은 시간을 재는 중…': 'Estimating time left…',
   '남은 시간 약 {left} · {at}쯤 끝남': 'About {left} left · done around {at}',
   '1분 안': 'under a minute',
-  '{n}분': '{n} min',
   '{h}시간 {m}분': '{h} h {m} min',
   '{h}시간': '{h} h',
   '{title} — 댓글': '{title} — comments',
