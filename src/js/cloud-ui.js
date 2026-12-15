@@ -216,11 +216,14 @@ async function cloudChooseFile(id) {
   if (!pick) return null
   if (pick.id) return cloudHandle(id, files.find((f) => f.id === pick.id))
   const fname = fileSafe(pick.name.replace(/\.html?$/i, '')) + '.html'
-  toast(tt('{service}에 올리는 중…', { service: P.name }), 10000)
+  const msg = tt('{service}에 올리는 중…', { service: P.name })
+  toast(msg, 10000)
+  // 큰 문서는 오래 걸린다: 알림에 올린 비율과 남은 시간을 붙인다(sync-progress.js). 올리는 동안에는 알림이 닫히지 않는다
+  const prog = saveTracker(() => { const b = prog.brief(); toastUpdate(b ? msg + ' ' + b : msg, 10000) })
   try {
     const data = await docOutData(docOut(F.shell || pristineShell(), S.doc)) // 큰 문서는 Blob(core-fileformat.js)
-    return cloudHandle(id, await P.create(fname, data))
-  } catch (e) { toast(cloudErrMsg(e), 5000); return null }
+    return cloudHandle(id, await P.create(fname, data, (sent, total) => prog.progress(sent, total)))
+  } catch (e) { toast(cloudErrMsg(e), 5000); return null } finally { prog.stop() }
 }
 
 // ---- 다시 잇기 띠: 묻기 · 진행 · 실패 (cloud-core.js의 cloudStartup · cloudResume이 띄운다) ----------
