@@ -725,17 +725,19 @@ I18N.en = {
   '모든 블록 선택': 'Select all blocks',
   'Ctrl+A 두 번': 'Ctrl+A twice',
   '표: 다음 칸 / 이전 칸 · 아래 칸': 'Table: next cell / previous cell · cell below',
+  '표: 칸 범위 선택': 'Table: select a range of cells',
+  '칸에서 끌기 · Shift+클릭 · Shift+화살표': 'Drag across cells · Shift+click · Shift+arrows',
+  '고른 칸 비우기 · 복사 · 붙여넣기': 'Clear · copy · paste selected cells',
+  '고른 칸 색': 'Color selected cells',
+  '오른쪽 클릭': 'Right-click',
   '행 선택 / 범위 선택': 'Select row / Select range',
   'Ctrl+클릭 / Shift+클릭': 'Ctrl+click / Shift+click',
   '여러 행 선택': 'Select multiple rows',
   '표 왼쪽 빈 곳에서 끌기': 'Drag from the empty space left of the table',
   '고른 행 삭제': 'Delete selected rows',
   '행 선택 해제 · 열린 창 닫기': 'Deselect rows · Close open panel',
-  '표: 칸 범위 선택': 'Table: select a range of cells',
-  '칸에서 끌기 · Shift+클릭 · Shift+화살표': 'Drag across cells · Shift+click · Shift+arrows',
   '고른 칸 한꺼번에 바꾸기': 'Edit selected cells at once',
   '고른 칸 클릭 · Enter': 'Click a selected cell · Enter',
-  '고른 칸 비우기 · 복사 · 붙여넣기': 'Clear · copy · paste selected cells',
   '창에서 이전 / 다음 행': 'Previous / next row in panel',
   'keys::글자': 'Text',
   '굵게 · 기울임 · 밑줄': 'Bold · Italic · Underline',
@@ -1418,8 +1420,8 @@ I18N.en = {
   '이 행 열기': 'Open this row',
 
   // db-view-table.js
-  '끌어서 너비 조절\n더블클릭해서 내용에 맞추기': 'Drag to resize\nDouble-click to fit contents',
   '눌러서 속성 편집': 'Click to edit property',
+  '끌어서 너비 조절\n더블클릭해서 내용에 맞추기': 'Drag to resize\nDouble-click to fit contents',
   '속성 추가': 'Add property',
   '페이지로 열기': 'Open as page',
   '조건에 맞는 행이 없습니다': 'No matching rows',
@@ -2090,6 +2092,10 @@ I18N.en = {
   '행과 열을 하나씩 추가하려면 <b>클릭</b>하세요<br>행과 열을 추가하거나 제거하려면 <b>드래그</b>하세요.': '<b>Click</b> to add one row and one column<br><b>Drag</b> to add or remove rows and columns.',
   '단순 표 (행·열을 자유롭게)': 'Simple table (free rows and columns)',
 
+  // block-table-sel.js
+  '고른 칸 {n}개': '{n} cells selected',
+  '칸 내용 지우기': 'Clear cell contents',
+
   // block-columns.js
   '끌어서 열 너비 조절': 'Drag to resize columns',
   '{n}열': { one: '{n} column', other: '{n} columns' },
@@ -2408,7 +2414,7 @@ I18N.en = {
   '{service}에 올리는 중…': 'Uploading to {service}…',
   '연결 끊고 편집': 'Disconnect and edit',
   '이 파일에 든 내용으로 편집합니다. 클라우드에 저장한 최신 변경은 들어 있지 않을 수 있습니다. 변경은 이 브라우저에 임시로 보관되니 Ctrl+S로 저장하세요.': 'Editing the content stored in this file. It may not include the latest changes saved to the cloud. Changes are kept in this browser for now; press Ctrl+S to save them.',
-  '이 파일은 {target}에 이어져 있습니다. 편집 내용은 클라우드에만 저장되므로 지금 보이는 내용은 최신이 아닐 수 있습니다. 연결하면 최신 내용으로 바뀝니다.': "This file is linked to {target}. Edits are saved only to the cloud, so what you see now may be out of date. Connecting loads the latest content.",
+  '이 파일은 {target}에 이어져 있습니다. 편집 내용은 클라우드에만 저장되므로 지금 보이는 내용은 최신이 아닐 수 있습니다. 연결하면 최신 내용으로 바뀝니다.': 'This file is linked to {target}. Edits are saved only to the cloud, so what you see now may be out of date. Connecting loads the latest content.',
   '다음부터 묻지 않고 연결': 'Connect without asking next time',
   '클라우드에 연결하지 않고 이 파일에 든 내용을 보여 줍니다(최신이 아닐 수 있습니다). ✏️ 편집을 누르면 연결할지 고를 수 있습니다.': 'Showing the content stored in this file without connecting to the cloud (it may be out of date). Press ✏️ Edit to choose whether to connect.',
   '최신 내용 내려받기 · {size}': 'Downloading latest content · {size}',
