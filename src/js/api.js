@@ -27,7 +27,7 @@ window.offidia = Object.freeze({
   /** 이미 쓰기 권한이 있는 파일 핸들에 연결한다(묻지 않음). */
   attachHandle: (handle) => adopt(handle, false),
   flush: () => flush(),
-  /** 내보낼 파일 목록 [{name, data}] — o: { format: 'md'|'html', scope: 'page'|'subtree'|'all', images, csv } (내려받지 않는다) */
+  /** 내보낼 파일 목록 [{name, data}] — o: { format: 'md'|'html', scope: 'page'|'subtree'|'all', images, csv, page?: 기준 페이지 id(없으면 지금 페이지) } (내려받지 않는다) */
   exportFiles: (o) => exportBuild(exportOpts(o)),
   /** 내보내기 실행(내려받기 · PDF는 인쇄 창) */
   export: (o) => runExport(o),
@@ -44,7 +44,9 @@ window.offidia = Object.freeze({
   status: () => ({ mode: S.mode, connected: !!F.handle, file: F.handle ? F.handle.name : null, cloud: F.handle && F.handle.cloud ? F.handle.cloud : null, dav: !!(F.handle && F.handle.dav), dirty: dirty(),
     conflict: F.conflict ? F.conflict.kind : null, error: F.error ? String(F.error) : null, rev: S.rev, savedRev: S.savedRev, detached: S.detached,
     // 지금 쓰는 저장의 진행(sync-progress.js): phase 'prepare' | 'send', sent · total 바이트(total 0이면 진행을 모른다)
-    saving: F.prog ? { phase: F.prog.phase, sent: F.prog.sent, total: F.prog.total } : null }),
+    saving: F.prog ? { phase: F.prog.phase, sent: F.prog.sent, total: F.prog.total } : null,
+    // 이은 곳에서 바뀐 내용을 내려받는 진행(같은 모양: sent는 받은 바이트)
+    loading: F.load ? { phase: F.load.phase, sent: F.load.sent, total: F.load.total } : null }),
 })
 
 boot()
