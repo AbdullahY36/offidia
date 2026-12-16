@@ -450,7 +450,7 @@ function grabSelection() {
 }
 function pageStatsEl(p) {
   const n = (v) => v.toLocaleString(UI_LOCALE)
-  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(UI_LOCALE) }
+  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(UI_DATE_LOCALE) }
   // 개수 문구: 글에는 자리 구분을 넣은 수를 쓰고, 복수형은 원래 수(n)로 고른다
   const words = (v) => tt('단어 {words}개', { words: n(v), n: v })
   const blocks = (v) => tt('블록 {blocks}개', { blocks: n(v), n: v })

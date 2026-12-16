@@ -20,7 +20,12 @@ const H = require('./lib/harness'), { ok, eq } = H
     ]
     const b = newPage('Beta'); b.id = 'pb'; b.parent = 'pa'; b.blocks = [{ id: 'b1', type: 'todo', html: 'Write report' }]
     const c = newPage('Locked'); c.id = 'pc'; c.locked = true; c.blocks = [{ id: 'c1', type: 'todo', html: 'Frozen task' }]
-    S.doc.pages.push(a, b, c)
+    // 자식이 있는 할 일 · 직렬화하면 모양이 달라지는 글(읽을 때 정화가 '<'·'&' 없는 글은 그대로 둔다)
+    const d = newPage('Delta'); d.id = 'pd'; d.blocks = [
+      { id: 'd1', type: 'todo', html: 'Parent' }, { id: 'd2', type: 'todo', html: 'Child', indent: 1 }, { id: 'd3', type: 'p', html: 'Note', indent: 2 },
+      { id: 'd4', type: 'todo', html: 'Next a > b' },
+    ]
+    S.doc.pages.push(a, b, c, d)
   })`)
   await app(`commit(() => {
     const a = pageById('pa'), b = pageById('pb')
@@ -67,12 +72,14 @@ const H = require('./lib/harness'), { ok, eq } = H
   await page.click('.tasks .lib-tabs button[data-tab="open"]')
 
   // 글 고치기: Enter로 반영, Esc로 되돌림
+  const curId = await app('S.pageId'), curUpd = await app('curPage().updated || null'), pbUpd = await app(`pageById('pb').updated || null`)
   await page.click('.task-row[data-id="b1"] .task-txt')
   await page.keyboard.press('End')
   await page.keyboard.type(' today')
   await page.keyboard.press('Enter')
   eq('고치기: Enter로 반영', (await blk('pb', 'b1')).html, 'Write report today')
-  ok(await app(`!!pageById('pb').updated`), '고치기: 그 페이지의 수정 시각이 움직인다')
+  ok(await app(`!!pageById('pb').updated`) && (await app(`pageById('pb').updated`)) !== pbUpd, '고치기: 그 페이지의 수정 시각이 움직인다')
+  ok(curId !== 'pb' && (await app('curPage().updated || null')) === curUpd, '고치기: 지금 연 페이지의 수정 시각은 그대로', [curId, curUpd, await app('curPage().updated || null')])
   await page.click('.task-row[data-id="b1"] .task-txt')
   await page.keyboard.type('XYZ')
   await page.keyboard.press('Escape')
@@ -89,20 +96,58 @@ const H = require('./lib/harness'), { ok, eq } = H
   ok(await ev(() => { const r = document.querySelector('.task-row[data-id="c1"]'); return r.querySelector('input').disabled && !r.querySelector('.task-txt').isContentEditable && !r.querySelector('.task-del') }), '잠긴 페이지: 체크 · 고치기 · 지우기 없음')
   ok(await ev(() => !document.querySelector('.tasks-group[data-page="pc"] .task-add') && !!document.querySelector('.tasks-group[data-page="pa"] .task-add')), '잠긴 페이지에는 + 단추가 없다')
 
-  // 새 할 일: 그 페이지의 마지막 할 일(과 자식) 아래, 고칠 칸에 커서
+  // 새 할 일: ＋는 빈 줄만 연다(Esc · 빈 채로 나가면 없던 일). 글을 넣으면 그 페이지의 마지막 할 일(과 자식) 아래에 한 번의 변경으로 들어간다
+  const nB = await app(`pageById('pb').blocks.length`), u0 = await app('S.undo.length')
+  const pbState = async () => [await app(`pageById('pb').blocks.length`) - nB, await app('S.undo.length') - u0, await ev(() => document.querySelectorAll('.tasks-group[data-page="pb"] .task-row').length)]
+  const pbRows = (await pbState())[2]
   await page.click('.tasks-group[data-page="pb"] .task-add')
-  const ids = await app(`pageById('pb').blocks.map((b) => b.type + (b.id.includes('@') ? '@' : ''))`)
-  eq('새 할 일: 마지막 할 일 바로 아래', ids.slice(0, 2), ['todo', 'todo'])
   ok(await ev(() => document.activeElement && document.activeElement.classList.contains('task-txt')), '새 할 일: 바로 쓸 수 있다')
+  eq('새 할 일: 글을 넣기 전에는 줄만 있고 페이지는 그대로', await pbState(), [0, 0, pbRows + 1])
+  await page.keyboard.press('Escape')
+  eq('새 할 일: Esc는 없던 일', await pbState(), [0, 0, pbRows])
+  ok(await ev(() => !!document.querySelector('.modal.xp.tasks')), '새 할 일: Esc에도 패널은 그대로')
+  await page.click('.tasks-group[data-page="pb"] .task-add')
+  await page.click('.tasks input[type=search]')
+  eq('새 할 일: 빈 채로 나가도 없던 일', await pbState(), [0, 0, pbRows])
+  await page.click('.tasks-group[data-page="pb"] .task-add')
   await page.keyboard.type('Fresh one')
   await page.keyboard.press('Enter')
+  const ids = await app(`pageById('pb').blocks.map((b) => b.type + (b.id.includes('@') ? '@' : ''))`)
+  eq('새 할 일: 마지막 할 일 바로 아래', ids.slice(0, 2), ['todo', 'todo'])
   eq('새 할 일: 글이 들어간다', await app(`pageById('pb').blocks[1].html`), 'Fresh one')
+  eq('새 할 일: 변경 한 번(실행 취소 한 번)', (await pbState()).slice(0, 2), [1, 1])
 
   // 지우기
   await page.hover('.task-row[data-id="a4"]')
   await page.click('.task-row[data-id="a4"] .task-del')
   ok(!(await blk('pa', 'a4')), '지우기: 블록이 사라진다')
   ok(!(await rows()).some((x) => x.id === 'a4'), '지우기: 목록에서도')
+  // 자식이 있는 할 일: 그 줄만 지우고 아래 블록은 한 단계 올려 남긴다(창에 보이지 않는 내용을 함께 없애지 않는다)
+  await page.hover('.task-row[data-id="d1"]')
+  await page.click('.task-row[data-id="d1"] .task-del')
+  eq('지우기: 자식은 남고 한 단계 올라간다', await app(`pageById('pd').blocks.map((b) => b.id + ':' + (b.indent || 0))`), ['d2:0', 'd3:1', 'd4:0'])
+
+  // 눌렀다 떼기만 하면 바뀌지 않는다(직렬화하면 'a &gt; b'가 되는 글이어도)
+  const u1 = await app('S.undo.length')
+  await page.click('.task-row[data-id="d4"] .task-txt')
+  await page.click('.tasks input[type=search]')
+  eq('눌렀다 떼기: 변경 없음', [await app('S.undo.length') - u1, (await blk('pd', 'd4')).html], [0, 'Next a > b'])
+
+  // 창이 열린 채 문서가 통째로 바뀌어도(파일 · 클라우드에서 바뀐 내용 불러오기) 고친 것이 지금 문서에 들어간다
+  const swapDoc = () => app(`(() => { S.doc = JSON.parse(JSON.stringify(S.doc)); renderAll() })()`)
+  await swapDoc()
+  await page.click('.task-row[data-id="d4"] .task-txt')
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await page.keyboard.press('Enter')
+  eq('문서가 바뀐 뒤 고치기', (await blk('pd', 'd4')).html, 'Next a &gt; b!')
+  await swapDoc()
+  await page.click('.task-row[data-id="d4"] input[type=checkbox]')
+  eq('문서가 바뀐 뒤 체크', (await blk('pd', 'd4')).checked, true)
+  await swapDoc()
+  await page.hover('.task-row[data-id="d2"]')
+  await page.click('.task-row[data-id="d2"] .task-del')
+  ok(!(await blk('pd', 'd2')), '문서가 바뀐 뒤 지우기')
 
   // 찾기: 글과 페이지 제목으로
   await page.fill('.tasks input[type=search]', 'milk')

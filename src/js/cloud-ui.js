@@ -3,7 +3,7 @@
 //   → adopt로 저장 대상으로 삼는다. 이어 둔 파일이 있으면(link) 로그인만 다시 하고 그 파일에 잇는다.
 const CLOUD_IDS = ['dropbox', 'gdrive']
 const CLOUD_LAST = 'offidia:cloud-last'
-const cloudWhen = (ms) => (ms ? new Date(ms).toLocaleString(UI_LOCALE) : '')
+const cloudWhen = (ms) => (ms ? new Date(ms).toLocaleString(UI_DATE_LOCALE) : '')
 const cloudSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB')
 
 /** 클라우드에 잇는다. link: 다시 이을 파일(로그인만 다시). true: 연결됨 */

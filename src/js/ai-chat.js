@@ -81,7 +81,7 @@ function aiPageText(p) {
 }
 /** 시스템 메시지: 역할 · 말투 · 날짜 · 도구 쓰는 법과 맥락 페이지들. tools: null(도구 없음) | 'ask' | 'auto' | 'read' */
 function aiSystemPrompt(pages, tools = null) {
-  const today = new Date().toLocaleDateString(UI_LOCALE, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
+  const today = new Date().toLocaleDateString(UI_DATE_LOCALE, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
   const out = [
     'You are the AI assistant built into offidia, a note-taking app similar to Notion.',
     "Reply in the same language as the user's latest message. Be concise and use Markdown (headings, lists, tables, code blocks) when it helps.",

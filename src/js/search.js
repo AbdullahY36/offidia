@@ -162,7 +162,7 @@ function openSearch() {
         h('div', { class: 'rb' }, inPage ? markTerms(snippet(it.text, terms), terms) : markTerms(p.title || tt('제목 없음'), terms),
           path ? h('small', null, path) : null,
           !inPage && it.text ? h('small', null, markTerms(snippet(it.text, terms), terms)) : null),
-        when ? h('span', { class: 'rd' }, new Date(when).toLocaleDateString(UI_LOCALE)) : null)
+        when ? h('span', { class: 'rd' }, new Date(when).toLocaleDateString(UI_DATE_LOCALE)) : null)
       // 검색어도 필터도 없을 때: 최근 연 페이지를 먼저 보여 준다
       if (!inPage && !terms.length && st.sort === 'rel') {
         const isRecent = recent.includes(p.id), prev = list[i - 1]

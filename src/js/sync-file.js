@@ -56,7 +56,7 @@ function renderStatus() {
   }
   else if (F.error) { cls = 'bad'; text = F.error.name === 'NetworkError' ? tt('연결 끊김 · 다시 시도 중') : docTooBigErr(F.error) ? tt('문서가 너무 커서 저장하지 못함 · 눌러서 나누기') : tt('저장 실패 · 다시 시도 중') }
   else if (F.writing || dirty()) { cls = 'busy'; text = (F.writing && F.prog && F.prog.text()) || tt('저장 중…') }
-  else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_LOCALE) }) : tt('저장됨') }
+  else { cls = 'ok'; text = F.savedAt ? tt('저장됨 {time}', { time: F.savedAt.toLocaleTimeString(UI_DATE_LOCALE) }) : tt('저장됨') }
   // 오래 걸리는 저장: 보낸 비율의 막대와 툴팁의 보낸 양 · 속도(sync-progress.js)
   const prog = cls === 'busy' && F.writing && F.prog && F.prog.shown ? F.prog : null, frac = prog ? prog.frac() : -1
   ui.status.className = 'status edit-only ' + cls

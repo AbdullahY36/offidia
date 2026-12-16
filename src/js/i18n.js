@@ -21,7 +21,10 @@ const UI_LANG = (() => {
   for (const l of prefs) { const base = l.split('-')[0]; if (UI_LANGS[base]) return base }
   return 'en'
 })()
-// 지역 형식(날짜 · 숫자 표기): 고른 값 → 브라우저 언어 목록에서 화면 언어와 같은 언어의 지역(en-AU 등) → 시스템 로캘 → 기본값.
+// 숫자 표기 · 글자 정렬 · 복수형: 늘 화면 언어의 기본 로캘이다. 지역을 따르게 하면 안 된다 — 화면에 보인 숫자를 다시 읽는 곳이
+// 있어서(데이터베이스 칸 복사 → 붙여넣기, CSV, 차트) 소수점이 쉼표인 지역(en-ZA 1 234,5 · en-CH 1'234.5)에서 값이 바뀐다.
+const UI_LOCALE = { ko: 'ko-KR', en: 'en-US', zh: 'zh-CN', ja: 'ja-JP' }[UI_LANG]
+// 날짜 · 시각 표기의 지역(UI_DATE_LOCALE): 고른 값 → 브라우저 언어 목록에서 화면 언어와 같은 언어의 지역(en-AU 등) → 시스템 로캘 → UI_LOCALE.
 // 영어 화면이 늘 en-US(12/15/2026)로 보이던 것을 고친다. 고른 지역은 화면 언어가 같을 때만 쓴다.
 const UI_REGION_KEY = 'offidia:region'
 const UI_REGIONS = { ko: ['ko-KR'], en: ['en-US', 'en-GB', 'en-AU', 'en-NZ', 'en-IE', 'en-CA', 'en-IN', 'en-ZA'], zh: ['zh-CN', 'zh-SG', 'zh-TW', 'zh-HK'], ja: ['ja-JP'] }
@@ -31,9 +34,9 @@ const UI_REGION_AUTO = (() => {
   const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
   for (const l of langs) if (uiLocaleBase(l) === UI_LANG && String(l).includes('-') && uiLocaleOk(l)) return String(l)
   try { const sys = Intl.DateTimeFormat().resolvedOptions().locale; if (uiLocaleBase(sys) === UI_LANG && sys.includes('-')) return sys } catch { /* Intl 없음 */ }
-  return { ko: 'ko-KR', en: 'en-US', zh: 'zh-CN', ja: 'ja-JP' }[UI_LANG]
+  return UI_LOCALE
 })()
-const UI_LOCALE = (() => {
+const UI_DATE_LOCALE = (() => {
   let saved = null
   try { saved = JSON.parse(localStorage.getItem(UI_REGION_KEY) || 'null') } catch { /* 저장소를 못 쓰는 환경 */ }
   return saved && uiLocaleBase(saved) === UI_LANG && uiLocaleOk(saved) ? saved : UI_REGION_AUTO
@@ -73,7 +76,7 @@ const uiPad2 = (n) => String(n).padStart(2, '0')
 const uiDtf = {}
 function uiFmt(opts, y, m, d) {
   const key = JSON.stringify(opts)
-  if (!uiDtf[key]) uiDtf[key] = new Intl.DateTimeFormat(UI_LOCALE, opts)
+  if (!uiDtf[key]) uiDtf[key] = new Intl.DateTimeFormat(UI_DATE_LOCALE, opts)
   return uiDtf[key].format(new Date(y, m - 1, d || 1, 12))
 }
 /** 2026년 12월 · December 2026 */
@@ -87,7 +90,7 @@ const fmtMonth = (m) => (UI_LANG === 'ko' ? `${m}월` : uiFmt({ month: 'short' }
 /** 2026년 · 2026 · 2026年 */
 const fmtYear = (y) => (UI_LANG === 'ko' ? `${y}년` : UI_LANG === 'zh' || UI_LANG === 'ja' ? `${y}年` : String(y)) // i18n-ignore
 /** 오후 3:00 · 3:00 PM · 下午3:00 · 午後3:00 */
-const UI_H24 = (() => { try { const o = new Intl.DateTimeFormat(UI_LOCALE, { hour: 'numeric' }).resolvedOptions(); return o.hourCycle ? o.hourCycle === 'h23' || o.hourCycle === 'h24' : o.hour12 === false } catch { return false } })()
+const UI_H24 = (() => { try { const o = new Intl.DateTimeFormat(UI_DATE_LOCALE, { hour: 'numeric' }).resolvedOptions(); return o.hourCycle ? o.hourCycle === 'h23' || o.hourCycle === 'h24' : o.hour12 === false } catch { return false } })()
 const fmtHM = (hh, mm) => (UI_LANG === 'ko' ? `${hh < 12 ? '오전' : '오후'} ${hh % 12 || 12}:${uiPad2(mm)}` // i18n-ignore
   : UI_LANG === 'zh' ? `${hh < 12 ? '上午' : '下午'}${hh % 12 || 12}:${uiPad2(mm)}`
   : UI_LANG === 'ja' ? `${hh < 12 ? '午前' : '午後'}${hh % 12 || 12}:${uiPad2(mm)}`
@@ -182,10 +185,15 @@ async function setUiRegion(loc) {
     actions: [{ label: tt('취소'), value: false }, { label: tt('저장하지 않고 바꾸기'), value: true, danger: true }] }))) return
   await uiSettingReload(UI_REGION_KEY, next)
 }
-function openUiRegionMenu(rect) {
-  const saved = uiRegionSaved()
+/** 고를 수 있는 지역(브라우저의 지역이 목록에 없으면 맨 앞에). 하나뿐이면(한국어 · 일본어) ⋯ 메뉴에 "날짜 형식"을 두지 않는다 */
+function uiRegionChoices() {
   const list = (UI_REGIONS[UI_LANG] || []).filter(uiLocaleOk)
   if (!list.includes(UI_REGION_AUTO)) list.unshift(UI_REGION_AUTO)
+  return list
+}
+function openUiRegionMenu(rect) {
+  const saved = uiRegionSaved()
+  const list = uiRegionChoices()
   const item = (code, label) => ({ label: label + (saved === code ? '  ✓' : ''), hint: uiRegionSample(code || UI_REGION_AUTO), action: () => { if (saved !== code) void setUiRegion(code) } })
   openMenu(rect, [{ section: tt('날짜 형식') },
     item(null, tt('브라우저 설정 따르기')), ...list.map((c) => item(c, uiRegionName(c)))], { keyboard: true })

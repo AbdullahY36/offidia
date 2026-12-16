@@ -149,7 +149,7 @@ function updNotesEl(md) {
     return line.trim() ? h('div', null, plain(line)) : h('div', { class: 'upd-gap' })
   }))
 }
-const updDate = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString(UI_LOCALE) : '' }
+const updDate = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString(UI_DATE_LOCALE) : '' }
 /** 업데이트 대화상자. 새 버전이 있으면 릴리즈 노트와 [업데이트], 없으면 지금 버전과 확인 결과. err: 방금 확인이 실패한 까닭 */
 async function openUpdateDialog(err = null) {
   const i = updAvailable(), mode = updMode(), last = UPD.info
@@ -166,7 +166,7 @@ async function openUpdateDialog(err = null) {
     parts.push(h('p', null, err ? tt('업데이트를 확인하지 못했습니다: {error}', { error: err.message })
       : last && last.none ? tt('아직 올라온 릴리즈가 없습니다.') : tt('최신 버전을 쓰고 있습니다.')))
     parts.push(h('p', null, tt('지금 버전 {current}', { current: APP_VERSION })
-      + (last && last.at ? ' · ' + tt('마지막 확인 {time}', { time: new Date(last.at).toLocaleString(UI_LOCALE) }) : '')))
+      + (last && last.at ? ' · ' + tt('마지막 확인 {time}', { time: new Date(last.at).toLocaleString(UI_DATE_LOCALE) }) : '')))
   }
   parts.push(h('p', { class: 'x-note' }, h('a', { href: i ? i.url : UPDATE_PAGE, target: '_blank', rel: 'noopener' }, tt('GitHub에서 릴리즈 보기'))))
   parts.push(h('label', { class: 'x-row upd-auto' }, h('span', null, tt('시작할 때 새 버전 확인')), auto))
