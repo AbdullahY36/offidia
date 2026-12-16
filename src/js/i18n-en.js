@@ -847,6 +847,8 @@ I18N.en = {
   'AI 프로바이더 설정에서 모델 이름을 확인하세요': 'Check the model name in AI provider settings',
   '프로바이더가 오류를 돌려주었습니다': 'The provider returned an error',
   '응답을 읽지 못했습니다': "Couldn't read the response",
+  '모델이 이 요청을 거절했습니다': 'The model declined this request',
+  '응답이 최대 길이에서 잘렸습니다': 'The response was cut off at the maximum length',
   '열린 페이지가 없습니다': 'No page is open',
   '편집 모드에서 페이지에 추가할 수 있습니다': 'Switch to edit mode to add to the page',
   '데이터베이스 페이지에는 추가할 수 없습니다': "Can't add to a database page",
