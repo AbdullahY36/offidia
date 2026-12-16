@@ -2440,6 +2440,8 @@ I18N.en = {
   '이 파일에 쓰기 권한을 주면 앱 부분을 새 버전으로 바꿉니다. 문서 내용은 그대로 둡니다.': 'Give write access to this file and its app part is replaced with the new version. Your document stays as it is.',
   '지금 문서(새 문서)를 담은 새 버전 파일을 내려받습니다. 지금 열려 있는 파일은 바뀌지 않습니다.': 'Downloads a file with the new version and the current (new) document. The file open now is left unchanged.',
   '지금 문서를 담은 새 버전 파일을 내려받습니다. 지금 파일 대신 그 파일을 여세요.': 'Downloads the new version with your current document inside. Open that file instead of this one.',
+  '“적용”은 고른 offidia 파일을 바로 새 버전으로 바꿉니다.': '“Apply” switches an offidia file you choose to the new version right away.',
+  '{name}에 들어 있던 문서(“{title}”) 대신 지금 문서가 들어갑니다. 그 파일의 내용은 되돌릴 수 없습니다.': 'The current document replaces the document in {name} (“{title}”). The file’s contents can’t be restored.',
   '지금 버전 {current} → 새 버전 {version}': 'Current version {current} → new version {version}',
   '업데이트를 확인하지 못했습니다: {error}': 'Couldn’t check for updates: {error}',
   '아직 올라온 릴리즈가 없습니다.': 'No release has been published yet.',

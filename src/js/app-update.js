@@ -14,6 +14,7 @@
 //   - 로컬 파일에 연결돼 있으면 그 파일에 쓴다. 그 파일이 이 페이지면 다시 열어 새 앱으로 띄운다.
 //   - 연결이 없고 이 페이지가 file:// 이며 파일에 쓸 수 있는 브라우저면 먼저 연결한다(기억한 핸들 → 파일 선택).
 //   - 그 밖(Firefox · Safari, 클라우드에 연결, 웹 주소로 연 페이지)은 새 파일을 내려받고, 지금 파일 대신 쓰라고 안내한다.
+//     파일 선택 창이 있는 브라우저면 [적용]으로 덮어쓸 offidia 파일을 골라 바로 바꿀 수도 있다(updPickTarget).
 //   - 받지 못하면 릴리즈 페이지에서 내려받은 offidia.html 을 골라(받은 파일로…) 같은 방법으로 바꾼다.
 const UPDATE_REPO = 'cr545l/offidia' // GitHub 저장소(소유자/이름). Publish 도 이 줄을 읽어 릴리즈할 곳을 정한다
 const UPDATE_KEY = 'offidia:update' // 마지막 확인 { at, tag, version, name, notes, url, published } · 릴리즈가 없으면 { at, none: true }
@@ -136,8 +137,16 @@ function updMode() {
 function updModeNote(mode) {
   return mode === 'file' ? tt('{name}의 앱 부분을 새 버전으로 바꿉니다. 문서 내용은 그대로 둡니다.', { name: F.handle.name })
     : mode === 'connect' ? tt('이 파일에 쓰기 권한을 주면 앱 부분을 새 버전으로 바꿉니다. 문서 내용은 그대로 둡니다.')
-      : S.detached ? tt('지금 문서(새 문서)를 담은 새 버전 파일을 내려받습니다. 지금 열려 있는 파일은 바뀌지 않습니다.')
-        : tt('지금 문서를 담은 새 버전 파일을 내려받습니다. 지금 파일 대신 그 파일을 여세요.')
+      : (S.detached ? tt('지금 문서(새 문서)를 담은 새 버전 파일을 내려받습니다. 지금 열려 있는 파일은 바뀌지 않습니다.')
+        : tt('지금 문서를 담은 새 버전 파일을 내려받습니다. 지금 파일 대신 그 파일을 여세요.'))
+        + (hasFsa ? ' ' + tt('“적용”은 고른 offidia 파일을 바로 새 버전으로 바꿉니다.') : '')
+}
+/** 업데이트 단추들(취소 뒤에 둔다). 'download'에서 파일 선택 창이 있으면 [새 버전 내려받기] 옆에 [적용](덮어쓸 파일을 골라 바로 바꾼다)을 기본 단추로 둔다.
+ *  ok: 기본 단추의 모양 — true 파랑(primary) · false 빨강(danger, 같거나 낮은 버전으로 바꿀 때) */
+function updGoActions(mode, ok = true, label = tt('업데이트')) {
+  if (mode !== 'download') return [{ label, value: 'go', primary: ok, danger: !ok }]
+  if (!hasFsa) return [{ label: tt('새 버전 내려받기'), value: 'go', primary: ok, danger: !ok }]
+  return [{ label: tt('새 버전 내려받기'), value: 'go' }, { label: tt('적용'), value: 'apply', primary: ok, danger: !ok }]
 }
 /** 릴리즈 노트(Markdown)를 읽기 좋게: 제목 줄은 굵게, 목록 줄은 점, **굵게** · `코드` · [글](주소)는 글만 남긴다. 모두 글자로 넣는다(HTML로 읽지 않는다) */
 function updNotesEl(md) {
@@ -172,10 +181,10 @@ async function openUpdateDialog(err = null) {
   parts.push(h('label', { class: 'x-row upd-auto' }, h('span', null, tt('시작할 때 새 버전 확인')), auto))
   const v = await modal({ title: i ? tt('새 버전 {version}', { version: i.version }) : tt('업데이트'), body: h('div', { class: 'upd-body' }, parts),
     actions: i
-      ? [{ label: tt('받은 파일로…'), value: 'file' }, { label: tt('닫기'), value: null }, { label: mode === 'download' ? tt('새 버전 내려받기') : tt('업데이트'), value: 'go', primary: true }]
+      ? [{ label: tt('받은 파일로…'), value: 'file' }, { label: tt('취소'), value: null }, ...updGoActions(mode)]
       : [{ label: tt('받은 파일로…'), value: 'file' }, { label: tt('다시 확인'), value: 'check' }, { label: tt('닫기'), value: null, primary: true }] })
   // 아래는 모두 단추 클릭(사용자 제스처) 안에서 이어진다: 파일 고르기 창 · 쓰기 권한 요청이 막히지 않는다
-  if (v === 'go') return updFromRelease(i)
+  if (v === 'go' || v === 'apply') return updFromRelease(i, v === 'apply')
   if (v === 'file') return updFromFile()
   if (v === 'check') return updManualCheck()
 }
@@ -213,16 +222,40 @@ async function updConnect() {
     : tt('선택 창에서 지금 열려 있는 이 파일을 고르세요.'), 6000)
   return pickAndAdopt(null)
 }
-async function updFromRelease(info) {
+/** [적용]: 지금 파일에 바로 쓸 수 없을 때('download') 덮어쓸 offidia 파일을 고른다. 클릭 안에서 불러야 한다(파일 선택 창).
+ *  연결된 곳이 없으면 고른 파일에 잇는다(adopt — 파일과 화면의 내용이 다르면 묻는다). 클라우드에 연결돼 있으면 연결은 그대로 두고
+ *  그 파일에만 쓴다(다른 문서가 들어 있으면 덮어쓸지 묻는다). 돌려주는 값: 쓸 핸들 · 취소면 null */
+async function updPickTarget() {
+  let handle
+  try {
+    [handle] = await window.showOpenFilePicker({ id: PICKER_ID, types: [{ description: tt('offidia 문서 (HTML)'), accept: { 'text/html': ['.html', '.htm'] } }] })
+  } catch (err) { if (err.name !== 'AbortError') toast(tt('파일을 열 수 없습니다: {error}', { error: err.message })); return null }
+  if (await pickedNotDoc(handle)) {
+    await modal({ title: tt('offidia 문서가 아닙니다'), body: tt('{name}에는 문서 블록(#{id})이 없습니다. 지금 열려 있는 이 HTML 파일을 선택하세요.', { name: handle.name, id: DOC_BLOCK_ID }) })
+    return null
+  }
+  if (!(F.handle && F.handle.cloud)) return (await adopt(handle, true)) ? F.handle : null
+  if (!(await ensureWrite(handle, true))) return null
+  let disk = null
+  try { const r = await readDocFile(await handle.getFile(), { assets: false }); disk = r.body ? parseDocText(r.body) : null } catch { /* 읽지 못하면 묻지 않고 쓴다 */ }
+  if (disk && disk.docId !== S.doc.docId && !(await modal({ title: tt('다른 문서가 들어 있는 파일입니다'),
+    body: tt('{name}에 들어 있던 문서(“{title}”) 대신 지금 문서가 들어갑니다. 그 파일의 내용은 되돌릴 수 없습니다.', { name: handle.name, title: disk.title || tt('제목 없음') }),
+    actions: [{ label: tt('취소'), value: false }, { label: tt('적용'), value: true, danger: true }] }))) return null
+  return handle
+}
+/** pick: [적용] — 덮어쓸 파일을 먼저 고른다(updPickTarget) */
+async function updFromRelease(info, pick = false) {
   if (UPD.busy || !info) return
-  if (updMode() === 'connect' && !(await updConnect())) return
+  let target = null
+  if (pick) { if (!(target = await updPickTarget())) return }
+  else if (updMode() === 'connect' && !(await updConnect())) return
   UPD.busy = true
   let html
   try {
     toast(tt('새 버전 {version} 받는 중…', { version: info.version }), 90000)
     html = await updFetch(info)
   } catch (err) { UPD.busy = false; hideToast(); return updFailed(err) }
-  return updInstall(html, info.version)
+  return updInstall(html, info.version, target)
 }
 /** 릴리즈 페이지에서 내려받아 둔 offidia.html 을 골라 업데이트한다. 클릭 안에서 불러야 한다(파일 고르기 창) */
 function updFromFile() {
@@ -238,21 +271,23 @@ function updFromFile() {
     const v = await modal({ title: newer ? tt('받은 파일로 업데이트') : tt('같거나 낮은 버전입니다'), body: h('div', null,
       h('p', null, tt('지금 버전 {current} → 고른 파일 {version}', { current: APP_VERSION, version })),
       h('p', { class: 'x-note' }, updModeNote(mode))),
-    actions: [{ label: tt('취소'), value: null }, { label: mode === 'download' ? tt('새 버전 내려받기') : newer ? tt('업데이트') : tt('그래도 바꾸기'), value: 'go', primary: newer, danger: !newer }] })
-    if (v !== 'go' || UPD.busy) return
-    if (mode === 'connect' && !(await updConnect())) return
+    actions: [{ label: tt('취소'), value: null }, ...updGoActions(mode, newer, newer ? tt('업데이트') : tt('그래도 바꾸기'))] })
+    if ((v !== 'go' && v !== 'apply') || UPD.busy) return
+    let target = null
+    if (v === 'apply') { if (!(target = await updPickTarget()) || UPD.busy) return }
+    else if (mode === 'connect' && !(await updConnect())) return
     UPD.busy = true
-    return updInstall(html, version)
+    return updInstall(html, version, target)
   })
   document.body.append(input)
   input.click()
 }
 
 // ---- 바꾸기 ----
-/** 새 앱(html)에 지금 문서를 담아 연결된 파일에 쓰거나 내려받는다. UPD.busy 를 켠 채로 부르고, 여기서 끈다 */
-async function updInstall(html, version) {
+/** 새 앱(html)에 지금 문서를 담아 연결된 파일(또는 [적용]으로 고른 파일 target)에 쓰거나 내려받는다. UPD.busy 를 켠 채로 부르고, 여기서 끈다 */
+async function updInstall(html, version, target = null) {
   try {
-    if (updMode() !== 'file') {
+    if (!target && updMode() !== 'file') {
       hideToast()
       downloadHtml(await docOutData(docOut(html, S.doc)))
       await modal({ title: tt('새 버전을 내려받았습니다'), body: h('div', null,
@@ -260,8 +295,9 @@ async function updInstall(html, version) {
         h('p', null, S.detached ? tt('내려받은 파일을 열어 새 문서를 이어서 쓰세요.') : tt('지금 열려 있는 파일을 내려받은 파일로 바꾼 뒤 그 파일을 여세요.'))) })
       return
     }
-    const handle = F.handle
-    await updWrite(html)
+    const handle = target || F.handle
+    if (handle === F.handle) await updWrite(html)
+    else await updWriteTo(handle, html) // 클라우드에 연결된 채로 고른 로컬 파일
     // 이 페이지 자신의 파일에 썼으면 다시 열어 새 앱을 띄운다(서버의 파일은 언제나 이 페이지의 주소다). 새 문서가 쓰는 파일은 이 페이지의 파일이 아니다
     if (!S.detached && !handle.davTarget && (handle.dav || (handle.name === FILE_NAME && location.protocol === 'file:'))) {
       toast(tt('새 버전({version})으로 다시 엽니다…', { version }), 10000)
@@ -307,6 +343,13 @@ async function updWrite(html) {
     F.savedAt = new Date()
     if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() }
   }).finally(renderStatus)
+}
+/** 연결되지 않은 파일(클라우드에 연결된 채 [적용]으로 고른 로컬 파일) 전체를 새 앱 + 지금 문서로 쓴다. 저장 대상은 바꾸지 않는다 */
+async function updWriteTo(handle, html) {
+  const out = await docOutData(docOut(html, S.doc))
+  const w = await handle.createWritable()
+  try { await w.write(out) } catch (err) { try { await w.abort() } catch { /* 무시 */ } throw err }
+  await w.close()
 }
 async function updFailed(err) {
   console.warn('[offidia] 업데이트 실패', err)

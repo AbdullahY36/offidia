@@ -205,6 +205,50 @@ const openMore = async (page) => { await page.click('.ws-name'); await page.wait
     await T.browser.close()
   }
 
+  // ---- 파일에 바로 쓸 수 없지만 파일 선택 창이 있을 때(새 문서): [취소] [새 버전 내려받기] [적용] → 덮어쓸 파일을 골라 바로 바꾼다 ----
+  {
+    const T = await setup({ kind: 'full+hook', auto: false, picker: true })
+    const { page, srv } = T
+    const target = H.tmp('apply', 'other.html'); fs.mkdirSync(require('path').dirname(target), { recursive: true }); fs.writeFileSync(target, START)
+    await page.exposeFunction('__tRead', () => fs.readFileSync(target, 'utf8'))
+    await page.exposeFunction('__tWrite', (text) => { fs.writeFileSync(target, text); return true })
+    await page.evaluate(() => { // 파일 선택 창 대신: 고른 파일은 늘 target
+      let text = '', mod = Date.now()
+      const handle = { kind: 'file', name: 'other.html', queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+        getFile: async () => new File([text], 'other.html', { lastModified: mod }),
+        createWritable: async () => { let buf = ''; return { write: async (s) => { buf += typeof s === 'string' ? s : await s.text() }, abort: async () => {}, close: async () => { text = buf; mod += 1000; await window.__tWrite(buf) } } } }
+      window.showOpenFilePicker = async () => { text = await window.__tRead(); return [handle] }
+    })
+    await page.evaluate(() => window.__ev('void startNewDocument()'))
+    await page.click('.modal .acts button.primary:has-text("빈 문서에서 시작")')
+    await page.waitForSelector('.modal', { state: 'detached' })
+    await openMore(page); await page.click('.menu .item:has-text("업데이트 확인")')
+    await page.waitForSelector('.modal h2:text-is("새 버전 9.9.9")')
+    const acts = () => page.$$eval('.modal .acts button', (bs) => bs.map((b) => b.textContent.trim() + (b.classList.contains('primary') ? ' (primary)' : '')))
+    eq('단추 순서 · 파란 단추는 적용', await acts(), ['받은 파일로…', '취소', '새 버전 내려받기', '적용 (primary)'])
+    ok((await modalText(page)).includes('“적용”은 고른 offidia 파일을 바로 새 버전으로 바꿉니다'), '적용 안내')
+    // 받은 파일로 … 도 같은 순서
+    const newer = H.tmp('new2', 'offidia.html'); fs.mkdirSync(require('path').dirname(newer), { recursive: true }); fs.writeFileSync(newer, withVersion('9.9.9'))
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .acts button:has-text("받은 파일로")')])
+    await fc.setFiles(newer)
+    await page.waitForSelector('.modal h2:text-is("받은 파일로 업데이트")')
+    eq('받은 파일로: 단추 순서', await acts(), ['취소', '새 버전 내려받기', '적용 (primary)'])
+    await page.click('.modal .acts button:has-text("취소")')
+    // 적용: 고른 파일에 다른 문서가 들어 있으면 묻고, 덮어쓰면 새 앱 + 지금 문서로 쓴다
+    await page.click('.topbar .upd-badge'); await page.waitForSelector('.modal h2:text-is("새 버전 9.9.9")')
+    await page.click('.modal .acts button.primary:has-text("적용")')
+    await page.waitForSelector('.modal h2:text-is("다른 문서가 들어 있는 파일입니다")')
+    await page.click('.modal .acts button:has-text("지금 화면으로 파일 덮어쓰기")')
+    await page.waitForSelector('.modal h2:text-is("새 버전으로 바꿨습니다")')
+    const disk = fs.readFileSync(target, 'utf8')
+    ok(disk.includes("\nconst APP_VERSION = '9.9.9'") && docBlock(disk) === await page.evaluate(() => window.offidia.docText()), '고른 파일 = 새 앱 + 지금 문서')
+    eq('새 문서는 고른 파일에 이어진다', await page.evaluate(() => window.__ev('F.handle && F.handle.name')), 'other.html')
+    eq('raw 요청 한 번', srv.hits.raw, 1)
+    await page.click('.modal .acts button.primary')
+    ok(!T.errs.length, '콘솔 오류 없음', T.errs)
+    await T.browser.close()
+  }
+
   // ---- 영어 화면 ----
   {
     const T = await setup({ auto: true })
