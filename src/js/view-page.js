@@ -44,6 +44,9 @@ function renderPageBody() {
   mediaStash(ui.page)
   ui.page.textContent = ''
   ui.page.classList.toggle('db-page', !!p.db)
+  const owner = isRowPage(p) ? dbPageOf(p.parent) : null
+  ui.page.classList.toggle('with-panel', !!owner && rowPanelOn(owner)) // 행 페이지: 속성 그룹을 오른쪽 세부 정보 패널로
+  if (owner && rowPanelOn(owner)) rowPanelFit(ui.page)
   if (pageHeadExtras(p)) return
   if (CM.compose && CM.compose !== p.id) CM.compose = null
   // 머리: 아이콘 · 단추 줄 · 제목 · 수정 시각 · 백링크. 단추 줄은 이 안에 마우스가 있을 때만 보인다.
@@ -58,6 +61,7 @@ function renderPageBody() {
   title.textContent = p.title
   if (edit) title.contentEditable = 'plaintext-only'
   head.append(title)
+  if (owner) rowPageHead(head, p, owner, edit) // 제목 아래 고정 속성
   if (p.updated && !p.db) { const ed = pageEditor(p); head.append(h('div', { class: 'page-meta', dataset: { mo: 'meta' } }, tt('마지막 수정 {time}', { time: new Date(p.updated).toLocaleString(UI_LOCALE) }), ed ? [' · ', personChip(ed, 'sm')] : null)) }
   const backlinks = renderBacklinks(p)
   if (backlinks) head.append(backlinks)
@@ -71,9 +75,9 @@ function renderPageBody() {
     hideGutter()
     return
   }
-  const owner = isRowPage(p) ? dbPageOf(p.parent) : null
   if (owner && p.tpl) ui.page.append(templateBanner(p, owner))
-  if (owner) ui.page.append(renderRowProps(p, owner, edit))
+  const rowProps = owner && renderRowProps(p, owner, edit) // 세부 정보 패널을 숨겼으면 없다
+  if (rowProps) ui.page.append(rowProps)
   ui.page.append(ui.blocks)
   renderBlocks()
   if (owner) appendTemplateHint(p, owner, edit)
