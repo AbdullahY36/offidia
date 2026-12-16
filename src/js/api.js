@@ -1,6 +1,6 @@
 // ---- 스크립트 API: 에이전트와 도구용 ------------------------------------------------
 // doc()이 돌려주는 문서: { format, version, docId, title, home, modified, pages, assets, trash?, trashDays?, templates?, history? }
-//  - pages[]: { id, title, icon, parent, blocks, created?, updated?, cover?, coverPos?, font?, smallText?, fullWidth?, locked?, fav?, comments?, db?, props?, tpl?, tplEdit? }
+//  - pages[]: { id, title, icon, parent, blocks, created?, updated?, cover?, coverPos?, font?, smallText?, fullWidth?, locked?, fav?, tags?, comments?, db?, props?, tpl?, tplEdit? }
 //  - trash · templates · history는 살아 있는 pages와 따로 담긴다(휴지통·템플릿의 페이지는 pages에 없다). 모양은 "휴지통 · 페이지 템플릿 · 버전 기록: 공통"의 머리 주석 참고.
 //  - 덧붙는 API(xApi): isTrashed(id) · livePages() · trash.{list, add, restore, purge, empty, days} ·
 //    templates.{list, saveFrom, create, apply, rename, remove} · history.{list, save, restore, remove, clear, bytes}

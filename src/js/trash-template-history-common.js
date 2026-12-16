@@ -99,6 +99,7 @@ function normalizeExtras(doc, raw, fixId) {
     if ('props' in p) { if (isObj(p.props)) page.props = { ...p.props }; else delete page.props }
     if ('comments' in p) { const cm = normalizeComments(p.comments); if (cm) page.comments = cm; else delete page.comments }
     normalizePageLook(page)
+    normalizePageTags(page)
     return page
   })
   const trash = (Array.isArray(raw.trash) ? raw.trash : []).filter(isObj).map((t, i) => {

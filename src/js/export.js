@@ -93,8 +93,15 @@ function exportMdBlocks(p, ctx) {
   }
   return out
 }
+/** 태그 → 프런트매터(옵시디언과 같은 tags 목록). 태그가 없으면 '' */
+function exportTagsYaml(p) {
+  const tags = pageTags(p)
+  if (!tags.length) return ''
+  const item = (t) => '  - ' + (/^[\p{L}_][\p{L}\p{N}_/.-]*(?: [\p{L}\p{N}_/.-]+)*$/u.test(t) && !/^(true|false|null|yes|no|on|off)$/i.test(t) ? t : JSON.stringify(t))
+  return '---\ntags:\n' + tags.map(item).join('\n') + '\n---\n\n'
+}
 function exportPageMd(p, ctx) {
-  const head = '# ' + (p.title || tt('제목 없음')) + '\n\n'
+  const head = exportTagsYaml(p) + '# ' + (p.title || tt('제목 없음')) + '\n\n'
   if (p.db) return head + dbToMarkdown(p) + '\n'
   const dbp = isRowPage(p) ? dbPageOf(p.parent) : null // 행의 속성은 노션처럼 "이름: 값" 줄로
   // 파일 속성: 파일에 담긴 것은 zip 안의 파일로 꺼내 링크한다(이미지를 빼고 내보내면 이름만)
@@ -108,6 +115,10 @@ function exportPageMd(p, ctx) {
 // collection-content …)은 노션의 HTML 내보내기와 맞춰서, 다시 가져올 때 같은 변환기를 탄다.
 /** 선 아이콘의 색: 글자 색 이름 → 글자 색 변수(밝은 · 어두운 화면 모두 exportCss 의 변수를 따른다) */
 const exportIconCss = () => COLOR_NAMES.map((c) => '.xdoc svg.icon-svg[data-c=' + c + ']{color:var(--t-' + c + ')}').join('')
+/** 제목 아래 태그 줄. data-tag는 다시 가져올 때 읽는다(import.js importReadHtml) */
+const exportTagsHtml = (p) => (pageTags(p).length ? '<div class="page-tags">' + pageTags(p).map((t) => '<span class="tag" data-tag="' + escapeHtml(t) + '" data-c="' + tagColor(t) + '">' + escapeHtml(t) + '</span>').join('') + '</div>' : '')
+const exportTagCss = () => '.xdoc .page-tags{display:flex;flex-wrap:wrap;gap:4px;margin:-10px 0 20px}.xdoc .page-tags .tag{border-radius:3px;padding:0 6px;font-size:.85em;line-height:1.6;background:var(--soft)}'
+  + COLOR_NAMES.map((c) => '.xdoc .page-tags .tag[data-c=' + c + ']{background:var(--b-' + c + ')}').join('')
 function exportCss() {
   const vars = (k) => COLOR_NAMES.map((c) => `--t-${c}:${PALETTE.t[c][k]};--b-${c}:${PALETTE.b[c][k]}`).join(';')
   return `.xdoc{--fg:#37352f;--muted:#787774;--pgi:${PI_HEX[''][0]};--line:#e3e2de;--soft:#f7f6f3;--bg:#fff;--accent:#0b6bcb;${vars(0)};margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
@@ -120,6 +131,7 @@ function exportCss() {
 .xdoc img.icon-img{width:1em;height:1em;object-fit:cover;border-radius:.15em;vertical-align:-.12em}
 .xdoc svg.icon-svg{width:1em;height:1em;vertical-align:-.12em;color:var(--pgi)}
 ${exportIconCss()}
+${exportTagCss()}
 .xdoc .page-cover-image{display:block;width:100%;height:220px;object-fit:cover;border-radius:6px;margin-bottom:18px;break-inside:avoid}
 .xdoc video,.xdoc audio{max-width:100%}
 .xdoc .page-title{font-size:38px;line-height:1.2;margin:0 0 20px;font-weight:700}
@@ -301,6 +313,7 @@ function exportPageHtml(p, ctx) {
     + exportCover(p, ctx)
     + (p.icon ? `<div class="page-header-icon"><span class="icon">${exportIcon(p.icon, '', ctx)}</span></div>` : '')
     + `<h1 class="page-title">${escapeHtml(p.title || tt('제목 없음'))}</h1>`
+    + exportTagsHtml(p)
     + (props.length ? `<table class="properties"><tbody>${props.map((q) => `<tr><th>${escapeHtml(q.name)}</th><td>${exportValHtml(p, q, ctx)}</td></tr>`).join('')}</tbody></table>` : '')
     + `</header><div class="page-body">${p.db ? exportDbHtml(p, ctx) : exportBlocksHtml(p.blocks, { ...ctx, page: p })}</div></article>`
 }

@@ -17,6 +17,7 @@ page-icons.js
 core-fileformat.js
 core-sanitize.js
 core-model.js
+page-tags.js
 block-registry.js
 core-state.js
 people.js

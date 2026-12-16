@@ -160,6 +160,7 @@ function aiReparent(p, parent, after = null) {
 /** read_page에 보일 페이지 설정(기본값이 아닌 것만) */
 function aiLookInfo(p) {
   const o = {}
+  if (pageTags(p).length) o.tags = pageTags(p).slice()
   if (isFav(p)) o.favorite = true
   if (S.doc.home === p.id) o.start_page = true
   if (p.cover) o.cover = p.cover.startsWith('data:') ? 'image' : p.cover
@@ -198,21 +199,23 @@ const AI_CONTENT_PARAMS = {
 const AI_TOOLS = [
   {
     name: 'list_pages', label: tt('페이지 목록 보기'), icon: 'list',
-    description: 'List pages in the workspace (titles, ids and tree position). Without parent_id it lists all pages except database rows; pass a database id as parent_id to list its rows. Use query to filter by title.',
+    description: 'List pages in the workspace (titles, ids, tags and tree position). Without parent_id it lists all pages except database rows; pass a database id as parent_id to list its rows. Use query to filter by title, tag to list the pages that carry a tag.',
     parameters: { type: 'object', properties: {
       query: { type: 'string', description: 'Only pages whose title contains every word of this text (case-insensitive).' },
       parent_id: { type: 'string', description: 'Only direct children of this page. Use "root" for top-level pages.' },
+      tag: { type: 'string', description: 'Only pages with this page tag (case-insensitive; "a" also matches the nested tag "a/b"). Database rows included unless parent_id says otherwise.' },
       limit: { type: 'integer', description: 'Maximum pages to return (default 100, max 300).' } } },
     run(a) {
       const hidden = aiHiddenIds(), terms = str(a.query).toLowerCase().split(/\s+/).filter(Boolean)
-      const parent = str(a.parent_id)
+      const parent = str(a.parent_id), tag = tagClean(a.tag)
       if (parent && parent !== 'root') aiLivePage(parent)
       const limit = Math.max(1, Math.min(300, Math.floor(Number(a.limit)) || 100))
       const all = S.doc.pages.filter((p) => !p.tpl && !hidden.has(p.id)
-        && (parent ? (parent === 'root' ? !p.parent : p.parent === parent) : !isRowPage(p))
+        && (parent ? (parent === 'root' ? !p.parent : p.parent === parent) : tag || !isRowPage(p))
+        && (!tag || pageTags(p).some((t) => tagWithin(t, tag)))
         && terms.every((t) => (p.title || '').toLowerCase().includes(t)))
       const pages = all.slice(0, limit).map((p) => ({ id: p.id, title: p.title || '', kind: aiPageKind(p), parent_id: p.parent || null, path: aiPath(p) || undefined,
-        children: childPages(p.id).length || undefined, locked: pageLocked(p) || undefined, favorite: isFav(p) || undefined }))
+        children: childPages(p.id).length || undefined, locked: pageLocked(p) || undefined, favorite: isFav(p) || undefined, tags: pageTags(p).length ? pageTags(p).slice() : undefined }))
       return { total: all.length, pages, ...(all.length > limit ? { truncated: true } : null), current_page_id: pageById(S.pageId) ? S.pageId : null }
     },
     done: (r) => tt('페이지 목록 보기 · {n}개', { n: r.total }),
@@ -231,7 +234,8 @@ const AI_TOOLS = [
       for (const p of S.doc.pages) {
         if (p.tpl || hidden.has(p.id)) continue
         const title = (p.title || '').toLowerCase()
-        const blocks = [...(p.blocks || []).map((b) => ({ id: b.id, text: blockPlain(b) })), ...(isRowPage(p) ? [{ id: undefined, text: rowSearchText(p).trim() }] : [])].filter((b) => b.text.trim())
+        const blocks = [...(p.blocks || []).map((b) => ({ id: b.id, text: blockPlain(b) })), ...(isRowPage(p) ? [{ id: undefined, text: rowSearchText(p).trim() }] : []),
+          ...(pageTags(p).length ? [{ id: undefined, text: pageTags(p).map((t) => '#' + t).join(' ') }] : [])].filter((b) => b.text.trim())
         const body = blocks.map((b) => b.text.toLowerCase()).join('\n')
         if (!terms.every((t) => title.includes(t) || body.includes(t))) continue
         const score = terms.filter((t) => title.includes(t)).length * 10 + terms.reduce((n, t) => n + (body.split(t).length - 1), 0)
@@ -239,7 +243,7 @@ const AI_TOOLS = [
           const low = b.text.toLowerCase(), at = Math.max(0, Math.min(...terms.map((t) => { const k = low.indexOf(t); return k < 0 ? Infinity : k })) - 60)
           return { block_id: b.id, text: (at ? '…' : '') + aiClip(b.text.slice(at).replace(/\s+/g, ' '), 200) }
         })
-        hits.push({ score, r: { id: p.id, title: p.title || '', kind: aiPageKind(p), path: aiPath(p) || undefined, matches } })
+        hits.push({ score, r: { id: p.id, title: p.title || '', kind: aiPageKind(p), path: aiPath(p) || undefined, tags: pageTags(p).length ? pageTags(p).slice() : undefined, matches } })
       }
       hits.sort((x, y) => y.score - x.score)
       return { total: hits.length, results: hits.slice(0, limit).map((h) => h.r) }
@@ -281,20 +285,22 @@ const AI_TOOLS = [
       title: { type: 'string' },
       ...AI_CONTENT_REF,
       parent_id: { type: 'string', description: 'Create it as a sub-page of this page.' },
-      icon: { type: 'string', description: 'Optional single emoji.' } } },
+      icon: { type: 'string', description: 'Optional single emoji.' },
+      tags: { type: 'array', items: { type: 'string' }, description: 'Optional page tags (names; "a/b" nests b under a). Reuse existing tag names where they fit.' } } },
     prep(a, ctx) {
-      const title = str(a.title).trim().slice(0, 300)
+      const title = str(a.title).trim().slice(0, 300), tags = tagCanon(a.tags)
       const parent = str(a.parent_id) && str(a.parent_id) !== 'root' ? aiLivePage(a.parent_id) : null
       if (parent && parent.db) throw aiErr('Creating database rows is not supported yet; choose a normal page as parent_id.')
       if (parent && parent.tpl) throw aiErr('Cannot create pages inside a template.')
       const blocks = aiContent(a, ctx, { need: false })
       return {
-        title: tt('새 페이지 만들기'), target: `“${aiClip(title || tt('제목 없음'), 60)}” · ` + (parent ? tt('{page} 아래', { page: aiQuote(parent) }) : tt('맨 위', null, 'place')), blocks,
+        title: tt('새 페이지 만들기'), target: `“${aiClip(title || tt('제목 없음'), 60)}” · ` + (parent ? tt('{page} 아래', { page: aiQuote(parent) }) : tt('맨 위', null, 'place')) + (tags.length ? ' · ' + tags.map((t) => '#' + t).join(' ') : ''), blocks,
         apply() {
           const np = newPage(title, parent ? parent.id : null)
           if (blocks.length) np.blocks = cloneJson(blocks)
           const icon = aiIcon(a.icon)
           if (icon) np.icon = icon
+          if (tags.length) np.tags = tags
           np.updated = np.created
           aiCommit(() => {
             S.doc.pages.splice(aiPageSlot(parent && parent.id), 0, np)
@@ -528,7 +534,7 @@ const AI_TOOLS = [
   },
   {
     name: 'update_page', label: tt('페이지 설정 바꾸기'), icon: 'type', write: true,
-    description: 'Change a page\'s title, icon, cover and look (works for databases too): font, small text, full width, lock, backlinks and comment box. Only the given fields change. Unlocking always asks the user.',
+    description: 'Change a page\'s title, icon, tags, cover and look (works for databases too): font, small text, full width, lock, backlinks and comment box. Only the given fields change. Unlocking always asks the user.',
     parameters: { type: 'object', required: ['page_id'], properties: {
       page_id: { type: 'string' }, title: { type: 'string' },
       icon: { type: 'string', description: 'A single emoji, an image link the user gave, or "" to remove the icon.' },
@@ -538,11 +544,19 @@ const AI_TOOLS = [
       small_text: { type: 'boolean' }, full_width: { type: 'boolean' },
       locked: { type: 'boolean', description: 'Lock the page against edits, or unlock it.' },
       backlinks: { type: 'string', enum: ['collapsed', 'open', 'off'], description: 'How the list of pages linking here is shown.' },
-      comments_box: { type: 'boolean', description: 'Show the comment box at the top of the page.' } } },
+      comments_box: { type: 'boolean', description: 'Show the comment box at the top of the page.' },
+      tags: { type: 'array', items: { type: 'string' }, description: 'Replace all page tags with these names ([] removes them). Reuse existing tag names where they fit; "a/b" nests b under a.' },
+      add_tags: { type: 'array', items: { type: 'string' }, description: 'Page tags to add, keeping the others.' },
+      remove_tags: { type: 'array', items: { type: 'string' }, description: 'Page tags to remove (case-insensitive).' } } },
     prep(a, ctx) {
       const p = aiLivePage(a.page_id)
       if (p.tpl) throw aiErr('This page is a database template; use update_row_template.')
       const set = {}, bits = []
+      if (Array.isArray(a.tags) || Array.isArray(a.add_tags) || Array.isArray(a.remove_tags)) {
+        const drop = new Set(tagList(a.remove_tags).map((t) => t.toLowerCase()))
+        const next = tagCanon([...(Array.isArray(a.tags) ? a.tags : pageTags(p)), ...(Array.isArray(a.add_tags) ? a.add_tags : [])], pageTags(p)).filter((t) => !drop.has(t.toLowerCase()))
+        if (next.join('\n') !== pageTags(p).join('\n')) { set.tags = next; bits.push(next.length ? tt('태그 → {tags}', { tags: aiClip(next.map((t) => '#' + t).join(' '), 60) }) : tt('태그 없앰')) }
+      }
       if (typeof a.title === 'string') { set.title = a.title.trim().slice(0, 300); if (set.title !== p.title) bits.push(tt('이름 → {name}', { name: `“${aiClip(set.title || tt('제목 없음'), 40)}”` })) }
       if (typeof a.icon === 'string') {
         const v = a.icon.trim(), img = /^https?:/i.test(v) ? v : v.startsWith('asset:') && S.doc.assets[v.slice(6)] ? v : ''
@@ -576,7 +590,7 @@ const AI_TOOLS = [
         title: unlock ? tt('페이지 잠금 풀기') : tt('페이지 설정 바꾸기'), target: `“${aiClip(was, 40)}” · ${bits.join(' · ')}`, ask: unlock,
         apply() {
           aiCommit(() => {
-            for (const [k, v] of Object.entries(set)) { if (v === '' && k !== 'title' && k !== 'icon' || v === false) delete p[k]; else p[k] = v }
+            for (const [k, v] of Object.entries(set)) { if (k === 'tags') setPageTags(p, v); else if (v === '' && k !== 'title' && k !== 'icon' || v === false) delete p[k]; else p[k] = v }
             normalizePageLook(p)
             aiStamp(p)
           })

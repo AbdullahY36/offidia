@@ -15,6 +15,19 @@ I18N.en = {
   // core-fileformat.js
   '#{id} 블록을 찾을 수 없습니다': "Couldn't find the #{id} block",
 
+  // page-tags.js
+  '태그': 'Tags',
+  '이 태그가 붙은 페이지 찾기': 'Find pages with this tag',
+  '빼기': 'Remove',
+  '태그 추가': 'Add tag',
+  'add::태그': 'Tag',
+  '태그 찾기 또는 만들기': 'Search for a tag or create one',
+  '태그를 고르거나 만드세요': 'Select a tag or create one',
+  '만들기': 'Create',
+  '이미 붙은 태그입니다': 'This page already has this tag',
+  '태그는 페이지마다 {n}개까지입니다': 'A page can have up to {n} tags',
+  '태그 이름을 입력해 만드세요': 'Type a name to create a tag',
+
   // block-registry.js
   '내 노트': 'My notes',
   '새 페이지': 'New page',
@@ -77,7 +90,6 @@ I18N.en = {
   '이 문서에 없는 사용자': 'Not a member of this document',
   '사람': 'Person',
   '사람 검색 또는 추가': 'Search or add a person',
-  '빼기': 'Remove',
   '추가': 'Add',
   '이름을 입력해 사람을 추가하세요': 'Type a name to add a person',
   '사람을 고르거나 추가하세요 (여러 명)': 'Pick or add people (multiple)',
@@ -867,6 +879,8 @@ I18N.en = {
   '블록 삭제': 'Delete blocks',
   '{page}에서 블록 {n}개 삭제': { one: 'Deleted {n} block from {page}', other: 'Deleted {n} blocks from {page}' },
   '페이지 설정 바꾸기': 'Change page settings',
+  '태그 → {tags}': 'Tags → {tags}',
+  '태그 없앰': 'Remove tags',
   '이름 → {name}': 'Name → {name}',
   '아이콘 → {icon}': 'Icon → {icon}',
   '없음': 'None',
@@ -1220,7 +1234,6 @@ I18N.en = {
   '퍼센트': 'Percent',
   '원 (₩)': 'Won (₩)',
   '달러 ($)': 'Dollar ($)',
-  '태그': 'Tags',
 
   // db-relation-rollup.js
   '{name} (역방향)': '{name} (reverse)',
@@ -1434,8 +1447,8 @@ I18N.en = {
   '이 행 열기': 'Open this row',
 
   // db-view-table.js
-  '끌어서 너비 조절\n더블클릭해서 내용에 맞추기': 'Drag to resize\nDouble-click to fit contents',
   '눌러서 속성 편집': 'Click to edit property',
+  '끌어서 너비 조절\n더블클릭해서 내용에 맞추기': 'Drag to resize\nDouble-click to fit contents',
   '속성 추가': 'Add property',
   '페이지로 열기': 'Open as page',
   '조건에 맞는 행이 없습니다': 'No matching rows',
@@ -1642,11 +1655,10 @@ I18N.en = {
   '+ 속성 추가': '+ Add a property',
   '{n}개 칸에 한꺼번에 입력': 'Enter a value for {n} cells',
   '옵션 검색 또는 만들기': 'Search for an option or create one',
-  '옵션 편집': 'Edit option',
-  '만들기': 'Create',
-  '옵션을 입력해 만드세요': 'Type to create an option',
   '옵션을 고르거나 만드세요 (여러 개)': 'Select or create options (multiple)',
   '옵션을 고르거나 만드세요': 'Select an option or create one',
+  '옵션을 입력해 만드세요': 'Type to create an option',
+  '옵션 편집': 'Edit option',
   '옵션: {name}': 'Option: {name}',
   '옵션 이름': 'Option name',
   '기본 설정 해제': 'Clear default',
@@ -2514,6 +2526,7 @@ I18N.en = {
   '모든 종류': 'All types',
   'filter::데이터베이스': 'Databases',
   '데이터베이스 행': 'Database rows',
+  '태그로 거르기': 'Filter by tag',
   '모든 날짜': 'Any date',
   '직접 지정…': 'Custom…',
   '수정일 기준': 'By last edited',
@@ -2523,7 +2536,9 @@ I18N.en = {
   '최근 생성순': 'Recently created',
   '이름순': 'Name',
   '지금 페이지 안에서 찾기': 'Find in current page',
+  '페이지 제목이나 내용, #태그로 검색': 'Search page titles, content or #tags',
   '페이지 제목이나 내용으로 검색': 'Search page titles and content',
+  '태그 찾기': 'Search tags',
   '최근 페이지': 'Recent pages',
   '모든 페이지': 'All pages',
   '찾을 말을 입력하세요': 'Type something to find',

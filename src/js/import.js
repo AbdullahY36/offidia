@@ -31,10 +31,17 @@ function frontMatter(text) {
   const t = m[1].match(/^title[ \t]*:[ \t]*(.+)$/m)
   return { body: text.slice(m[0].length), yaml: m[1], title: t ? t[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '' }
 }
-/** Markdown 파일 하나 → 노드의 제목·블록. db: 부모가 데이터베이스(CSV)일 때 — 노션이 본문 앞에 적는 "속성: 값" 줄을 걷어낸다. */
+/** 프런트매터의 tags(또는 tag): 목록, 또는 쉼표 · 빈칸으로 나눈 글(옵시디언과 같다) */
+function frontMatterTags(yaml) {
+  const y = yaml ? obsYaml(yaml) : null, v = isObj(y) ? (y.tags != null ? y.tags : y.tag) : null
+  return tagList(Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,\s]+/) : typeof v === 'number' ? [v] : [])
+}
+/** Markdown 파일 하나 → 노드의 제목·블록·태그. db: 부모가 데이터베이스(CSV)일 때 — 노션이 본문 앞에 적는 "속성: 값" 줄을 걷어낸다. */
 function importReadMd(nd, text, o, db) {
   const fm = frontMatter(text), md = nd.ext !== 'txt'
   if (o.obsidian) { nd.aliases = obsAliases(fm.yaml); nd.obs = obsNoteInfo(fm.yaml, fm.body) } // 베이스가 노트를 고를 때 쓴다(속성 · 태그 · 링크)
+  // 페이지 태그: 볼트는 프런트매터와 본문의 #태그(옵시디언이 태그로 보는 것), 그 밖의 Markdown은 프런트매터만
+  nd.tags = o.obsidian ? tagList(nd.obs.tags) : md ? frontMatterTags(fm.yaml) : []
   const lines = (md ? obsidianPre(fm.body, !!o.obsidian) : fm.body).split('\n')
   let i = 0
   while (i < lines.length && !lines[i].trim()) i++
@@ -62,6 +69,7 @@ function importReadHtml(nd, text) {
   const tEl = doc.querySelector('.page-title') || doc.querySelector('title')
   const title = tEl ? tEl.textContent.replace(/\s+/g, ' ').trim() : ''
   if (title) { nd.title = title; nd.exact = true }
+  nd.tags = tagList([...doc.querySelectorAll('.page-tags [data-tag]')].map((el) => el.getAttribute('data-tag'))) // offidia가 내보낸 태그
   const ic = doc.querySelector('.page-header-icon .icon')
   const line = ic && ic.querySelector('[data-icon]') // offidia 가 내보낸 선 아이콘
   if (line && isPageIcon(line.getAttribute('data-icon'))) nd.icon = line.getAttribute('data-icon')
@@ -443,6 +451,7 @@ async function importApply(tree, docs, o, R) {
     const byId = new Map(nodes.map((nd) => [nd.id, nd]))
     for (const nd of nodes) {
       if (nd.icon && nd.isRow) nd.page.icon = nd.icon
+      if (nd.tags && nd.tags.length) setPageTags(nd.page, [...pageTags(nd.page), ...nd.tags])
       if (nd.kind === 'db' || nd.kind === 'obsdb') continue
       if (!nd.isRow) R.pages++
       if (nd.kind === 'folder') { nd.page.blocks = nd.isRow ? [] : nd.kids.map((c) => newBlock(c.kind === 'db' ? 'database' : 'page', c.kind === 'db' ? { db: c.id } : { page: c.id })); continue }
