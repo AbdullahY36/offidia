@@ -60,6 +60,7 @@ ai-providers.js
 ai-chat.js
 ai-agent.js
 ai-chat-panel.js
+ai-images.js
 block-image.js
 block-image-tools.js
 block-media.js

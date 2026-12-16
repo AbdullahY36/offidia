@@ -141,8 +141,10 @@ shows what will be added or replaced and waits for **Allow**, **Allow all in thi
 button under the input to **Read only** to keep it from changing anything. Each change is one step in the
 undo history, so **Ctrl+Z** takes it back.
 
-The chat starts with the current page; add other pages with `@`. It uses your own OpenAI or OpenRouter API key
-(document menu › **AI provider**). The key and the chat history stay in your browser and are never written into the file.
+The chat starts with the current page; add other pages with `@`. Attach images with the paperclip button, or paste
+or drop them into the chat; the AI can also look at the images in your pages (screenshots, diagrams, scanned text)
+when a question needs them. It uses your own OpenAI or OpenRouter API key (document menu › **AI provider**).
+The key, the chat history and attached images stay in your browser and are never written into the file.
 
 ![Asking the AI chat to summarize Weekly Sync and move its action items to Launch Plan: it reads both pages, asks before adding a summary callout and three rows, and the new tasks appear in the Launch Plan table](docs/media/ai-chat.gif)
 

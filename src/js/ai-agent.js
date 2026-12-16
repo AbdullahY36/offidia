@@ -695,15 +695,16 @@ const AI_TOOL = Object.fromEntries(AI_TOOLS.map((t) => [t.name, t]))
 /** 도구를 더한다(ai-agent-db.js). 순서대로 모델에 보인다 */
 function aiAddTools(list) { for (const t of list) { AI_TOOLS.push(t); AI_TOOL[t.name] = t } }
 const aiToolIcon = (name) => (AI_TOOL[name] && AI_TOOL[name].icon) || 'sparkles'
-/** 모델에 줄 도구 목록. read 모드면 읽기 도구만 */
-function aiToolSpecs(perm) {
-  return AI_TOOLS.filter((t) => perm !== 'read' || !t.write).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }))
+/** 모델에 줄 도구 목록. read 모드면 읽기 도구만. images: false면 이미지를 보는 도구(view_images)를 뺀다(이미지를 못 읽는 모델) */
+function aiToolSpecs(perm, { images = true } = {}) {
+  return AI_TOOLS.filter((t) => (perm !== 'read' || !t.write) && (images || !t.images)).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }))
 }
 
 // ---- 실행 ----
 const aiResultText = (r) => { const s = JSON.stringify(r); return s.length > AI_RESULT_CHARS ? s.slice(0, AI_RESULT_CHARS) + '…(truncated)' : s }
 /** 도구 호출 하나를 실행한다. ask(미리보기) → Promise<{ kind: 'allow'|'always'|'deny'|'stop', feedback? }>는 묻기가 필요할 때 부른다.
- *  돌려주는 값: { status: 'done'|'error'|'denied'|'stopped', result(모델에 돌려줄 것), summary(화면), detail?, page?, feedback? } */
+ *  읽기 도구의 run은 약속을 돌려줘도 된다. 결과의 _images(모델에 보일 그림 [{ url, label }])는 결과에서 떼어 images로 준다.
+ *  돌려주는 값: { status: 'done'|'error'|'denied'|'stopped', result(모델에 돌려줄 것), summary(화면), detail?, page?, feedback?, images? } */
 async function aiExecTool(call, { chat, perm, ask, signal = null }) {
   const name = str(call && call.function && call.function.name), def = AI_TOOL[name]
   const fail = (msg) => ({ status: 'error', result: { ok: false, error: msg }, summary: tt('{tool} 실패', { tool: def ? def.label : name || tt('도구') }), detail: msg })
@@ -715,8 +716,10 @@ async function aiExecTool(call, { chat, perm, ask, signal = null }) {
   const ctx = { chat }
   try {
     if (!def.write) {
-      const r = def.run(args, ctx)
-      return { status: 'done', result: r, summary: def.done ? def.done(r, args) : name, page: def.page ? def.page(r) : undefined }
+      const r = await def.run(args, ctx)
+      const images = isObj(r) && Array.isArray(r._images) ? r._images : null
+      if (isObj(r)) delete r._images
+      return { status: 'done', result: r, summary: def.done ? def.done(r, args) : name, page: def.page ? def.page(r) : undefined, ...(images && images.length ? { images } : null) }
     }
     if (perm === 'read') return fail('This chat is read-only. The user can allow edits from the permission button under the message box.')
     let plan = def.prep(args, ctx)
