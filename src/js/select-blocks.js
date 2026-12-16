@@ -248,11 +248,26 @@ function onScrollerMouseDown(e) {
   }
   if (rubberOk(t)) startRubber(e)
 }
-/** DB 안에서 사각형 선택을 시작해도 되는 빈 곳 */
+/** DB 안에서 사각형 선택을 시작해도 되는 곳.
+ *  표: 빈 곳(표 줄의 오른쪽 빈자리, 체크박스 칸, 보기 바탕)만 — 칸에서 끌면 칸 범위 선택이다(db-cellsel.js).
+ *  그 밖의 보기(보드·갤러리·목록·피드·캘린더·타임라인)는 노션처럼 단추·입력·링크가 아니면 어디서나: 날짜 칸, 열 머리, 카드 사이,
+ *  옮길 수 없는 항목(그룹 없는 목록·갤러리, 피드 카드) 위. 끌어서 옮기는 항목(보드 카드·일정·막대·그룹 안 항목)은
+ *  그 끌기가 pointerdown에서 먼저 받아 여기까지 오지 않는다. */
 const DB_RUBBER = '.db-body:not(.db-form, .db-chart), .db-tr[data-row], .db-gut:not(.db-rh), .db-col'
+const DB_RUBBER_VIEWS = '.db-board, .db-gallery, .db-gallery-g, .db-list, .db-feed, .db-calbox, .db-tl'
+const DB_RUBBER_NOT = 'button, a[href], input, select, textarea, label, [contenteditable="true"], .tl-side, .tl-dot, .tl-dep'
 function dbRubberOk(t) {
   const root = t.closest('.db')
-  return !!root && ui.page.contains(root) && t.matches(DB_RUBBER) && !t.closest('.db-props')
+  if (!root || !ui.page.contains(root) || t.closest('.db-props')) return false
+  if (t.matches(DB_RUBBER)) return true
+  const body = t.closest('.db-body')
+  return !!body && body.parentElement === root && body.matches(DB_RUBBER_VIEWS) && !t.closest(DB_RUBBER_NOT)
+}
+/** 표가 아닌 보기의 빈 곳(항목이 아닌 곳)을 눌렀다 뗐는가 — 노션처럼 고른 행을 푼다 */
+function dbEmptyClick(t, e) {
+  const body = t.closest('.db-body')
+  return !!body && body.matches(DB_RUBBER_VIEWS) && !(e.ctrlKey || e.metaKey || e.shiftKey)
+    && !t.closest('.db-card, .db-gcard, .db-li, .db-fcard, .ev, .tl-barx, ' + DB_RUBBER_NOT)
 }
 /** 사각형이 행을 고를 DB: 전체 페이지 DB는 언제나, 인라인 DB는 그 안에서 시작했거나 본문 칸 바깥 여백에서 행 높이에 맞춰 시작했을 때. */
 function rubberDbRoot(e) {
@@ -370,9 +385,9 @@ function startRubber(e) {
     window.removeEventListener('mousemove', move)
     window.removeEventListener('mouseup', up)
     stopAutoScroll()
-    if (!box) { // 끌지 않고 뗐다: 고른 것을 푼다(DB 안 빈자리 — 체크박스 옆 등 — 를 누른 것이면 고른 행은 둔다)
+    if (!box) { // 끌지 않고 뗐다: 고른 것을 푼다(표 안 빈자리 — 체크박스 옆 등 — 를 누른 것이면 고른 행은 둔다. 다른 보기의 빈 곳은 푼다)
       if (had) clearBlockSel()
-      if (!e.target.closest('.db')) clearRowSel()
+      if (!e.target.closest('.db') || dbEmptyClick(e.target, e)) clearRowSel()
       cselClear()
       return
     }
