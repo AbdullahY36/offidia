@@ -42,6 +42,7 @@ function fileChip(f) {
 function showImage(src, name) {
   const back = h('div', { class: 'db-lightbox', 'data-transient': '', title: tt('눌러서 닫기'), onclick: () => back.remove() }, h('img', { src, alt: name, referrerpolicy: 'no-referrer' }))
   document.body.append(back)
+  return back
 }
 async function openFile(f) {
   const href = fileHref(f)

@@ -975,6 +975,7 @@ I18N.en = {
   '맥락에 페이지 추가 (@)': 'Add page to context (@)',
   '페이지 추가': 'Add page',
   '프로바이더 설정 필요': 'Set up a provider',
+  '이미지 못 읽음': "Can't read images",
   '거부하고 이렇게 하라고 알려 주기 (Enter)': 'Deny and say what to do instead (Enter)',
   '응답 멈추기': 'Stop response',
   '보내기 (Enter)': 'Send (Enter)',
@@ -983,6 +984,7 @@ I18N.en = {
   '응답을 페이지에 블록으로 추가 (실행 취소 가능)': 'Add the response to the page as blocks (can be undone)',
   '먼저 AI 프로바이더를 설정하세요': 'Set up an AI provider first',
   'AI 프로바이더 설정에서 모델을 고르세요': 'Choose a model in the AI provider settings',
+  '이미지 {n}장': { one: '{n} image', other: '{n} images' },
   '응답을 받지 못했습니다': "Didn't receive a response",
   '빈 응답을 받았습니다': 'Received an empty response',
   '한 번에 {n}단계까지만 진행합니다. 이어서 하려면 “계속”이라고 보내세요.': 'It runs at most {n} steps at a time. To keep going, send “continue”.',
@@ -1001,6 +1003,20 @@ I18N.en = {
   '지금 페이지': 'Current page',
   '더할 페이지가 없습니다': 'No pages to add',
   '맥락에 페이지 추가': 'Add page to context',
+
+  // ai-images.js
+  '이 모델은 이미지를 읽지 못해 이미지 없이 보냈습니다. 이미지를 보게 하려면 이미지를 읽는 모델로 바꾸세요.': "This model can't read images, so the message was sent without them. To let it see images, switch to a model that reads images.",
+  '이미지 파일만 첨부할 수 있습니다': 'Only image files can be attached',
+  '메시지 하나에 이미지는 {n}장까지 붙일 수 있습니다': { one: 'You can attach up to {n} image per message', other: 'You can attach up to {n} images per message' },
+  '이미지를 읽지 못했습니다: {name}': "Couldn't read the image: {name}",
+  '지금 모델({model})은 이미지를 읽지 못합니다. 이미지를 읽는 모델로 바꾸세요.': "The current model ({model}) can't read images. Switch to a model that reads images.",
+  '첨부 빼기': 'Remove attachment',
+  '이 브라우저에 이미지가 남아 있지 않습니다': 'This image is no longer stored in this browser',
+  '이미지 첨부 · 지금 모델은 이미지를 읽지 못합니다': "Attach images · The current model can't read images",
+  '이미지 첨부 (붙여넣기 · 끌어 놓기도 됩니다)': 'Attach images (you can also paste or drop them)',
+  '이미지 보기': 'View images',
+  '{page}의 이미지 {n}장 봄': { one: 'Viewed {n} image in {page}', other: 'Viewed {n} images in {page}' },
+  '{page}에 이미지 없음': 'No images in {page}',
 
   // block-image.js
   '이미지 {n}개를 이 파일에 담는 중…': { one: 'Embedding {n} image in this file…', other: 'Embedding {n} images in this file…' },
