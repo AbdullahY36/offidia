@@ -139,7 +139,7 @@ function applyPageLook(p, edit) {
   cl.toggle('f-serif', p.font === 'serif' && !p.db)
   cl.toggle('f-mono', p.font === 'mono' && !p.db)
   cl.toggle('small-text', !!p.smallText && !p.db)
-  cl.toggle('full-width', !!p.fullWidth && !p.db)
+  cl.toggle('full-width', (!!p.fullWidth || rowFullWidth(p)) && !p.db) // 행 페이지는 DB 레이아웃의 "전체 너비"도 따른다
   cl.toggle('has-cover', !!p.cover)
   cl.toggle('has-icon', !!p.icon)
   cl.toggle('locked', !!p.locked)
