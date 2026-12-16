@@ -737,17 +737,19 @@ I18N.en = {
   '모든 블록 선택': 'Select all blocks',
   'Ctrl+A 두 번': 'Ctrl+A twice',
   '표: 다음 칸 / 이전 칸 · 아래 칸': 'Table: next cell / previous cell · cell below',
+  '표: 칸 범위 선택': 'Table: select a range of cells',
+  '칸에서 끌기 · Shift+클릭 · Shift+화살표': 'Drag across cells · Shift+click · Shift+arrows',
+  '고른 칸 비우기 · 복사 · 붙여넣기': 'Clear · copy · paste selected cells',
+  '고른 칸 색': 'Color selected cells',
+  '오른쪽 클릭': 'Right-click',
   '행 선택 / 범위 선택': 'Select row / Select range',
   'Ctrl+클릭 / Shift+클릭': 'Ctrl+click / Shift+click',
   '여러 행 선택': 'Select multiple rows',
   '표 왼쪽 빈 곳에서 끌기': 'Drag from the empty space left of the table',
   '고른 행 삭제': 'Delete selected rows',
   '행 선택 해제 · 열린 창 닫기': 'Deselect rows · Close open panel',
-  '표: 칸 범위 선택': 'Table: select a range of cells',
-  '칸에서 끌기 · Shift+클릭 · Shift+화살표': 'Drag across cells · Shift+click · Shift+arrows',
   '고른 칸 한꺼번에 바꾸기': 'Edit selected cells at once',
   '고른 칸 클릭 · Enter': 'Click a selected cell · Enter',
-  '고른 칸 비우기 · 복사 · 붙여넣기': 'Clear · copy · paste selected cells',
   '창에서 이전 / 다음 행': 'Previous / next row in panel',
   'keys::글자': 'Text',
   '굵게 · 기울임 · 밑줄': 'Bold · Italic · Underline',
@@ -2191,6 +2193,10 @@ I18N.en = {
   '행과 열 추가': 'Add row and column',
   '행과 열을 하나씩 추가하려면 <b>클릭</b>하세요<br>행과 열을 추가하거나 제거하려면 <b>드래그</b>하세요.': '<b>Click</b> to add one row and one column<br><b>Drag</b> to add or remove rows and columns.',
   '단순 표 (행·열을 자유롭게)': 'Simple table (free rows and columns)',
+
+  // block-table-sel.js
+  '고른 칸 {n}개': '{n} cells selected',
+  '칸 내용 지우기': 'Clear cell contents',
 
   // block-columns.js
   '끌어서 열 너비 조절': 'Drag to resize columns',

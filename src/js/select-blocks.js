@@ -39,6 +39,7 @@ function paintBlockSel() {
   if (!ui.blocks) return
   const on = selCovered()
   for (const row of blockRows()) row.classList.toggle('bsel', on.has(row.dataset.id))
+  paintTblSel() // 블록을 다시 그린 뒤 단순 표의 고른 칸
   syncUiUpdate()
 }
 function focusSink() {
@@ -70,6 +71,7 @@ function selectBlocks(ids, { anchor, focus, keepFocus = false, scroll = true } =
   ids = ids.filter((id) => blockById(id))
   if (!ids.length) return clearBlockSel()
   endRun(); closeSlash(); hideFmt()
+  tselClear()
   BS.ids = ids
   BS.anchor = anchor && blockById(anchor) ? anchor : ids[0]
   BS.focus = focus && blockById(focus) ? focus : ids[ids.length - 1]
@@ -232,13 +234,15 @@ function onScrollerMouseDown(e) {
   const ed = editableOf(t)
   if (ed && ui.page.contains(ed)) {
     const row = ed.closest('.blk'), id = row ? row.dataset.id : null
+    const cell = id && tblCellOf(ed) // 단순 표의 칸: 다른 칸까지 끌거나 Shift+클릭하면 칸 범위 선택
     if (e.shiftKey && id) {
+      if (cell && !BS.ids.length && tselShiftClick(e, id, cell)) return
       const c = !BS.ids.length && captureCaret()
       const from = BS.ids.length ? BS.anchor : c && c.key !== 'title' ? c.key.split(':')[0] : null
       if (from && from !== id && rowEl(from)) { e.preventDefault(); selectRange(from, id); return }
     }
     if (BS.ids.length) clearBlockSel()
-    if (id) watchTextDrag(id)
+    if (id) watchTextDrag(id, cell)
     return
   }
   if (t.closest('.db,.db-props')) {
@@ -296,11 +300,33 @@ function blockToggleClickId(e) {
 }
 const NO_RUBBER = 'input,button,a,select,textarea,summary,[contenteditable],figure,img,.c-icon,.lang,.page-icon,.page-tools,.add-hint,.db,.db-props,.backlinks,[data-norubber]'
 function rubberOk(t) { return t.nodeType === 1 && ui.scroller.contains(t) && !t.closest(NO_RUBBER) }
-/** 블록 안에서 시작한 글자 선택이 다른 블록에 닿으면 블록 선택으로 바꾼다(편집 영역은 블록마다 따로라서). */
-function watchTextDrag(id) {
-  let active = false, lastY = 0, lastX = null
+/** 블록 안에서 시작한 글자 선택이 다른 블록에 닿으면 블록 선택으로 바꾼다(편집 영역은 블록마다 따로라서).
+ *  cell: 단순 표의 칸에서 시작했으면 그 칸. 같은 표의 다른 칸에 닿으면 칸 범위 선택이 되고, 표 밖의 블록에 닿으면 블록 선택. */
+function watchTextDrag(id, cell = null) {
+  let active = false, cells = false, lastY = 0, lastX = null
+  const table = cell && cell.closest('table'), at = cell && tblCellPos(cell)
   const update = () => {
     const row = rowNear(lastY, lastX)
+    if (table && !active) {
+      const over = table.isConnected && tblCellAt(lastX, lastY, table)
+      if (over) {
+        const to = tblCellPos(over)
+        if (!cells && to[0] === at[0] && to[1] === at[1]) return
+        if (!cells) {
+          cells = true
+          document.body.classList.add('tbl-cell-dragging')
+          hideGutter(); closeMenu()
+          const a = document.activeElement
+          if (a && cell.contains(a)) a.blur() // 누를 때 잡힌 캐럿을 치운다
+        }
+        const s = getSelection()
+        if (s.rangeCount) s.removeAllRanges()
+        if (!tselOn() || TSEL.id !== id || TSEL.focus[0] !== to[0] || TSEL.focus[1] !== to[1]) tselSet(id, at, to, { sinkFocus: false })
+        return
+      }
+      if (row && row.dataset.id === id) return // 표 둘레(손잡이 · 빈 여백): 지금 고른 것을 그대로 둔다
+      if (cells) { cells = false; document.body.classList.remove('tbl-cell-dragging'); tselClear() }
+    }
     if (!active) {
       if (!row || row.dataset.id === id) return
       active = true
@@ -316,12 +342,20 @@ function watchTextDrag(id) {
     lastY = ev.clientY
     lastX = ev.clientX
     update()
-    if (active) autoScrollAt(lastY, update)
+    if (active || cells) autoScrollAt(lastY, update)
   }
   const stop = () => {
     window.removeEventListener('mousemove', move)
     window.removeEventListener('mouseup', stop)
     stopAutoScroll()
+    if (cells) {
+      document.body.classList.remove('tbl-cell-dragging')
+      if (tselOn()) tselSet(TSEL.id, TSEL.anchor, TSEL.focus) // 키·복사를 받게(끄는 동안 미뤄 둔 DB 행 선택도 푼다)
+      const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault() }
+      window.addEventListener('click', swallow, true)
+      setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+      return
+    }
     if (!active) return
     document.body.classList.remove('sel-dragging')
     if (BS.ids.length) focusSink()

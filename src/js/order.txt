@@ -113,6 +113,7 @@ mention-date.js
 backlinks.js
 block-extra-common.js
 block-table.js
+block-table-sel.js
 block-columns.js
 block-toc-breadcrumb.js
 tex-mathml.js
