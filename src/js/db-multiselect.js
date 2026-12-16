@@ -1,7 +1,7 @@
 // ---- 여러 행 선택과 일괄 작업 ----------------------------------------------------------
 // 선택은 화면 상태다(문서에 넣지 않는다). 한 번에 한 DB의 행만 고른다.
 const DBSEL = { db: '', lk: '', ids: new Set(), anchor: null }
-const ROW_EL = '.db-tr[data-row], .db-card[data-row], .db-gcard[data-row], .db-li[data-row], .ev[data-row], .tl-row[data-row]'
+const ROW_EL = '.db-tr[data-row], .db-card[data-row], .db-gcard[data-row], .db-li[data-row], .db-fcard[data-row], .ev[data-row], .tl-row[data-row]'
 let selBar = null, selBarSlot = null, selBarQueued = false
 function animateRowCheck(check) {
   if (!moOn()) return
@@ -143,6 +143,16 @@ function duplicateSelRows() {
   })
   DBSEL.ids = new Set(copies); DBSEL.anchor = null
   paintAllRowSel()
+}
+/** 고른 행에서 연 행 메뉴(⋮⋮ · ⋯ · 오른쪽 클릭): 작업 막대와 같은 일을 그 자리에서 */
+function selRowsMenu(rect) {
+  const anchor = { getBoundingClientRect: () => rect }
+  openMenu(rect, [
+    { section: tt('{n}개 선택됨', { n: DBSEL.ids.size }) },
+    { label: tt('속성 편집'), icon: '✎', action: () => openBulkEdit(anchor) },
+    { label: tt('복제'), icon: '⧉', action: duplicateSelRows },
+    { label: tt('삭제'), icon: '🗑', danger: true, action: deleteSelRows },
+  ], { keyboard: true })
 }
 /** 속성 일괄 편집: 속성을 고르고 → 값을 정하면 고른 행 전부에 적용(실행 취소 한 번) */
 function openBulkEdit(anchor) {
