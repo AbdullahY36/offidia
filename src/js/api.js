@@ -44,7 +44,9 @@ window.offidia = Object.freeze({
   status: () => ({ mode: S.mode, connected: !!F.handle, file: F.handle ? F.handle.name : null, cloud: F.handle && F.handle.cloud ? F.handle.cloud : null, dav: !!(F.handle && F.handle.dav), dirty: dirty(),
     conflict: F.conflict ? F.conflict.kind : null, error: F.error ? String(F.error) : null, rev: S.rev, savedRev: S.savedRev, detached: S.detached,
     // 지금 쓰는 저장의 진행(sync-progress.js): phase 'prepare' | 'send', sent · total 바이트(total 0이면 진행을 모른다)
-    saving: F.prog ? { phase: F.prog.phase, sent: F.prog.sent, total: F.prog.total } : null }),
+    saving: F.prog ? { phase: F.prog.phase, sent: F.prog.sent, total: F.prog.total } : null,
+    // 이은 곳에서 바뀐 내용을 내려받는 진행(같은 모양: sent는 받은 바이트)
+    loading: F.load ? { phase: F.load.phase, sent: F.load.sent, total: F.load.total } : null }),
 })
 
 boot()

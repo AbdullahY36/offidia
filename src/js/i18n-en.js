@@ -2136,9 +2136,11 @@ I18N.en = {
   '약 {left} 남음': 'about {left} left',
   '저장 준비 중…': 'Preparing to save…',
   '저장 마무리 중…': 'Finishing save…',
+  '불러오는 중…': 'Loading…',
   '{n}초': '{n} sec',
   '{m}분 {s}초': '{m} min {s} sec',
   '{n}분': '{n} min',
+  '{target}에서 내려받는 중…': 'Downloading from {target}…',
 
   // sync-connect.js
   '쓰기 권한 허용': 'Allow write access',
