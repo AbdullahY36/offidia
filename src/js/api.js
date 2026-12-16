@@ -27,7 +27,7 @@ window.offidia = Object.freeze({
   /** 이미 쓰기 권한이 있는 파일 핸들에 연결한다(묻지 않음). */
   attachHandle: (handle) => adopt(handle, false),
   flush: () => flush(),
-  /** 내보낼 파일 목록 [{name, data}] — o: { format: 'md'|'html', scope: 'page'|'subtree'|'all', images, csv } (내려받지 않는다) */
+  /** 내보낼 파일 목록 [{name, data}] — o: { format: 'md'|'html', scope: 'page'|'subtree'|'all', images, csv, page?: 기준 페이지 id(없으면 지금 페이지) } (내려받지 않는다) */
   exportFiles: (o) => exportBuild(exportOpts(o)),
   /** 내보내기 실행(내려받기 · PDF는 인쇄 창) */
   export: (o) => runExport(o),
