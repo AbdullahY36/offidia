@@ -67,6 +67,14 @@ function queueSelBar() {
   selBarQueued = true
   queueMicrotask(() => { selBarQueued = false; updateSelBar() })
 }
+/** 다시 그린 DB(renderDb)가 고른 행의 DB면, 떠 있던 작업 막대 자리를 그리는 자리에서 바로 옮겨 둔다.
+ *  막대는 queueSelBar로 나중에 붙는데, 그사이 페이지 움직임(motion.js moFlipTo)이 막대 없는 자리를 재면
+ *  아래 행·블록이 막대 높이만큼 옮겨진 것으로 보여 행을 열 때마다 미끄러진다. */
+function adoptSelBar(root) {
+  if (!selBarSlot || selBarSlot.hidden || !selBar || selBar.inert || !DBSEL.ids.size || S.mode !== 'edit') return
+  if (root.dataset.db !== DBSEL.db || (root.dataset.lk || '') !== DBSEL.lk) return
+  root.insertBefore(selBarSlot, root.querySelector(':scope > .db-bar'))
+}
 function toggleRowSel(el, rowId, range) {
   const root = el.closest('.db')
   if (!root || S.mode !== 'edit') return
