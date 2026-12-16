@@ -198,6 +198,7 @@ function fillFromTemplate(tpl, pageId, blockId = null) {
       if (!p.title) p.title = root.title
       if (!p.icon) p.icon = root.icon
       if (!asDb) for (const k of ['cover', 'coverPos', 'font', 'smallText', 'fullWidth']) if (root[k] != null && p[k] == null) p[k] = root[k]
+      if (!asDb && pageTags(root).length) setPageTags(p, [...pageTags(p), ...pageTags(root)]) // 템플릿의 태그는 더한다
     }
     if (!p.blocks.length) p.blocks.push(newBlock('p'))
     addPagesUnder(p.id, asDb ? pages : pages.slice(1))

@@ -6,6 +6,7 @@ sidebar-favorites.css
 shortcuts.css
 main.css
 page-look.css
+page-tags.css
 blocks.css
 gutter-select.css
 block-media.css
