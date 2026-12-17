@@ -32,6 +32,8 @@ const FX_DOCS = [
   fxDoc('logic', 'and', 'and(a, b, …) · a and b', tt('모두 참이면 참입니다. && 로도 씁니다.'), 'and(true, 1 > 0)', 'true and false'),
   fxDoc('logic', 'or', 'or(a, b, …) · a or b', tt('하나라도 참이면 참입니다. || 로도 씁니다.'), 'or(false, 2 > 1)', 'false or false'),
   fxDoc('logic', 'not', 'not(a) · !a', tt('참과 거짓을 뒤집습니다.'), 'not(true)', '!(1 > 2)'),
+  fxDoc('logic', 'equal', 'equal(a, b)', tt('두 값이 같으면 참입니다. ==와 같습니다.'), 'equal(1 + 1, 2)'),
+  fxDoc('logic', 'unequal', 'unequal(a, b)', tt('두 값이 다르면 참입니다. !=와 같습니다.'), 'unequal("a", "b")'),
   fxDoc('logic', 'empty', tt('empty(값)'), tt('값이 비었으면 참입니다. 빈 글자 · 0 · 거짓 · 빈 목록이 빈 값입니다.'), 'empty("")', 'empty("a")'),
   fxDoc('logic', 'true', 'true', tt('참 값입니다.'), 'true'),
   fxDoc('logic', 'false', 'false', tt('거짓 값입니다.'), 'false'),
@@ -39,10 +41,12 @@ const FX_DOCS = [
   fxDoc('logic', 'lets', tt('lets(이름1, 값1, …, 식)'), tt('여러 값에 차례로 이름을 붙입니다. 뒤의 값은 앞의 이름을 쓸 수 있습니다.'), 'lets(a, 2, b, a * 3, a + b)'),
   fxDoc('text', 'concat', 'concat(a, b, …)', tt('값을 이어 붙입니다. 목록을 주면 목록을 잇습니다.'), 'concat("to", "day")', 'concat([1, 2], [3])'),
   fxDoc('text', 'join', tt('join(목록, 구분자)'), tt('목록의 항목을 구분자로 이어 글자로 만듭니다.'), 'join(["a", "b", "c"], "-")'),
+  fxDoc('text', 'split', tt('split(글자, 구분자)'), tt('글자를 구분자로 나눠 목록으로 만듭니다. 구분자가 비었으면 한 글자씩 나눕니다.'), 'split("a,b,c", ",")'),
   fxDoc('text', 'format', tt('format(값)'), tt('값을 글자로 바꿉니다.'), 'format(42) + "%"'),
   fxDoc('text', 'length', tt('length(글자)'), tt('글자 수를 셉니다. 목록이면 항목 수를 셉니다.'), 'length("hello")', 'length([1, 2, 3])'),
   fxDoc('text', 'contains', tt('contains(글자, 찾을 글자)'), tt('찾을 글자가 들어 있으면 참입니다. 목록이면 같은 항목이 있는지 봅니다.'), 'contains("offidia", "fid")', 'contains(["a", "b"], "b")'),
   fxDoc('text', 'test', tt('test(글자, 정규식)'), tt('정규식에 맞는 부분이 있으면 참입니다.'), 'test("ID-123", "[0-9]+")'),
+  fxDoc('text', 'match', tt('match(글자, 정규식)'), tt('정규식에 맞는 부분을 모두 찾아 목록으로 냅니다.'), 'match("a1 b22 c333", "[0-9]+")'),
   fxDoc('text', 'replace', tt('replace(글자, 찾을 것, 바꿀 것)'), tt('처음 맞는 하나를 바꿉니다. 찾을 것은 정규식으로도 씁니다.'), 'replace("a-b-c", "-", "+")'),
   fxDoc('text', 'replaceAll', tt('replaceAll(글자, 찾을 것, 바꿀 것)'), tt('맞는 것을 모두 바꿉니다.'), 'replaceAll("a-b-c", "-", "+")'),
   fxDoc('text', 'lower', tt('lower(글자)'), tt('소문자로 바꿉니다.'), 'lower("Hello")'),
@@ -53,6 +57,9 @@ const FX_DOCS = [
   fxDoc('text', 'repeat', tt('repeat(글자, 횟수)'), tt('글자를 횟수만큼 되풀이합니다.'), 'repeat("ab", 3)'),
   fxDoc('text', 'slice', tt('slice(글자, 시작, 끝)'), tt('시작부터 끝 바로 앞까지 잘라 냅니다(0부터 셉니다). 끝을 빼면 마지막까지 자릅니다. 목록도 자릅니다. substring과 같습니다.'), 'slice("offidia", 0, 3)', 'slice([1, 2, 3, 4], 1)'),
   fxDoc('text', 'toNumber', tt('toNumber(값)'), tt('글자나 참/거짓을 숫자로 바꿉니다.'), 'toNumber("42") + 1', 'toNumber(true)'),
+  fxDoc('text', 'style', tt('style(글자, 꾸밈, …)'), tt('글자를 꾸밉니다: "b" 굵게 · "i" 기울임 · "u" 밑줄 · "s" 취소선 · "c" 코드 · 색 이름 · "색_background". 칸에 꾸민 대로 보입니다.'), 'style("Done", "b", "green")'),
+  fxDoc('text', 'unstyle', tt('unstyle(글자, 꾸밈, …)'), tt('준 꾸밈만 뺍니다. 꾸밈을 주지 않으면 모두 빼고 글자만 남깁니다.'), 'unstyle(style("Done", "b", "red"), "b")'),
+  fxDoc('text', 'link', tt('link(글자, 주소)'), tt('글자에 링크를 겁니다. 칸에서 누르면 그 주소를 엽니다.'), 'link("offidia", "https://github.com/cr545l/offidia")'),
   fxDoc('num', 'round', tt('round(수, 자릿수)'), tt('반올림합니다. 자릿수를 주면 소수점 아래 그 자리까지 남깁니다.'), 'round(2.5)', 'round(3.14159, 2)'),
   fxDoc('num', 'floor', tt('floor(수)'), tt('내림합니다.'), 'floor(3.7)'),
   fxDoc('num', 'ceil', tt('ceil(수)'), tt('올림합니다.'), 'ceil(3.2)'),
@@ -66,6 +73,10 @@ const FX_DOCS = [
   fxDoc('num', 'cbrt', tt('cbrt(수)'), tt('세제곱근을 구합니다.'), 'cbrt(27)'),
   fxDoc('num', 'pow', tt('pow(밑, 지수)'), tt('거듭제곱을 구합니다. ^와 같습니다.'), 'pow(2, 8)'),
   fxDoc('num', 'mod', tt('mod(수, 나눌 수)'), tt('나눈 나머지를 구합니다. %와 같습니다.'), 'mod(10, 3)'),
+  fxDoc('num', 'add', 'add(a, b)', tt('두 값을 더합니다. +와 같습니다.'), 'add(2, 3)'),
+  fxDoc('num', 'subtract', 'subtract(a, b)', tt('앞의 수에서 뒤의 수를 뺍니다. -와 같습니다.'), 'subtract(10, 4)'),
+  fxDoc('num', 'multiply', 'multiply(a, b)', tt('두 수를 곱합니다. *와 같습니다.'), 'multiply(6, 7)'),
+  fxDoc('num', 'divide', 'divide(a, b)', tt('앞의 수를 뒤의 수로 나눕니다. /와 같습니다.'), 'divide(7, 2)'),
   fxDoc('num', 'exp', tt('exp(수)'), tt('e의 거듭제곱을 구합니다.'), 'exp(1)'),
   fxDoc('num', 'ln', tt('ln(수)'), tt('자연로그를 구합니다.'), 'ln(e())'),
   fxDoc('num', 'log10', tt('log10(수)'), tt('밑이 10인 로그를 구합니다.'), 'log10(1000)'),
@@ -87,6 +98,7 @@ const FX_DOCS = [
   fxDoc('date', 'month', tt('month(날짜)'), tt('월입니다(1~12).'), 'month(parseDate("2026-12-17"))'),
   fxDoc('date', 'date', tt('date(날짜)'), tt('일입니다(1~31).'), 'date(parseDate("2026-12-17"))'),
   fxDoc('date', 'day', tt('day(날짜)'), tt('요일 번호입니다(0 일요일 ~ 6 토요일).'), 'day(parseDate("2026-12-17"))'),
+  fxDoc('date', 'week', tt('week(날짜)'), tt('ISO 주 번호입니다(1~53, 월요일에 시작).'), 'week(parseDate("2026-12-17"))'),
   fxDoc('date', 'hour', tt('hour(날짜)'), tt('시입니다(0~23).'), 'hour(now())'),
   fxDoc('date', 'minute', tt('minute(날짜)'), tt('분입니다(0~59).'), 'minute(now())'),
   fxDoc('date', 'timestamp', tt('timestamp(날짜)'), tt('1970년 1월 1일 0시(UTC)부터 지난 밀리초입니다.'), 'timestamp(now())'),
@@ -98,14 +110,19 @@ const FX_DOCS = [
   fxDoc('list', 'map', tt('map(목록, 식)'), tt('항목마다 식을 계산한 목록입니다. 식 안에서 current가 그 항목입니다.'), 'map([1, 2, 3], current * 10)'),
   fxDoc('list', 'filter', tt('filter(목록, 조건)'), tt('조건이 참인 항목만 남깁니다(current가 그 항목).'), 'filter([1, 2, 3, 4], current % 2 == 0)'),
   fxDoc('list', 'find', tt('find(목록, 조건)'), tt('조건이 참인 첫 항목입니다. 없으면 빈 값입니다.'), 'find(["a", "bb", "ccc"], length(current) > 1)'),
+  fxDoc('list', 'findIndex', tt('findIndex(목록, 조건)'), tt('조건이 참인 첫 항목의 자리입니다(0부터 셉니다). 없으면 -1입니다.'), 'findIndex(["a", "bb", "ccc"], length(current) > 1)'),
   fxDoc('list', 'some', tt('some(목록, 조건)'), tt('조건이 참인 항목이 하나라도 있으면 참입니다.'), 'some([1, 5, 9], current > 8)'),
   fxDoc('list', 'every', tt('every(목록, 조건)'), tt('모든 항목이 조건에 맞으면 참입니다.'), 'every([1, 5, 9], current > 0)'),
   fxDoc('list', 'sort', tt('sort(목록, 기준)'), tt('작은 것부터 늘어놓습니다. 기준 식을 주면 그 값으로 늘어놓습니다(current가 그 항목).'), 'sort([3, 1, 2])', 'sort(["bb", "a", "ccc"], length(current))'),
+  fxDoc('list', 'reverse', tt('reverse(목록)'), tt('항목의 순서를 뒤집습니다.'), 'reverse([1, 2, 3])'),
   fxDoc('list', 'flat', tt('flat(목록)'), tt('목록 안의 목록을 펼칩니다.'), 'flat([[1, 2], [3]])'),
   fxDoc('list', 'includes', tt('includes(목록, 값)'), tt('값이 들어 있으면 참입니다. contains와 같습니다.'), 'includes([1, 2, 3], 2)'),
-  fxDoc('list', 'current', 'current', tt('map · filter 같은 목록 함수의 식 안에서 지금 보는 항목입니다.'), 'map(["a", "b"], upper(current))'),
+  fxDoc('list', 'current', 'current', tt('map · filter 같은 목록 함수의 식 안에서 지금 보는 항목입니다. 관계형의 항목은 페이지라서 current.prop("이름")으로 그 행의 속성을 읽습니다.'), 'map(["a", "b"], upper(current))'),
+  fxDoc('list', 'index', 'index', tt('map · filter 같은 목록 함수의 식 안에서 지금 보는 항목의 자리입니다(0부터 셉니다).'), 'map(["a", "b"], index)'),
   fxDoc('etc', 'prop', tt('prop("이름")'), tt('이 행의 속성 값입니다. 목록의 “속성”에서 누르면 바로 넣어집니다.')),
-  fxDoc('etc', 'id', 'id()', tt('이 행의 고유 ID입니다.'), 'id()'),
+  fxDoc('etc', 'id', tt('id() · id(페이지)'), tt('이 행의 고유 ID입니다. 페이지(관계형 행)를 주면 그 페이지의 ID입니다.'), 'id()'),
+  fxDoc('etc', 'name', tt('name(사람)'), tt('사람의 이름입니다. 사람 목록이면 이름 목록입니다.')),
+  fxDoc('etc', 'email', tt('email(사람)'), tt('사람의 이메일입니다. 사람 목록이면 이메일 목록입니다.')),
 ]
 /** 속성 이름 → 식에 넣는 꼴 prop("이름") */
 const fxPropRef = (name) => `prop("${str(name).replace(/(["\\])/g, '\\$1')}")`
@@ -125,7 +142,7 @@ const fxCatLabel = (cat) => ({ prop: tt('속성'), op: tt('연산자'), logic: t
 const FX_OP_INS = { '? :': [' ?  : ', 3], '[ ]': ['[]', 1], '.': ['.', 0] }
 const FX_WORD_OPS = new Set(['and', 'or', 'not', 'true', 'false'])
 /** fxEval이 직접 다루는 함수(FX 표에 없다): 인자를 골라 계산하거나 이름 · current를 묶는다. 엔진에 더하면 여기에도(테스트가 알린다) */
-const FX_SPECIAL = ['if', 'ifs', 'and', 'or', 'not', 'let', 'lets', 'map', 'filter', 'find', 'some', 'every', 'sort']
+const FX_SPECIAL = ['if', 'ifs', 'and', 'or', 'not', 'let', 'lets', 'map', 'filter', 'find', 'findindex', 'some', 'every', 'sort']
 
 /** 식을 조각으로 나눈다(틀린 식도 끝까지): { t: 'ws'|'cm'|'num'|'str'|'id'|'op'|'bad', a, b, v } */
 function fxScan(src) {
@@ -260,7 +277,7 @@ function openFormulaEditor(dbId, propId) {
   }
   const names = () => new Set((D() || { db: { props: [] } }).db.props.map((x) => x.name))
   const previewRow = () => { const r = rowId && pageById(rowId); return r && r.parent === dbId && !r.tpl ? r : null }
-  const isLit = (it) => it.name === 'true' || it.name === 'false' || it.name === 'current'
+  const isLit = (it) => it.name === 'true' || it.name === 'false' || it.name === 'current' || it.name === 'index'
   const label = (it) => (it.cat === 'prop' || it.cat === 'op' || isLit(it) ? it.name : it.name + '()')
 
   // ---- 위: 식 · 미리 보기

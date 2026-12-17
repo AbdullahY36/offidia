@@ -171,7 +171,10 @@ function renderValue(row, p) {
     case 'button': return h('button', { class: 'db-btn', type: 'button', title: buttonHint(p, dbPageOf(row.parent)), onclick: (e) => { e.stopPropagation(); runDbButton(row.parent, row.id, p.id) } }, str(p.label) || p.name)
     case 'unique_id': return h('span', { class: 'faint' }, valText(row, p))
     case 'date': return v ? h('span', { class: 'db-date' }, valText(row, p)) : ''
-    case 'text': if (p.type === 'rollup') { const el = rollupPills(row, p); if (el) return el } return valText(row, p)
+    case 'text':
+      if (p.type === 'rollup') { const el = rollupPills(row, p); if (el) return el }
+      if (p.type === 'formula') { const el = fxNode(formulaRaw(row, p)); if (el) return el } // 페이지 · 사람 · 꾸민 글자
+      return valText(row, p)
     case 'title': return h('span', { class: 'tv' }, row.icon ? [iconNode(row.icon), ' '] : '', row.title || '', hierMarks(row))
     case 'select': case 'status': { const o = optOf(p, v); return o ? pill(o, p.type === 'status') : '' }
     case 'multi_select': return h('span', { class: 'pills' }, (Array.isArray(v) ? v : []).map((id) => optOf(p, id)).filter(Boolean).map((o) => pill(o)))
