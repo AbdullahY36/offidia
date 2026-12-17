@@ -140,7 +140,7 @@ function openDocumentMenu(anchor) {
     { label: tt('새 문서…'), icon: 'square-pen', hint: tt('빈 문서 · 독립된 파일'), action: startNewDocument },
     { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy },
     S.mode === 'edit' && { label: tt('문서 나누기…'), icon: 'copy', hint: tt('페이지 일부를 새 HTML 파일로 옮기기'), action: () => void splitFlow() },
-    { label: tt('내보내기…'), icon: 'upload', hint: 'Markdown · HTML · PDF', action: openExportDialog },
+    { label: tt('내보내기…'), icon: 'upload', hint: 'offidia · Markdown · PDF', action: openExportDialog },
     { label: tt('가져오기…'), icon: 'download', hint: tt('Markdown · 노션(zip · API) · Word · Evernote · offidia 문서'), action: openImportDialog },
     ...moreMenuDocX(),
     ((!F.handle && cloudLink()) || (S.mode === 'view' && F.handle?.cloud)) && { label: cloudLocalEditLabel(), icon: 'cloud-off', action: cloudEditLocally },
