@@ -17,10 +17,10 @@ body.sel-dragging .page,body.sel-dragging .page *,body.block-dragging .page,body
 .blk[data-type=number] .marker{text-align:right;padding-right:6px;min-width:28px;font-variant-numeric:tabular-nums}
 .txt{flex:1;min-width:0;outline:none;white-space:pre-wrap;word-break:break-word;line-height:1.6;padding:3px 2px;min-height:1.6em}
 .editing .txt:empty:focus::before,.editing .blk[data-type^=h] .txt:empty::before{content:attr(data-ph);color:var(--faint);pointer-events:none}
-.txt a{color:inherit;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:2px}
-.txt a:hover{text-decoration-color:var(--fg)}
+:is(.txt,.fxr) a{color:inherit;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:2px}
+:is(.txt,.fxr) a:hover{text-decoration-color:var(--fg)}
 .editing .txt a{cursor:text}
-.txt code{font-family:var(--mono);font-size:.85em;background:var(--code-bg);color:#eb5757;padding:.15em .35em;border-radius:4px}
+:is(.txt,.fxr) code{font-family:var(--mono);font-size:.85em;background:var(--code-bg);color:#eb5757;padding:.15em .35em;border-radius:4px}
 .txt mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
 .blk[data-type=h1]{margin-top:1.6em}
 .blk[data-type=h2]{margin-top:1.3em}

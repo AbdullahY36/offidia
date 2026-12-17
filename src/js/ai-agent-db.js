@@ -328,7 +328,7 @@ const AI_PROP_PARAMS = {
   type: { type: 'string', enum: AI_DB_PROP_TYPES },
   options: { type: 'array', description: 'For select, multi_select and status: the options (group for status: todo | doing | done). On update this is the complete new list: options left out are deleted.', items: { type: 'object', required: ['name'], properties: { name: { type: 'string' }, color: { type: 'string', enum: OPT_COLORS }, group: { type: 'string', enum: ['todo', 'doing', 'done'] } } } },
   number_format: { type: 'string', enum: Object.keys(NUM_FORMATS) },
-  expression: { type: 'string', description: 'Formula, e.g. prop("Price") * prop("Qty") or if(prop("Done"), "✓", "")' },
+  expression: { type: 'string', description: 'Formula in Notion formula 2.0 syntax, e.g. prop("Price") * prop("Qty"), if(prop("Done"), "✓", ""), let(x, prop("Qty"), x * 2), or prop("Tasks").filter(current.prop("Status") == "Done").length() (a relation is a list of pages; current and index inside map/filter/find/findIndex/some/every).' },
   relation_database_id: { type: 'string', description: 'For relation: the database it links to ("self" for this database).' },
   two_way: { type: 'boolean', description: 'For relation: also add a matching property on the other database.' },
   rollup_relation: { type: 'string', description: 'For rollup: a relation property of this database.' },

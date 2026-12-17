@@ -338,8 +338,11 @@ function btnFromFx(v, tp) {
       case 'date': return { value: fxOut(fxD(one(v))) }
       case 'select': case 'status': { const name = fxStr(one(v)).trim(); return { value: name ? btnOptId(tp, name, tp.type === 'select') : null } }
       case 'multi_select': return { list: names().map((n) => btnOptId(tp, n, true)).filter(Boolean) }
-      case 'person': return { list: names().map((n) => (personByName(n) || {}).id).filter(Boolean) }
-      case 'relation': { const rows = S.doc.pages.filter((q) => q.parent === tp.db && !q.tpl); return { list: names().map((n) => (rows.find((q) => (q.title || '') === n) || {}).id).filter(Boolean) } }
+      case 'person': return { list: fxList(v).map((x) => (x instanceof FxPerson ? x.id : (personByName(fxStr(x).trim()) || {}).id)).filter(Boolean) }
+      case 'relation': { // 수식의 페이지 값은 id로, 글자는 제목으로 찾는다
+        const rows = S.doc.pages.filter((q) => q.parent === tp.db && !q.tpl)
+        return { list: fxList(v).map((x) => (x instanceof FxPage ? (x.row.parent === tp.db ? x.row.id : null) : (rows.find((q) => (q.title || '') === fxStr(x).trim()) || {}).id)).filter(Boolean) }
+      }
       default: return { value: fxStr(v) }
     }
   } catch { return null }

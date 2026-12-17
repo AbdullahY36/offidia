@@ -643,7 +643,7 @@ function formulaEditor(dbId, propId) {
   return h('div', { class: 'fx-ed' }, h('div', { class: 'sec' }, tt('수식')), ta, msg,
     h('div', { class: 'sec' }, tt('속성 — 눌러서 넣기')), h('div', { class: 'fx-chips' }, chips),
     h('details', { class: 'fx-help' }, h('summary', null, tt('함수와 연산자')),
-      h('div', { class: 'faint pad hint' }, tt('+ − * / % ^ · == != > >= < <= · and or not · 조건 ? 참 : 거짓 · "글자" · true false')), fns))
+      h('div', { class: 'faint pad hint' }, tt('+ − * / % ^ · == != > >= < <= · and or not · 조건 ? 참 : 거짓 · "글자" · true false · [1, 2] 목록 · /* 주석 */')), fns))
 }
 /** 관계형 칸: 대상 DB의 행 고르기(검색 · 여러 개 · 새 행 만들기) */
 function openRelationPop(dbId, rowId, propId, anchor) {
