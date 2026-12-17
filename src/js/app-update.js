@@ -11,12 +11,13 @@
 //   그래서 Publish(tools/release.mjs)는 빌드한 offidia.html 을 넣은 릴리즈 커밋에 태그를 달고, 앱은 그 태그의 파일을
 //   raw.githubusercontent.com(CORS 열림)에서 받는다. 받은 글이 offidia 앱인지, APP_VERSION 이 릴리즈 버전과 같은지 확인한다.
 // · 바꾸기: 받은 새 앱(시작 문서가 든 배포본)의 문서 블록과 <title>만 지금 문서로 바꿔(docOut — 큰 문서는 자산 블록도) 파일 전체를 쓴다.
-//   단추는 [취소] [새 버전 내려받기] [적용]이다. [적용](기본 단추)은 이 문서의 파일을 그 자리에서 바꾼다(updApplyTarget).
+//   단추는 [취소] [새 버전 사본 다운로드] [적용]이다. [적용](기본 단추)은 이 문서의 파일을 그 자리에서 바꾼다(updApplyTarget).
 //   - 로컬 파일에 연결돼 있으면 그 파일에 쓴다. 그 파일이 이 페이지면 다시 열어 새 앱으로 띄운다.
 //   - 연결이 없고 이 페이지가 file:// 이며 파일에 쓸 수 있는 브라우저면 먼저 연결한다(기억한 핸들 → 파일 선택).
 //   - 그 밖(클라우드에 연결, 새 문서, 웹 주소로 연 페이지)은 선택 창에서 고른 파일에 쓴다(updPickTarget). 클라우드에 연결된 채면 연결은 그대로 두고,
 //     이 파일을 고르라고 알린다. 파일 선택 창이 없는 브라우저(Firefox · Safari)는 [적용]이 없다: 새 파일을 내려받아 지금 파일 대신 쓰라고 안내한다.
-//   - 받지 못하면 릴리즈 페이지에서 내려받은 offidia.html 을 골라(받은 파일로…) 같은 방법으로 바꾼다.
+//   - 받지 못하면 릴리즈 페이지에서 내려받은 offidia.html 을 골라(새 버전 파일 직접 고르기…) 같은 방법으로 바꾼다.
+//     새 버전이 있을 때는 이 길을 단추 줄이 아니라 아래 안내 줄의 링크로 둔다([적용]과 같은 일로 보이지 않게).
 const UPDATE_REPO = 'cr545l/offidia' // GitHub 저장소(소유자/이름). Publish 도 이 줄을 읽어 릴리즈할 곳을 정한다
 const UPDATE_KEY = 'offidia:update' // 마지막 확인 { at, tag, version, name, notes, url, published } · 릴리즈가 없으면 { at, none: true }
 const UPDATE_AUTO_KEY = 'offidia:update-auto' // true | false. 없으면 켜짐(자동화 브라우저는 꺼짐)
@@ -140,12 +141,12 @@ function updModeNote(mode) {
     : tt('지금 문서를 담은 새 버전 파일을 내려받습니다. 지금 파일 대신 그 파일을 여세요.'))
     + (hasFsa ? ' ' + tt('“적용”은 고른 offidia 파일을 바로 새 버전으로 바꿉니다.') : '')
 }
-/** 업데이트 단추들(취소 뒤에 둔다): [새 버전 내려받기] [적용]. [적용]은 이 문서의 파일을 그 자리에서 새 버전으로 바꾸는 기본 단추다(updApplyTarget).
- *  파일 선택 창이 없는 브라우저의 'download'에는 [적용]이 없고 [새 버전 내려받기]가 기본 단추다.
+/** 업데이트 단추들(취소 뒤에 둔다): [새 버전 사본 다운로드] [적용]. [적용]은 이 문서의 파일을 그 자리에서 새 버전으로 바꾸는 기본 단추다(updApplyTarget).
+ *  파일 선택 창이 없는 브라우저의 'download'에는 [적용]이 없고 [새 버전 사본 다운로드]가 기본 단추다.
  *  ok: 기본 단추의 모양 — true 파랑(primary) · false 빨강(danger, 같거나 낮은 버전으로 바꿀 때) */
 function updGoActions(mode, ok = true) {
   const apply = mode !== 'download' || hasFsa
-  return [{ label: tt('새 버전 내려받기'), value: 'download', primary: !apply && ok, danger: !apply && !ok },
+  return [{ label: tt('새 버전 사본 다운로드'), value: 'download', primary: !apply && ok, danger: !apply && !ok },
     apply && { label: tt('적용'), value: 'apply', primary: ok, danger: !ok }].filter(Boolean)
 }
 /** 릴리즈 노트(Markdown)를 읽기 좋게: 제목 줄은 굵게, 목록 줄은 점, **굵게** · `코드` · [글](주소)는 글만 남긴다. 모두 글자로 넣는다(HTML로 읽지 않는다) */
@@ -159,7 +160,7 @@ function updNotesEl(md) {
   }))
 }
 const updDate = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString(UI_DATE_LOCALE) : '' }
-/** 업데이트 대화상자. 새 버전이 있으면 릴리즈 노트와 [새 버전 내려받기] [적용], 없으면 지금 버전과 확인 결과. err: 방금 확인이 실패한 까닭 */
+/** 업데이트 대화상자. 새 버전이 있으면 릴리즈 노트와 [새 버전 사본 다운로드] [적용], 없으면 지금 버전과 확인 결과. err: 방금 확인이 실패한 까닭 */
 async function openUpdateDialog(err = null) {
   const i = updAvailable(), mode = updMode(), last = UPD.info
   const auto = h('input', { type: 'checkbox' })
@@ -178,11 +179,17 @@ async function openUpdateDialog(err = null) {
       + (last && last.at ? ' · ' + tt('마지막 확인 {time}', { time: new Date(last.at).toLocaleString(UI_DATE_LOCALE) }) : '')))
   }
   parts.push(h('p', { class: 'x-note' }, h('a', { href: i ? i.url : UPDATE_PAGE, target: '_blank', rel: 'noopener' }, tt('GitHub에서 릴리즈 보기'))))
+  // 새 버전이 있으면 [적용]이 GitHub에서 받아 바꾼다. 내려받아 둔 파일로 하는 길은 단추 줄에 두지 않는다:
+  // 둘 다 HTML 파일을 고르는 창을 띄워(적용은 바꿀 파일, 이것은 새 버전 파일) 같은 일을 하는 단추로 보였다
+  let close = null
+  if (i) parts.push(h('p', { class: 'x-note upd-alt' }, tt('GitHub에서 받지 못할 때는 릴리즈 페이지에서 offidia.html을 내려받아 직접 고를 수 있습니다.'), ' ',
+    h('button', { class: 'sc-link', onclick: () => close && close('file') }, tt('새 버전 파일 직접 고르기…'))))
   parts.push(h('label', { class: 'x-row upd-auto' }, h('span', null, tt('시작할 때 새 버전 확인')), auto))
   const v = await modal({ title: i ? tt('새 버전 {version}', { version: i.version }) : tt('업데이트'), body: h('div', { class: 'upd-body' }, parts),
     actions: i
-      ? [{ label: tt('받은 파일로…'), value: 'file' }, { label: tt('취소'), value: null }, ...updGoActions(mode)]
-      : [{ label: tt('받은 파일로…'), value: 'file' }, { label: tt('다시 확인'), value: 'check' }, { label: tt('닫기'), value: null, primary: true }] })
+      ? [{ label: tt('취소'), value: null }, ...updGoActions(mode)]
+      : [{ label: tt('새 버전 파일 직접 고르기…'), value: 'file' }, { label: tt('다시 확인'), value: 'check' }, { label: tt('닫기'), value: null, primary: true }],
+    onOpen: ({ close: c }) => { close = c } })
   // 아래는 모두 단추 클릭(사용자 제스처) 안에서 이어진다: 파일 고르기 창 · 쓰기 권한 요청이 막히지 않는다
   if (v === 'download' || v === 'apply') return updFromRelease(i, v)
   if (v === 'file') return updFromFile()
@@ -281,7 +288,7 @@ function updFromFile() {
     let html, version
     try { html = await f.text(); version = updCheckHtml(html) } catch (err) { toast(tt('{name}: {error}', { name: f.name, error: err.message }), 5000); return }
     const newer = verCmp(version, APP_VERSION) > 0, mode = updMode()
-    const v = await modal({ title: newer ? tt('받은 파일로 업데이트') : tt('같거나 낮은 버전입니다'), body: h('div', null,
+    const v = await modal({ title: newer ? tt('고른 파일로 업데이트') : tt('같거나 낮은 버전입니다'), body: h('div', null,
       h('p', null, tt('지금 버전 {current} → 고른 파일 {version}', { current: APP_VERSION, version })),
       h('p', { class: 'x-note' }, updModeNote(mode))),
     actions: [{ label: tt('취소'), value: null }, ...updGoActions(mode, newer)] })
@@ -303,7 +310,7 @@ async function updInstall(html, version, target = updMode() === 'file' ? F.handl
     if (target === 'download') {
       hideToast()
       downloadHtml(await docOutData(docOut(html, S.doc)))
-      await modal({ title: tt('새 버전을 내려받았습니다'), body: h('div', null,
+      await modal({ title: tt('새 버전 사본을 내려받았습니다'), body: h('div', null,
         h('p', null, tt('내려받은 파일에 지금 문서와 새 버전({version}) 앱이 함께 들어 있습니다.', { version })),
         h('p', null, S.detached ? tt('내려받은 파일을 열어 새 문서를 이어서 쓰세요.') : tt('지금 열려 있는 파일을 내려받은 파일로 바꾼 뒤 그 파일을 여세요.'))) })
       return
@@ -371,8 +378,8 @@ async function updFailed(err) {
   console.warn('[offidia] 업데이트 실패', err)
   const v = await modal({ title: tt('업데이트하지 못했습니다'), body: h('div', null,
     h('p', null, (err && err.message) || String(err)),
-    h('p', null, tt('릴리즈 페이지에서 offidia.html을 내려받은 뒤 “받은 파일로…”를 눌러 그 파일을 고르면 같은 방법으로 업데이트합니다.'))),
-  actions: [{ label: tt('닫기'), value: null }, { label: tt('릴리즈 페이지 열기'), value: 'page' }, { label: tt('받은 파일로…'), value: 'file', primary: true }] })
+    h('p', null, tt('릴리즈 페이지에서 offidia.html을 내려받은 뒤 “새 버전 파일 직접 고르기…”로 그 파일을 고르면 같은 방법으로 업데이트합니다.'))),
+  actions: [{ label: tt('닫기'), value: null }, { label: tt('릴리즈 페이지 열기'), value: 'page' }, { label: tt('새 버전 파일 직접 고르기…'), value: 'file', primary: true }] })
   if (v === 'page') window.open((UPD.info && UPD.info.url) || UPDATE_PAGE, '_blank', 'noopener')
   if (v === 'file') updFromFile()
 }

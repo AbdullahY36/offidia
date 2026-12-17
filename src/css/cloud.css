@@ -95,6 +95,12 @@
 .sc-diff ul{margin:4px 0 0;padding-left:18px;line-height:1.6}
 .sc-diff .sc-pages{color:var(--muted);overflow-wrap:anywhere}
 .sc-diff .x-note{margin:2px 0 0}
-.modal ul.sc-what{margin:0;padding-left:18px}
-.modal ul.sc-what li+li{margin-top:2px}
+/* 이 쪽을 남기는 단추: 카드 맨 아래(양쪽 카드 높이가 같아 단추 줄이 맞는다), 위에 누르면 무슨 일이 생기는지 */
+.sc-pick{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.modal .sc-then{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.sc-choose{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:7px 14px;font:inherit;font-weight:500;cursor:pointer}
+.sc-choose:hover{background:var(--hover)}
+.sc-choose.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.sc-choose.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000)}
+.sc-choose.danger{color:var(--danger)}
 @media (max-width:560px){.sc-sides{grid-template-columns:1fr}}
