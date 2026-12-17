@@ -2714,6 +2714,13 @@ I18N.en = {
   '이 HTML 파일에도 함께 저장': 'Also save to this HTML file',
   '클라우드와 함께 지금 연 {name}에도 편집 내용을 저장합니다. 연결한 뒤 이 파일을 한 번 골라 쓰기 권한을 줍니다.': 'Edits are saved to {name}, the file you opened, as well as the cloud. After connecting, choose this file once to grant write access.',
 
+  // sync-progress.js · sync-file.js — 동기화 중(다시 잇기 · 끊긴 뒤 다시 저장)
+  '동기화 중…': 'Syncing…',
+  '{target}과(와) 동기화하는 중입니다': 'Syncing with {target}',
+  '변경 내용 올리기 · {size}': 'Uploading changes · {size}',
+  '변경 내용 올리기': 'Uploading changes',
+  '{target}에 다시 연결해 동기화하는 중…': 'Reconnecting to {target} and syncing…',
+
   // app-update.js
   'GitHub이 응답하지 않습니다': 'GitHub isn’t responding',
   'GitHub에 연결할 수 없습니다(오프라인?)': 'Can’t reach GitHub (offline?)',
