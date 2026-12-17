@@ -8,6 +8,7 @@ const cloudSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.
 
 /** 클라우드에 잇는다. link: 다시 이을 파일(로그인만 다시). true: 연결됨 */
 async function cloudConnectFlow(link = null, signal = null) {
+  cloudMirrorAsk = null // 연결 대화상자를 거치면 거기서 고른 값(이 HTML 파일에도 함께 저장 — cloud-mirror.js)
   let id = link && CLOUD[link.p] ? link.p : null
   if (!(id && cloudReady(id) && cloudAuth(id))) {
     // 앱 키 때문에 로그인이 막히면(클라이언트 유형 · ID · 보안 비밀) 연결 화면을 원인과 함께 다시 열어 고치게 한다
@@ -33,8 +34,15 @@ async function cloudConnectFlow(link = null, signal = null) {
   hd.signal = null; hd.onStep = null
   cloudRemember(hd)
   if (S.mode === 'edit') lsSet(modeKey(), 'edit')
-  // 저장 대상이 이 HTML 파일에서 클라우드로 바뀌었다: 이 파일에는 더 이상 저장되지 않는다는 것까지 알린다(cloudLocalNote)
+  // 이 HTML 파일에도 함께 저장(cloud-mirror.js): 대화상자에서 고른 대로, 대화상자를 거치지 않았으면 이어 둔 파일의 설정대로
+  if (cloudMirrorAsk === true) await mirrorEnable()
+  else if (cloudMirrorAsk === false) mirrorLinkSet({ mirror: false })
+  else await mirrorResume(true)
+  if (F.handle !== hd) return true // 함께 저장을 묻는 동안 연결이 바뀌었다
+  // 저장 대상이 이 HTML 파일에서 클라우드로 바뀌었다: 이 파일에는 더 이상 저장되지 않는다는 것까지 알린다(cloudLocalNote).
+  // 이 파일에도 함께 저장하면 그렇게 알린다
   if (window.offidiaMobile) toast(tt('{target}에 연결했습니다. 편집 내용이 실시간으로 저장됩니다', { target: handleLabel(hd) }), 4000)
+  else if (MIRROR.handle) toast(tt('{target}에 연결했습니다. 편집 내용이 클라우드와 이 HTML 파일에 함께 저장됩니다', { target: handleLabel(hd) }), 6000)
   else toast(tt('{target}에 연결했습니다. 이제 편집 내용은 이 HTML 파일이 아니라 클라우드에 저장됩니다', { target: handleLabel(hd) }), 6000)
   return true
 }
@@ -48,9 +56,12 @@ function cloudDialog(preset, keyErr = null) {
   const show = () => { for (const p of panes) p.el.hidden = p.id !== sel.value }
   sel.addEventListener('change', show)
   show()
+  // 이 HTML 파일에는 저장되지 않는다는 경고와, 그 아래 "이 HTML 파일에도 함께 저장" 체크(켜면 경고를 감춘다 — cloud-mirror.js)
+  const note = cloudLocalNote(), both = cloudMirrorRow(note)
   const body = h('div', { class: 'x-form cl-form' },
     h('p', { class: 'x-note' }, tt('편집 내용이 클라우드의 HTML 파일에 바로 저장되고, 다른 기기에서 열어 둔 화면에도 몇 초 안에 반영됩니다. 서버나 동기화 프로그램은 쓰지 않습니다.')),
-    cloudLocalNote(),
+    note,
+    both && both.el,
     h('label', { class: 'x-row' }, h('span', null, tt('저장할 곳')), sel),
     panes.map((p) => p.el),
     h('p', { class: 'x-note' }, tt('로그인 정보와 앱 키는 이 브라우저에만 저장되고 HTML 파일 · 내보내기에는 들어가지 않습니다. 로컬 파일로 열면 같은 브라우저로 연 다른 HTML 파일도 이 저장소를 함께 쓰므로, 권한은 offidia 파일로만 좁혀 받습니다.')))
@@ -63,6 +74,7 @@ function cloudDialog(preset, keyErr = null) {
   return modal({ title: tt('클라우드에 실시간 저장'), body, actions: [{ label: tt('취소') }, { label: tt('다음'), primary: true, run: () => {
     for (const p of panes) cloudSaveApp(p.id, p.value())
     lsSet(CLOUD_LAST, sel.value)
+    if (both) { cloudMirrorAsk = both.value(); lsSet(MIRROR_PREF, cloudMirrorAsk) }
     return sel.value
   } }], onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('cl-modal'); const need = panes.find((p) => p.id === sel.value && p.first()); if (need) need.first().focus() } })
     .then((id) => {
@@ -248,8 +260,11 @@ const cloudLocalEditButton = () => h('button', { class: 'cl-bar-local', onclick:
 function cloudAskBar(link) {
   const auto = h('input', { type: 'checkbox', class: 'cl-bar-auto' })
   showBanner('cloud-ask', [h('span', { class: 'cl-bar-ic' }, svgIcon('cloud')),
-    // 연결된 동안은 클라우드에만 썼으므로 이 파일의 내용은 예전 것일 수 있다: 지금 화면이 무엇인지 밝힌다
-    h('span', { class: 'grow' }, ttParts('이 파일은 {target}에 이어져 있습니다. 편집 내용은 클라우드에만 저장되므로 지금 보이는 내용은 최신이 아닐 수 있습니다. 연결하면 최신 내용으로 바뀝니다.', { target: h('b', null, cloudTarget(link)) })),
+    // 연결된 동안은 클라우드에만 썼으므로 이 파일의 내용은 예전 것일 수 있다: 지금 화면이 무엇인지 밝힌다.
+    // 이 파일에도 함께 저장해 왔으면(cloud-mirror.js) 이 기기에서 고친 데까지는 최신이고, 다른 기기의 변경은 이으면 불러온다
+    h('span', { class: 'grow' }, mirrorLinked(link)
+      ? ttParts('이 파일은 {target}에 이어져 있고, 편집 내용을 이 파일에도 함께 저장합니다. 연결하면 다른 기기에서 고친 내용도 불러옵니다.', { target: h('b', null, cloudTarget(link)) })
+      : ttParts('이 파일은 {target}에 이어져 있습니다. 편집 내용은 클라우드에만 저장되므로 지금 보이는 내용은 최신이 아닐 수 있습니다. 연결하면 최신 내용으로 바뀝니다.', { target: h('b', null, cloudTarget(link)) })),
     h('label', { class: 'cl-bar-check' }, auto, tt('다음부터 묻지 않고 연결')),
     h('button', { onclick: () => {
       cloudBarHide(); cloudDeclined = true; cloudWantEdit = false
@@ -296,17 +311,23 @@ function cloudFailBar(link, msg, login = false) {
 /** 클라우드에 이어져 있을 때만: 연결 끊기(잇기는 문서 메뉴의 “클라우드 / 파일에 연결…”) */
 function cloudMenuItem() {
   if (!F.handle || !F.handle.cloud) return null
-  return { label: tt('클라우드 연결 끊기'), icon: 'cloud-off', hint: handleLabel(F.handle), action: () => {
+  return { label: tt('클라우드 연결 끊기'), icon: 'cloud-off', hint: handleLabel(F.handle), action: async () => {
+    // 이 HTML 파일에도 함께 저장해 왔으면(cloud-mirror.js) 남은 변경을 마저 쓰고, 끊은 뒤에는 이 파일에 이어 계속 저장한다
+    const local = MIRROR.handle
+    if (local) { try { await mirrorFlush() } catch { /* 아래에서 이 파일에 이으며 다시 견준다 */ } }
+    if (!F.handle || !F.handle.cloud) return
     disconnect(true)
+    if (local && (await adopt(local, false, false, true))) { toast(tt('클라우드 연결을 끊었습니다. 이제 편집 내용은 이 HTML 파일에 저장됩니다.'), 5000); return }
     // 화면에는 클라우드의 최신 내용이 있지만 이 HTML 파일은 연결하기 전 그대로다. 끊으면 이어 둔 것도 잊으므로 다시 열면 예전 내용만 보인다
     if (window.offidiaMobile) toast(tt('클라우드 연결을 끊었습니다. 이후 편집 내용은 이 브라우저에 임시로 보관됩니다'), 4000)
     else toastAction(tt('클라우드 연결을 끊었습니다. 이 HTML 파일에는 클라우드에 저장한 변경이 들어 있지 않으니, 남기려면 저장하세요.'), tt('저장…'), () => void saveNow(), 9000)
   } }
 }
-/** 연결 메뉴의 클라우드 항목 끝: 이 HTML 파일에는 저장되지 않는다는 머리와, 지금(최신) 내용을 새 파일로 내려받기 */
+/** 연결 메뉴의 클라우드 항목 끝: 이 HTML 파일에 저장되는지 밝히는 머리, 이 파일에도 함께 저장 켜고 끄기(cloud-mirror.js), 지금(최신) 내용을 새 파일로 내려받기 */
 function cloudCopyMenuItems() {
   if (!F.handle || !F.handle.cloud || window.offidiaMobile) return []
-  return [{ section: tt('이 HTML 파일에는 저장되지 않습니다') }, { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy }]
+  return [{ section: mirrorOk() ? tt('이 HTML 파일에도 저장됩니다') : tt('이 HTML 파일에는 저장되지 않습니다') }, ...mirrorMenuItems(),
+    { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy }]
 }
 /** 이어 둔 클라우드 파일이 있을 때: 열 때 묻지 않고 바로 잇기(켜고 끄기) */
 function cloudAutoMenuItem() {

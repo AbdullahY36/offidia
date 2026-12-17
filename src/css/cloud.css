@@ -37,6 +37,12 @@
 .cl-local>.icn{flex:none;width:16px;height:16px;margin-top:2px;color:var(--warn)}
 .cl-local b{display:block;font-size:13.5px;color:var(--fg)}
 .cl-local p{margin:3px 0 0;font-size:13px;line-height:1.55;color:var(--muted)}
+/* 그 아래 "이 HTML 파일에도 함께 저장" 체크(cloud-mirror.js의 cloudMirrorRow). 켜면 위의 경고가 감춰진다 */
+.cl-mirror{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.cl-mirror:hover{background:var(--hover)}
+.cl-mirror input{flex:none;margin:3px 0 0;accent-color:var(--accent)}
+.cl-mirror b{display:block;font-size:13.5px;color:var(--fg)}
+.modal .cl-mirror .x-note{display:block;margin:3px 0 0;line-height:1.55}
 .modal .cl-keyerr{margin:0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--danger) 9%,transparent);font-size:13px;line-height:1.55}
 .modal .cl-wait{margin:0;font-size:13px}
 .cl-codebox{display:flex;align-items:center;gap:10px;margin-top:8px}
