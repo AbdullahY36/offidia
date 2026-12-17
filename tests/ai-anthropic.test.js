@@ -58,8 +58,8 @@ const KEY = 'sk-ant-api03-test-anthropic-1234abcd'
 
   // ---- 설정: Anthropic 칸 · 키 경고 · 연결 확인 ----
   await ev('void openAiSettings()')
-  await page.waitForSelector('.modal.ai-modal')
-  ok(await page.locator(`${sec} b`).textContent() === 'Anthropic', 'settings: Anthropic section')
+  await page.waitForSelector(`.modal.st ${sec}`)
+  ok(await page.locator(`${sec} h3`).textContent() === 'Anthropic', 'settings: Anthropic section')
   eq('settings: key placeholder', await page.getAttribute(`${sec} .ai-key`, 'placeholder'), 'sk-ant-…')
   await page.fill(`${sec} .ai-key`, 'sk-proj-openai-key-123')
   ok(/OpenAI/.test(await page.locator(`${sec} .ai-msg`).textContent()), 'settings: an OpenAI key in the Anthropic box is flagged')
@@ -75,9 +75,10 @@ const KEY = 'sk-ant-api03-test-anthropic-1234abcd'
     ['https://api.anthropic.com/v1/models?limit=1000', KEY, '2026-10-21', 'true', undefined])
   ok(/claude-opus-5-5/.test(await page.getAttribute(`${sec} .ai-model`, 'placeholder')), 'settings: default model is claude-opus-5-5')
   ok(/도구를 씁니다/.test(await page.locator(`${sec} .ai-cap`).textContent()), 'settings: Claude models use tools')
-  await page.click('.modal .acts button.primary')
-  await page.waitForSelector('.modal.ai-modal', { state: 'detached' })
+  await page.keyboard.press('Escape') // 고칠 때마다 저장되므로 창만 닫는다
+  await page.waitForSelector('.modal.st', { state: 'detached' })
   eq('saved: Anthropic is the active provider', await ev('aiProvider().id'), 'anthropic')
+  eq('saved: the provider with a key became the default', await page.evaluate(() => JSON.parse(localStorage.getItem('offidia:ai-providers')).active), 'anthropic')
 
   // ---- 채팅: 도구 호출 → 결과 → 답 ----
   await page.keyboard.press('Control+j')

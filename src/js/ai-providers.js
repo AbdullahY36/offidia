@@ -1,5 +1,5 @@
 // ---- AI 프로바이더: OpenAI · OpenRouter · Anthropic(Claude) API 키, 로컬 모델(Ollama · LM Studio) -------------------
-// AI 기능이 부를 프로바이더, API 키, 기본 모델을 정한다(⋯ 메뉴 › 설정 › AI 프로바이더).
+// AI 기능이 부를 프로바이더, API 키, 기본 모델을 정한다(설정 창 › AI).
 // 키는 비밀이라 문서(이 HTML 파일의 #offidia-doc)에는 넣지 않고 이 브라우저의 localStorage에만 둔다.
 // 그래서 파일을 저장 · 내보내기 · 사본 다운로드 · 공유해도 키는 따라가지 않는다(테마 설정과 같은 자리).
 // 저장 모양: { active: 'openai'|'openrouter'|'anthropic'|'local', openai: { key, model }, openrouter: { key, model }, anthropic: { key, model }, local: { base, key, model } } (빈 값은 빼고 적는다)
@@ -410,47 +410,63 @@ async function aiProbeTools(id, key, model, base = '') {
   return { tools: '', msg: tt('확인하지 못했습니다') }
 }
 
-// ---- 설정 대화상자 ----
-/** 설정 대화상자. 닫히면 저장했는지(true/false)로 풀리는 약속을 돌려준다(이미 대화상자가 떠 있으면 undefined) */
+// ---- 설정 창의 AI 분류 ----
+// 대화상자를 따로 띄우지 않고 설정 창(settings.js › AI)에서 바로 고친다. 줄의 배치는 settings.js가 하고, 여기는 칸과 동작을 만든다.
+// 다른 설정처럼 칸을 고치면 곧바로 이 브라우저에 저장하고, 'offidia:ai-settings' 이벤트로 알린다(AI 채팅 창이 모델 단추를 다시 그린다).
+/** 설정 창을 AI 분류로 열고, 채울 칸(쓰려는 곳의 키 · 주소, 다 있으면 모델)에 초점을 둔다. 설정 창을 돌려준다 */
 function openAiSettings() {
-  if ($('.modal-back:not(.st-back)')) return // 다른 대화상자 위에는 띄우지 않는다(설정 창 위는 된다)
-  closePop()
-  const s = aiSettings()
-  const active = h('select', { class: 'ai-active' }, AI_IDS.map((id) => h('option', { value: id }, AI_PROVIDERS[id].name)))
-  active.value = s.active || (aiProvider() || { id: AI_IDS[0] }).id
-  const rows = AI_IDS.map((id) => aiProviderRow(id, s[id]))
-  const body = h('div', { class: 'x-form ai-form' },
-    h('label', { class: 'x-row' }, h('span', null, tt('기본 프로바이더')), active),
-    rows.map((r) => r.el),
-    h('p', { class: 'x-note' }, tt('키는 이 브라우저에만 저장되고 HTML 파일 · 내보내기 · 사본에는 들어가지 않습니다. 로컬 파일로 열면 같은 브라우저로 연 다른 HTML 파일도 이 저장소를 함께 쓰므로, 공용 컴퓨터에서는 다 쓴 뒤 키를 지우세요.')))
-  body.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.isComposing || !e.target.matches('.ai-key, .ai-base')) return // 모델 칸의 Enter는 목록 고르기에 둔다
-    e.preventDefault()
-    const btn = body.closest('.modal') && body.closest('.modal').querySelector('.acts .primary')
-    if (btn) btn.click()
-  })
-  const done = modal({ title: tt('AI 프로바이더'), body, actions: [{ label: tt('취소') }, { label: tt('저장'), primary: true, run: () => {
-    const next = { active: active.value }
-    for (const r of rows) next[r.id] = r.value()
-    // 고른 곳을 쓸 수 없고(키 · 주소 없음) 다른 곳은 쓸 수 있으면 그곳을 기본으로
-    if (!aiReady(next.active, next[next.active])) { const other = AI_IDS.find((id) => aiReady(id, next[id])); if (other) next.active = other }
-    aiSaveSettings(next)
-    return true
-  } }] })
-  const modalEl = body.closest('.modal')
-  if (modalEl) modalEl.classList.add('ai-modal')
-  const first = rows.find((r) => !aiReady(r.id, r.value())) || rows[0]
-  first.focus()
-  return done.then((saved) => {
-    for (const r of rows) r.dispose()
-    if (saved) toast(aiProvider() ? tt('AI 프로바이더: {status}', { status: aiStatusHint() }) : tt('AI 프로바이더 키를 모두 지웠습니다'))
-    return !!saved
-  })
+  const w = openSettings('ai')
+  const ai = w && w.st && w.st.ai
+  if (ai) ai.focusSetup()
+  return w
 }
-/** 프로바이더 한 곳의 칸들 → { id, el, value(), focus(), dispose() }. 로컬 모델은 서버 주소 칸과 바로 넣기 단추가 있고 키는 선택 */
-function aiProviderRow(id, cur) {
+/** 설정 창 하나의 AI 칸 묶음 → { rows: 프로바이더마다 aiProviderRow, status(지금 쓰는 곳 한 줄), active(), setActive(id), bindSelect(고르기 칸),
+ *  focusSetup(), wake(), dispose() } */
+function aiSettingsPanel() {
+  const s = aiSettings()
+  let active = s.active || (aiProvider() || { id: AI_IDS[0] }).id
+  let sel = null // 기본 프로바이더 고르기 칸(설정 창이 다시 그릴 때마다 새로 붙인다)
+  const status = h('span', { class: 'ai-status' })
+  const paintStatus = () => {
+    const p = aiProvider()
+    // 고른 곳이 비어 있으면 aiProvider()는 채워 둔 다른 곳을 쓴다: 그 까닭을 함께 적는다
+    status.textContent = aiStatusHint() + (p && p.id !== active ? ' — ' + tt('{name} 설정이 비어 있어 쓰지 않습니다', { name: AI_PROVIDERS[active].name }) : '')
+  }
+  /** from: 칸을 고친 프로바이더. 고른 곳이 비어 있으면(키 · 주소 없음) 방금 채운 곳, 아니면 채워 둔 다른 곳을 기본으로 한다.
+   *  고르기 칸에서 직접 고른 것(from 없음)은 비어 있어도 그대로 둔다 */
+  const save = (from) => {
+    const next = { active }
+    for (const r of rows) next[r.id] = r.value()
+    if (from && !aiReady(active, next[active])) {
+      const other = aiReady(from, next[from]) ? from : AI_IDS.find((id) => aiReady(id, next[id]))
+      if (other) {
+        active = next.active = other
+        if (sel && sel.isConnected) { sel.value = active; selShowIcon(sel) }
+      }
+    }
+    aiSaveSettings(next)
+    paintStatus()
+    window.dispatchEvent(new Event('offidia:ai-settings'))
+  }
+  const rows = AI_IDS.map((id) => aiProviderRow(id, s[id], save))
+  paintStatus()
+  let woke = false
+  return {
+    rows, status,
+    active: () => active,
+    setActive: (id) => { if (AI_IDS.includes(id) && id !== active) { active = id; save() } },
+    bindSelect: (el) => { sel = el },
+    focusSetup: () => { const r = rows.find((x) => x.id === active) || rows[0]; if (r.ready()) r.focusModel(); else r.focus() },
+    wake: () => { if (woke) return; woke = true; for (const r of rows) r.wake() },
+    dispose: () => { for (const r of rows) r.dispose() },
+  }
+}
+/** 프로바이더 한 곳의 칸들 → { id, parts, value(), ready(), focus(), focusModel(), wake(), dispose() }. 칸을 고칠 때마다 onChange(id)로 저장한다.
+ *  parts: head(구획 머리 오른쪽: 키 발급 링크 · 로컬 서버 바로 넣기), clear, keyBox(키 + 보이기), base(로컬 서버 주소), verify, model([칸, 목록]),
+ *  cap(모델이 도구를 쓰는지 + 직접 확인), info(저장 상태 + 알림). 로컬 모델은 서버 주소가 있어야 하고 키는 선택 */
+function aiProviderRow(id, cur, onChange) {
   const p = AI_PROVIDERS[id], dl = 'ai-models-' + id, local = !!p.local
-  let seq = 0 // 확인 중에 키 · 주소를 바꾸면 늦게 온 결과는 버린다
+  let seq = 0, dead = false // seq: 확인 중에 키 · 주소를 바꾸면 늦게 온 결과는 버린다. dead: 설정 창이 닫혔다
   const key = h('input', { type: 'password', class: 'ai-key', value: cur.key, placeholder: p.keyHint, autocomplete: 'off', spellcheck: 'false',
     'aria-label': tt('{name} API 키', { name: p.name }), 'data-lpignore': 'true', 'data-1p-ignore': 'true' })
   const eye = h('button', { type: 'button', class: 'ai-eye', title: tt('키 보이기'), 'aria-pressed': 'false', onclick: () => {
@@ -460,6 +476,7 @@ function aiProviderRow(id, cur) {
     eye.title = show ? tt('키 가리기') : tt('키 보이기')
     eye.setAttribute('aria-pressed', String(show))
   } }, svgIcon('eye'))
+  const keyBox = h('div', { class: 'ai-keybox' }, key, eye)
   const base = local ? h('input', { type: 'text', class: 'ai-base', value: cur.base || '', placeholder: AI_LOCAL_PRESETS[0].base, autocomplete: 'off', spellcheck: 'false',
     inputmode: 'url', 'aria-label': tt('{name} 서버 주소', { name: p.name }) }) : null
   const baseNow = () => (local ? aiLocalBase(base.value) : '')
@@ -467,6 +484,7 @@ function aiProviderRow(id, cur) {
   const model = h('input', { type: 'text', class: 'ai-model', value: cur.model, list: dl, autocomplete: 'off', spellcheck: 'false', 'aria-label': tt('{name} 기본 모델', { name: p.name }) })
   const models = h('datalist', { id: dl })
   const defModel = () => (local ? aiLocalPick(baseNow()) : AI_DEFAULT_MODEL[id])
+  const changed = () => { if (!dead) onChange(id) }
   // 고르기 목록: 받아 둔 모델마다 도구를 쓰는지 붙인다. 채팅에 못 쓰는 모델(음성 · 임베딩 …)은 뺀다
   const fillModels = () => {
     const c = local ? (baseNow() ? aiModelCache(id, baseNow()) : null) : aiModelCache(id)
@@ -474,7 +492,7 @@ function aiProviderRow(id, cur) {
       .map(([m, t]) => h('option', { value: m, label: AI_TOOLS_UI[t].short })))
     model.placeholder = defModel() ? tt('비워 두면 {model}', { model: defModel() }) : tt('연결 확인 후 목록에서 고르세요')
   }
-  // 모델 칸 아래 한 줄: 지금 고른(비우면 기본) 모델이 도구를 쓰는지 · 어떻게 알았는지 · 직접 확인
+  // 모델 줄의 설명: 지금 고른(비우면 기본) 모델이 도구를 쓰는지 · 어떻게 알았는지 · 직접 확인
   let pseq = 0
   const cap = h('div', { class: 'ai-cap' })
   const probe = h('button', { type: 'button', class: 'ai-probe', title: local ? tt('이 모델에 도구를 붙인 짧은 요청을 한 번 보내 봅니다')
@@ -490,73 +508,74 @@ function aiProviderRow(id, cur) {
   }
   const state = h('span', { class: 'ai-state' })
   const msg = h('span', { class: 'ai-msg', role: 'status' })
-  const verify = h('button', { type: 'button', class: 'ai-verify' }, tt('연결 확인'))
+  const info = h('span', { class: 'ai-info' }, state, msg)
+  const verify = h('button', { type: 'button', class: 'xb st-btn ai-verify' }, tt('연결 확인'))
   const clear = h('button', { type: 'button', class: 'ai-clear' }, tt('지우기'))
   const say = (text, kind = '') => { msg.textContent = text; msg.className = 'ai-msg' + (kind ? ' ' + kind : '') }
   const paint = () => {
     const k = key.value.trim()
     if (local) {
       const b = baseNow()
-      state.textContent = b ? b.replace(/^https?:\/\//, '') : cur.base ? tt('저장하면 연결을 지웁니다') : tt('연결 안 함')
+      state.textContent = b ? b.replace(/^https?:\/\//, '') : tt('연결 안 함')
       state.classList.toggle('on', !!b)
     } else {
-      state.textContent = k ? (k === cur.key ? tt('저장된 키 {key}', { key: aiMask(k) }) : tt('새 키 {key}', { key: aiMask(k) })) : cur.key ? tt('저장하면 키를 지웁니다') : tt('키 없음')
+      state.textContent = k ? tt('저장된 키 {key}', { key: aiMask(k) }) : tt('키 없음')
       state.classList.toggle('on', !!k)
     }
-    verify.disabled = !ready()
-    clear.hidden = !k && !model.value && !(local && base.value.trim())
+    verify.disabled = !ready() || verify.classList.contains('busy')
+    clear.hidden = !k && !model.value.trim() && !(local && base.value.trim())
   }
-  key.addEventListener('input', () => { seq++; verify.classList.remove('busy'); say(aiKeyWarn(id, key.value.trim()), 'warn'); paint(); paintCap() })
-  model.addEventListener('input', () => { paint(); paintCap() })
+  key.addEventListener('input', () => { seq++; verify.classList.remove('busy'); say(aiKeyWarn(id, key.value.trim()), 'warn'); paint(); paintCap(); changed() })
+  model.addEventListener('input', () => { paint(); paintCap(); changed() })
   const onBase = () => {
     seq++; verify.classList.remove('busy')
     const raw = base.value.trim(), b = baseNow()
     say(raw && !b ? tt('http:// 또는 https:// 주소를 넣으세요') : aiLocalBlocked(b), 'warn')
-    paint(); fillModels(); paintCap()
+    paint(); fillModels(); paintCap(); changed()
   }
   if (local) base.addEventListener('input', onBase)
+  // 키 · 주소 칸의 Enter = 연결 확인(모델 칸의 Enter는 목록 고르기에 둔다)
+  for (const f of [key, base]) if (f) f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!verify.disabled) verify.click() } })
   verify.addEventListener('click', async () => {
     const my = ++seq
     verify.classList.add('busy'); verify.disabled = true; say(tt('확인하는 중…'))
     const r = await aiVerify(id, key.value, local ? base.value : '')
-    if (my !== seq || !el.isConnected) return
+    if (my !== seq || dead) return
     verify.classList.remove('busy'); paint()
     say(r.msg, r.ok ? 'ok' : 'err')
     fillModels()
-    if (local && r.ok && !model.value.trim() && defModel()) { model.value = defModel(); paint() } // 처음 연결하면 쓸 모델을 채워 둔다
+    if (local && r.ok && !model.value.trim() && defModel()) { model.value = defModel(); paint(); changed() } // 처음 연결하면 쓸 모델을 채워 둔다
     paintCap()
   })
   probe.addEventListener('click', async () => {
     const my = ++pseq, m = modelNow()
     probe.classList.add('busy'); probe.disabled = true; say(tt('{model}에 도구를 붙인 요청을 보내 보는 중…', { model: m }))
     const r = await aiProbeTools(id, key.value, m, local ? base.value : '')
-    if (my !== pseq || !el.isConnected) return
+    if (my !== pseq || dead) return
     probe.classList.remove('busy')
     say(r.msg, r.tools === 'yes' ? 'ok' : r.tools ? 'warn' : 'err')
     fillModels(); paintCap()
   })
   clear.addEventListener('click', () => {
-    seq++; pseq++; probe.classList.remove('busy'); key.value = ''; model.value = ''
+    seq++; pseq++; probe.classList.remove('busy'); verify.classList.remove('busy'); key.value = ''; model.value = ''
     if (local) base.value = ''
-    say(''); paint(); fillModels(); paintCap(); (local ? base : key).focus()
+    say(''); paint(); fillModels(); paintCap(); changed(); (local ? base : key).focus()
   })
-  // 머리: 클라우드는 키 발급 링크, 로컬은 서버 주소 바로 넣기
-  const headEnd = local ? h('span', { class: 'ai-presets' }, AI_LOCAL_PRESETS.map((x) => h('button', { type: 'button', class: 'ai-preset', title: x.base,
+  // 구획 머리: 클라우드는 키 발급 링크, 로컬은 서버 주소 바로 넣기
+  const head = local ? h('span', { class: 'ai-presets' }, AI_LOCAL_PRESETS.map((x) => h('button', { type: 'button', class: 'ai-preset', title: x.base,
     onclick: () => { base.value = x.base; onBase(); base.focus() } }, x.name)))
     : h('a', { href: p.keyUrl, target: '_blank', rel: 'noopener noreferrer', class: 'ai-link' }, tt('키 발급') + ' ', svgIcon('arrow-up-right'))
-  const el = h('section', { class: 'ai-prov', dataset: { provider: id } },
-    h('div', { class: 'ai-head' }, h('b', null, p.name), state, headEnd),
-    local ? h('label', { class: 'ai-field' }, h('span', null, tt('서버 주소')), base) : null,
-    h('label', { class: 'ai-field' }, h('span', null, local ? tt('API 키 (선택)') : tt('API 키')), h('div', { class: 'ai-keybox' }, key, eye)),
-    h('label', { class: 'ai-field' }, h('span', null, tt('기본 모델')), model, models), cap,
-    h('div', { class: 'ai-tools' }, verify, clear, msg))
   paint(); fillModels(); paintCap()
-  // 받아 둔 목록이 없거나 오래되었으면 조용히 다시 받는다(그 프로바이더 주소로만). 로컬 서버는 모델을 자주 받고 지우니 열 때마다
-  const c = aiModelCache(id)
-  const stale = local ? !!cur.base : !!cur.key && (!c || Date.now() - c.at > AI_MODELS_TTL) && navigator.onLine !== false
-  if (stale) {
+  // 받아 둔 목록이 없거나 오래되었으면 조용히 다시 받는다(그 프로바이더 주소로만). 로컬 서버는 모델을 자주 받고 지우니 볼 때마다.
+  // 설정 창의 AI 분류가 처음 보일 때 한 번 부른다(다른 분류만 보고 닫으면 요청하지 않는다)
+  const wake = () => {
+    const c = aiModelCache(id), k = key.value.trim(), b = baseNow()
+    const stale = local ? !!b : !!k && (!c || Date.now() - c.at > AI_MODELS_TTL) && navigator.onLine !== false
+    if (!stale) return
     const my = seq
-    aiFetchModels(id, cur.key, cur.base).then(() => { if (my === seq && el.isConnected) { fillModels(); paintCap() } }, () => { /* 목록은 없어도 된다 */ })
+    aiFetchModels(id, k, b).then(() => { if (my === seq && !dead) { fillModels(); paintCap() } }, () => { /* 목록은 없어도 된다 */ })
   }
-  return { id, el, value: () => ({ key: key.value.trim(), model: model.value.trim(), ...(local ? { base: baseNow() } : null) }), focus: () => (local ? base : key).focus(), dispose: () => { seq++; pseq++ } }
+  return { id, parts: { head, clear, keyBox, base, verify, model: [model, models], cap, info },
+    value: () => ({ key: key.value.trim(), model: model.value.trim(), ...(local ? { base: baseNow() } : null) }),
+    ready, focus: () => (local ? base : key).focus(), focusModel: () => model.focus(), wake, dispose: () => { dead = true; seq++; pseq++ } }
 }

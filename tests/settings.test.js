@@ -1,6 +1,6 @@
 // 설정 창(이슈 #11, 노션의 설정처럼): 문서 메뉴의 "설정" · 사이드바 아래 톱니 · Ctrl+, 로 연다.
 // 왼쪽 분류(환경설정 · AI · 단축키 / 일반 / 정보 · 업데이트)와 설정 찾기, 오른쪽 줄의 조작(테마 · Mermaid · 휴지통 기한 · 문서 이름 · 자동 업데이트 확인),
-// 위에 띄우는 대화상자(AI 프로바이더)와 Esc 의 차례, 보기 모드의 문서 설정, 좁은 창
+// AI 프로바이더 칸(창에 바로 있고 고치면 곧바로 저장), 위에 띄우는 메뉴 · 팝오버와 Esc 의 차례, 보기 모드의 문서 설정, 좁은 창
 const H = require('./lib/harness'), { ok, eq } = H
 ;(async () => {
   const { page, errs } = await H.open({ kind: 'empty+hook' })
@@ -58,20 +58,22 @@ const H = require('./lib/harness'), { ok, eq } = H
   eq('분류를 누르면 찾기를 비우고 그 분류로', await ev(() => [document.querySelector('.st-search').value, document.querySelector('.st-item[aria-current]').dataset.page]), ['', 'keys'])
   ok(await ev(() => [...document.querySelectorAll('.st-row')].some((r) => r.textContent.includes('설정') && r.querySelector('kbd')?.textContent === 'Ctrl+,')), '단축키: 설정 Ctrl+,')
 
-  // ---- AI: 프로바이더 대화상자를 설정 창 위에 띄우고, Esc 는 위의 것부터 ----
+  // ---- AI: 프로바이더 고르기와 키 · 모델 칸이 창에 바로 있고, 고치면 곧바로 저장한다 ----
   await page.click('.st-item[data-page="ai"]')
-  ok(/키를 넣지 않음/.test(await ev(() => document.querySelector('.st-row[data-key="ai"] .st-desc').textContent)), 'AI: 지금 상태')
-  await page.click('.st-row[data-key="ai"] button'); await page.waitForSelector('.modal.ai-modal')
-  ok(await isOpen(), 'AI 대화상자가 설정 창 위에 뜬다')
+  const aiDesc = () => ev(() => document.querySelector('.st-row[data-key="ai"] .st-desc').textContent)
+  ok(/키를 넣지 않음/.test(await aiDesc()), 'AI: 지금 상태')
+  eq('AI: 고르기 칸과 프로바이더마다의 칸 · 대화상자 없음', await ev(() => [!!document.querySelector('.st-row[data-key="ai"] select'), document.querySelectorAll('.st-main .ai-key').length, document.querySelectorAll('.modal').length]), [true, 4, 1])
+  await page.fill('.st-row[data-key="ai-openai-key"] .ai-key', 'sk-test-0000000000000000000000000000')
+  ok(/OpenAI 사용 중/.test(await aiDesc()), 'AI: 키를 넣으면 곧바로 줄 설명이 바뀐다')
+  eq('AI: 곧바로 이 브라우저에 저장', await ev(() => JSON.parse(localStorage.getItem('offidia:ai-providers'))), { openai: { key: 'sk-test-0000000000000000000000000000' }, active: 'openai' })
+  await page.fill('.st-search', 'anthropic'); await w()
+  ok((await rows()).includes('ai-anthropic-key') && await ev(() => [...document.querySelectorAll('.st-main .st-sec h3')].some((e) => e.textContent === 'AI › Anthropic')), '찾기: AI 칸도 찾고 머리에 분류 › 프로바이더', await rows())
+  await page.fill('.st-search', ''); await w()
+  ok(await ev(() => document.activeElement === document.querySelector('.st-search')), 'AI: 찾기 칸에 초점이 남는다')
+  await page.click('.st-row[data-key="ai-openai-key"] .ai-key')
   await page.keyboard.press('Escape'); await w()
-  ok(await isOpen() && !(await ev(() => document.querySelector('.modal.ai-modal'))), 'Esc: AI 대화상자만 닫는다')
-  await page.click('.st-row[data-key="ai"] button'); await page.waitForSelector('.modal.ai-modal')
-  await page.fill('.modal.ai-modal .ai-key', 'sk-test-0000000000000000000000000000')
-  await page.click('.modal.ai-modal .acts button.primary'); await w(200)
-  ok(/OpenAI 사용 중/.test(await ev(() => document.querySelector('.st-row[data-key="ai"] .st-desc').textContent)), 'AI: 저장하면 줄을 다시 그린다')
-  ok(await ev(() => document.activeElement && document.activeElement.closest('.st-row')?.dataset.key === 'ai'), 'AI: 다시 그린 뒤에도 단추에 초점')
-  await page.keyboard.press('Escape'); await w()
-  ok(!(await isOpen()), 'Esc: 설정 창을 닫는다')
+  ok(!(await isOpen()), 'Esc: 키 칸에서도 설정 창을 닫는다')
+  await ev(() => localStorage.removeItem('offidia:ai-providers'))
 
   // ---- 여는 다른 길: 톱니 단추 · Ctrl+, ----
   await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st')

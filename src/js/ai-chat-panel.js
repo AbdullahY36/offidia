@@ -521,9 +521,14 @@ function aiInsert(m) {
   AC.lastBlock = { page: r.page, id: r.id } // 이어서 넣으면 그 아래로
   toast(tt('블록 {n}개를 페이지에 추가했습니다 (Ctrl+Z로 되돌리기)', { n: r.count }))
 }
-function aiOpenSettings() {
-  Promise.resolve(openAiSettings()).then(() => { if (AC.el) aiRender() })
-}
+/** 설정 창 › AI 를 연다. 고친 값은 곧바로 저장되고, 아래 'offidia:ai-settings' 로 이 창을 다시 그린다 */
+function aiOpenSettings() { openAiSettings() }
+// 설정 창에서 프로바이더 · 키 · 모델을 고치면: 모델 단추와(대화가 비었으면) 첫 안내를 다시 그린다. 답을 받는 중이면 단추만
+window.addEventListener('offidia:ai-settings', () => {
+  if (!AC.el) return
+  if (AC.busy || (AC.chat && AC.chat.messages.length)) aiPaintModel()
+  else aiRender()
+})
 function aiLoadChat(id) {
   const c = aiLoadChats().find((x) => x.id === id)
   if (!c) return

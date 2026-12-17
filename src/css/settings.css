@@ -22,6 +22,11 @@
 .modal.st .st-sub{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
 .st-sec{margin-top:34px}
 .st-sec h3{margin:0 0 4px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:16px;font-weight:600}
+/* 머리 오른쪽에 조작이 붙은 구획(AI 프로바이더: 키 발급 · 지우기) */
+.st-sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.st-sec .st-sec-head h3{margin:0;padding:4px 0 0;border:0}
+.st-sec-end{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.st-foot{margin:28px 0 0;color:var(--faint);font-size:12.5px;line-height:1.6}
 .st-row{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:12px 0}
 .st-text{flex:1;min-width:0}
 .st-name{font-size:14px;font-weight:500;line-height:1.5}
