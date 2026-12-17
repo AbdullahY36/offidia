@@ -27,9 +27,18 @@ async function cloudConnectFlow(link = null, signal = null) {
   const relink = !!(link && link.p === id)
   const hd = relink ? cloudHandle(id, link, signal) : await cloudChooseFile(id)
   if (!hd || signal?.aborted) return false
+  // 잇는 동안(파일 정보 확인 · 내려받기) 위쪽 띠에 진행과 [중단]을 보인다. 다시 잇기(cloudResume)가 부른 것이면 [중단]은 그것을 멈춘다.
+  // 대화상자에서 고른 파일이면 여기서 끊을 신호를 만든다
+  let own = null
   if (relink && signal) hd.onStep = (step, size, prog) => cloudBusyBar(link, step, size, prog)
+  else {
+    own = new AbortController(); hd.signal = own.signal
+    const at = { p: id, name: hd.name }, stop = () => { own.abort(); cloudBarHide(); toast(tt('클라우드 연결을 중단했습니다'), 3500) }
+    hd.onStep = (step, size, prog) => cloudBusyBar(at, step, size, prog, stop)
+  }
   if (F.handle && !F.handle.cloud && dirty()) { try { await flush() } catch { /* 로컬 파일에 못 써도 클라우드로 옮긴다 */ } }
   const ok = await adopt(hd, true, relink)
+  if (own && !own.signal.aborted) cloudBarHide()
   if (!ok) return false
   hd.signal = null; hd.onStep = null
   cloudRemember(hd)
@@ -273,30 +282,17 @@ function cloudAskBar(link) {
     cloudLocalEditButton(),
     h('button', { class: 'primary', onclick: () => { void cloudResume(true, auto.checked ? { setAuto: true } : {}) } }, tt('연결'))])
 }
+let cloudBusyTarget = '' // 띠가 잇고 있는 곳: 상태 표시의 "동기화 중…" 뒤에 보인다(sync-file.js의 syncingNow)
 /** 잇는 동안: 무엇을 하는지와 [중단]. 단계만 바뀌면 글만 고친다 */
-// prog: 내려받는 동안의 진행(sync-progress.js의 loadTracker). 받은 비율의 막대와 '20% · 약 8초 남음'을 [중단] 앞에 보인다.
-//   자주 바뀌므로 알려 주는 자리(role=status) 밖에 둔다 — 화면 낭독기가 1초마다 읽지 않게
-function cloudBusyBar(link, step, size, prog) {
+// prog: 내려받는 동안의 진행(sync-progress.js의 loadTracker). 받은 비율의 막대와 '20% · 약 8초 남음'을 [중단] 앞에 보인다(progressBand).
+// stop: [중단]이 할 일. 없으면 다시 잇기(cloudResume)를 멈추고, [연결 끊고 편집]도 둔다. 있으면(연결 대화상자에서 고른 파일) [중단]만
+function cloudBusyBar(link, step, size, prog, stop = null) {
   const what = step === 'read' ? (size ? tt('최신 내용 내려받기 · {size}', { size: cloudSize(size) }) : tt('최신 내용 내려받기')) : tt('파일 정보 확인')
-  if (!(bannerKind() === 'cloud-busy' && $('.cl-bar-step', ui.banner))) {
-    showBanner('cloud-busy', [h('span', { class: 'cl-spin', 'aria-hidden': 'true' }),
-      h('span', { class: 'grow', role: 'status' }, ttParts('{target}에 연결하는 중…', { target: h('b', null, cloudTarget(link)) }), ' ', h('span', { class: 'cl-bar-step' }, what)),
-      h('span', { class: 'cl-bar-prog', hidden: true },
-        h('span', { class: 'sbar', role: 'progressbar', 'aria-label': tt('최신 내용 내려받기'), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i')),
-        h('span', { class: 'cl-bar-eta' })),
-      h('button', { class: 'cl-bar-stop', onclick: () => cloudStop() }, svgIcon('x'), tt('중단')),
-      cloudLocalEditButton()])
-  }
-  const B = ui.banner, st = $('.cl-bar-step', B), pg = $('.cl-bar-prog', B)
-  if (st.textContent !== what) st.textContent = what
-  const frac = step === 'read' && prog ? prog.frac() : -1
-  pg.hidden = frac < 0
-  if (frac < 0) return
-  const pct = Math.floor(frac * 100), bar = $('.sbar', pg)
-  bar.setAttribute('aria-valuenow', String(pct))
-  $('i', bar).style.width = pct + '%'
-  $('.cl-bar-eta', pg).textContent = prog.brief()
-  pg.title = prog.detail()
+  const fresh = bannerKind() !== 'cloud-busy'
+  cloudBusyTarget = cloudTarget(link)
+  progressBand('cloud-busy', () => ttParts('{target}에 연결하는 중…', { target: h('b', null, cloudTarget(link)) }), what, step === 'read' ? prog : null, tt('최신 내용 내려받기'),
+    () => [h('button', { class: 'cl-bar-stop', onclick: stop || (() => cloudStop()) }, svgIcon('x'), tt('중단')), !stop && cloudLocalEditButton()].filter(Boolean))
+  if (fresh) renderStatus() // 상태 표시도 "동기화 중…"으로
 }
 /** 묻지 않고 잇다가 못 이었다: 이유와 [다시 시도](로그인이 필요하면 [로그인…]). 다시 시도는 물어 가며 잇는다 */
 function cloudFailBar(link, msg, login = false) {
