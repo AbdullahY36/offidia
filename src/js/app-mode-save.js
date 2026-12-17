@@ -122,10 +122,13 @@ async function saveNow() {
   endRun()
   if (F.handle) {
     await flush()
+    if (MIRROR.handle) await mirrorFlush() // 이 HTML 파일에도 함께 저장 중이면 그쪽도 마저 쓴다(cloud-mirror.js)
     if (dirty() || F.conflict) return
     // 클라우드: Ctrl+S를 누르는 사람은 흔히 이 HTML 파일에 저장되는 줄 안다. 어디에 저장했는지와 이 파일은 그대로라는 것을 밝힌다
-    if (F.handle.cloud && !window.offidiaMobile) toast(tt('{target}에 저장했습니다. 클라우드에 연결된 동안은 이 HTML 파일에 저장되지 않습니다.', { target: handleLabel(F.handle) }), 5000)
-    else toast(tt('저장했습니다'))
+    if (F.handle.cloud && !window.offidiaMobile) {
+      toast(MIRROR.handle && !mirrorPending() ? tt('{target}과(와) 이 HTML 파일에 저장했습니다.', { target: handleLabel(F.handle) })
+        : tt('{target}에 저장했습니다. 클라우드에 연결된 동안은 이 HTML 파일에 저장되지 않습니다.', { target: handleLabel(F.handle) }), 5000)
+    } else toast(tt('저장했습니다'))
     return
   }
   if (window.offidiaMobile) return window.offidiaMobile.finishSave(true)
@@ -195,6 +198,7 @@ function checkDraft() {
 function onDocChanged() {
   if (window.offidiaMobile && !F.handle) { window.offidiaMobile.changed(); return }
   if (F.handle) scheduleWrite()
+  if (MIRROR.handle) mirrorSchedule() // 클라우드와 함께 이 HTML 파일에도(cloud-mirror.js)
   if (draftWanted()) scheduleDraft()
   renderStatus()
 }

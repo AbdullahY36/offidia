@@ -63,7 +63,10 @@ function renderStatus() {
   const busy = cls !== 'busy' ? null : F.writing ? F.prog : F.load
   const prog = busy && busy.shown ? busy : null, frac = prog ? prog.frac() : -1
   ui.status.className = 'status edit-only ' + cls
-  ui.status.title = (F.handle ? (F.handle.cloud && !window.offidiaMobile ? tt('편집 내용이 {name}에 실시간으로 저장됩니다. 이 HTML 파일에는 저장되지 않습니다.', { name: handleLabel(F.handle) })
+  // 클라우드: 이 HTML 파일에도 함께 저장하는지(cloud-mirror.js), 켜 두었는데 멈췄는지, 저장하지 않는지를 밝힌다
+  ui.status.title = (F.handle ? (F.handle.cloud && !window.offidiaMobile ? (mirrorOk() ? tt('편집 내용이 {name}과(와) 이 HTML 파일에 실시간으로 저장됩니다.', { name: handleLabel(F.handle) })
+    : mirrorLinked() ? tt('편집 내용이 {name}에 실시간으로 저장됩니다. 이 HTML 파일에는 지금 저장하지 못하고 있습니다. 상태 표시를 눌러 다시 시작하세요.', { name: handleLabel(F.handle) })
+      : tt('편집 내용이 {name}에 실시간으로 저장됩니다. 이 HTML 파일에는 저장되지 않습니다.', { name: handleLabel(F.handle) }))
     : tt('편집 내용이 {name}에 실시간으로 저장됩니다', { name: handleLabel(F.handle) }))
     : window.offidiaMobile ? tt('문서 설정')
     : DAV.state === 'yes' ? tt('눌러서 이 페이지를 내준 서버나 클라우드에 연결') : hasFsa ? tt('눌러서 이 HTML 파일이나 클라우드에 연결') : tt('눌러서 클라우드(Dropbox · Google Drive)에 연결'))
@@ -75,7 +78,7 @@ function renderStatus() {
   ui.status.replaceChildren(...[h('span', { class: 'dot' }), h('span', null, text),
     frac >= 0 && h('span', { class: 'sbar', role: 'progressbar', 'aria-label': tt('저장 중…'), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct) },
       h('i', { style: 'width:' + pct + '%' })),
-    F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + handleLabel(F.handle))].filter(Boolean))
+    F.handle && h('span', { style: 'color:var(--faint)' }, '· ' + handleLabel(F.handle) + mirrorStatusTag())].filter(Boolean))
 }
 function onStatusClick() {
   if (F.handle && docTooBigErr(F.error)) { void splitFlow(); return } // 크기 때문에 저장하지 못했다: 나누기(doc-split.js)
@@ -145,6 +148,7 @@ async function writeNow() {
     F.error = null
     F.savedAt = new Date()
     if (S.rev === rev) { S.savedRev = rev; F.firstPending = 0; clearDraft() } // 쓰는 동안 들어온 변경은 다음 쓰기로(임시본도 그때 지운다)
+    if (handle.cloud) mirrorCloudSaved() // 이 HTML 파일이 클라우드보다 앞서 있던 것을 걷는다(cloud-mirror.js)
     docSizeSeen(o.size) // 문서 하나에 담을 수 있는 크기에 가까우면 알린다(doc-split.js)
   } catch (err) {
     if (F.handle !== handle) return
@@ -225,6 +229,7 @@ function applyDisk(incoming, r, file) {
   ui.scroller.scrollTop = scroll
   if (caret) focusEditable(caret.key, caret.offset)
   clearDraft()
+  mirrorSchedule() // 이 HTML 파일에도 함께 저장 중이면 불러온 내용을 쓴다(cloud-mirror.js)
 }
 function startPolling() { clearInterval(F.poll); F.poll = setInterval(pollDisk, pace().poll) }
 function pollDisk() {

@@ -59,6 +59,8 @@ const isOwnBlock = (b) => b != null && (normBlock(b) === normBlock(BOOT_BLOCK) |
  * 묻지 않고(interactive가 아닐 때) 이 파일에 없던 문서를 불러오면 S.carried에 남긴다: 위쪽의 [버리기]로 이 파일의 문서로 돌아간다.
  */
 async function adopt(handle, interactive, trusted = false, own = false) {
+  // 클라우드에서 이 HTML 파일로 옮겨 온다: 함께 저장하던 것(cloud-mirror.js)을 마저 써서 이 파일이 지금 화면과 같게 한 뒤 읽는다
+  if (!handle.cloud && MIRROR.handle) { try { await mirrorFlush() } catch { /* 아래에서 견줘 묻는다 */ } }
   if (!(await ensureWrite(handle, interactive))) { if (interactive) toast(tt('쓰기 권한이 없어 연결하지 못했습니다')); return false }
   let file, r
   try { file = await handle.getFile(); r = await readDocFile(file) } catch (err) { // 큰 파일은 조각으로 읽는다
@@ -75,7 +77,8 @@ async function adopt(handle, interactive, trusted = false, own = false) {
   // how: 무엇을 했는지(알림 글) — same 내용이 같음 · empty 빈 파일에 씀 · mine 화면의 변경을 씀 · sync 파일을 따라감 · load/overwrite 사용자가 고름
   let action = disk ? 'keep' : 'overwrite', how = disk ? 'same' : 'empty'
   if (disk && !docSame(disk, S.doc)) {
-    const sameDoc = disk.docId === S.doc.docId, mine = dirty(), known = isOwnBlock(block)
+    // mine: 화면에 이 파일(클라우드)에 없는 변경이 있다. 이 HTML 파일에만 쓰고 클라우드에는 아직 올리지 못한 변경도 그렇다(cloudLocalAhead)
+    const sameDoc = disk.docId === S.doc.docId, mine = dirty() || cloudLocalAhead(handle), known = isOwnBlock(block)
     if (sameDoc && known && mine) { action = 'overwrite'; how = 'mine' }
     else if ((sameDoc || trusted) && !mine && (trusted || own || !interactive)) { action = 'load'; how = 'sync' }
     else if (!interactive) return false
@@ -283,7 +286,10 @@ function connectCloudAction(primary = false) {
 /** 연결 안내의 한 줄: 이어 둔 클라우드 파일이 있으면 어디인지, 이 파일의 내용은 예전 것일 수 있다는 것(편집은 클라우드에만 저장됐다), 다시 이으면 무슨 일이 일어나는지. 없으면 null */
 function connectCloudNote() {
   const link = cloudLink()
-  return link ? h('p', { class: 'sc-lead sc-cloud' }, ttParts('이 파일은 {target}에 이어져 있습니다. 편집 내용은 클라우드에만 저장되므로 지금 보이는 이 파일의 내용은 최신이 아닐 수 있습니다. 다시 연결하면 화면이 클라우드의 최신 내용으로 바뀝니다.', { target: h('b', null, cloudTarget(link)) })) : null
+  if (!link) return null
+  // 이 HTML 파일에도 함께 저장해 왔으면(cloud-mirror.js) 이 파일은 이 기기에서 고친 데까지는 최신이다
+  if (mirrorLinked(link)) return h('p', { class: 'sc-lead sc-cloud' }, ttParts('이 파일은 {target}에 이어져 있고, 편집 내용을 이 파일에도 함께 저장합니다. 연결하면 다른 기기에서 고친 내용도 불러옵니다.', { target: h('b', null, cloudTarget(link)) }))
+  return h('p', { class: 'sc-lead sc-cloud' }, ttParts('이 파일은 {target}에 이어져 있습니다. 편집 내용은 클라우드에만 저장되므로 지금 보이는 이 파일의 내용은 최신이 아닐 수 있습니다. 다시 연결하면 화면이 클라우드의 최신 내용으로 바뀝니다.', { target: h('b', null, cloudTarget(link)) }))
 }
 /** 연결 안내에서 클라우드를 골랐다: 이어 둔 파일이 있으면 다시 잇고(띠에 진행 상황과 [중단]), 없으면 클라우드 연결 대화상자. true 연결됨 · null 못 이음 · 중단 · 취소 */
 async function connectCloud() {
@@ -385,6 +391,7 @@ function disconnect(forget) {
   const old = F.handle
   if (old && F.own && F.lastBody != null) ownBody = F.lastBody // 이 페이지 자신의 파일: 끊은 뒤 다시 이을 때 알아보게
   Object.assign(F, { handle: null, shell: null, stamp: null, seen: null, lastBody: null, lastAssets: null, size: 0, conflict: null, error: null, firstPending: 0, own: false })
+  mirrorStop() // 클라우드와 함께 이 HTML 파일에 쓰던 것도 멈춘다(켜 둔 것은 이어 둔 파일에 남는다 — cloud-mirror.js)
   hideBanner()
   if (forget && old) {
     if (old.cloud) cloudForget()
