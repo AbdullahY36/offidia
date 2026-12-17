@@ -5,8 +5,8 @@
 // · 확인: api.github.com 의 releases/latest(CORS 열림, 로그인 없이 IP마다 시간당 60번). 초안과 사전 릴리즈는 오지 않는다.
 //   자동 확인은 부팅 몇 초 뒤, 12시간에 한 번. 결과는 localStorage(offidia:update)에 두어 오프라인이어도 알던 새 버전은 배지로 보인다.
 //   file:// 로 연 HTML들은 저장소를 함께 쓰므로(Chrome) 확인도 함께 한 번이고, 비교는 파일마다 자기 APP_VERSION 과 한다.
-//   업데이트 대화상자에서 자동 확인을 끌 수 있다(offidia:update-auto). 자동화 브라우저(navigator.webdriver: 테스트 · 에이전트)는
-//   켜 두지 않은 한 자동 확인을 하지 않는다. 손으로 하는 확인(⋯ 메뉴 › 업데이트 확인)은 언제나 된다.
+//   업데이트 대화상자 · 설정 창에서 자동 확인을 끌 수 있다(offidia:update-auto). 자동화 브라우저(navigator.webdriver: 테스트 · 에이전트)는
+//   켜 두지 않은 한 자동 확인을 하지 않는다. 손으로 하는 확인(설정 창 › 정보 · 업데이트 › 업데이트 확인)은 언제나 된다.
 // · 받기: 릴리즈 첨부 파일(release-assets.githubusercontent.com)은 CORS 헤더가 없어 페이지에서 읽을 수 없다.
 //   그래서 Publish(tools/release.mjs)는 빌드한 offidia.html 을 넣은 릴리즈 커밋에 태그를 달고, 앱은 그 태그의 파일을
 //   raw.githubusercontent.com(CORS 열림)에서 받는다. 받은 글이 offidia 앱인지, APP_VERSION 이 릴리즈 버전과 같은지 확인한다.
@@ -102,7 +102,7 @@ function updCheck({ manual = false } = {}) {
   return UPD.checking
 }
 function updSave(info) { UPD.info = info; lsSet(UPDATE_KEY, info); renderUpdateBadge() }
-/** ⋯ 메뉴 › 업데이트 확인 */
+/** 설정 창 › 업데이트 확인 */
 async function updManualCheck() {
   toast(tt('새 버전을 확인하는 중…'), 20000)
   let err = null
@@ -122,12 +122,6 @@ function renderUpdateBadge() {
   el.title = tt('새 버전 {version} — 눌러서 업데이트', { version: i.version })
   el.setAttribute('aria-label', el.title)
   el.replaceChildren(svgIcon('arrow-up'), h('span', null, tt('새 버전 {version}', { version: i.version })))
-}
-/** ⋯ 메뉴의 설정 칸 */
-function updMenuItem() {
-  const i = updAvailable()
-  return i ? { label: tt('새 버전으로 업데이트…'), icon: 'arrow-up', hint: APP_VERSION + ' → ' + i.version, action: () => openUpdateDialog() }
-    : { label: tt('업데이트 확인'), icon: 'refresh-cw', hint: 'v' + APP_VERSION, action: updManualCheck }
 }
 /** 새 앱을 어디에 쓰는가: 'file' 연결된 로컬 파일 · 서버(WebDAV)의 이 파일 · 'connect' 이 파일에 먼저 연결 · 'download' 새 파일 내려받기 */
 function updMode() {

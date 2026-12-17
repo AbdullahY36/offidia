@@ -48,12 +48,15 @@ const OLLAMA = 'http://localhost:11434/v1', LMS = 'http://localhost:1234/v1'
     return json(route, 404, { error: 'not found' })
   })
 
-  const openDialog = async () => {
-    await page.click('.ws-name'); await page.waitForSelector('.menu')
-    await page.click('.menu .item:has-text("AI 프로바이더")')
+  const openDialog = async () => { // 설정 창 › AI › 설정…
+    await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st')
+    await page.click('.st-item[data-page="ai"]'); await page.click('.st-row[data-key="ai"] button')
     await page.waitForSelector('.modal.ai-modal')
   }
-  const saveDialog = async () => { await page.click('.modal .acts button.primary'); await page.waitForSelector('.modal.ai-modal', { state: 'detached' }) }
+  const saveDialog = async () => {
+    await page.click('.modal .acts button.primary'); await page.waitForSelector('.modal.ai-modal', { state: 'detached' })
+    await page.keyboard.press('Escape'); await page.waitForSelector('.modal.st', { state: 'detached' }) // 밑에 남은 설정 창도 닫는다
+  }
 
   // ---- 설정: 로컬 모델 칸 ----
   await openDialog()

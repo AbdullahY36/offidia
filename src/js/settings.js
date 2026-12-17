@@ -1,0 +1,225 @@
+// ---- 설정 창 --------------------------------------------------------------------------------------
+// 노션의 설정처럼 앱의 설정을 한곳에 모은다(이슈 #11). 사이드바 아래 문서 메뉴의 "설정", 사이드바 아래 톱니 단추, Ctrl+, 로 연다.
+// 왼쪽은 설정 찾기 칸과 분류(이 브라우저: 환경설정 · AI · 단축키 / 이 문서: 일반 / offidia: 정보), 오른쪽은 고른 분류의 줄이다.
+// 줄 하나 = 이름 · 설명 + 오른쪽의 조작(고르기 칸 · 스위치 · 단추). 값은 저마다 원래 자리에 둔다:
+// 이 브라우저의 설정은 localStorage(테마 · 언어 · 날짜 형식 · Mermaid · AI 키 · 업데이트 확인), 문서 설정은 문서(이름 · 아이콘 · 휴지통 기한).
+// 큰 설정(AI 프로바이더 · 업데이트 · 구성원)은 그 대화상자를 이 창 위에 띄우고, 닫히면 줄을 다시 그린다.
+// 창은 .modal-back 이라 전역 단축키가 쉬고, 위에 뜬 대화상자 · 메뉴 · 팝오버가 Esc 를 먼저 받는다.
+const ST = { last: 'prefs', cur: null } // cur: 떠 있는 창 { back, show(분류), close(), paint() }
+const ST_SOURCE = 'https://github.com/' + UPDATE_REPO
+const ST_PRIVACY = 'https://cr545l.github.io/offidia/privacy.html'
+/** 분류 목록. 그릴 때마다 지금 값으로 다시 만든다. { group } 은 왼쪽의 묶음 이름, 나머지는 분류 { id, icon, name, sub, secs } */
+function stPages(repaint) {
+  return [
+    { group: tt('이 브라우저') },
+    { id: 'prefs', icon: 'settings', name: tt('환경설정'), sub: tt('이 브라우저에서 offidia가 보이고 움직이는 방식입니다. 이 브라우저에만 저장되고 HTML 파일에는 들어가지 않습니다.'), secs: stPrefs(repaint) },
+    { id: 'ai', icon: 'sparkles', name: 'AI', sub: tt('AI 채팅(Ctrl+J)이 쓸 프로바이더와 모델입니다. 키는 이 브라우저에만 저장됩니다.'), secs: stAi(repaint) },
+    { id: 'keys', icon: 'keyboard', name: tt('단축키'), sub: stKeysNote(), secs: stKeys() },
+    { group: tt('이 문서') },
+    { id: 'doc', icon: 'file-text', name: tt('일반', null, 'settings'), sub: tt('이 문서(HTML 파일)에 함께 저장되는 설정입니다.'), secs: stDoc(repaint) },
+    { group: 'offidia' },
+    { id: 'about', icon: 'package', name: tt('정보 · 업데이트'), sub: tt('파일 하나에 담긴 노트 편집기 offidia의 버전과 업데이트입니다.'), secs: stAbout(repaint) },
+  ]
+}
+
+// ---- 조작 -------------------------------------------------------------------------------------------
+/** 고르기 칸. opts: [[값, 글, 아이콘?]] · onPick(값) */
+function stSelect(value, opts, onPick, { label = '', disabled = false } = {}) {
+  const s = h('select', { class: 'st-sel', 'aria-label': label || null, disabled }, opts.map(([v, l, ic]) => h('option', { value: v, dataset: ic ? { ic } : null }, l)))
+  s.value = value
+  selShowIcon(s)
+  s.addEventListener('change', () => { selShowIcon(s); onPick(s.value) })
+  return s
+}
+/** 켜고 끄는 스위치 */
+function stSwitch(on, onFlip, { label = '', disabled = false } = {}) {
+  const b = h('button', { type: 'button', class: 'st-sw', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label || null, disabled })
+  b.addEventListener('click', () => { const next = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(next)); onFlip(next) })
+  return b
+}
+const stBtn = (label, onclick, { primary = false, disabled = false } = {}) => h('button', { type: 'button', class: 'xb st-btn' + (primary ? ' primary' : ''), disabled, onclick }, label)
+const stLink = (label, href) => h('a', { class: 'xb st-btn', href, target: '_blank', rel: 'noopener' }, label)
+
+// ---- 분류마다의 줄 -------------------------------------------------------------------------------
+// 줄: { key, name, desc?, ctl?(조작 요소), kw?(찾기 낱말) }. 구획: { name, rows }
+function stPrefs(repaint) {
+  const lang = lsGet(UI_LANG_KEY, null)
+  const regions = uiRegionChoices()
+  return [
+    { name: tt('모양', null, 'settings'), rows: [
+      { key: 'theme', name: tt('테마'), desc: tt('이 브라우저에서 쓸 색 테마입니다. Ctrl+Shift+L로 라이트와 다크를 오갑니다.'), kw: 'theme dark light',
+        ctl: stSelect(getTheme(), [['system', THEME_LABEL.system, 'monitor'], ['light', THEME_LABEL.light, 'sun'], ['dark', THEME_LABEL.dark, 'moon']], (v) => setTheme(v), { label: tt('테마') }) },
+    ] },
+    { name: tt('언어와 시간'), rows: [
+      { key: 'lang', name: tt('언어') + (UI_LANG === 'en' ? '' : ' · Language'), desc: tt('화면에 쓰는 언어입니다. 바꾸면 저장을 마친 뒤 창을 다시 엽니다.'), kw: 'language',
+        ctl: stSelect(lang && UI_LANGS[lang] ? lang : '', [['', tt('브라우저 설정 따르기')], ...Object.keys(UI_LANGS).map((c) => [c, UI_LANGS[c]])],
+          async (v) => { await setUiLang(v || null); repaint() }, { label: tt('언어') }) },
+      regions.length > 1 && { key: 'region', name: tt('날짜 형식'), desc: tt('날짜와 시각을 적는 방식입니다. 바꾸면 창을 다시 엽니다.'), kw: 'date format region',
+        ctl: stSelect(uiRegionSaved() || '', [['', tt('브라우저 설정 따르기') + ' (' + uiRegionSample(UI_REGION_AUTO) + ')'], ...regions.map((c) => [c, uiRegionName(c) + ' (' + uiRegionSample(c) + ')'])],
+          async (v) => { await setUiRegion(v || null); repaint() }, { label: tt('날짜 형식') }) },
+    ].filter(Boolean) },
+    { name: tt('다이어그램'), rows: [
+      { key: 'mermaid', name: tt('Mermaid 온라인 렌더러'), kw: 'mermaid cdn',
+        desc: tt('켜면 온라인일 때 cdn.jsdelivr.net에서 mermaid를 불러와 모든 문법을 그립니다. 다이어그램 내용은 밖으로 보내지 않습니다. 끄면 내장 렌더러(flowchart · sequence)만 씁니다.'),
+        ctl: stSwitch(mmdCdnOn(), (on) => { lsSet(MMD_CDN_KEY, on ? true : null); renderAll() }, { label: tt('Mermaid 온라인 렌더러') }) },
+    ] },
+  ]
+}
+function stAi(repaint) {
+  return [
+    { name: tt('프로바이더'), rows: [
+      { key: 'ai', name: tt('AI 프로바이더'), desc: aiStatusHint(), kw: 'ai openai openrouter ollama lm studio key model',
+        ctl: stBtn(tt('설정…'), () => { const p = openAiSettings(); if (p) p.then(repaint) }) },
+    ] },
+  ]
+}
+function stKeysNote() {
+  const mobile = window.offidiaMobile || /Android|iPhone|iPad/i.test(navigator.userAgent)
+  const windows = /Win/i.test(navigator.userAgentData?.platform || navigator.platform || '')
+  return [tt('편집기와 앱의 단축키입니다.'),
+    mobile && tt('사이드바의 검색과 상단 편집 버튼은 터치로 사용할 수 있습니다. 아래 조합 키는 외장 키보드용이며, / 명령과 @ 멘션은 화면 키보드에서도 입력할 수 있습니다.'),
+    windows && tt('Windows 입력기가 Ctrl+Shift+0을, Edge가 Ctrl+Shift+L · Ctrl+Shift+S를 먼저 가져가면 함께 적힌 다른 키(Ctrl+Alt+0 · Ctrl+Alt+L · Ctrl+Shift+X)를 쓰세요.')].filter(Boolean).join(' ')
+}
+function stKeys() {
+  return SHORTCUTS.map(([name, rows], i) => ({ name, rows: rows.map(([what, keys], j) => ({ key: `k${i}-${j}`, name: what, kw: keys,
+    ctl: h('kbd', { class: 'st-keys' }, shortcutLabel(keys)) })) }))
+}
+function stDoc(repaint) {
+  const edit = S.mode === 'edit', off = !edit
+  const name = h('input', { type: 'text', class: 'st-in', value: S.doc.title || '', placeholder: tt('제목 없음'), spellcheck: 'false', maxlength: 200, 'aria-label': tt('문서 이름'), disabled: off })
+  name.addEventListener('input', () => {
+    if (S.mode !== 'edit') return
+    beginRun('ws'); S.doc.title = name.value.replace(/\n/g, ' '); noteInput('ws'); updateDocTitle()
+    if (!ui.wsName.isContentEditable) ui.wsName.textContent = S.doc.title || tt('제목 없음')
+  })
+  name.addEventListener('blur', () => endRun())
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); name.blur() } })
+  const icon = str(S.doc.icon)
+  const iconBtn = h('button', { type: 'button', class: 'st-icon', disabled: off, title: edit ? (icon ? tt('문서 아이콘 바꾸기') : tt('문서 아이콘 추가')) : null, 'aria-label': tt('문서 아이콘') },
+    icon ? iconNode(icon) : svgIcon('smile-plus'))
+  iconBtn.addEventListener('click', () => pickDocIcon(iconBtn, repaint))
+  const people = peopleOf().length
+  const after = (n) => tt('{n}일 뒤 자동 정리', { n })
+  const dayOpts = [[0, tt('자동 정리 안 함')], [7, after(7)], [30, after(30)], [90, after(90)], [365, tt('1년 뒤 자동 정리')]]
+  if (!dayOpts.some(([v]) => v === trashDays())) dayOpts.push([trashDays(), after(trashDays())])
+  return [
+    off && { name: '', note: true, rows: [
+      { key: 'view', name: tt('보기 모드입니다'), desc: tt('문서 설정은 편집 모드에서 바꿀 수 있습니다.'),
+        ctl: stBtn(tt('편집 시작'), async () => { await enterEdit(); repaint() }, { primary: true }) },
+    ] },
+    { name: tt('문서'), rows: [
+      { key: 'name', name: tt('이름'), desc: tt('사이드바 아래와 브라우저 탭 제목에 보이는 문서 이름입니다.'), kw: 'title', ctl: name },
+      { key: 'icon', name: tt('아이콘', null, 'settings'), desc: tt('문서 이름 앞에 보이고, 아이콘 없는 페이지의 탭 아이콘이 됩니다.'), kw: 'icon emoji', ctl: iconBtn },
+      people > 0 && { key: 'people', name: tt('구성원'), desc: tt('이 문서에 나오는 사람 {n}명. 이름을 고칠 수 있습니다.', { n: people }), kw: 'people members',
+        ctl: stBtn(tt('관리…'), async () => { await openPeopleDialog(); repaint() }, { disabled: off }) },
+    ].filter(Boolean) },
+    { name: tt('휴지통'), rows: [
+      { key: 'trash', name: tt('휴지통 자동 정리'), desc: tt('휴지통에 들어간 지 이만큼 지난 페이지는 영구 삭제합니다.'), kw: 'trash',
+        ctl: stSelect(String(trashDays()), dayOpts.map(([v, l]) => [String(v), l]), (v) => {
+          if (!needEdit()) { repaint(); return }
+          setTrashDays(Number(v))
+          if (autoPurgeTrash()) { quietTouch(); renderAll() }
+        }, { label: tt('휴지통 자동 정리'), disabled: off }) },
+    ] },
+  ].filter(Boolean)
+}
+function stAbout(repaint) {
+  const i = updAvailable(), last = UPD.info
+  const verDesc = i ? tt('새 버전 {version}이 있습니다.', { version: i.version })
+    : last && last.at ? (last.none ? tt('아직 올라온 릴리즈가 없습니다.') : tt('최신 버전을 쓰고 있습니다.')) + ' ' + tt('마지막 확인 {time}', { time: new Date(last.at).toLocaleString(UI_DATE_LOCALE) })
+      : tt('아직 확인하지 않았습니다.')
+  return [
+    { name: tt('업데이트'), rows: [
+      { key: 'version', name: tt('버전 {version}', { version: APP_VERSION }), desc: verDesc, kw: 'version update',
+        ctl: i ? stBtn(tt('업데이트…'), async () => { await openUpdateDialog(); repaint() }, { primary: true })
+          : stBtn(tt('업데이트 확인'), async () => { await updManualCheck(); repaint() }) },
+      { key: 'auto', name: tt('시작할 때 새 버전 확인'), desc: tt('12시간에 한 번 GitHub에서 새 릴리즈를 확인합니다. 문서 내용은 보내지 않습니다.'), kw: 'update',
+        ctl: stSwitch(updAutoOn(), (on) => { lsSet(UPDATE_AUTO_KEY, on); updSchedule() }, { label: tt('시작할 때 새 버전 확인') }) },
+      { key: 'releases', name: tt('릴리즈 노트'), desc: tt('버전마다 바뀐 점'), kw: 'release notes changelog', ctl: stLink(tt('GitHub에서 보기'), UPDATE_PAGE) },
+    ] },
+    { name: tt('정보'), rows: [
+      { key: 'source', name: tt('소스 코드'), desc: 'github.com/' + UPDATE_REPO, kw: 'github source', ctl: stLink(tt('GitHub에서 보기'), ST_SOURCE) },
+      { key: 'privacy', name: tt('개인정보처리방침'), kw: 'privacy', ctl: stLink(tt('열기'), ST_PRIVACY) },
+    ] },
+  ]
+}
+
+// ---- 창 -------------------------------------------------------------------------------------------
+/** 설정 창을 연다. page: 처음 보일 분류(없으면 마지막으로 본 것). 이미 떠 있으면 그 분류로 옮긴다 */
+function openSettings(page) {
+  if (ST.cur && ST.cur.back.isConnected) { if (page) ST.cur.show(page); return ST.cur }
+  closeMenu(); closePop(); hideFmt()
+  const opener = document.activeElement
+  const st = { page: page || ST.last, q: '', focus: null } // focus: 마지막으로 초점이 있던 줄(다시 그린 뒤 그 조작으로 돌려준다)
+  const search = h('input', { type: 'search', class: 'st-search', placeholder: tt('설정 찾기'), spellcheck: 'false', 'aria-label': tt('설정 찾기') })
+  const nav = h('nav', { class: 'st-nav', 'aria-label': tt('설정') })
+  const main = h('div', { class: 'st-main' })
+  const close = () => {
+    if (!back.isConnected) return
+    endRun()
+    back.remove(); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('st-open')
+    ST.cur = null
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
+  }
+  const back = h('div', { class: 'modal-back st-back', onmousedown: (e) => { if (e.target === back) close() } },
+    h('div', { class: 'modal st', role: 'dialog', 'aria-modal': 'true', 'aria-label': tt('설정') },
+      h('div', { class: 'st-side' }, h('label', { class: 'st-find' }, svgIcon('search'), search), nav),
+      main,
+      h('button', { type: 'button', class: 'st-x', title: tt('닫기 (Esc)'), 'aria-label': tt('닫기'), onclick: close }, svgIcon('x'))))
+  const terms = () => st.q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  // 찾기: 분류 · 구획 이름도 함께 본다("업데이트"면 정보 · 업데이트의 줄이 모두, "시간"이면 언어와 시간의 줄이 모두 걸린다)
+  const hit = (r, ws, ...more) => { const t = [...more, r.name, r.desc, r.kw].filter(Boolean).join(' ').toLowerCase(); return ws.every((w) => t.includes(w)) }
+  const rowEl = (r, ws) => h('div', { class: 'st-row', dataset: { key: r.key } },
+    h('div', { class: 'st-text' }, r.name && h('div', { class: 'st-name' }, ...markTerms(r.name, ws)), r.desc && h('div', { class: 'st-desc' }, ...markTerms(r.desc, ws))),
+    r.ctl && h('div', { class: 'st-ctl' }, r.ctl))
+  const secEl = (s, ws) => h('section', { class: 'st-sec' + (s.note ? ' st-note' : '') }, s.name && h('h3', null, s.name), s.rows.map((r) => rowEl(r, ws)))
+  const paint = () => {
+    if (!back.isConnected) return
+    // 위에 띄운 대화상자가 닫히면 초점은 body 로 떨어진다: 그때도 누른 단추로 돌려준다(찾기 칸에서 치는 중이면 두고)
+    const a = document.activeElement, keep = main.scrollTop
+    const focusKey = st.focus && (!a || a === document.body || main.contains(a)) ? st.focus : null
+    const pages = stPages(paint), ws = terms()
+    if (!pages.some((p) => p.id === st.page)) st.page = 'prefs'
+    ST.last = st.page
+    nav.replaceChildren(...pages.map((p) => p.group != null ? h('div', { class: 'st-group' }, p.group)
+      : h('button', { type: 'button', class: 'st-item', dataset: { page: p.id }, 'aria-current': !ws.length && p.id === st.page ? 'page' : null,
+        onclick: () => show(p.id) }, h('span', { class: 'si' }, svgIcon(p.icon)), p.name)))
+    const curItem = nav.querySelector('[aria-current]')
+    if (curItem && nav.scrollWidth > nav.clientWidth) curItem.scrollIntoView({ block: 'nearest', inline: 'nearest' }) // 좁은 창: 가로 줄에서 고른 분류가 보이게
+    if (ws.length) { // 찾기: 모든 분류에서 맞는 줄만, 분류 이름을 구획 머리로
+      const found = []
+      for (const p of pages) {
+        if (p.group != null) continue
+        const rows = p.secs.flatMap((s) => s.rows.filter((r) => !s.note && hit(r, ws, p.name, s.name)))
+        if (rows.length) found.push(h('section', { class: 'st-sec' }, h('h3', null, p.name), rows.map((r) => rowEl(r, ws))))
+      }
+      main.replaceChildren(h('div', { class: 'st-inner' }, h('h2', { class: 'st-title' }, tt('찾은 설정')),
+        found.length ? found : h('p', { class: 'st-empty' }, tt('“{q}”에 맞는 설정이 없습니다', { q: st.q.trim() }))))
+    } else {
+      const p = pages.find((x) => x.id === st.page)
+      main.replaceChildren(h('div', { class: 'st-inner', dataset: { page: p.id } }, h('h2', { class: 'st-title' }, p.name), p.sub && h('p', { class: 'st-sub' }, p.sub),
+        p.secs.map((s) => secEl(s, ws))))
+    }
+    main.scrollTop = keep
+    if (focusKey && $$('.modal-back').pop() === back) { const f = main.querySelector(`.st-row[data-key="${focusKey}"] .st-ctl :is(button, select, input, a)`); if (f) f.focus({ preventScroll: true }) }
+  }
+  search.addEventListener('input', () => { st.q = search.value; paint(); main.scrollTop = 0 })
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    if ($$('.modal-back').pop() !== back) return // 위에 뜬 대화상자가 먼저
+    e.preventDefault(); e.stopPropagation()
+    if (menu) { closeMenu(); return } // 이 창에서 연 메뉴 · 팝오버(아이콘 고르기)가 먼저
+    if (pop) { closePop(); return }
+    close()
+  }
+  main.addEventListener('scroll', () => { if (menu) closeMenu() }, { passive: true }) // 펼친 고르기 칸은 제자리에 떠 있으므로
+  back.addEventListener('focusin', (e) => { const r = main.contains(e.target) && e.target.closest('.st-row'); st.focus = r ? r.dataset.key : null })
+  const show = (id) => { st.page = id; st.q = ''; search.value = ''; paint(); main.scrollTop = 0 }
+  ST.cur = { back, show, close, paint }
+  document.body.append(back)
+  document.body.classList.add('st-open')
+  document.addEventListener('keydown', onKey, true)
+  paint()
+  search.focus()
+  return ST.cur
+}

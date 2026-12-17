@@ -404,7 +404,7 @@ async function aiProbeTools(id, key, model, base = '') {
 // ---- 설정 대화상자 ----
 /** 설정 대화상자. 닫히면 저장했는지(true/false)로 풀리는 약속을 돌려준다(이미 대화상자가 떠 있으면 undefined) */
 function openAiSettings() {
-  if ($('.modal-back')) return
+  if ($('.modal-back:not(.st-back)')) return // 다른 대화상자 위에는 띄우지 않는다(설정 창 위는 된다)
   closePop()
   const s = aiSettings()
   const active = h('select', { class: 'ai-active' }, AI_IDS.map((id) => h('option', { value: id }, AI_PROVIDERS[id].name)))

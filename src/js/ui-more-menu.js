@@ -128,14 +128,12 @@ function hiddenDocumentMenuItem(anchor) {
 function openDocumentMenu(anchor) {
   const rect = (anchor === ui.wsName ? anchor.closest('.ws') : anchor).getBoundingClientRect()
   const items = [
+    // 테마 · 언어 · AI · 업데이트 같은 앱 설정은 설정 창 하나에 모았다(settings.js). 다른 언어를 쓰는 사람도 찾게 영어를 함께 적는다
+    { label: tt('설정') + (UI_LANG === 'en' ? '' : ' · Settings'), icon: 'settings', hint: tt('테마 · 언어 · AI · 업데이트') + ' · ' + shortcutLabel('Ctrl+,'), action: () => openSettings() },
     { section: tt('문서') },
     { label: tt('이름 바꾸기'), icon: '✎', action: beginDocRename },
     S.mode === 'edit' && { label: tt('아이콘 바꾸기'), icon: 'smile', action: () => pickDocIcon(anchor === ui.wsName ? ui.wsIcon : anchor) },
     S.mode === 'edit' && peopleOf().length && { label: tt('구성원…'), icon: 'users', hint: tt('이름 고치기'), action: () => void openPeopleDialog() },
-    { section: tt('설정') },
-    ...moreMenuExtra(anchor),
-    { label: tt('개인정보처리방침'), icon: 'lock', action: () => window.open('https://cr545l.github.io/offidia/privacy.html', '_blank', 'noopener') },
-    mermaidCdnItem(),
     { section: tt('문서 작업') },
     { label: tt('새 문서…'), icon: 'square-pen', hint: tt('빈 문서 · 독립된 파일'), action: startNewDocument },
     { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy },

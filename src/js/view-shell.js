@@ -32,6 +32,7 @@ function buildShell() {
     h('div', { class: 'ws' }, ui.wsIcon,
       h('div', { class: 'ws-title', onclick: () => { if (!ui.wsName.isContentEditable) openDocumentMenu(ui.wsName) } }, ui.wsName, svgIcon('chevron-down', 'ws-caret')),
       h('div', { class: 'ws-actions' },
+        h('button', { class: 'tb-btn ws-settings', type: 'button', title: tt('설정'), onclick: () => openSettings() }, svgIcon('settings')),
         h('button', { class: 'tb-btn', type: 'button', title: tt('휴지통'), onclick: openTrash }, svgIcon('trash-2')),
         h('button', { class: 'tb-btn', type: 'button', title: tt('가져오기'), onclick: openImportDialog }, svgIcon('download')))))
   ui.crumbs = h('nav', { class: 'crumbs' })
@@ -236,9 +237,11 @@ function renderWsIcon() {
   el.dataset.icon = icon
   el.replaceChildren(icon ? iconNode(icon) : svgIcon('smile-plus'))
 }
-function pickDocIcon(anchor) {
+/** done: 고른 뒤에 부른다(설정 창이 줄을 다시 그린다) */
+function pickDocIcon(anchor, done) {
   if (S.mode !== 'edit') return
-  openEmojiPicker(anchor, (em) => commit(() => { S.doc.icon = em }), { onRemove: S.doc.icon ? () => commit(() => { S.doc.icon = '' }) : null }) // 필드를 지우면 다시 불러올 때 기본 아이콘이 되므로 ""로 남긴다
+  const set = (v) => { commit(() => { S.doc.icon = v }); if (done) done() }
+  openEmojiPicker(anchor, set, { onRemove: S.doc.icon ? () => set('') : null }) // 필드를 지우면 다시 불러올 때 기본 아이콘이 되므로 ""로 남긴다
 }
 function updateDocTitle() {
   const p = curPage()

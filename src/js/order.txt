@@ -133,6 +133,7 @@ search.js
 library.js
 tasks.js
 ui-more-menu.js
+settings.js
 zip.js
 export.js
 import-run.js

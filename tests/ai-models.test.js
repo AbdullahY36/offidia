@@ -48,8 +48,8 @@ const OR_KEY = 'sk-or-v1-test-openrouter-wxyz'
 
   // ---- 2. 설정: 저장된 키가 있으면 열 때 목록을 받아 고르기 목록에 도구 여부를 붙인다 ----
   await page.evaluate(([a, b]) => localStorage.setItem('offidia:ai-providers', JSON.stringify({ active: 'openai', openai: { key: a }, openrouter: { key: b, model: 'acme/no-tools' } })), [OPENAI_KEY, OR_KEY])
-  await page.click('.ws-name'); await page.waitForSelector('.menu')
-  await page.click('.menu .item:has-text("AI 프로바이더")'); await page.waitForSelector('.modal.ai-modal')
+  await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st') // 설정 창 › AI › 설정…
+  await page.click('.st-item[data-page="ai"]'); await page.click('.st-row[data-key="ai"] button'); await page.waitForSelector('.modal.ai-modal')
   const sec = (id) => `.ai-prov[data-provider="${id}"]`
   const opts = (id) => page.evaluate((s) => [...document.querySelectorAll(s + ' datalist option')].map((o) => [o.value, o.label]), sec(id))
   await page.waitForFunction(() => document.querySelectorAll('.ai-prov datalist option').length >= 6)
@@ -113,6 +113,7 @@ const OR_KEY = 'sk-or-v1-test-openrouter-wxyz'
   await page.screenshot({ path: H.tmp('shot-models-probe.png') })
   await page.keyboard.press('Escape')
   await page.waitForSelector('.modal.ai-modal', { state: 'detached' })
+  await page.keyboard.press('Escape'); await page.waitForSelector('.modal.st', { state: 'detached' }) // 밑에 남은 설정 창도 닫는다
 
   // ---- 4. 채팅 창: 도구를 못 쓰는 모델이면 미리 알리고 tools를 보내지 않는다 ----
   await page.evaluate(([a, b]) => localStorage.setItem('offidia:ai-providers', JSON.stringify({ active: 'openrouter', openai: { key: a }, openrouter: { key: b, model: 'acme/no-tools' } })), [OPENAI_KEY, OR_KEY])
