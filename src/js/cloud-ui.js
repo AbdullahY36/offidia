@@ -323,17 +323,17 @@ function cloudMenuItem() {
     else toastAction(tt('클라우드 연결을 끊었습니다. 이 HTML 파일에는 클라우드에 저장한 변경이 들어 있지 않으니, 남기려면 저장하세요.'), tt('저장…'), () => void saveNow(), 9000)
   } }
 }
-/** 연결 메뉴의 클라우드 항목 끝: 이 HTML 파일에 저장되는지 밝히는 머리, 이 파일에도 함께 저장 켜고 끄기(cloud-mirror.js), 지금(최신) 내용을 새 파일로 내려받기 */
+/** 연결 메뉴의 클라우드 항목 끝: 이 HTML 파일에도 함께 저장 스위치(cloud-mirror.js — 켜 있는지가 이 파일에 저장되는지를 말한다),
+ *  지금(최신) 내용을 새 파일로 내려받기 */
 function cloudCopyMenuItems() {
   if (!F.handle || !F.handle.cloud || window.offidiaMobile) return []
-  return [{ section: mirrorOk() ? tt('이 HTML 파일에도 저장됩니다') : tt('이 HTML 파일에는 저장되지 않습니다') }, ...mirrorMenuItems(),
-    { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy }]
+  return [...mirrorMenuItems(), { label: tt('사본 다운로드'), icon: 'save', hint: tt('지금 내용이 담긴 새 HTML 파일'), action: downloadCopy }]
 }
-/** 이어 둔 클라우드 파일이 있을 때: 열 때 묻지 않고 바로 잇기(켜고 끄기) */
+/** 이어 둔 클라우드 파일이 있을 때: 열 때 묻지 않고 바로 잇기(스위치) */
 function cloudAutoMenuItem() {
   const link = cloudLink()
   if (!link) return null
-  return { label: tt('열 때 클라우드에 바로 연결'), icon: 'refresh-cw', checked: !!link.auto, hint: link.auto ? cloudTarget(link) : tt('끄면 열 때마다 먼저 묻습니다'), action: () => {
+  return { label: tt('열 때 클라우드에 바로 연결'), icon: 'refresh-cw', toggle: !!link.auto, hint: link.auto ? cloudTarget(link) : tt('끄면 열 때마다 먼저 묻습니다'), action: () => {
     cloudSetAuto(!link.auto)
     toast(link.auto ? tt('다음에 열 때는 클라우드에 연결할지 먼저 묻습니다') : tt('다음부터 열 때 묻지 않고 {target}에 연결합니다', { target: cloudTarget(link) }), 4000)
   } }

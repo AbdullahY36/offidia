@@ -455,15 +455,18 @@ function fakeGoogle() {
   eq('doc menu: no connection items once connected', await page.evaluate(() => [...document.querySelectorAll('.menu .item')].filter((e) => /연결/.test(e.textContent)).map((e) => e.textContent)), [])
   await page.keyboard.press('Escape')
   await openConn()
-  eq('status menu: disconnect, auto-connect and download a copy', await page.evaluate(() => [...document.querySelectorAll('.menu.conn-menu .item .lb')].map((e) => e.firstChild.textContent)), ['클라우드 연결 끊기', '열 때 클라우드에 바로 연결', '사본 다운로드'])
-  eq('status menu: "not saved to this HTML file" heads the download item', await page.evaluate(() => { const s = document.querySelector('.menu.conn-menu .sec'); return s && [s.textContent, s.nextElementSibling.textContent.startsWith('사본 다운로드')] }), ['이 HTML 파일에는 저장되지 않습니다', true])
+  eq('status menu: disconnect, auto-connect, save-to-this-file switch and download a copy', await page.evaluate(() => [...document.querySelectorAll('.menu.conn-menu .item .lb')].map((e) => e.firstChild.textContent)), ['클라우드 연결 끊기', '열 때 클라우드에 바로 연결', '이 HTML 파일에도 저장', '사본 다운로드'])
+  eq('status menu: no header line', await page.evaluate(() => document.querySelectorAll('.menu.conn-menu .sec').length), 0)
+  // 파일에 직접 쓸 수 없는 브라우저(noPicker): 이 HTML 파일에도 저장 스위치는 꺼진 채 누를 수 없고, 왜인지 덧글로 밝힌다
+  eq('status menu: save-to-this-file switch is off, disabled, says why', await page.evaluate(() => { const it = [...document.querySelectorAll('.menu.conn-menu .item')].find((e) => e.textContent.includes('이 HTML 파일에도 저장')); return it && [it.getAttribute('role'), it.getAttribute('aria-checked'), it.classList.contains('off'), !!it.querySelector('.tgl:not(.on)'), it.querySelector('small').textContent] }),
+    ['menuitemcheckbox', 'false', true, true, 'Chrome · Edge에서만 쓸 수 있습니다'])
   await page.waitForTimeout(400); await page.screenshot({ path: H.tmp('shot-cloud-conn-menu.png'), clip: { x: 800, y: 0, width: 500, height: 220 } })
   const autoItem = await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('열 때 클라우드에 바로 연결')); return it && it.getAttribute('aria-checked') })
-  eq('menu: auto-connect toggle shown, off', autoItem, null)
+  eq('menu: auto-connect switch shown, off', autoItem, 'false')
   await page.click('.menu .item:has-text("열 때 클라우드에 바로 연결")')
   eq('menu: toggle turns auto-connect on', (await ls('offidia:cloud-link:' + homeId)).auto, true)
   await openConn()
-  eq('menu: toggle now checked', await page.getAttribute('.menu .item:has-text("열 때 클라우드에 바로 연결")', 'aria-checked'), 'true')
+  eq('menu: switch now on', await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('열 때 클라우드에 바로 연결')); return it && [it.getAttribute('aria-checked'), !!it.querySelector('.tgl.on')] }), ['true', true])
   await page.keyboard.press('Escape')
 
   // ---- 자동 연결이 실패하면(잠시 장애) 띠에 이유와 [다시 시도] ----

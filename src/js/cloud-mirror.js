@@ -3,7 +3,7 @@
 // ===================================================================
 // 저장 대상(F.handle)은 그대로 클라우드다: 충돌 판단 · 다른 기기의 변경 반영 · 저장 안 된 변경(dirty)은 클라우드를 기준으로 한다.
 // 이 설정을 켜면 같은 내용을 지금 연 이 HTML 파일에도 쓴다. 클라우드에 올리지 못하는 동안(오프라인)에도 이 파일에는 쓴다.
-// · 켜기: 클라우드 연결 대화상자의 체크, 또는 연결 메뉴(상태 표시)의 "이 HTML 파일에도 저장". 이 파일을 한 번 골라 쓰기 권한을 준다.
+// · 켜기: 클라우드 연결 대화상자의 체크, 또는 연결 메뉴(상태 표시)의 "이 HTML 파일에도 저장" 스위치. 이 파일을 한 번 골라 쓰기 권한을 준다.
 //   File System Access API가 있어야 하므로 file:// 로 연 데스크톱 Chrome · Edge에서만 보인다(mirrorAvailable).
 //   켠 것은 이어 둔 클라우드 파일(cloud-link)에 mirror로 남아, 다시 이을 때도 켠다(mirrorResume).
 // · 핸들은 IndexedDB에 "부팅 때 문서의 docId + 파일 이름"으로 기억한다. sync-connect.js가 이 파일에 직접 연결할 때 쓰는 자리와 같다.
@@ -266,13 +266,17 @@ function mirrorStatusTag() {
   if (!F.handle || !F.handle.cloud) return ''
   return mirrorOk() ? ' + ' + tt('이 파일') : mirrorLinked() ? ' · ' + tt('이 파일 저장 멈춤') : ''
 }
-/** 연결 메뉴의 "이 HTML 파일" 묶음에 들어가는 항목: 켜고 끄기, 멈췄으면 다시 시작 */
+/** 이 환경에서는 함께 저장할 수 없는 이유(꺼진 채 누를 수 없는 스위치의 덧글 — mirrorAvailable) */
+const mirrorNoWhy = () => (!hasFsa ? tt('Chrome · Edge에서만 쓸 수 있습니다') : S.detached ? tt('새 문서는 이 HTML 파일과 따로입니다') : tt('로컬 파일로 열었을 때만 쓸 수 있습니다'))
+/** 연결 메뉴의 "이 HTML 파일" 항목: 켜고 끄는 스위치(켜면 이 파일을 골라 함께 저장), 멈췄으면 다시 시작.
+ *  쓸 수 없는 환경이면 꺼진 스위치를 누를 수 없게 두고 이유를 단다: 이 파일에는 저장되지 않는다는 것을 메뉴에서 알 수 있게 */
 function mirrorMenuItems() {
-  if (!F.handle || !F.handle.cloud || !mirrorAvailable()) return []
+  if (!F.handle || !F.handle.cloud || window.offidiaMobile) return []
+  if (!mirrorAvailable()) return [{ label: tt('이 HTML 파일에도 저장'), icon: 'file-text', toggle: false, off: true, hint: mirrorNoWhy() }]
   const on = mirrorOk(), wanted = mirrorLinked()
   const enabled = (ok) => { if (ok) toast(tt('이제 편집 내용을 클라우드와 이 HTML 파일에 함께 저장합니다'), 4000) }
   return [
-    { label: tt('이 HTML 파일에도 저장'), icon: 'file-text', checked: wanted, hint: on ? FILE_NAME : wanted ? mirrorWhy() : tt('클라우드와 함께 이 파일에도 저장'),
+    { label: tt('이 HTML 파일에도 저장'), icon: 'file-text', toggle: wanted, hint: on ? FILE_NAME : wanted ? mirrorWhy() : tt('클라우드와 함께 이 파일에도 저장'),
       action: () => {
         if (wanted) { mirrorDisable(); return }
         void mirrorEnable().then(enabled)

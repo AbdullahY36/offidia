@@ -2688,7 +2688,6 @@ I18N.en = {
   '{target}과(와) 이 HTML 파일에 저장했습니다.': 'Saved to {target} and this HTML file.',
   '{target}에 연결했습니다. 편집 내용이 클라우드와 이 HTML 파일에 함께 저장됩니다': 'Connected to {target}. Edits are saved to both the cloud and this HTML file',
   '클라우드 연결을 끊었습니다. 이제 편집 내용은 이 HTML 파일에 저장됩니다.': 'Disconnected from the cloud. Edits are now saved to this HTML file.',
-  '이 HTML 파일에도 저장됩니다': 'Also saved to this HTML file',
   '쓰기 권한이 없어 이 HTML 파일에는 저장하지 않습니다': 'No write permission, so edits won\'t be saved to this HTML file',
   '다른 내용이 든 파일입니다': 'This file has different content',
   '{name}에는 지금 연 이 HTML 파일과 다른 문서가 들어 있습니다. 함께 저장하면 그 파일의 내용이 지금 화면으로 바뀌고, 되돌릴 수 없습니다.': '{name} contains a different document from the HTML file you opened. Saving to it replaces its content with what\'s on screen, and this can\'t be undone.',
@@ -2711,6 +2710,9 @@ I18N.en = {
   '클라우드와 함께 이 파일에도 저장': 'Save to this file as well as the cloud',
   '이제 편집 내용을 클라우드와 이 HTML 파일에 함께 저장합니다': 'Edits are now saved to both the cloud and this HTML file',
   '이 HTML 파일에 다시 저장 시작': 'Resume saving to this HTML file',
+  'Chrome · Edge에서만 쓸 수 있습니다': 'Only available in Chrome or Edge',
+  '새 문서는 이 HTML 파일과 따로입니다': 'A new document is separate from this HTML file',
+  '로컬 파일로 열었을 때만 쓸 수 있습니다': 'Only available when opened as a local file',
   '이 HTML 파일에도 함께 저장': 'Also save to this HTML file',
   '클라우드와 함께 지금 연 {name}에도 편집 내용을 저장합니다. 연결한 뒤 이 파일을 한 번 골라 쓰기 권한을 줍니다.': 'Edits are saved to {name}, the file you opened, as well as the cloud. After connecting, choose this file once to grant write access.',
 

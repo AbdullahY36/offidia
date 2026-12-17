@@ -421,8 +421,7 @@ function openPageCustomize(anchor) {
 function decorateMoreMenu(anchor) {
   const m = menu, p = curPage()
   if (!m || !p) return
-  m.el.classList.add('more-menu')
-  for (const it of m.items) if ('toggle' in it) it.row.append(h('span', { class: 'tgl' + (it.toggle ? ' on' : '') }))
+  m.el.classList.add('more-menu') // 켜고 끄는 항목(toggle)의 스위치는 openMenu가 그린다(ui-menu.js)
   if (S.mode === 'edit' && !p.db && !p.locked) {
     m.el.prepend(h('div', { class: 'sec' }, tt('스타일')), h('div', { class: 'pl-fonts' }, PAGE_FONTS.map(([k, label, family]) =>
       h('button', { class: (p.font || '') === k ? 'on' : null, title: tt('{font} 글꼴', { font: label }), onmousedown: (e) => e.preventDefault(),

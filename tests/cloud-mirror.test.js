@@ -159,7 +159,8 @@ const FAKE_PICKER = () => {
   // ---- 연결 메뉴: 머리와 켜고 끄기 ----
   await openConn()
   const items = await menuItems()
-  ok(items.includes('# 이 HTML 파일에도 저장됩니다') && items.includes('이 HTML 파일에도 저장 ✓') && items.includes('사본 다운로드'), 'menu: header says this file is saved too, toggle is checked', items)
+  eq('menu: no header, switches for auto-connect (off) and this file (on), then download', items, ['클라우드 연결 끊기', '열 때 클라우드에 바로 연결', '이 HTML 파일에도 저장 ✓', '사본 다운로드'])
+  eq('menu: this-file switch drawn on', await page.evaluate(() => { const it = [...document.querySelectorAll('.menu.conn-menu .item')].find((e) => e.textContent.includes('이 HTML 파일에도 저장')); return it && [it.getAttribute('role'), !!it.querySelector('.tgl.on'), !it.classList.contains('off')] }), ['menuitemcheckbox', true, true])
   await page.waitForTimeout(400); await page.screenshot({ path: H.tmp('shot-mirror-menu.png'), clip: { x: 700, y: 0, width: 600, height: 300 } })
   await page.click('.menu.conn-menu .item:has-text("이 HTML 파일에도 저장")')
   ok(/이 HTML 파일에는 저장하지 않습니다/.test(await toastText()), 'menu off: toast', await toastText())
