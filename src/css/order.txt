@@ -46,6 +46,7 @@ db-colorder-multiselect.css
 db-peek.css
 db-linked-templates-csv.css
 db-prop-types.css
+db-formula-editor.css
 db-filter-group-calc.css
 code-syntax.css
 mentions.css

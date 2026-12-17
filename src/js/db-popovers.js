@@ -423,6 +423,7 @@ function openPropMenu(dbId, propId, anchor, viewId) {
                 convertProp(db, prop, type)
                 viewsAfterConvert(db, prop)
               }, '.property-type-change')
+              if (type === 'formula' && !str((P() || {}).expr).trim()) openFormulaEditor(dbId, propId) // 노션처럼 수식으로 바꾸면 바로 식을 쓴다
             } }, typeIcon(type), def.label, type === p.type ? h('span', { class: 'property-chevron' }, svgIcon('check')) : null))
         }
         panels.append(h('div', { class: 'property-types' }, types))
@@ -564,7 +565,7 @@ function propExtraUI(dbId, propId) {
   const dbp = D(), p = P(), out = []
   const line = (label, ctl) => h('label', { class: 'row' }, h('span', { class: 'lb' }, label), ctl)
   const hint = (text) => h('div', { class: 'faint pad hint' }, text)
-  if (p.type === 'formula') out.push(formulaEditor(dbId, propId))
+  if (p.type === 'formula') out.push(formulaSummary(dbId, propId))
   if (p.type === 'relation') {
     const t = dbPageOf(p.db), dbs = S.doc.pages.filter((d) => d.db)
     out.push(line(tt('대상'), popSel([...(t ? [] : [['', tt('— 삭제된 데이터베이스 —')]]), ...dbs.map((d) => [d.id, (d.id === dbId ? tt('이 데이터베이스') + ' · ' : '') + (iconText(d.icon, '🗂️') + ' ' + (d.title || tt('제목 없음')))])], t ? p.db : '',
@@ -614,36 +615,15 @@ function fixViewsOf(dbp) {
   dbCacheClear()
   for (const v of dbAllViews(dbp)) dbViewFix(dbp.db, v)
 }
-/** 수식 편집: 식 입력칸, 오류·첫 행 결과, 속성 목록(눌러서 넣기), 함수 목록. 포커스가 떠나거나 Ctrl+Enter, 팝오버가 닫힐 때 반영한다. */
-function formulaEditor(dbId, propId) {
-  const D = () => dbPageOf(dbId), P = () => { const d = D(); return d && propById(d, propId) }
-  const dbp = D(), p = P()
-  const ta = h('textarea', { class: 'fx-in', rows: '3', spellcheck: 'false', placeholder: tt('예: prop("가격") * prop("수량")'), 'aria-label': tt('수식') })
-  ta.value = str(p.expr)
-  const msg = h('div', { class: 'fx-msg' })
-  const check = () => {
-    const d = D(), r = d ? formulaCheck(d, ta.value) : {}
-    msg.className = 'fx-msg' + (r.error ? ' err' : '')
-    msg.textContent = r.error ? '⚠ ' + r.error : r.sample || tt('다른 속성으로 계산하는 식을 쓰세요')
-  }
-  const save = () => { const x = P(); if (x && x.type === 'formula' && ta.value !== str(x.expr)) commit(() => { const y = P(); if (y) { y.expr = ta.value; fixViewsOf(D()) } }) }
-  const ins = (text, back = 0) => { ta.focus(); ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); if (back) { const at = ta.selectionStart - back; ta.setSelectionRange(at, at) } check() }
-  ta.addEventListener('input', check)
-  ta.addEventListener('change', save)
-  ta.addEventListener('keydown', (e) => {
-    if (e.isComposing || e.keyCode === 229) return
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); check() }
-  })
-  if (pop) pop.onClose = save // 바깥을 눌러 닫을 때도 쓰던 식을 반영
-  check()
-  const chips = dbp.db.props.filter((x) => x.id !== propId && x.type !== 'button').map((x) => h('button', { class: 'fx-chip', type: 'button', title: tt('식에 넣기'), onmousedown: (e) => e.preventDefault(),
-    onclick: () => ins(`prop("${x.name.replace(/(["\\])/g, '\\$1')}")`) }, h('span', { class: 'pi' }, typeIcon(x.type)), x.name))
-  const fns = FX_HELP.map(([sig, desc]) => h('button', { class: 'fx-fn', type: 'button', title: tt('식에 넣기'), onmousedown: (e) => e.preventDefault(),
-    onclick: () => { const name = sig.slice(0, sig.indexOf('(')); ins(name + '()', sig.endsWith('()') ? 0 : 1) } }, h('code', null, sig), h('span', { class: 'faint' }, desc)))
-  return h('div', { class: 'fx-ed' }, h('div', { class: 'sec' }, tt('수식')), ta, msg,
-    h('div', { class: 'sec' }, tt('속성 — 눌러서 넣기')), h('div', { class: 'fx-chips' }, chips),
-    h('details', { class: 'fx-help' }, h('summary', null, tt('함수와 연산자')),
-      h('div', { class: 'faint pad hint' }, tt('+ − * / % ^ · == != > >= < <= · and or not · 조건 ? 참 : 거짓 · "글자" · true false')), fns))
+/** 속성 메뉴의 수식: [수식 편집…](식은 db-formula-editor.js의 창에서 고친다) · 지금 식 · 첫 행 결과나 오류 */
+function formulaSummary(dbId, propId) {
+  const dbp = dbPageOf(dbId), p = propById(dbp, propId), expr = str(p.expr), r = formulaCheck(dbp, expr)
+  const open = () => openFormulaEditor(dbId, propId)
+  return h('div', { class: 'fx-sum' },
+    h('button', { class: 'pb property-settings fx-open', type: 'button', onmousedown: (e) => e.preventDefault(), onclick: open },
+      svgIcon('sigma'), tt('수식 편집…'), h('span', { class: 'property-chevron' }, svgIcon('chevron-right'))),
+    expr.trim() ? h('div', { class: 'fx-peek', title: tt('수식 편집…'), onclick: open }, h('code', null, ...fxPaint(expr, new Set(dbp.db.props.map((x) => x.name))))) : null,
+    h('div', { class: 'fx-msg' + (r.error ? ' err' : '') }, r.error ? '⚠ ' + r.error : r.sample || tt('아직 식이 없습니다')))
 }
 /** 관계형 칸: 대상 DB의 행 고르기(검색 · 여러 개 · 새 행 만들기) */
 function openRelationPop(dbId, rowId, propId, anchor) {

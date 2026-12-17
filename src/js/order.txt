@@ -90,6 +90,7 @@ db-view-timeline.js
 db-view-feed.js
 db-subitems-deps.js
 db-popovers.js
+db-formula-editor.js
 db-row-layout.js
 db-rows.js
 db-drag.js
