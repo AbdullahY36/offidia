@@ -745,8 +745,7 @@ I18N.en = {
   '표 왼쪽 빈 곳에서 끌기': 'Drag from the empty space left of the table',
   '고른 행 삭제': 'Delete selected rows',
   '행 선택 해제 · 열린 창 닫기': 'Deselect rows · Close open panel',
-  '고른 칸 한꺼번에 바꾸기': 'Edit selected cells at once',
-  '고른 칸 클릭 · Enter': 'Click a selected cell · Enter',
+  '고른 칸을 처음 고른 칸 값으로 채우기': "Fill selected cells with the first cell's value",
   '창에서 이전 / 다음 행': 'Previous / next row in panel',
   'keys::글자': 'Text',
   '굵게 · 기울임 · 밑줄': 'Bold · Italic · Underline',
@@ -1658,7 +1657,6 @@ I18N.en = {
   '끌어서 다른 행에 놓으면 종속성을 만듭니다 (이 항목 → 놓은 항목)': 'Drag onto another row to add a dependency (this item → that item)',
 
   // db-popovers.js
-  '{n}개 칸에 한꺼번에 입력': 'Enter a value for {n} cells',
   '옵션 검색 또는 만들기': 'Search for an option or create one',
   '옵션을 고르거나 만드세요 (여러 개)': 'Select or create options (multiple)',
   '옵션을 고르거나 만드세요': 'Select an option or create one',
