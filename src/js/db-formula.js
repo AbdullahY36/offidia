@@ -115,11 +115,26 @@ function fxParse(src) {
 function fxRenameProp(expr, old, name) {
   let toks
   try { toks = fxTokens(str(expr)) } catch { return expr }
+  // A let/lets variable (or `current` inside a list operation) shadows a property of the same
+  // name, so bare occurrences of that name must not be rewritten to prop("...").
+  const shadowed = new Set()
+  try {
+    const collect = (n) => {
+      if (!Array.isArray(n)) return
+      if (n[0] === 'call') {
+        const low = n[1].toLowerCase()
+        if (low === 'let' || low === 'lets') for (let i = 0; i + 1 < n[2].length; i += 2) if (n[2][i][0] === 'name') shadowed.add(n[2][i][1])
+        if (['map', 'filter', 'find', 'some', 'every', 'sort'].includes(low)) shadowed.add('current')
+      }
+      for (const x of n) if (Array.isArray(x)) { if (typeof x[0] === 'string') collect(x); else x.forEach(collect) }
+    }
+    collect(fxParse(str(expr)))
+  } catch { /* unparseable: fall through with token rewriting as before */ }
   const lit = `"${name.replace(/(["\\])/g, '\\$1')}"`, edits = []
   toks.forEach((t, i) => {
     const prev = toks[i - 1], prev2 = toks[i - 2], next = toks[i + 1]
     if (t.t === 'str' && t.v === old && prev && prev.t === 'op' && prev.v === '(' && prev2 && prev2.t === 'id' && prev2.v.toLowerCase() === 'prop') edits.push([t.at, t.end, lit])
-    else if (t.t === 'id' && t.v === old && !(next && next.t === 'op' && next.v === '(') && !(prev && prev.t === 'op' && prev.v === '.')) edits.push([t.at, t.at + t.v.length, `prop(${lit})`])
+    else if (!shadowed.has(old) && t.t === 'id' && t.v === old && !(next && next.t === 'op' && next.v === '(') && !(prev && prev.t === 'op' && prev.v === '.')) edits.push([t.at, t.at + t.v.length, `prop(${lit})`])
   })
   for (const [a, b, text] of edits.reverse()) expr = expr.slice(0, a) + text + expr.slice(b)
   return expr
@@ -306,6 +321,8 @@ const FX = Object.assign(Object.create(null), {
   last: (a) => { const l = fxList(a[0]); return l.length ? l[l.length - 1] : null },
   at: (a) => { const l = fxList(a[0]), v = l[Math.trunc(fxNum(a[1]))]; return v === undefined ? null : v },
   unique: (a) => { const seen = new Set(); return fxList(a[0]).filter((x) => { const k = fxStr(x); if (seen.has(k)) return false; seen.add(k); return true }) },
+  flat: (a) => fxList(a[0]).flat(a[1] == null ? Infinity : Math.max(0, Math.trunc(fxNum(a[1])))),
+  includes: (a) => FX.contains(a),
   tonumber: (a) => { const v = a[0]; return typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : v instanceof Date ? v.getTime() : parseNum(fxStr(v)) },
   abs: (a) => Math.abs(fxNum(a[0])), ceil: (a) => Math.ceil(fxNum(a[0])), floor: (a) => Math.floor(fxNum(a[0])),
   round: (a) => fxRound(fxNum(a[0]), a[1] == null ? 0 : fxNum(a[1])),
@@ -338,16 +355,19 @@ FX.start = FX.datestart; FX.end = FX.dateend
 // 수식 편집기에 보여 주는 도움말: [보여 줄 꼴, 설명]. 누르면 꼴의 "(" 앞(함수 이름)만 넣으므로, 번역도 함수 이름과 "("로 시작해야 한다.
 const FX_HELP = [
   [tt('prop("이름")'), tt('속성 값')], [tt('if(조건, 참, 거짓)'), tt('조건에 따라 고르기')], [tt('ifs(조건1, 값1, …, 그 밖)'), tt('여러 조건')], ['and(a, b)', tt('모두 참 (a and b)')], ['or(a, b)', tt('하나라도 참 (a or b)')], ['not(a)', tt('반대')], [tt('empty(값)'), tt('비었는가')],
+  ['let(name, value, expression)', tt('변수 하나에 이름 붙이기')], ['lets(name1, value1, …, expression)', tt('변수 여럿에 이름 붙이기')], ['map(list, expression)', tt('각 값을 바꾸기 · 거르기 (current)')], ['filter(list, expression)', tt('각 값을 바꾸기 · 거르기 (current)')],
   ['concat(a, b, …)', tt('글자 잇기')], [tt('format(값)'), tt('글자로 바꾸기')], [tt('length(글자)'), tt('글자 수')], [tt('contains(글자, 찾을 글자)'), tt('포함하는가')], [tt('replace(글자, 찾을 것, 바꿀 것)'), tt('처음 하나 바꾸기')], [tt('replaceAll(글자, 찾을 것, 바꿀 것)'), tt('모두 바꾸기')],
   [tt('lower(글자)'), tt('소문자')], [tt('upper(글자)'), tt('대문자')], [tt('slice(글자, 시작, 끝)'), tt('일부 자르기')], [tt('toNumber(값)'), tt('숫자로 바꾸기')],
   [tt('round(수, 자릿수)'), tt('반올림')], [tt('floor(수)'), tt('내림')], [tt('ceil(수)'), tt('올림')], [tt('abs(수)'), tt('절댓값')], ['min(a, b, …)', tt('가장 작은 수')], ['max(a, b, …)', tt('가장 큰 수')], ['sum(a, b, …)', tt('합계')], ['mean(a, b, …)', tt('평균')],
   ['now()', tt('지금')], ['today()', tt('오늘')], [tt('dateAdd(날짜, 수, "days")'), tt('날짜 더하기')], [tt('dateSubtract(날짜, 수, "days")'), tt('날짜 빼기')], [tt('dateBetween(날짜1, 날짜2, "days")'), tt('날짜1 − 날짜2')],
   [tt('formatDate(날짜, "YYYY-MM-DD")'), tt('날짜를 글자로')], [tt('dateStart(날짜)'), tt('기간의 시작')], [tt('dateEnd(날짜)'), tt('기간의 끝')], [tt('year(날짜)'), tt('연 · month · date · day(요일 0~6) · hour · minute')],
 ]
+const fxWithVar = (cx, name, value) => ({ ...cx, vars: Object.assign(Object.create(null), cx.vars, { [name]: value }) })
 function fxEval(n, cx) {
   switch (n[0]) {
     case 'lit': return n[1]
     case 'name': {
+      if (cx.vars && Object.hasOwn(cx.vars, n[1])) return cx.vars[n[1]]
       const p = cx.dbp.db.props.find((x) => x.name === n[1])
       if (p) return fxProp(cx, p)
       const low = n[1].toLowerCase()
@@ -364,6 +384,31 @@ function fxEval(n, cx) {
       if (low === 'ifs') { for (let i = 0; i + 1 < a.length; i += 2) if (fxBool(fxEval(a[i], cx))) return fxEval(a[i + 1], cx); return a.length % 2 ? fxEval(a[a.length - 1], cx) : null }
       if (low === 'and') { for (const x of a) if (!fxBool(fxEval(x, cx))) return false; return true }
       if (low === 'or') { for (const x of a) if (fxBool(fxEval(x, cx))) return true; return false }
+      // let(name, value, expression) / lets(name1, value1, …, expression): the name is a bare
+      // identifier, later lets values may use earlier names, and the variable shadows a
+      // property of the same name inside the expression.
+      if (low === 'let' || low === 'lets') {
+        if (a.length < 3 || a.length % 2 === 0) fxFail(low === 'let' ? tt('let(이름, 값, 식)처럼 씁니다') : tt('lets(이름1, 값1, …, 식)처럼 씁니다'))
+        let scope = cx
+        for (let i = 0; i + 1 < a.length; i += 2) {
+          if (a[i][0] !== 'name') fxFail(low === 'let' ? tt('let(이름, 값, 식)처럼 씁니다') : tt('lets(이름1, 값1, …, 식)처럼 씁니다'))
+          scope = fxWithVar(scope, a[i][1], fxEval(a[i + 1], scope))
+        }
+        return fxEval(a[a.length - 1], scope)
+      }
+      // map/filter/find/some/every(list, expression) and sort(list[, keyExpression]):
+      // the expression is evaluated per item with `current` bound to that item.
+      if (['map', 'filter', 'find', 'some', 'every'].includes(low) || (low === 'sort' && a.length > 1)) {
+        if (a.length !== 2) fxFail(tt('“{name}”은(는) 목록과 식이 필요합니다', { name: n[1] }))
+        const list = fxList(fxEval(a[0], cx)), run = (item) => fxEval(a[1], fxWithVar(cx, 'current', item))
+        if (low === 'map') return list.map(run)
+        if (low === 'filter') return list.filter((item) => fxBool(run(item)))
+        if (low === 'find') { const hit = list.find((item) => fxBool(run(item))); return hit === undefined ? null : hit }
+        if (low === 'some') return list.some((item) => fxBool(run(item)))
+        if (low === 'every') return list.every((item) => fxBool(run(item)))
+        return list.map((item, i) => [run(item), i, item]).sort((x, y) => fxCmp(x[0], y[0]) || x[1] - y[1]).map((x) => x[2])
+      }
+      if (low === 'sort') { if (a.length !== 1) fxFail(tt('“{name}”은(는) 목록과 식이 필요합니다', { name: n[1] })); return fxList(fxEval(a[0], cx)).slice().sort(fxCmp) }
       if (!(low in FX)) fxFail(tt('함수 “{name}”을 알 수 없습니다', { name: n[1] }))
       return FX[low](a.map((x) => fxEval(x, cx)), cx)
     }
@@ -429,12 +474,30 @@ function formulaCheck(dbp, expr) {
   if (f.err) return { error: f.err }
   const names = new Set(dbp.db.props.map((p) => p.name))
   let bad = null
-  const walk = (n) => {
+  const walk = (n, vars = new Set()) => {
     if (!Array.isArray(n) || bad) return
-    if (n[0] === 'call' && n[1].toLowerCase() === 'prop' && n[2][0] && n[2][0][0] === 'lit' && !names.has(fxStr(n[2][0][1]))) bad = tt('속성 “{name}”이 없습니다', { name: fxStr(n[2][0][1]) })
-    else if (n[0] === 'call' && !(n[1].toLowerCase() in FX) && !['if', 'ifs', 'and', 'or'].includes(n[1].toLowerCase())) bad = tt('함수 “{name}”을 알 수 없습니다', { name: n[1] })
-    else if (n[0] === 'name' && !names.has(n[1]) && !(n[1].toLowerCase() in FX)) bad = tt('“{name}”을 알 수 없습니다. 속성은 prop("이름")으로 씁니다.', { name: n[1] })
-    for (const x of n) if (Array.isArray(x)) { if (typeof x[0] === 'string') walk(x); else x.forEach(walk) }
+    if (n[0] === 'name') {
+      if (!vars.has(n[1]) && !names.has(n[1]) && !(n[1].toLowerCase() in FX)) bad = tt('“{name}”을 알 수 없습니다. 속성은 prop("이름")으로 씁니다.', { name: n[1] })
+      return
+    }
+    if (n[0] !== 'call') { for (const x of n) if (Array.isArray(x)) walk(x, vars); return }
+    const low = n[1].toLowerCase(), a = n[2]
+    if (low === 'prop' && a[0] && a[0][0] === 'lit' && !names.has(fxStr(a[0][1]))) { bad = tt('속성 “{name}”이 없습니다', { name: fxStr(a[0][1]) }); return }
+    if (low === 'let' || low === 'lets') {
+      if (a.length < 3 || a.length % 2 === 0 || a.some((x, i) => i % 2 === 0 && i + 1 < a.length && x[0] !== 'name')) { bad = low === 'let' ? tt('let(이름, 값, 식)처럼 씁니다') : tt('lets(이름1, 값1, …, 식)처럼 씁니다'); return }
+      const scope = new Set(vars)
+      for (let i = 0; i + 1 < a.length; i += 2) { walk(a[i + 1], scope); scope.add(a[i][1]) }
+      walk(a[a.length - 1], scope)
+      return
+    }
+    if (['map', 'filter', 'find', 'some', 'every', 'sort'].includes(low)) {
+      if (!a.length || a.length > 2) { bad = tt('“{name}”은(는) 목록과 식이 필요합니다', { name: n[1] }); return }
+      walk(a[0], vars)
+      if (a[1]) walk(a[1], new Set([...vars, 'current']))
+      return
+    }
+    if (!(low in FX) && !['if', 'ifs', 'and', 'or'].includes(low)) { bad = tt('함수 “{name}”을 알 수 없습니다', { name: n[1] }); return }
+    for (const x of a) walk(x, vars)
   }
   walk(f.ast)
   if (bad) return { error: bad }
