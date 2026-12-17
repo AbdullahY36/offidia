@@ -32,7 +32,7 @@ function fxTokens(src) {
     }
     const two = src.slice(i, i + 2)
     if (['==', '!=', '>=', '<=', '&&', '||'].includes(two)) { out.push({ t: 'op', v: two, at: i }); i += 2; continue }
-    if ('+-*/%^<>!(),.?:'.includes(c)) { out.push({ t: 'op', v: c, at: i }); i++; continue }
+    if ('+-*/%^<>!(),.?:[]'.includes(c)) { out.push({ t: 'op', v: c, at: i }); i++; continue }
     fxFail(c === '=' ? tt('같은지 비교는 == 로 씁니다') : tt('쓸 수 없는 글자 “{ch}” ({pos}번째)', { ch: c, pos: i + 1 }))
   }
   return out
@@ -56,6 +56,12 @@ function fxParse(src) {
     k++
     if (t.t === 'num' || t.t === 'str') return ['lit', t.v]
     if (t.t === 'op' && t.v === '(') { const a = cond(); eat(')'); return a }
+    if (t.t === 'op' && t.v === '[') { // 목록: [1, 2, 3]
+      const items = []
+      if (!isOp(']')) for (;;) { items.push(cond()); if (isOp(',')) k++; else break }
+      eat(']')
+      return ['list', items]
+    }
     if (t.t === 'id') {
       if (isOp('(')) return ['call', t.v, args()]
       const low = t.v.toLowerCase()
@@ -107,9 +113,11 @@ function fxParse(src) {
     eat(':')
     return ['if', a, b, cond()]
   }
-  const ast = cond()
-  if (k < toks.length) fxFail(tt('여기에 올 수 없는 “{tok}”', { tok: toks[k].v }) + where())
-  return ast
+  try {
+    const ast = cond()
+    if (k < toks.length) fxFail(tt('여기에 올 수 없는 “{tok}”', { tok: toks[k].v }) + where())
+    return ast
+  } catch (e) { if (e instanceof FxError) e.at = toks[k] ? toks[k].at : src.length; throw e } // 막힌 자리(수식 편집 창의 물결 밑줄)
 }
 /** 속성 이름이 바뀌면 그 이름을 쓰던 식도 따라 고친다: prop("옛 이름") → prop("새 이름"), 맨이름은 prop("새 이름")으로. 못 읽는 식은 그대로. */
 function fxRenameProp(expr, old, name) {
@@ -151,12 +159,12 @@ function renameProp(dbp, p, name) {
   dbCacheClear()
 }
 const FX_CACHE = new Map()
-/** 식 → { ast } 또는 { err: 오류 글 }. 같은 식은 한 번만 푼다. */
+/** 식 → { ast } 또는 { err: 오류 글, at: 막힌 글자 위치(글자를 읽다 막혔으면 없다) }. 같은 식은 한 번만 푼다. */
 function fxCompile(expr) {
   expr = str(expr)
   let f = FX_CACHE.get(expr)
   if (f) return f
-  try { f = { ast: fxParse(expr) } } catch (e) { f = { err: e instanceof FxError ? e.message : tt('식을 읽을 수 없습니다') } }
+  try { f = { ast: fxParse(expr) } } catch (e) { f = e instanceof FxError ? { err: e.message, at: e.at } : { err: tt('식을 읽을 수 없습니다') } }
   if (FX_CACHE.size > 400) FX_CACHE.clear()
   FX_CACHE.set(expr, f)
   return f
@@ -352,20 +360,11 @@ const FX = Object.assign(Object.create(null), {
   id: (a, cx) => cx.row.id,
 })
 FX.start = FX.datestart; FX.end = FX.dateend
-// 수식 편집기에 보여 주는 도움말: [보여 줄 꼴, 설명]. 누르면 꼴의 "(" 앞(함수 이름)만 넣으므로, 번역도 함수 이름과 "("로 시작해야 한다.
-const FX_HELP = [
-  [tt('prop("이름")'), tt('속성 값')], [tt('if(조건, 참, 거짓)'), tt('조건에 따라 고르기')], [tt('ifs(조건1, 값1, …, 그 밖)'), tt('여러 조건')], ['and(a, b)', tt('모두 참 (a and b)')], ['or(a, b)', tt('하나라도 참 (a or b)')], ['not(a)', tt('반대')], [tt('empty(값)'), tt('비었는가')],
-  ['let(name, value, expression)', tt('변수 하나에 이름 붙이기')], ['lets(name1, value1, …, expression)', tt('변수 여럿에 이름 붙이기')], ['map(list, expression)', tt('각 값을 바꾸기 · 거르기 (current)')], ['filter(list, expression)', tt('각 값을 바꾸기 · 거르기 (current)')],
-  ['concat(a, b, …)', tt('글자 잇기')], [tt('format(값)'), tt('글자로 바꾸기')], [tt('length(글자)'), tt('글자 수')], [tt('contains(글자, 찾을 글자)'), tt('포함하는가')], [tt('replace(글자, 찾을 것, 바꿀 것)'), tt('처음 하나 바꾸기')], [tt('replaceAll(글자, 찾을 것, 바꿀 것)'), tt('모두 바꾸기')],
-  [tt('lower(글자)'), tt('소문자')], [tt('upper(글자)'), tt('대문자')], [tt('slice(글자, 시작, 끝)'), tt('일부 자르기')], [tt('toNumber(값)'), tt('숫자로 바꾸기')],
-  [tt('round(수, 자릿수)'), tt('반올림')], [tt('floor(수)'), tt('내림')], [tt('ceil(수)'), tt('올림')], [tt('abs(수)'), tt('절댓값')], ['min(a, b, …)', tt('가장 작은 수')], ['max(a, b, …)', tt('가장 큰 수')], ['sum(a, b, …)', tt('합계')], ['mean(a, b, …)', tt('평균')],
-  ['now()', tt('지금')], ['today()', tt('오늘')], [tt('dateAdd(날짜, 수, "days")'), tt('날짜 더하기')], [tt('dateSubtract(날짜, 수, "days")'), tt('날짜 빼기')], [tt('dateBetween(날짜1, 날짜2, "days")'), tt('날짜1 − 날짜2')],
-  [tt('formatDate(날짜, "YYYY-MM-DD")'), tt('날짜를 글자로')], [tt('dateStart(날짜)'), tt('기간의 시작')], [tt('dateEnd(날짜)'), tt('기간의 끝')], [tt('year(날짜)'), tt('연 · month · date · day(요일 0~6) · hour · minute')],
-]
 const fxWithVar = (cx, name, value) => ({ ...cx, vars: Object.assign(Object.create(null), cx.vars, { [name]: value }) })
 function fxEval(n, cx) {
   switch (n[0]) {
     case 'lit': return n[1]
+    case 'list': return n[1].map((x) => fxEval(x, cx))
     case 'name': {
       if (cx.vars && Object.hasOwn(cx.vars, n[1])) return cx.vars[n[1]]
       const p = cx.dbp.db.props.find((x) => x.name === n[1])
@@ -467,8 +466,8 @@ function formulaKind(p) {
   c.kinds.set(p, kind)
   return kind
 }
-/** 편집 중인 식 검사 → { error } 또는 { sample: 첫 행의 결과 글 } */
-function formulaCheck(dbp, expr) {
+/** 편집 중인 식 검사 → { error } 또는 { sample: 첫 행의 결과 글, value: 그 값 }. row를 주면 그 행으로(null이면 행 없음) */
+function formulaCheck(dbp, expr, row) {
   if (!str(expr).trim()) return { sample: '' }
   const f = fxCompile(expr)
   if (f.err) return { error: f.err }
@@ -501,11 +500,11 @@ function formulaCheck(dbp, expr) {
   }
   walk(f.ast)
   if (bad) return { error: bad }
-  const row = dbRows(dbp)[0]
+  if (row === undefined) row = dbRows(dbp)[0]
   if (!row) return { sample: tt('행이 없어 미리 볼 수 없습니다') }
   try {
     const v = fxEval(f.ast, { row, dbp })
-    return { sample: tt('첫 행: {value}', { value: v == null || v === '' ? tt('(빈 값)') : typeof v === 'boolean' ? (v ? tt('✓ 참') : tt('거짓')) : typeof v === 'string' ? `"${v}"` : fxStr(v) }) }
+    return { value: v, sample: tt('첫 행: {value}', { value: v == null || v === '' ? tt('(빈 값)') : typeof v === 'boolean' ? (v ? tt('✓ 참') : tt('거짓')) : typeof v === 'string' ? `"${v}"` : fxStr(v) }) }
   } catch (e) { return { error: e instanceof FxError ? e.message : tt('계산할 수 없습니다') } }
 }
 
