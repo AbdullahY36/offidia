@@ -26,7 +26,11 @@
 @media (prefers-color-scheme:dark){.fx-op{color:#ffa344}}
 
 .fxm .fxm-pv{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
-.fxm .fxm-pv select{max-width:min(320px,50vw);font-size:13px}
+/* 미리 볼 행 고르기: 같은 창의 함수 찾기 칸·설정 창 고르기 칸(.st-sel)과 같은 모양 */
+.fxm .fxm-pv select{max-width:min(320px,50vw);font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;outline:none;cursor:pointer}
+.fxm .fxm-pv select:hover:not(:disabled){background:var(--hover)}
+.fxm .fxm-pv select:focus{border-color:var(--accent)}
+.fxm .fxm-pv select:disabled{opacity:.55;cursor:default}
 .fxm .fxm-kind{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px}
 .fxm .fxm-kind:empty{display:none}
 .fxm .fxm-out{margin-top:6px;font:13px/1.55 var(--mono);color:var(--fg);max-height:4.8em;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
