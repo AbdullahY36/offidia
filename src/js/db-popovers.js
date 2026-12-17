@@ -312,48 +312,66 @@ function promptPop(rect, label, value, onDone) {
 
 function openDatePop(dbId, rowId, propId, anchor) {
   const ctx = () => { const dbp = dbPageOf(dbId), row = pageById(rowId), p = dbp && propById(dbp, propId); return dbp && row && p ? { dbp, row, p } : null }
-  const set = (v) => popCommit(() => { const x = ctx(); if (x) setPropVal(x.row, x.p, v || null) })
+  const cur = () => { const x = ctx(); return (x && dateRange(propVal(x.row, x.p))) || { start: '', end: '' } }
+  const head = () => { const x = ctx(), val = x && propVal(x.row, x.p); return h('div', { class: 'cur-date' }, dateRange(val) ? fmtDateRange(val) : h('span', { class: 'faint' }, tt('날짜 없음'))) }
+  // e: 칸에 글자로 친 change 면 다시 그리지 않고 위 표시만 바꾼다 — 다시 그리면 칸을 잃는다(ui-datetime.js dtTyped).
+  // 그동안 팝오버의 다른 손잡이는 값을 그릴 때 잡아 두지 않고 문서(cur)나 칸에서 읽는다.
+  const put = (s, end, e) => {
+    const fn = () => { const x = ctx(); if (x) setPropVal(x.row, x.p, s ? s + (end ? '/' + end : '') : null) }
+    if (!dtTyped(e)) return popCommit(fn)
+    dtTypedEdit(e.target, () => commit(fn))
+    const hd = pop && pop.el.querySelector('.cur-date')
+    if (hd) hd.replaceWith(head())
+  }
   openPop(anchor, () => {
-    const x = ctx()
-    if (!x) return null
+    if (!ctx()) return null
     // 값: 'YYYY-MM-DD' | 'YYYY-MM-DDTHH:mm' | '시작/끝'(기간). 시간 포함은 시작과 끝에 함께 적용한다.
-    const r = dateRange(propVal(x.row, x.p)) || { start: '', end: '' }
-    const v = r.start, hasTime = v.includes('T'), hasEnd = !!r.end
-    const put = (s, e) => set(s ? s + (e ? '/' + e : '') : '')
+    const r = cur(), hasTime = r.start.includes('T'), hasEnd = !!r.end
     const now = new Date(), nowStr = () => dateStr(now, hasTime)
     // 날짜 칸 + (시간 포함이면) 시간 칸을 나란히(노션처럼). 어느 쪽이 바뀌든 합쳐서 'YYYY-MM-DD[THH:mm]'.
     // 둘 다 앱의 달력·시간 목록으로 펼친다(ui-datetime.js) — datetime-local 은 브라우저 창 하나에 달력과 시간을 몰아 띄웠다.
+    // 시작·끝은 칸에서 읽는다: 끝 연도를 "2027"로 치는 동안 "0002"처럼 시작보다 앞선 값이 지나가고, 문서는 그때 시작과 끝을 맞바꿔 둔다.
     const field = (val, cls, label, min, onSet) => {
       const d = h('input', { type: 'date', class: 'dq' + (cls ? ' ' + cls : ''), value: val.slice(0, 10), min: min ? min.slice(0, 10) : null, 'aria-label': label })
       const t = hasTime ? h('input', { type: 'time', class: 'dq-t', value: val.slice(11, 16) || '09:00', 'aria-label': tt('{label} 시간', { label }) }) : null
-      const fire = () => onSet(d.value ? d.value + (t ? 'T' + (t.value || '09:00') : '') : '')
+      const value = () => (d.value ? d.value + (t ? 'T' + (t.value || '09:00') : '') : '')
+      const fire = (e) => {
+        // 한 칸을 지우고 다시 치거나 연도를 다섯 자리 넘게 친 중: 날짜가 될 때까지 둔다(지우기는 단추로)
+        if (dtTyped(e) && (!DATE_RE.test(d.value) || (t && !t.value))) return
+        onSet(value(), e)
+      }
       d.addEventListener('change', fire)
       if (t) t.addEventListener('change', fire)
-      return t ? h('div', { class: 'dq-pair' }, d, t) : d
+      const show = (s) => { d.value = s.slice(0, 10); if (t) t.value = s.slice(11, 16) || '09:00' }
+      return { el: t ? h('div', { class: 'dq-pair' }, d, t) : d, d, value, show }
     }
-    const inp = field(v, '', tt('시작일'), null, (s) => put(s, r.end && s > r.end ? s : r.end))
-    const endInp = hasEnd ? field(r.end, 'dq2', tt('종료일'), v, (e) => put(v, e)) : null
+    const start = field(r.start, '', tt('시작일'), null, (s, e) => {
+      const end = endF ? endF.value() : ''
+      if (endF) { endF.d.min = s.slice(0, 10); if (end && s > end) endF.show(s) } // 끝이 따라온다(다시 그리지 않을 때도 보이게)
+      put(s, end && s > end ? s : end, e)
+    })
+    const endF = hasEnd ? field(r.end, 'dq2', tt('종료일'), r.start, (end, e) => put(start.value(), end, e)) : null
     const ckEnd = h('input', { type: 'checkbox' })
     ckEnd.checked = hasEnd
     ckEnd.addEventListener('change', () => { // 끝의 기본값: 같은 날(시간이 있으면 1시간 뒤)
-      const s = v || nowStr()
+      const s = cur().start || nowStr()
       put(s, ckEnd.checked ? (hasTime ? dateStr(new Date(fxParseLocal(s).getTime() + 36e5), true) : s) : '')
     })
     const ck = h('input', { type: 'checkbox' })
     ck.checked = hasTime
     ck.addEventListener('change', () => {
-      const s = v ? v.slice(0, 10) : ymd(now), e = r.end.slice(0, 10)
+      const c = cur(), s = c.start ? c.start.slice(0, 10) : ymd(now), e = c.end.slice(0, 10)
       put(ck.checked ? s + 'T09:00' : s, e ? (ck.checked ? e + (e === s ? 'T10:00' : 'T09:00') : e) : '')
     })
     return h('div', { class: 'dpop' },
-      h('div', { class: 'cur-date' }, v ? fmtDateRange(propVal(x.row, x.p)) : h('span', { class: 'faint' }, tt('날짜 없음'))),
-      inp,
-      endInp && h('div', { class: 'row to' }, h('span', { class: 'faint' }, svgIcon('arrow-right')), endInp),
+      head(),
+      start.el,
+      endF && h('div', { class: 'row to' }, h('span', { class: 'faint' }, svgIcon('arrow-right')), endF.el),
       h('label', { class: 'row' }, ckEnd, ' ' + tt('종료일')),
       h('label', { class: 'row' }, ck, ' ' + tt('시간 포함')),
       h('div', { class: 'row' },
-        popBtn(tt('오늘'), () => put(nowStr(), r.end && r.end >= nowStr() ? r.end : '')),
-        popBtn(tt('지우기'), () => set(''))))
+        popBtn(tt('오늘'), () => { const end = cur().end; put(nowStr(), end && end >= nowStr() ? end : '') }),
+        popBtn(tt('지우기'), () => put(''))))
   }, { focus: '.dq' })
 }
 
@@ -825,13 +843,13 @@ function viewsAfterConvert(dbp, p) {
 /** i = 맨 위 순번 또는 묶음 안까지의 경로(filterAt) */
 function filterValueControl(dbId, viewId, i, p, f) {
   if (NO_VALUE_OPS.has(f.op)) return null
-  const setV = (val) => popCommit(() => { const v = viewOf(dbId, viewId), x = v && filterAt(v, i); if (x) x.value = val })
+  const setV = (val, e) => popCommitDt(e, () => { const v = viewOf(dbId, viewId), x = v && filterAt(v, i); if (x) x.value = val }) // e: 날짜 칸에 친 change(ui-datetime.js)
   const kind = opKind(p)
   if (kind === 'option' || kind === 'multi') return popSel([['', PERSON_TYPES.has(p.type) ? tt('— 사람 —') : tt('— 옵션 —')], ...(p.type === 'status' ? Object.entries(STATUS_GROUPS).map(([g, name]) => ['g:' + g, tt('그룹: {name}', { name })]) : []), ...propOpts(p).map((o) => [o.id, o.name || ' '])], f.value, setV)
   if (kind === 'date') {
     if (isRelDate(f.value)) return h('span', { class: 'row' }, h('span', { class: 'pill' }, DATE_REL[f.value][0]), popBtn('×', () => setV(''), 'x'))
     const d = h('input', { type: 'date', value: datePart(f.value) })
-    d.addEventListener('change', () => setV(d.value))
+    d.addEventListener('change', (e) => { if (!d.value || DATE_RE.test(d.value)) setV(d.value, e) }) // 연도 칸은 여섯 자리까지 받는다
     // 상대 날짜(오늘 · 1주 전 …): 거를 때마다 오늘을 기준으로 푼다
     const rel = popSel([['', tt('상대…', null, 'date')], ...Object.entries(DATE_REL).map(([k, r]) => [k, r[0]])], '', (k) => { if (k) setV(k) })
     rel.classList.add('rel')
