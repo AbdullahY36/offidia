@@ -92,35 +92,36 @@ const openMore = async (page) => { await page.click('.ws-name'); await page.wait
     ok(m.includes('새 버전 9.9.9') && m.includes(`지금 버전 ${CUR} → 새 버전 9.9.9`) && m.includes('새 기능') && m.includes('버그 수정') && !m.includes('- 새 기능') && m.includes('내려받습니다'), '대화상자: 버전 · 릴리즈 노트 · 내려받기 안내', m)
     eq('릴리즈 노트: 목록 줄은 점으로', await page.locator('.modal .upd-notes .upd-li').allInnerTexts(), ['새 기능', '버그 수정'])
     ok(await page.locator('.modal .upd-auto input').isChecked(), '자동 확인 켜짐이 보인다')
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.modal .acts button.primary:has-text("새 버전 내려받기")')])
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.modal .acts button.primary:has-text("새 버전 사본 다운로드")')])
     const out = fs.readFileSync(await dl.path(), 'utf8')
     eq('내려받은 파일 이름 = 이 파일 이름', dl.suggestedFilename(), 'offidia.html')
     ok(out.includes("\nconst APP_VERSION = '9.9.9'"), '내려받은 파일은 새 앱')
     eq('내려받은 파일의 문서 = 지금 문서', docBlock(out), await page.evaluate(() => window.offidia.docText()))
     ok(out.includes('<title>업데이트 시험 노트</title>'), '<title>도 지금 문서 제목')
-    await page.waitForSelector('.modal h2:text-is("새 버전을 내려받았습니다")')
+    await page.waitForSelector('.modal h2:text-is("새 버전 사본을 내려받았습니다")')
     await page.click('.modal .acts button.primary')
     eq('raw 요청 한 번', srv.hits.raw, 1)
 
-    // 받은 파일로: offidia가 아닌 파일 → 알림, 새 버전 파일 → 확인 → 내려받기
+    // 새 버전 파일 직접 고르기(단추 줄이 아니라 아래 안내 줄의 링크): offidia가 아닌 파일 → 알림, 새 버전 파일 → 확인 → 내려받기
     const junk = H.tmp('junk.html'); fs.writeFileSync(junk, '<!DOCTYPE html><title>x</title>')
     const newer = H.tmp('new', 'offidia.html'); fs.mkdirSync(require('path').dirname(newer), { recursive: true }); fs.writeFileSync(newer, withVersion('9.9.9'))
     await page.click('.topbar .upd-badge'); await page.waitForSelector('.modal')
-    let [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .acts button:has-text("받은 파일로")')])
+    ok(/GitHub에서 받지 못할 때는/.test(await page.textContent('.modal .upd-alt')), '직접 고르기는 언제 쓰는지 한 줄로 알린다', await page.textContent('.modal .upd-alt'))
+    let [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .upd-alt .sc-link:has-text("새 버전 파일 직접 고르기")')])
     await fc.setFiles(junk)
     await page.waitForFunction(() => /offidia 파일이 아닙니다/.test((document.querySelector('.toast') || {}).textContent || ''))
-    ok(true, '받은 파일이 offidia가 아니면 알린다')
+    ok(true, '고른 파일이 offidia가 아니면 알린다')
     await page.click('.topbar .upd-badge'); await page.waitForSelector('.modal')
-    ;[fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .acts button:has-text("받은 파일로")')])
+    ;[fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .upd-alt .sc-link')])
     await fc.setFiles(newer)
-    await page.waitForSelector('.modal h2:text-is("받은 파일로 업데이트")')
+    await page.waitForSelector('.modal h2:text-is("고른 파일로 업데이트")')
     m = await modalText(page)
     ok(m.includes(`지금 버전 ${CUR} → 고른 파일 9.9.9`), '고른 파일의 버전을 보인다', m)
     const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('.modal .acts button.primary')])
     const out2 = fs.readFileSync(await dl2.path(), 'utf8')
-    ok(out2.includes("\nconst APP_VERSION = '9.9.9'") && docBlock(out2) === await page.evaluate(() => window.offidia.docText()), '받은 파일 + 지금 문서로 내려받는다')
-    await page.waitForSelector('.modal h2:text-is("새 버전을 내려받았습니다")'); await page.click('.modal .acts button.primary')
-    eq('받은 파일로 할 때는 네트워크로 받지 않는다', srv.hits.raw, 1)
+    ok(out2.includes("\nconst APP_VERSION = '9.9.9'") && docBlock(out2) === await page.evaluate(() => window.offidia.docText()), '고른 파일 + 지금 문서로 내려받는다')
+    await page.waitForSelector('.modal h2:text-is("새 버전 사본을 내려받았습니다")'); await page.click('.modal .acts button.primary')
+    eq('직접 고른 파일로 할 때는 네트워크로 받지 않는다', srv.hits.raw, 1)
 
     // 자동 확인 끄기
     await page.click('.topbar .upd-badge'); await page.waitForSelector('.modal')
@@ -194,7 +195,7 @@ const openMore = async (page) => { await page.click('.ws-name'); await page.wait
     await page.waitForSelector('.modal h2:text-is("새 버전 9.9.9")')
     ok((await modalText(page)).includes('앱 부분을 새 버전으로 바꿉니다'), '연결된 파일이면 그 파일을 바꾼다고 안내')
     eq('연결된 파일: 단추 순서 · 파란 단추는 적용', await page.$$eval('.modal .acts button', (bs) => bs.map((b) => b.textContent.trim() + (b.classList.contains('primary') ? ' (primary)' : ''))),
-      ['받은 파일로…', '취소', '새 버전 내려받기', '적용 (primary)'])
+      ['취소', '새 버전 사본 다운로드', '적용 (primary)'])
     await Promise.all([page.waitForEvent('load'), page.click('.modal .acts button.primary:has-text("적용")')])
     await page.waitForFunction(() => !!window.offidia)
     eq('다시 열린 앱의 버전', await page.evaluate(() => window.offidia.version), '9.9.9')
@@ -207,7 +208,7 @@ const openMore = async (page) => { await page.click('.ws-name'); await page.wait
     await T.browser.close()
   }
 
-  // ---- 파일에 바로 쓸 수 없지만 파일 선택 창이 있을 때(새 문서): [취소] [새 버전 내려받기] [적용] → 덮어쓸 파일을 골라 바로 바꾼다 ----
+  // ---- 파일에 바로 쓸 수 없지만 파일 선택 창이 있을 때(새 문서): [취소] [새 버전 사본 다운로드] [적용] → 덮어쓸 파일을 골라 바로 바꾼다 ----
   {
     const T = await setup({ kind: 'full+hook', auto: false, picker: true })
     const { page, srv } = T
@@ -227,14 +228,14 @@ const openMore = async (page) => { await page.click('.ws-name'); await page.wait
     await openMore(page); await page.click('.menu .item:has-text("업데이트 확인")')
     await page.waitForSelector('.modal h2:text-is("새 버전 9.9.9")')
     const acts = () => page.$$eval('.modal .acts button', (bs) => bs.map((b) => b.textContent.trim() + (b.classList.contains('primary') ? ' (primary)' : '')))
-    eq('단추 순서 · 파란 단추는 적용', await acts(), ['받은 파일로…', '취소', '새 버전 내려받기', '적용 (primary)'])
+    eq('단추 순서 · 파란 단추는 적용', await acts(), ['취소', '새 버전 사본 다운로드', '적용 (primary)'])
     ok((await modalText(page)).includes('“적용”은 고른 offidia 파일을 바로 새 버전으로 바꿉니다'), '적용 안내')
-    // 받은 파일로 … 도 같은 순서
+    // 새 버전 파일 직접 고르기 … 도 같은 순서
     const newer = H.tmp('new2', 'offidia.html'); fs.mkdirSync(require('path').dirname(newer), { recursive: true }); fs.writeFileSync(newer, withVersion('9.9.9'))
-    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .acts button:has-text("받은 파일로")')])
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.modal .upd-alt .sc-link')])
     await fc.setFiles(newer)
-    await page.waitForSelector('.modal h2:text-is("받은 파일로 업데이트")')
-    eq('받은 파일로: 단추 순서', await acts(), ['취소', '새 버전 내려받기', '적용 (primary)'])
+    await page.waitForSelector('.modal h2:text-is("고른 파일로 업데이트")')
+    eq('고른 파일로: 단추 순서', await acts(), ['취소', '새 버전 사본 다운로드', '적용 (primary)'])
     await page.click('.modal .acts button:has-text("취소")')
     // 적용: 고른 파일에 다른 문서가 들어 있으면 묻고, 덮어쓰면 새 앱 + 지금 문서로 쓴다
     await page.click('.topbar .upd-badge'); await page.waitForSelector('.modal h2:text-is("새 버전 9.9.9")')
