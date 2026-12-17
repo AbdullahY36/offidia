@@ -1,4 +1,4 @@
-// AI 프로바이더 설정: ⋯ 메뉴 › 설정 › AI 프로바이더. OpenAI · OpenRouter 키와 기본 모델을 이 브라우저(localStorage)에만 저장하고
+// AI 프로바이더 설정: 설정 창 › AI › 설정…. OpenAI · OpenRouter 키와 기본 모델을 이 브라우저(localStorage)에만 저장하고
 // 문서 · 저장 파일에는 넣지 않는다(로컬 모델 칸은 ai-local.test.js). 연결 확인은 프로바이더 주소를 가로채 가짜 응답으로 본다(네트워크를 쓰지 않는다).
 const H = require('./lib/harness'), { ok, eq } = H
 const OPENAI_KEY = 'sk-test-openai-1234567890abcd'
@@ -32,22 +32,26 @@ const LS = 'offidia:ai-providers'
     return json(route, 404, { error: { message: 'not found' } })
   })
 
-  const openMore = async () => { await page.click('.ws-name'); await page.waitForSelector('.menu') }
+  // 설정 창 › AI (이미 떠 있으면 그대로). AI 대화상자는 설정 창 위에 뜨고, 닫아도 설정 창은 남는다
+  const openSettingsAi = async () => {
+    if (!(await page.$('.modal.st'))) { await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st') }
+    await page.click('.st-item[data-page="ai"]')
+  }
   const openDialog = async () => {
-    await openMore()
-    await page.click('.menu .item:has-text("AI 프로바이더")')
+    await openSettingsAi()
+    await page.click('.st-row[data-key="ai"] button')
     await page.waitForSelector('.modal.ai-modal')
   }
+  const aiRow = () => page.locator('.st-row[data-key="ai"]').textContent()
   const sec = (id) => `.ai-prov[data-provider="${id}"]`
   const msg = (id) => page.locator(`${sec(id)} .ai-msg`).textContent()
   const waitMsg = (id, re) => page.waitForFunction(([s, r]) => new RegExp(r).test((document.querySelector(s + ' .ai-msg') || {}).textContent || ''), [sec(id), re.source])
 
-  // ---- 메뉴 항목 ----
-  await openMore()
-  const item = await page.evaluate(() => { const it = [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.includes('AI 프로바이더')); return it && { text: it.textContent, icon: (it.querySelector('.ic svg') || {}).dataset?.icon } })
-  ok(item && /키를 넣지 않음/.test(item.text), 'menu: AI 프로바이더 item shows "no key" hint', item)
-  eq('menu: item uses key-round icon', item && item.icon, 'key-round')
-  await page.keyboard.press('Escape')
+  // ---- 설정 창의 줄 ----
+  await openSettingsAi()
+  const item = await aiRow()
+  ok(/AI 프로바이더/.test(item) && /키를 넣지 않음/.test(item), 'settings: AI 프로바이더 row shows "no key"', item)
+  eq('settings: AI page uses the sparkles icon', await page.evaluate(() => document.querySelector('.st-item[data-page="ai"] svg')?.dataset.icon), 'sparkles')
 
   // ---- 대화상자 ----
   await openDialog()
@@ -125,10 +129,9 @@ const LS = 'offidia:ai-providers'
   ok(!files.includes(OPENAI_KEY) && !files.includes(OR_KEY), 'no leak: keys are not in exported files')
   eq('no doc change: saving settings does not touch the document', await page.evaluate(() => window.offidia.status().rev), rev0)
 
-  // 메뉴 힌트
-  await openMore()
-  ok(/OpenRouter 사용 중/.test(await page.locator('.menu .item:has-text("AI 프로바이더")').textContent()), 'menu: hint shows the active provider')
-  await page.keyboard.press('Escape')
+  // 설정 창의 줄: 저장한 뒤 다시 그린다
+  await openSettingsAi()
+  ok(/OpenRouter 사용 중/.test(await aiRow()), 'settings: row shows the active provider')
 
   // 다시 열면 저장된 값
   await openDialog()
@@ -166,8 +169,8 @@ const LS = 'offidia:ai-providers'
 
   // 어두운 화면: 대화상자 모양
   const D = await H.open({ name: 'dark.html', colorScheme: 'dark' })
-  await D.page.click('.ws-name'); await D.page.waitForSelector('.menu')
-  await D.page.click('.menu .item:has-text("AI 프로바이더")'); await D.page.waitForSelector('.modal.ai-modal')
+  await D.page.click('.ws-actions .ws-settings'); await D.page.waitForSelector('.modal.st')
+  await D.page.click('.st-item[data-page="ai"]'); await D.page.click('.st-row[data-key="ai"] button'); await D.page.waitForSelector('.modal.ai-modal')
   const look = await D.page.evaluate(() => ({ input: getComputedStyle(document.querySelector('.ai-key')).backgroundColor, color: getComputedStyle(document.querySelector('.ai-key')).color }))
   const lum = (c) => (c.match(/\d+/g) || []).slice(0, 3).reduce((a, b) => a + +b, 0)
   ok(lum(look.input) < 200 && lum(look.color) > 400, 'dark: key field is dark with light text', look)

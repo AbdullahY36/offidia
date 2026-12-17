@@ -247,9 +247,9 @@ const errs = []
   await page.keyboard.press('Control+Shift+Slash')
   ok(await ev(() => document.querySelectorAll('.modal .keys .kr').length) > 20, 'shortcut help opens')
   await page.keyboard.press('Escape')
-  await page.click('.ws-name')
-  await page.click('.menu .item:has-text("단축키")')
-  ok(await ev(() => !!document.querySelector('.modal .keys')), 'help from menu')
+  await page.click('.ws-actions .ws-settings'); await page.waitForSelector('.modal.st')
+  await page.click('.st-item[data-page="keys"]')
+  ok(await ev(() => document.querySelectorAll('.st-main .st-row kbd').length) > 20, 'shortcuts in the settings window')
   await page.keyboard.press('Escape')
   // ---- regression: typing, undo, serialize/load roundtrip
   await page.click(`.blk[data-id="${sb[0].id}"] .txt`)

@@ -28,8 +28,8 @@ no server, no install, no account, no subscription.
 </div>
 
 > [!NOTE]
-> The interface comes in English, Korean, Simplified Chinese and Japanese. It follows your browser's language; to switch, click the notebook
-> name at the bottom of the sidebar and choose **Language**.
+> The interface comes in English, Korean, Simplified Chinese and Japanese. It follows your browser's language; to switch, open
+> **Settings** (the gear at the bottom of the sidebar, or **Ctrl+,**) and choose **Language** under **Preferences**.
 
 ## Why offidia
 
@@ -145,7 +145,7 @@ undo history, so **Ctrl+Z** takes it back.
 The chat starts with the current page; add other pages with `@`. Attach images with the paperclip button, or paste
 or drop them into the chat; the AI can also look at the images in your pages (screenshots, diagrams, scanned text)
 when a question needs them. It uses your own OpenAI or OpenRouter API key, or a local model server such as Ollama or
-LM Studio (document menu › **AI provider**). The key, the chat history and attached images stay in your browser and
+LM Studio (Settings › **AI** › **AI provider**). The key, the chat history and attached images stay in your browser and
 are never written into the file. A local server keeps everything on your computer and works offline; allow the page
 in its CORS setting (Ollama: `OLLAMA_ORIGINS=*`, LM Studio: **Enable CORS**) and give the model a context length of
 32k tokens or more. To use images with a local server, pick a model that reads images (a vision model).
@@ -222,13 +222,13 @@ Click it to read the release notes, then press **Update**:
   with your document inside. Replace your old file with it.
 
 offidia asks GitHub for the latest release a few seconds after it opens, at most once every 12 hours,
-and remembers the answer, so the badge also shows offline. You can turn this off in the update dialog
-(document menu › **Check for updates**). If the download fails, get `offidia.html` from the releases
+and remembers the answer, so the badge also shows offline. You can turn this off in Settings ›
+**About · Updates**, where **Check for updates** also lives. If the download fails, get `offidia.html` from the releases
 page and choose it with **From a downloaded file…**.
 
 ## Keyboard shortcuts
 
-Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead of Ctrl.
+Press **Ctrl+Shift+/** in the app for the full list, or see Settings › **Keyboard shortcuts**. On a Mac, use ⌘ instead of Ctrl.
 
 | Action | Shortcut |
 | --- | --- |
@@ -238,6 +238,7 @@ Press **Ctrl+Shift+/** in the app for the full list. On a Mac, use ⌘ instead o
 | Show or hide the sidebar | Ctrl+\ |
 | Light / dark theme | Ctrl+Shift+L |
 | Save now | Ctrl+S |
+| Settings | Ctrl+, |
 | Version history / save a version now | Ctrl+Alt+H / Ctrl+Alt+S |
 | Block menu | `/` |
 | Turn into text, heading 1–3, to-do, bullet, numbered, toggle, code | Ctrl+Shift+0…8 (or Ctrl+Alt+0…8) |

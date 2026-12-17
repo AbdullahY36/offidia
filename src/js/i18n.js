@@ -142,7 +142,7 @@ function demoLocalize(text, doc) {
   return out
 }
 
-// ---- 언어 바꾸기: ⋯ 메뉴 → 언어 ----
+// ---- 언어 바꾸기: 설정 창 › 환경설정 › 언어 ----
 /** 고른 언어를 기억하고(null = 브라우저 설정 따르기) 저장을 마친 뒤 다시 연다. */
 async function setUiLang(lang) {
   const next = lang && UI_LANGS[lang] ? lang : null
@@ -164,14 +164,8 @@ async function uiSettingReload(key, next) {
   S.reloading = true // 떠나기 확인(beforeunload)을 건너뛴다: 변경은 위에서 파일이나 임시본에 남겼다
   location.reload()
 }
-function openUiLangMenu(rect) {
-  const saved = lsGet(UI_LANG_KEY, null)
-  const item = (code, label) => ({ label: label + ((saved || null) === code ? '  ✓' : ''), action: () => { if ((saved || null) !== code) void setUiLang(code) } })
-  openMenu(rect, [{ section: tt('언어') + (UI_LANG === 'en' ? '' : ' · Language') },
-    item(null, tt('브라우저 설정 따르기')), ...Object.keys(UI_LANGS).map((c) => item(c, UI_LANGS[c]))], { keyboard: true })
-}
 
-// ---- 지역 형식: ⋯ 메뉴 → 날짜 형식 ----
+// ---- 지역 형식: 설정 창 › 환경설정 › 날짜 형식 ----
 const UI_SAMPLE_DAY = new Date(2026, 11, 15, 15, 5)
 /** 이 지역의 날짜 · 시각 보기: 15/12/2026 · 3:05 pm */
 const uiRegionSample = (loc) => { try { return UI_SAMPLE_DAY.toLocaleDateString(loc) + ' · ' + UI_SAMPLE_DAY.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }) } catch { return '' } }
@@ -185,16 +179,9 @@ async function setUiRegion(loc) {
     actions: [{ label: tt('취소'), value: false }, { label: tt('저장하지 않고 바꾸기'), value: true, danger: true }] }))) return
   await uiSettingReload(UI_REGION_KEY, next)
 }
-/** 고를 수 있는 지역(브라우저의 지역이 목록에 없으면 맨 앞에). 하나뿐이면(한국어 · 일본어) ⋯ 메뉴에 "날짜 형식"을 두지 않는다 */
+/** 고를 수 있는 지역(브라우저의 지역이 목록에 없으면 맨 앞에). 하나뿐이면(한국어 · 일본어) 설정 창에 "날짜 형식"을 두지 않는다 */
 function uiRegionChoices() {
   const list = (UI_REGIONS[UI_LANG] || []).filter(uiLocaleOk)
   if (!list.includes(UI_REGION_AUTO)) list.unshift(UI_REGION_AUTO)
   return list
-}
-function openUiRegionMenu(rect) {
-  const saved = uiRegionSaved()
-  const list = uiRegionChoices()
-  const item = (code, label) => ({ label: label + (saved === code ? '  ✓' : ''), hint: uiRegionSample(code || UI_REGION_AUTO), action: () => { if (saved !== code) void setUiRegion(code) } })
-  openMenu(rect, [{ section: tt('날짜 형식') },
-    item(null, tt('브라우저 설정 따르기')), ...list.map((c) => item(c, uiRegionName(c)))], { keyboard: true })
 }
