@@ -7,11 +7,13 @@
 // · 브라우저가 서버를 직접 부르므로 서버가 이 페이지의 출처를 CORS로 허용해야 한다. 서버가 없거나 닿지 않아도
 //   채팅은 기본 도구만으로 그대로 돈다(연결 실패는 설정의 상태 줄에만 보인다).
 // · 도구는 mcp__<서버>__<도구> 이름의 함수 도구로 모델에 보인다. 하는 일이 이 파일 밖에 있으므로 쓰기 도구처럼 다룬다:
-//   읽기만 모드에서는 모델에 주지 않고, 묻기 모드에서는 승인 카드(인자 미리보기)로 허용을 묻고, 자동 허용이면 바로 부른다.
+//   읽기만 모드에서는 모델에 주지 않고, 승인 카드(인자 미리보기)로 허용을 묻는다. 이 대화에서 MCP 도구를 모두 허용했을 때(chat.mcpAuto)만 묻지 않고 부른다
+//   — 편집 권한의 '편집 자동 허용'은 문서 편집에만 적용되고 외부 도구에는 적용되지 않는다.
 //   문서를 바꾸지 않으니 편집 모드로 바꾸지 않고 실행 취소 기록도 남기지 않는다.
 // · MCP가 돌려준 글은 믿지 못할 자료로 다룬다(시스템 프롬프트에서 모델에 알린다). 이미지 · 소리는 글 채팅이라 자리 표시로 바꾼다.
 const AI_MCP_KEY = 'offidia:ai-mcp'
-const AI_MCP_PROTOCOL = '2025-06-18' // 널리 쓰는 판. 서버가 다른 판을 골라 돌려주면 그것을 따른다
+const AI_MCP_PROTOCOL = '2025-06-18' // 널리 쓰는 판. 서버가 받아들이는 판 가운데 다른 판을 골라 돌려주면 그것을 따른다
+const AI_MCP_PROTOCOLS = ['2025-06-18', '2025-03-26'] // 받아들이는 판
 const AI_MCP_TIMEOUT = 15000
 const AI_MCP_CALL_TIMEOUT = 180000 // 웹을 읽는 도구는 오래 걸린다
 const AI_MCP_TTL = 5 * 60 * 1000 // 도구 목록을 다시 받기까지
@@ -38,6 +40,7 @@ function aiMcpUrl(v) {
   let u
   try { u = new URL(s) } catch { return '' }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+  if (u.username || u.password) return '' // 주소에 자격 증명을 넣지 않는다(토큰 칸을 쓴다)
   u.hash = ''
   return u.href
 }
@@ -172,6 +175,7 @@ async function aiMcpInit(srv, signal) {
   const res = isObj(p.result) ? p.result : null
   if (!res) throw aiMcpErr(tt('MCP 서버가 initialize에 답하지 않았습니다'))
   const protocol = str(res.protocolVersion) || AI_MCP_PROTOCOL
+  if (!AI_MCP_PROTOCOLS.includes(protocol)) throw aiMcpErr(tt('지원하지 않는 MCP 프로토콜 버전입니다'))
   // 알림이 거절되어도 다음 요청에서 드러나므로 조용히 넘긴다(멈춤은 그대로 알린다)
   try { await aiMcpPost(srv, { jsonrpc: '2.0', method: 'notifications/initialized' }, { session: p.session, protocol, signal }) } catch (e) { if (e && e.name === 'AbortError') throw e }
   return { session: p.session, protocol }
@@ -199,29 +203,50 @@ async function aiMcpListTools(srv, session, protocol, signal) {
 
 // ---- 연결(initialize + tools/list) · 동기화 ----
 function aiMcpState(id) {
-  return AI_MCP[id] || (AI_MCP[id] = { status: 'idle', session: '', protocol: '', tools: [], error: '', at: 0, failAt: 0, url: '', token: '', promise: null })
+  return AI_MCP[id] || (AI_MCP[id] = { status: 'idle', session: '', protocol: '', tools: [], error: '', at: 0, failAt: 0, url: '', token: '', promise: null, aborted: false })
+}
+/** 공유 연결을 기다리되, 기다리는 쪽이 멈추면 곧바로 돌아온다(약속은 그대로 두고 던지지 않는다) */
+function aiMcpWait(promise, signal) {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    let done = false
+    const end = () => { if (done) return; done = true; signal.removeEventListener('abort', end); resolve() }
+    signal.addEventListener('abort', end, { once: true })
+    promise.then(end, end)
+  })
 }
 /** 서버 하나에 잇는다(같은 서버를 여러 곳에서 동시에 불러도 한 번만). 늘 상태를 돌려주고 던지지 않는다.
  *  force: 캐시 · 실패 뒤 기다림을 건너뛰고 새로 잇는다. 이전에 받은 도구가 있으면 새로 잇다 실패해도 그대로 둔다 */
 async function aiMcpConnect(srv, { force = false, signal = null } = {}) {
   const st = aiMcpState(srv.id)
-  if (st.promise) { await st.promise; return st.url === srv.url && st.token === srv.token ? st : aiMcpConnect(srv, { force, signal }) }
-  if (st.url !== srv.url || st.token !== srv.token) Object.assign(st, { status: 'idle', session: '', protocol: '', tools: [], error: '', at: 0, failAt: 0 })
+  if (st.promise) {
+    let aborted = false
+    for (let p = st.promise; p;) { // 다른 곳이 새로 시작한 시도가 있으면 그 시도까지 기다린다
+      await aiMcpWait(p, signal)
+      if (signal && signal.aborted) return st // 기다리던 쪽이 멈췄다: 붙잡지 않고 지금 상태만 돌려준다
+      aborted = st.aborted
+      p = aborted ? null : st.promise
+    }
+    if (aborted) return aiMcpConnect(srv, { force: true, signal }) // 공유하던 시도가 멈춰 끝났다: 이어서 새로 잇는다
+    return st.url === srv.url && st.token === srv.token ? st : aiMcpConnect(srv, { force, signal })
+  }
+  if (st.url !== srv.url || st.token !== srv.token) Object.assign(st, { status: 'idle', session: '', protocol: '', tools: [], error: '', at: 0, failAt: 0, aborted: false })
   if (!srv.url) { st.status = 'idle'; st.error = ''; return st }
   if (!force && st.status === 'ready' && st.at && Date.now() - st.at < AI_MCP_TTL) return st
   if (!force && st.status === 'error' && st.failAt && Date.now() - st.failAt < AI_MCP_RETRY) return st
   const blocked = aiMcpBlocked(srv.url)
   if (blocked) { st.status = 'error'; st.error = blocked; st.failAt = Date.now(); return st }
   const had = st.tools.length
-  st.status = 'connecting'; st.error = ''; st.url = srv.url; st.token = srv.token
+  st.status = 'connecting'; st.error = ''; st.url = srv.url; st.token = srv.token; st.aborted = false
   st.promise = (async () => {
     try {
       const init = await aiMcpInit(srv, signal)
       const tools = await aiMcpListTools(srv, init.session, init.protocol, signal)
-      Object.assign(st, { status: 'ready', session: init.session, protocol: init.protocol, tools, error: '', at: Date.now(), failAt: 0 })
+      Object.assign(st, { status: 'ready', session: init.session, protocol: init.protocol, tools, error: '', at: Date.now(), failAt: 0, aborted: false })
     } catch (e) {
-      if (e && e.name === 'AbortError') { st.status = had ? 'ready' : 'idle'; st.error = '' }
-      else { st.status = 'error'; st.error = aiMcpErrText(e); st.failAt = Date.now(); st.at = 0 }
+      if (e && e.name === 'AbortError') { st.status = had ? 'ready' : 'idle'; st.error = ''; st.aborted = true }
+      else { st.status = 'error'; st.error = aiMcpErrText(e); st.failAt = Date.now(); st.at = 0; st.aborted = false }
     } finally { st.promise = null }
     return st
   })()
@@ -244,7 +269,14 @@ async function aiMcpSync({ force = false, signal = null } = {}) {
 
 // ---- 도구 부르기 ----
 const aiMcpKB = (b64) => Math.max(1, Math.round(str(b64).length * 0.75 / 1024))
-/** tools/call 결과 → { text, isError }. 글 · 묶인 자료는 글로, 이미지 · 소리는 자리 표시로 */
+/** JSON 값의 키 순서를 무시한 비교용 글 */
+function aiMcpCanon(v) {
+  if (Array.isArray(v)) return '[' + v.map(aiMcpCanon).join(',') + ']'
+  if (isObj(v)) return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + aiMcpCanon(v[k])).join(',') + '}'
+  return JSON.stringify(v === undefined ? null : v)
+}
+/** tools/call 결과 → { text, isError }. 글 · 묶인 자료는 글로, 이미지 · 소리는 자리 표시로.
+ *  structuredContent가 이미 글 블록의 JSON과 같으면 두 번 붙이지 않는다(다르거나 글 블록이 없을 때만 더한다) */
 function aiMcpFlatten(res) {
   const r = isObj(res) ? res : {}, out = []
   for (const c of Array.isArray(r.content) ? r.content : []) {
@@ -260,11 +292,20 @@ function aiMcpFlatten(res) {
     else if (c.type === 'image' || c.type === 'audio') out.push(`[${c.type}: ${str(c.mimeType) || c.type}${typeof c.data === 'string' && c.data ? ` · ~${aiMcpKB(c.data)} KB` : ''}]`)
     else out.push(JSON.stringify(c))
   }
-  let text = out.join('\n')
+  const body = out.join('\n')
+  let text = body
   if (r.structuredContent != null) {
     let sc = ''
     try { sc = JSON.stringify(r.structuredContent) } catch { sc = '' }
-    if (sc && sc !== '{}') text = text ? `${text}\n\n${sc}` : sc
+    if (sc && sc !== '{}') {
+      let same = false
+      if (out.length) {
+        let canon = ''
+        try { canon = aiMcpCanon(r.structuredContent) } catch { canon = '' }
+        same = !!canon && out.some((t) => { try { return aiMcpCanon(JSON.parse(t)) === canon } catch { return false } })
+      }
+      if (!same) text = body ? `${body}\n\n${sc}` : sc
+    }
   }
   const isError = !!r.isError
   return { text: text || (isError ? tt('도구가 오류를 돌려주었습니다') : ''), isError }
@@ -292,10 +333,12 @@ async function aiMcpCallRemote(srv, toolName, args, { signal = null } = {}) {
   const { text, isError } = aiMcpFlatten(p.result)
   return { ok: !isError, isError, text }
 }
-/** 지금 설정에서 서버를 찾아 부른다(설정이 바뀌었으면 그때의 주소 · 토큰으로) */
+/** 지금 설정에서 서버를 찾아 부른다. 승인할 때 모델에 보인 설정(endpoint)이 그대로일 때만 보낸다 */
 async function aiMcpCallById(serverId, toolName, args, opt = {}) {
   const srv = aiMcpSettings().servers.find((x) => x.id === serverId)
   if (!srv || !srv.url) throw aiMcpErr(tt('MCP 서버 설정을 찾지 못했습니다'))
+  if (!srv.enabled) throw aiMcpErr(tt('MCP 서버가 사용 중지되어 있습니다'))
+  if (opt.endpoint != null && opt.endpoint !== srv.url + '\0' + srv.token) throw aiMcpErr(tt('MCP 서버 설정이 바뀌어 승인한 요청을 보내지 않았습니다'))
   return aiMcpCallRemote(srv, toolName, args, opt)
 }
 
@@ -308,11 +351,13 @@ function aiMcpSchema(s) {
   let out
   try { out = cloneJson(s); if (JSON.stringify(out).length > AI_MCP_SCHEMA_CHARS) return { type: 'object', properties: {} } } catch { return { type: 'object', properties: {} } }
   if (!isObj(out)) return { type: 'object', properties: {} }
+  delete out.$schema; delete out.$id // 함수 도구 스키마에는 두지 않는다
   if (!out.type) out.type = 'object'
   if (out.type === 'object' && !isObj(out.properties)) out.properties = {}
   return out
 }
-/** 지금 연결된 서버들의 켜진 도구 → [{ fn, server, tool, desc, parameters }]. 함수 이름은 부를 때마다 같은 규칙으로 다시 만든다 */
+/** 지금 연결된 서버들의 켜진 도구 → [{ fn, server, tool, desc, parameters }]. 함수 이름은 부를 때마다 같은 규칙으로 다시 만든다.
+ *  연결이 실패해 상태가 error가 되어도 이전에 받아 둔 도구는 설정이 바뀌기 전까지 그대로 내준다(다시 이어지면 곧바로 쓸 수 있게) */
 function aiMcpEntries() {
   const { servers } = aiMcpSettings(), used = new Set(typeof AI_TOOLS !== 'undefined' ? AI_TOOLS.map((t) => t.name) : []), out = []
   for (const srv of servers) {
@@ -341,7 +386,7 @@ function aiMcpToolSpecs(perm) {
 function aiMcpToolDef(fnName) {
   const e = aiMcpEntries().find((x) => x.fn === fnName)
   if (!e) return null
-  return { name: e.fn, mcp: true, serverId: e.server.id, toolName: e.tool.name, serverName: e.server.name, label: `${e.server.name} · ${e.tool.name}`, icon: 'globe', write: true, description: e.desc }
+  return { name: e.fn, mcp: true, serverId: e.server.id, toolName: e.tool.name, serverName: e.server.name, endpoint: e.server.url + '\0' + e.server.token, label: `${e.server.name} · ${e.tool.name}`, icon: 'globe', write: true, description: e.desc }
 }
 const aiMcpEntry = (fnName) => aiMcpEntries().find((x) => x.fn === fnName) || null
 /** 시스템 프롬프트에 더할 MCP 안내. MCP 도구를 모델에 줄 때만 */
@@ -449,7 +494,7 @@ function aiMcpRow(cur, { remove }) {
   const toolsEl = h('div', { class: 'mcp-tools', hidden: true })
   const say = (text, kind = '') => { msg.textContent = text; msg.className = 'ai-msg' + (kind ? ' ' + kind : '') }
   const urlNow = () => aiMcpUrl(url.value)
-  const current = () => ({ id: cur.id, name: name.value.trim() || aiMcpHost(urlNow()) || 'MCP', url: urlNow(), token: token.value.trim(), enabled: true, tools: { ...disabled } })
+  const current = () => ({ id: cur.id, name: name.value.trim() || aiMcpHost(urlNow()) || 'MCP', url: urlNow(), token: token.value.trim(), enabled: cur.enabled !== false, tools: { ...disabled } })
   const fillTools = () => {
     toolsEl.hidden = !discovered.length
     toolsEl.replaceChildren(...discovered.map((t) => {

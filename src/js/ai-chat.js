@@ -24,7 +24,7 @@ const aiModelOf = (p) => (p && (p.model || AI_DEFAULT_MODEL[p.id] || (aiIsLocal(
 function aiLoadChats() {
   const v = lsGet(aiChatsKey(), [])
   return (Array.isArray(v) ? v : []).filter((c) => isObj(c) && typeof c.id === 'string' && Array.isArray(c.messages))
-    .map((c) => ({ ...c, title: str(c.title), perm: AI_PERMS.includes(c.perm) ? c.perm : 'ask',
+    .map((c) => ({ ...c, title: str(c.title), perm: AI_PERMS.includes(c.perm) ? c.perm : 'ask', mcpAuto: c.mcpAuto === true,
       messages: c.messages.filter((m) => isObj(m) && (m.role === 'user' || m.role === 'assistant' || (m.role === 'tool' && typeof m.tool_call_id === 'string')))
         .map((m) => ({ ...m, content: str(m.content), ...(m.role === 'assistant' && m.tool_calls ? { tool_calls: aiCleanCalls(m.tool_calls) } : null),
           ...(m.role === 'user' && m.images ? { images: aiCleanImgs(m.images) } : null) })) }))
@@ -38,7 +38,7 @@ function aiSaveChat(chat) {
   if (list.length > AI_MAX_CHATS) aiImgGcSoon() // 밀려난 대화의 첨부 그림을 치운다
 }
 function aiDeleteChat(id) { aiStoreChats(aiLoadChats().filter((c) => c.id !== id)); aiImgGcSoon() }
-const aiNewChat = (perm = 'ask') => ({ id: uid('chat'), title: '', created: nowIso(), updated: nowIso(), perm, messages: [] })
+const aiNewChat = (perm = 'ask') => ({ id: uid('chat'), title: '', created: nowIso(), updated: nowIso(), perm, mcpAuto: false, messages: [] })
 /** 도구 호출 목록을 모양대로(이름이 있는 것만, id가 없으면 만든다) */
 function aiCleanCalls(list) {
   return (Array.isArray(list) ? list : []).filter((c) => isObj(c) && isObj(c.function) && str(c.function.name))

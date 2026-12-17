@@ -710,7 +710,6 @@ const AI_TOOL = Object.fromEntries(AI_TOOLS.map((t) => [t.name, t]))
 function aiAddTools(list) { for (const t of list) { AI_TOOLS.push(t); AI_TOOL[t.name] = t } }
 /** 부른 이름의 도구 정의: 기본 도구(ai-agent-db.js · ai-agent-more.js가 더한 것 포함) 또는 MCP 도구(ai-mcp.js) */
 function aiAgentToolDef(name) { return AI_TOOL[name] || (typeof aiMcpToolDef === 'function' ? aiMcpToolDef(name) : null) }
-const aiToolIcon = (name) => { const d = aiAgentToolDef(name); return (d && d.icon) || 'sparkles' }
 /** 모델에 줄 도구 목록. read 모드면 읽기 도구만. images: false면 이미지를 보는 도구(view_images)를 뺀다(이미지를 못 읽는 모델) */
 function aiToolSpecs(perm, { images = true } = {}) {
   const own = AI_TOOLS.filter((t) => (perm !== 'read' || !t.write) && (images || !t.images)).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }))
@@ -733,10 +732,11 @@ async function aiExecTool(call, { chat, perm, ask, signal = null }) {
   const ctx = { chat }
   try {
     // MCP 도구(ai-mcp.js): 이 파일 밖의 서버를 부른다. 문서를 바꾸지 않으니 편집 모드로 바꾸지 않고 실행 취소 기록도 남기지 않는다.
-    // 쓰기 도구처럼 읽기만 모드에서는 막고, 묻기 모드에서는 서버 · 도구 · 인자를 보여 주고 허용을 묻는다(보기 모드에서도 묻기만 하면 된다)
+    // 쓰기 도구처럼 읽기만 모드에서는 막고, 이 대화에서 MCP 도구를 모두 허용(chat.mcpAuto)했을 때만 묻지 않고 부른다.
+    // 편집 권한의 'auto'(편집 자동 허용)는 문서 편집에만 적용된다. 보기 모드에서도 묻기만 하면 된다
     if (def.mcp) {
       if (perm === 'read') return fail('This chat is read-only. The user can allow external tools from the permission button under the message box.')
-      if (perm !== 'auto') {
+      if (!chat || chat.mcpAuto !== true) {
         const a = aiMcpToolApproval(name, args, def), title = `${a.title} · ${a.target}`
         const d = await ask(a)
         if (d.kind === 'stop') return { status: 'stopped', summary: title, result: { ok: false, error: 'The user stopped the assistant before answering. Nothing was sent.' } }
@@ -747,7 +747,7 @@ async function aiExecTool(call, { chat, perm, ask, signal = null }) {
         }
       }
       if (signal && signal.aborted) return { status: 'stopped', summary: def.label, result: { ok: false, error: 'The user stopped the assistant.' } }
-      const r = await aiMcpCallById(def.serverId, def.toolName, args, { signal })
+      const r = await aiMcpCallById(def.serverId, def.toolName, args, { signal, endpoint: def.endpoint })
       if (r.isError) { const text = r.text || tt('도구가 오류를 돌려주었습니다'); return { status: 'error', summary: tt('{tool} 실패', { tool: def.label }), result: { ok: false, error: text }, detail: aiClip(text, 1000) } }
       return { status: 'done', result: { ok: true, text: r.text }, summary: def.label }
     }

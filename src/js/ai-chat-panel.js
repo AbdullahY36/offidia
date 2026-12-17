@@ -254,13 +254,15 @@ const AI_STEP_WORD = { denied: tt('거부함'), skipped: tt('건너뜀'), stoppe
 /** 도구 호출 한 줄: 아이콘 · 무엇을 했는지 · 열기. 허용을 묻는 중이면 승인 카드 */
 function aiStepEl(call, res, busy) {
   const name = call.function.name, def = aiAgentToolDef(name), label = def ? def.label : name
+  // 서버 설정이 지워졌거나 다시 연결하기 전(기록을 다시 그릴 때)에도 MCP 도구 줄은 외부 도구 모양을 지킨다
+  const mcp = !def && name.startsWith('mcp__'), write = def ? !!def.write : mcp
   if (res && res.status === 'ask' && res.ask) return aiAskEl(res.ask)
   const st = res && res.status !== 'ask' && res.status !== 'run' ? res.status : busy ? 'run' : 'stopped'
   const word = AI_STEP_WORD[st]
   const text = (word ? word + ' · ' : '') + ((res && res.summary) || label)
   const open = res && res.page && st === 'done' && pageById(res.page) ? h('a', { class: 'ai-step-open', href: '#p/' + res.page }, tt('열기')) : null
-  return h('div', { class: 'ai-step ' + st + (def && def.write ? ' w' : ''), dataset: { tool: name } },
-    h('div', { class: 'ai-step-r' }, st === 'run' ? h('span', { class: 'ai-spin', 'aria-hidden': 'true' }) : svgIcon(st === 'error' ? 'triangle-alert' : st === 'denied' ? 'ban' : aiToolIcon(name)),
+  return h('div', { class: 'ai-step ' + st + (write ? ' w' : ''), dataset: { tool: name } },
+    h('div', { class: 'ai-step-r' }, st === 'run' ? h('span', { class: 'ai-spin', 'aria-hidden': 'true' }) : svgIcon(st === 'error' ? 'triangle-alert' : st === 'denied' ? 'ban' : (def && def.icon) || (mcp ? 'globe' : 'sparkles')),
       h('span', { class: 'ai-step-t' }, text), open),
     res && res.detail && st === 'error' ? h('div', { class: 'ai-step-d' }, res.detail) : null,
     res && res.feedback ? h('div', { class: 'ai-step-fb' }, res.feedback) : null)
@@ -401,6 +403,7 @@ async function aiRun(p, pages) {
   const chat = AC.chat, model = aiModelOf(p)
   const ctl = typeof AbortController === 'function' ? new AbortController() : null
   const busy = AC.busy = { ctl, chat, msg: null, phase: 'stream', wait: null }
+  if (AC.chat === chat) aiPaintSend() // 연결을 기다리는 동안에도 멈춤 단추를 보인다
   try {
     for (let step = 1; ; step++) {
       const perm = AI_PERMS.includes(chat.perm) ? chat.perm : 'ask'
@@ -502,11 +505,15 @@ function aiAsk(chat, res, a, ctl) {
     } else toastAction(a && a.mcp ? tt('AI가 외부 도구 실행 허용을 기다립니다') : tt('AI가 문서를 바꾸려고 허용을 기다립니다'), tt('보기'), () => { if (AC.chat !== chat) { AC.chat = chat; AC.perm = chat.perm } aiChatOpen() }, 10000)
   })
 }
-/** 승인 카드의 답: allow · always(이 대화는 이제 묻지 않는다) · deny(feedback이 있으면 모델에 전하고 이어 간다) */
+/** 승인 카드의 답: allow · always(이 대화는 이제 묻지 않는다) · deny(feedback이 있으면 모델에 전하고 이어 간다)
+ *  MCP 도구의 'always'는 편집 권한이 아니라 이 대화의 MCP 자동 허용(chat.mcpAuto)만 켠다 */
 function aiAnswer(d) {
   const busy = AC.busy, w = busy && busy.wait
   if (!w) return
-  if (d.kind === 'always') { busy.chat.perm = 'auto'; if (AC.chat === busy.chat) AC.perm = 'auto'; aiPaintPerm() }
+  if (d.kind === 'always') {
+    if (w.res && w.res.ask && w.res.ask.mcp) busy.chat.mcpAuto = true
+    else { busy.chat.perm = 'auto'; if (AC.chat === busy.chat) AC.perm = 'auto'; aiPaintPerm() }
+  }
   w.finish(d)
 }
 function aiStop() { if (AC.busy && AC.busy.ctl) AC.busy.ctl.abort() }
