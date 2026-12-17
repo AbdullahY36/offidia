@@ -240,7 +240,7 @@ const openMore = async (page) => { await page.click('.ws-name'); await page.wait
     await page.click('.topbar .upd-badge'); await page.waitForSelector('.modal h2:text-is("새 버전 9.9.9")')
     await page.click('.modal .acts button.primary:has-text("적용")')
     await page.waitForSelector('.modal h2:text-is("다른 문서가 들어 있는 파일입니다")')
-    await page.click('.modal .acts button:has-text("지금 화면으로 파일 덮어쓰기")')
+    await page.click('.modal .sc-side[data-side="screen"] .sc-choose')
     await page.waitForSelector('.modal h2:text-is("새 버전으로 바꿨습니다")')
     const disk = fs.readFileSync(target, 'utf8')
     ok(disk.includes("\nconst APP_VERSION = '9.9.9'") && docBlock(disk) === await page.evaluate(() => window.offidia.docText()), '고른 파일 = 새 앱 + 지금 문서')

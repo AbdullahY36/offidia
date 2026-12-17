@@ -120,7 +120,9 @@ async function adopt(handle, interactive, trusted = false, own = false) {
 
 // ---- 내용 맞추기: 고른 파일과 지금 화면이 다를 때 ------------------------------------------
 // 어느 쪽 내용을 남길지는 사용자가 고른다. 양쪽을 나란히 보여(문서 · 마지막 편집 · 페이지 수 · 무엇이 바뀌었는지)
-// 무엇이 덮어써지는지 알고 고르게 한다. 기본 단추(Enter)는 되돌릴 수 있는 "파일 내용 불러오기"(Ctrl+Z)다.
+// 무엇이 덮어써지는지 알고 고르게 한다. 고르는 단추는 그 쪽 카드 안에 둔다: 아래 단추 줄에 "불러오기 · 덮어쓰기"를 두면
+// 카드 이름(파일 · 지금 화면)과 단추 이름 · 자리가 맞지 않아 어느 단추가 어느 쪽을 남기는지 헷갈렸다.
+// 처음 초점(Enter)은 되돌릴 수 있는 "파일 내용 남기기"(Ctrl+Z)다.
 const syncWhen = (ms) => { if (!ms) return ''; try { return new Date(ms).toLocaleString(UI_DATE_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) } catch { return new Date(ms).toLocaleString() } }
 const docEdited = (doc) => { const t = Date.parse(doc && doc.modified); return Number.isFinite(t) ? t : 0 }
 /** 두 문서의 페이지 차이(파일에 저장되는 모양 기준): 파일에만 · 화면에만 있는 페이지, 양쪽에 있지만 내용이 다른 페이지 */
@@ -139,14 +141,19 @@ function askSync(handle, file, disk, st) {
   const label = handleLabel(handle)
   const fileAt = docEdited(disk) || file.lastModified || 0, screenAt = docEdited(S.doc)
   const newer = fileAt && screenAt && fileAt !== screenAt ? (fileAt > screenAt ? 'file' : 'screen') : ''
-  const card = (side, head, sub, doc, at, tags) => h('section', { class: 'sc-side', dataset: { side } },
+  let close = null // modal의 onOpen이 넘겨준다: 카드 안 단추로 닫는다
+  // pick: 이 쪽을 남기는 단추 { label, value, cls, then(누르면 무슨 일이 생기는지) }
+  const card = (side, head, sub, doc, at, tags, pick) => h('section', { class: 'sc-side', dataset: { side } },
     h('div', { class: 'sc-head' }, h('b', null, head), newer === side && h('span', { class: 'sc-newer' }, tt('더 최근'))),
     h('div', { class: 'sc-name', title: sub }, sub),
     h('dl', { class: 'sc-meta' },
       h('dt', null, tt('문서')), h('dd', null, doc.title || tt('제목 없음')),
       h('dt', null, tt('마지막 편집')), h('dd', null, syncWhen(at) || '—'),
       h('dt', null, tt('페이지')), h('dd', null, String(doc.pages.length))),
-    h('div', { class: 'sc-tags' }, tags.filter(Boolean).map(([cls, text]) => h('span', { class: 'sc-tag ' + cls }, text))))
+    h('div', { class: 'sc-tags' }, tags.filter(Boolean).map(([cls, text]) => h('span', { class: 'sc-tag ' + cls }, text))),
+    h('div', { class: 'sc-pick' },
+      h('p', { class: 'sc-then' }, pick.then),
+      h('button', { class: 'sc-choose' + (pick.cls ? ' ' + pick.cls : ''), dataset: { pick: pick.value }, onclick: () => close && close(pick.value) }, pick.label)))
   const fileTags = [!st.sameDoc ? ['warn', tt('다른 문서')] : st.changed ? ['warn', tt('이 화면을 연 뒤 바뀜')] : ['', tt('이 화면을 열 때와 같음')]]
   const screenTags = [st.mine ? ['warn', tt('저장 안 된 변경 있음')] : ['', tt('저장 안 된 변경 없음')]]
   // 같은 문서면 무엇이 다른지 페이지 단위로 보인다
@@ -167,22 +174,24 @@ function askSync(handle, file, disk, st) {
   const recommendLoad = st.sameDoc && !st.mine && st.changed
   const lead = !st.sameDoc ? tt('{name}에는 다른 문서(“{title}”)가 들어 있습니다. 이 파일을 저장할 곳으로 정하기 전에, 어느 쪽 내용을 남길지 고르세요.', { name: label, title: disk.title || tt('제목 없음') })
     : st.changed && st.mine ? tt('{name}이(가) 이 화면을 연 뒤에 바뀌었고, 화면에도 저장 안 된 변경이 있습니다. 한쪽을 고르면 다른 쪽의 변경은 사라집니다.', { name: label })
-      : recommendLoad ? tt('{name}이(가) 이 화면을 연 뒤에 바뀌었습니다. 화면에는 저장 안 된 변경이 없으니 파일 내용을 불러오면 됩니다.', { name: label })
+      : recommendLoad ? tt('{name}이(가) 이 화면을 연 뒤에 바뀌었습니다. 화면에는 저장 안 된 변경이 없으니 파일 내용을 남기면 됩니다.', { name: label })
         : tt('{name}의 내용이 지금 화면과 다릅니다. 이 파일을 저장할 곳으로 정하기 전에, 어느 쪽 내용을 남길지 고르세요.', { name: label })
   const body = h('div', { class: 'x-form sc-form' },
     h('p', { class: 'sc-lead' }, lead),
     h('div', { class: 'sc-sides' },
-      card('file', tt('파일'), label, disk, fileAt, fileTags),
-      card('screen', tt('지금 화면'), tt('이 창에 보이는 내용'), S.doc, screenAt, screenTags)),
-    diff,
-    h('ul', { class: 'sc-what x-note' },
-      h('li', null, h('b', null, tt('파일 내용 불러오기')), ' — ', tt('화면이 파일 내용으로 바뀝니다. Ctrl+Z로 지금 화면으로 돌아갈 수 있습니다.')),
-      h('li', null, h('b', null, tt('지금 화면으로 파일 덮어쓰기')), ' — ', tt('파일에 있던 내용 대신 지금 화면이 저장됩니다. 파일의 내용은 되돌릴 수 없습니다.'))))
+      card('file', tt('파일'), label, disk, fileAt, fileTags,
+        { label: tt('파일 내용 남기기'), value: 'load', cls: recommendLoad ? 'primary' : '', then: tt('화면이 이 내용으로 바뀝니다. Ctrl+Z로 되돌릴 수 있습니다.') }),
+      card('screen', tt('지금 화면'), tt('이 창에 보이는 내용'), S.doc, screenAt, screenTags,
+        { label: tt('지금 화면 내용 남기기'), value: 'overwrite', cls: 'danger', then: tt('파일이 이 내용으로 덮어써집니다. 파일에 있던 내용은 되돌릴 수 없습니다.') })),
+    diff)
   return modal({ title: st.sameDoc ? tt('파일과 화면의 내용이 다릅니다') : tt('다른 문서가 들어 있는 파일입니다'), body,
-    // 위험한 쪽(덮어쓰기)을 가운데에 두어 기본 포커스(마지막 단추)가 되돌릴 수 있는 불러오기에 가게 한다
-    actions: [{ label: tt('취소'), value: null }, { label: tt('지금 화면으로 파일 덮어쓰기'), value: 'overwrite', danger: true },
-      { label: tt('파일 내용 불러오기'), value: 'load', primary: recommendLoad }],
-    onOpen: ({ el }) => { const m = $('.modal', el); if (m) m.classList.add('sc-modal') } })
+    actions: [{ label: tt('취소'), value: null }],
+    onOpen: ({ el, close: c }) => {
+      close = c
+      const m = $('.modal', el); if (m) m.classList.add('sc-modal')
+      // 처음 초점은 되돌릴 수 있는 쪽(파일 내용 남기기): Enter로 덮어쓰지 않게
+      const b = $('.sc-choose[data-pick="load"]', el); if (b) b.focus()
+    } })
 }
 // 파일 선택 창의 시작 위치.
 // 이 API는 경로 문자열로 시작 폴더를 정할 수 없다(startIn은 정해진 폴더 이름이나 이미 가진 핸들만 받는다).
